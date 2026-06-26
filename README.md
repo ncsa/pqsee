@@ -3,9 +3,12 @@
 This repository contains data and source code to look for Post Quantum
 Cryptography (PQC) signatures in Zeek compressed logs (SSH, SSL, DNS, etc.)
 
-Quantum-resistant cryptography (or PQC) is a new and evolving standard,
-currently in draft form from NIST. Most, if not all, network security monitors
-only have partial support for parsing signatures of such PQC algorithms.
+Modern network security monitors often struggle to parse and log emerging Post-Quantum Cryptography (PQC) signatures correctly. Due to draft signature being developed and legacy assumptions, such as parsing signature schemes via single-byte lookup tables, PQC algorithms like ML-DSA can be mislabeled as classical cryptosystems (e.g., RSA-PSS), while other metadata like public key types and key lengths in X.509 certificates are not logged. These parsing blind spots allow quantum-resistant traffic to masquerade as legacy protocols, defeating monitoring rules and leaving security teams unaware of post-quantum cryptographic activities.
+
+To address this, PQSee provides the data and analytical scripts to measure real-world PQC adoption across key network protocols including TLS, SSH, and DNSSEC. Grounded in research deployed at the National Center for Supercomputing Applications (NCSA) and Research Education partners such as FABRIC, this repository presents a passive network measurement instrument capable of processing high-speed network traffic. This allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
+
+Measuring adoption and fixing parsing vulnerabilities are critical steps in preparing for future quantum threats, particularly for non-U.S. quantum-resistant protocols and "Harvest Now, Decrypt Later" (HNDL) attacks where adversaries capture encrypted traffic today to decrypt it once quantum computers mature. By implementing tools like PQSee, organizations can map an inventory of in-transit encrypted data, key exchange, and digital signature. PQSee team will provide them with migration pathways to achieve true crypto-agility, transition safely to NIST-standardized algorithms, and ensuring robust defenses against potential quantum adversaries.
+
 
 ![PQSee Pipeline](pipeline_v2.png)
 
