@@ -7,7 +7,7 @@ Quantum-resistant cryptography (or PQC) is a new and evolving standard,
 currently in draft form from NIST. Most, if not all, network security monitors
 only have partial support for parsing signatures of such PQC algorithms.
 
-![PQSee Pipeline](file:///Users/phuong/Library/CloudStorage/Dropbox/w/pqsee/pipeline.png)
+![PQSee Pipeline](pipeline.png)
 
 
 
