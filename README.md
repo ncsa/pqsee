@@ -1,4 +1,4 @@
-# PQSee Overview: Find out how much of your network traffic already uses post-quantum cryptography (PQC)
+# PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
 PQSee provides a set of scripts to measure PQC adoption across key network protocols: TLS, SSH, and DNSSEC. PQSee comes from research at the National Center for Supercomputing Applications (NCSA) and on the FABRIC testbed. It allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
 
