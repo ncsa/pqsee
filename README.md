@@ -6,14 +6,13 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 
 ![PQSee Pipeline](pipeline_v2.png)
 
-# PQC Signature Identifiers for Zeek Network Monitoring
+# PQC Signature Identifiers for Zeek
 
 ## Requirements
 
-Zeek version (>= 8.2.0) is required 
+Zeek version (>= 8.2.0)
 
-The keywords list of current PQC signatures in corresponding Zeek log is
-provided below.
+The keyword list of current PQC signatures in Zeek logs is provided below.
 
 ### 1. Transport Layer Security (TLS) / X.509 Certificates
 TLS signature schemes and X.509 algorithm identifiers use separate registries. In TLS, ML-DSA-44, ML-DSA-65, and ML-DSA-87 use `0x0904`, `0x0905`, and `0x0906`, respectively. The field-based certificate report reads the public key and signature OIDs recorded by Zeek. [IANA TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme)
