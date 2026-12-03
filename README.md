@@ -11,6 +11,7 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 ## Requirements
 
 Zeek version (>= 8.2.0)
+Compressed Zeek logs because the scripts only read .gz files.
 
 The keyword list of current PQC signatures in Zeek logs is provided below.
 
