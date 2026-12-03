@@ -6,15 +6,16 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 
 ![PQSee Pipeline](pipeline_v2.png)
 
-# How to Use PQSee
+# Quick Start
 1. Clone the pqsee git repo:
  $ git clone https://github.com/ncsa/pqsee
 2. From the repo folder, run:
 $ export INPUT_ZEEK_LOGS=./data/sample
 $ uv run analyze.py $INPUT_ZEEK_LOGS 
-3. Test pqsee scripts out on a sample which will result in a csv file with PQC statistics. You will be looking for the certificate fields. 
- You should see the algorithm in the first column (i.e. ssh-mldsa44 for SSH)
- You should see the certificate fields in other columns.  In the example below, you should see the identifier of PQC algorithm used in X.509 certificate, together with the corresponding count
+3. Test pqsee scripts on a sample which produces a csv file with PQC statistics. You will be looking for the certificate fields. 
+ The algorithms are in the first column (i.e. ssh-mldsa44 for SSH)
+ The certificate fields are in other columns.  
+ In the example below, you see the identifier of PQC algorithm used in X.509 certificate, together with the corresponding count
 
 ASN.1 OIDs (for X.509 certificate validation fields):
 2.16.840.1.101.3.4.3.17 (id-ml-dsa-44)
