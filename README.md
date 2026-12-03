@@ -8,10 +8,12 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 
 # PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
-ML-KEM, 
-sntrup761,  
-ML-DSA, 
-SLH-DSA 
+
+- **ML-KEM (formerly Kyber)**, for key exchange. NIST standard FIPS 203. Appears in hybrids such as `X25519MLKEM768` (TLS) and `mlkem768x25519-sha256` (SSH). Early deployments used a pre-standard version, `X25519Kyber768Draft00`.
+- **sntrup761**, for key exchange. Not a NIST standard. OpenSSH used it by default before switching to ML-KEM. Appears as `sntrup761x25519-sha512`.
+- **ML-DSA (formerly Dilithium)**, for signatures. NIST standard FIPS 204.
+- **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. Hash-based.
+- **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 # What PQSee Looks For
 PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
