@@ -1,10 +1,10 @@
-# PQSee Overview
+# PQSee Overview: Find out how much of your network traffic already uses post-quantum cryptography (PQC)
 
 PQSee provides a set of scripts to measure PQC adoption across key network protocols: TLS, SSH, and DNSSEC. PQSee comes from research at the National Center for Supercomputing Applications (NCSA) and on the FABRIC testbed. It allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
 
 PQSee uses input from Zeek logs or raw packet capture and tells you which algorithms are observed and how often they appeared.
 
-Run our synthetic sample, inspect the certificate and SSH fields, then try it on your own network. You can compare your adoption rate with published adoption rates at NCSA and Cloudflare. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
+Run our synthetic sample, inspect the certificate and SSH fields, then try it on your own network. Use it to build a cryptographic inventory, set a baseline before a migration, or compare your network with published adoption rates. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
 
 ![PQSee Pipeline](pipeline_v2.png)
 
