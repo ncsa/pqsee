@@ -32,6 +32,7 @@ ASN.1 OIDs (for X.509 certificate validation fields):
 
 Zeek version (>= 8.2.0)
 Compressed Zeek logs because the scripts only read .gz files.
+Python 3.8 or newer and uv
 
 The keyword list of current PQC signatures in Zeek logs is provided below.
 
