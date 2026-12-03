@@ -6,6 +6,16 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 
 ![PQSee Pipeline](pipeline_v2.png)
 
+# PQC Terms
+These are the algorithm names you will see in the logs and in PQSee's output:
+ML-KEM
+sntrup761
+ML-DSA
+SLH-DSA
+
+# What PQSee Looks For
+
+
 # Quick Start
 1. Clone the pqsee git repo:
  $ git clone https://github.com/ncsa/pqsee
