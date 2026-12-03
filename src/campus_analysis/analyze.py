@@ -161,13 +161,13 @@ def boundary(value):
     raise argparse.ArgumentTypeError("Use YYYY-MM-DD or YYYY-MM-DDTHH in archive time")
 
 
-def parse_args():
+def parse_args(description=__doc__, input_help="Directory containing YYYY-MM-DD protocol archives"):
     parser = argparse.ArgumentParser(
-        description=__doc__,
+        description=description,
         epilog="Requires gzip and grep. TLS analysis also requires a C++17 compiler, "
                "pkg-config and json-c development headers. Dates use the archive clock.",
     )
-    parser.add_argument("input", type=Path, help="Directory containing YYYY-MM-DD protocol archives")
+    parser.add_argument("input", type=Path, help=input_help)
     parser.add_argument("output", nargs="?", type=Path,
                         help="New CSV directory (default: pqsee-results, numbered if it exists)")
     parser.add_argument("--start", type=boundary, help="First archive hour, inclusive")

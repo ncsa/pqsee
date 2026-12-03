@@ -1,40 +1,10 @@
 # PQSee Overview
 
-This repository contains data and source code to look for Post Quantum
-Cryptography (PQC) signatures in Zeek compressed logs (SSH, SSL, DNS, etc.)
+PQSee measures post-quantum key exchange and authentication in TLS and SSH using Zeek logs or an offline packet capture. It reports which algorithms Zeek observed, how often they appeared, and how many TLS sessions reached establishment.
 
-Modern network security monitors often struggle to parse and log emerging Post-Quantum Cryptography (PQC) signatures correctly. Due to draft signature being developed and legacy assumptions, such as parsing signature schemes via single-byte lookup tables, PQC algorithms like ML-DSA can be mislabeled as classical cryptosystems (e.g., RSA-PSS), while other metadata like public key types and key lengths in X.509 certificates are not logged. These parsing blind spots allow quantum-resistant traffic to masquerade as legacy protocols, defeating monitoring rules and leaving security teams unaware of post-quantum cryptographic activities.
-
-To address this, PQSee provides the data and analytical scripts to measure real-world PQC adoption across key network protocols including TLS, SSH, and DNSSEC. Grounded in research deployed at the National Center for Supercomputing Applications (NCSA) and Research Education partners such as FABRIC, this repository presents a passive network measurement instrument capable of processing high-speed network traffic. This allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
-
-Measuring adoption and fixing parsing vulnerabilities are critical steps in preparing for future quantum threats, particularly for non-U.S. quantum-resistant protocols and "Harvest Now, Decrypt Later" (HNDL) attacks where adversaries capture encrypted traffic today to decrypt it once quantum computers mature. By implementing tools like PQSee, organizations can map an inventory of in-transit encrypted data, key exchange, and digital signature. PQSee team will provide them with migration pathways to achieve true crypto-agility, transition safely to NIST-standardized algorithms, and ensuring robust defenses against potential quantum adversaries.
-
+Run the synthetic sample, inspect the certificate and SSH fields, and compare your own network with published NCSA and Cloudflare baselines. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
 
 ![PQSee Pipeline](pipeline_v2.png)
-
-## Try the certificate sample
-
-From a shell with `uv`, `gzip`, and `grep`, run
-
-```sh
-git clone https://github.com/ncsa/pqsee
-cd pqsee
-export INPUT_ZEEK_LOGS=./data/sample
-uv run analyze.py "$INPUT_ZEEK_LOGS"
-cat pqsee-results/algorithm-totals.csv
-cat pqsee-results/daily-adoption.csv
-```
-
-On first use, the sample generator writes four synthetic Zeek X.509 records under `data/sample/2025-01-01/`. To inspect the certificate fields in those records, run `gzip -cd "$INPUT_ZEEK_LOGS"/*/x509*.log.gz`.
-
-`algorithm-totals.csv` counts each value of `certificate.key_alg` (the subject's public key algorithm) and `certificate.sig_alg` (the issuer's signature algorithm). In the sample, the ML-DSA-44 identifier `2.16.840.1.101.3.4.3.17` appears in two of the three recorded public key fields and one of the four signature fields. One public key field is missing. The `TOTAL` rows in `daily-adoption.csv` report **66.67%** and **25.00%**, respectively.
-
-The analyzer writes five CSVs. The three SSH and TLS tables contain only headers for this certificate-only sample. Each repeat run prints its new output directory (`pqsee-results-2`, then `pqsee-results-3`). To choose a directory, pass its path as the second argument.
-
-For a user-level installation, run `./install.sh` from the checkout. It builds a wheel under `dist/`, installs the `pqsee-campus` command, and prepares the sample for `pqsee-campus "$INPUT_ZEEK_LOGS"`. The `uv run` example above also works directly after cloning.
-
-
-
 
 # PQC Signature Identifiers for Zeek Network Monitoring
 
@@ -48,23 +18,7 @@ The keywords list of current PQC signatures in corresponding Zeek log is
 provided below.
 
 ### 1. Transport Layer Security (TLS) / X.509 Certificates
-In TLS 1.3 and X.509 certificate parsing, digital signatures are identified via
-specific SignatureScheme hex codes or ASN.1 Object Identifiers (OIDs) for NIST
-standardized algorithms, i.e., ML-DSA and Falcon.
-
-* **Keywords for `ssl.log` and `x509.log`:**
-  * `mldsa44`
-  * `mldsa65`
-  * `mldsa87`
-  * `falcon512`
-  * `falcon1024`
-
-* **Hexadecimal SignatureScheme Identifiers:**
-  * `0x0807` (ML-DSA-44)
-  * `0x0808` (ML-DSA-65)
-  * `0x0809` (ML-DSA-87)
-  * `0x080a` (Falcon-512)
-  * `0x080b` (Falcon-1024)
+TLS signature schemes and X.509 algorithm identifiers use separate registries. In TLS, ML-DSA-44, ML-DSA-65, and ML-DSA-87 use `0x0904`, `0x0905`, and `0x0906`, respectively. The field-based certificate report reads the public key and signature OIDs recorded by Zeek. [IANA TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme)
 
 * **ASN.1 OIDs (for X.509 certificate validation fields):**
   * `2.16.840.1.101.3.4.3.17` (id-ml-dsa-44)
@@ -74,7 +28,7 @@ standardized algorithms, i.e., ML-DSA and Falcon.
   * `1.3.9999.3.4` (Common academic/test identifier for Falcon-1024)
 
 ### 2. Secure Shell (SSH)
-During the SSH handshake, public key host key algorithms are negotiated as plain text strings. Zeek extracts these into the `server_host_key_algorithms` field of `ssh.log`.
+Zeek records the selected key exchange in `kex_alg`, encryption in `cipher_alg`, and the server host key algorithm in `host_key_alg`.
 
 * **Keywords for `ssh.log`:**
   * `mldsa-44-ecdsa-p256-sha256` (Hybrid ML-DSA)
@@ -88,14 +42,9 @@ During the SSH handshake, public key host key algorithms are negotiated as plain
   * `ssh-sphincs-shake256-128f-robust` (State-free hash-based signatures)
   * `ssh-sphincs-sha256-128f-robust` (State-free hash-based signatures)
 
-### 3. Fully Qualified Domain Names (DNSSEC)
-DNS Security Extensions (DNSSEC) publish signature algorithms inside RRSIG and DNSKEY records. These are logged in `dns.log`.
+### DNSSEC
 
-* **Keywords / Integers for `dns.log`:**
-  * `ML-DSA-44` or Algorithm Code `17`
-  * `ML-DSA-65` or Algorithm Code `18`
-  * `ML-DSA-87` or Algorithm Code `19`
-  * `ED25519` or Algorithm Code `15`, e.g., often queried during PQC transition inventories due to its compact size
+The getting-started report measures TLS and SSH. The older DNS scripts search for text patterns and require independent validation against DNSKEY or RRSIG fields before use in an adoption estimate. [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/)
 
 A detailed description of how Zeek parsed these PQC signatures can be found in the sub-directory [src/zeek-pqc-poc](src/zeek-pqc-poc). (Note, descriptions of these "bugs" were created with the help of Gemini and have since been reported to Zeek and fixed.)
 

@@ -1,3 +1,6 @@
 /pqsee-results/
 /pqsee-results-[0-9]*/
 /dist/
+__pycache__/
+/day-results/
+/capture-results/
