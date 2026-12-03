@@ -14,6 +14,12 @@ ML-DSA,
 SLH-DSA 
 
 # What PQSee Looks For
+PQSee checks these fields in three Zeek logs against lists of known PQC algorithm names:
+TLS key exchange
+TLS certificate
+SSH key exchange
+SSH server host key
+
 
 
 # Quick Start
