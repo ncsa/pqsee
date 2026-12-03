@@ -8,7 +8,7 @@ PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. 
 - Python 3.8 or newer and `uv`. From the cloned repository, `uv run` prepares the project environment. The analyzer also uses `gzip` and `grep`. TLS log analysis requires a C++17 compiler (`c++`), `pkg-config`, and the json-c development headers and library. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Zeek 8.2.0 or newer to generate logs or process packet captures. You can run the sample or analyze existing JSON archives without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
 
-## 1. Run the sample
+## 1. Run the sample to get acquainted with pqsee
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -77,7 +77,7 @@ algorithm,certificate_field,records
 2.16.840.1.101.3.4.3.17,certificate.sig_alg,1
 ```
 
-## 4. Try your own logs or capture
+## 4. Use pqsee on your own logs or packet capture
 
 Start with a single day. Point `INPUT_ZEEK_LOGS` at an archive root containing dated directories, for example `2025-01-01/ssh.00:00:00-01:00:00.log.gz`. The other supported log names begin with `ssl.` and `x509.`. Use your archive's dates. The start is inclusive and the end is exclusive.
 
