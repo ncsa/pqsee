@@ -1,8 +1,8 @@
 # PQSee Overview
 
-PQSee measures post-quantum key exchange and authentication in TLS and SSH using Zeek logs or an offline packet capture. It reports which algorithms Zeek observed, how often they appeared, and how many TLS sessions reached establishment.
+PQSee measures post-quantum key exchange and authentication in TLS and SSH using Zeek logs or raw packet capture. It reports which algorithms are observed, how often they appeared, and how many TLS sessions were established.
 
-Run the synthetic sample, inspect the certificate and SSH fields, and compare your own network with published NCSA and Cloudflare baselines. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
+Run our synthetic sample, inspect the certificate and SSH fields, and then try it on your own network. You can compare your adoption with published NCSA and Cloudflare adoption rates. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
 
 ![PQSee Pipeline](pipeline_v2.png)
 
