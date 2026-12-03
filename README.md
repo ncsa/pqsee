@@ -26,12 +26,9 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 
 
 # Quick Start
-1. Run the synthetic example.
-   git clone https://github.com/ncsa/pqsee
+1. Run the synthetic example. Clone the repo: git clone https://github.com/ncsa/pqsee
 cd pqsee
-uv run analyze.py ./data/sample
-cat pqsee-results/pqc-algorithms.csv
-3. From the repo folder, run:
+2. Run PQSee on the sample:
 $ export INPUT_ZEEK_LOGS=./data/sample
 $ uv run analyze.py $INPUT_ZEEK_LOGS 
 4. Test pqsee scripts on a sample which produces a csv file with PQC statistics. You will be looking for the certificate fields. 
