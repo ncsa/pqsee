@@ -1,8 +1,8 @@
 # PQSee Overview
 
-PQSee measures post-quantum key exchange and authentication in TLS and SSH using Zeek logs or raw packet capture. It reports which algorithms are observed, how often they appeared, and how many TLS sessions were established.
+PQSee measures post-quantum key exchange and authentication in TLS and SSH. It uses input from Zeek logs or raw packet capture and tells you which algorithms are observed, how often they appeared, and how many TLS sessions were established.
 
-Run our synthetic sample, inspect the certificate and SSH fields, and then try it on your own network. You can compare your adoption with published NCSA and Cloudflare adoption rates. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
+Run our synthetic sample, inspect the certificate and SSH fields, and then try it on your own network. You can compare your adoption rate with published adoption rates at NCSA and Cloudflare. [Getting started](src/getting-started/README.md) · [Example adoption report](src/getting-started/example-report.md)
 
 ![PQSee Pipeline](pipeline_v2.png)
 
@@ -10,9 +10,7 @@ Run our synthetic sample, inspect the certificate and SSH fields, and then try i
 
 ## Requirements
 
-A recent Zeek version (>= 8.2.0) is required per our report to Zeek issue
-"ML-DSA / PQC Key Type and Key Length Not Logged in X.509"
-https://github.com/zeek/zeek/issues/5321
+Zeek version (>= 8.2.0) is required 
 
 The keywords list of current PQC signatures in corresponding Zeek log is
 provided below.
