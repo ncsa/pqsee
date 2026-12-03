@@ -16,8 +16,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from algorithms import LABELS
-from report import publish
+if __package__:
+    from .algorithms import LABELS
+    from .report import publish
+else:  # Support running analyze.py directly from a checkout.
+    from algorithms import LABELS
+    from report import publish
 
 HERE = Path(__file__).resolve().parent
 TLS_LABEL_ARGS = [" ".join(LABELS[k]) for k in ("version", "cipher", "curve")]
@@ -195,10 +199,14 @@ def main():
     print(f"Published aggregate tables from {len(archives)} hourly archives.")
 
 
-if __name__ == "__main__":
+def cli():
     try:
         main()
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         # Unexpected input and OS errors may contain absolute paths or record values.
         sys.exit(str(exc) if isinstance(exc, ValueError) and str(exc).startswith("Could not analyze ")
                  else "Analysis failed. Check the archive layout, time range, build dependencies and output permissions.")
+
+
+if __name__ == "__main__":
+    cli()
