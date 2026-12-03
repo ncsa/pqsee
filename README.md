@@ -29,9 +29,10 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 1. Run the synthetic example. Clone the repo: git clone https://github.com/ncsa/pqsee
 cd pqsee
 2. Run PQSee on the sample:
-$ export INPUT_ZEEK_LOGS=./data/sample
-$ uv run analyze.py $INPUT_ZEEK_LOGS 
-4. Test pqsee scripts on a sample which produces a csv file with PQC statistics. You will be looking for the certificate fields. 
+export INPUT_ZEEK_LOGS=./data/sample
+uv run analyze.py "$INPUT_ZEEK_LOGS"
+
+3. Test pqsee scripts on a sample which produces a csv file with PQC statistics. You will be looking for the certificate fields. 
  The algorithms are in the first column (i.e. ssh-mldsa44 for SSH)
  The certificate fields are in other columns.  
  In the example below, you see the identifier of PQC algorithm used in X.509 certificate, together with the corresponding count
