@@ -1,6 +1,6 @@
 # PQSee Overview
 
-PQSee provides a set of scripts to measure PQC adoption across key network protocols: TLS, SSH, and DNSSEC. Grounded in research at the National Center for Supercomputing Applications (NCSA) and FABRIC, PQSee allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
+PQSee provides a set of scripts to measure PQC adoption across key network protocols: TLS, SSH, and DNSSEC. PQSee comes from research at the National Center for Supercomputing Applications (NCSA) and on the FABRIC research testbed. It allows organizations to build cryptographic inventories and establish baseline adoption metrics, revealing how and where quantum-safe algorithms are currently deployed.
 
 PQSee uses input from Zeek logs or raw packet capture and tells you which algorithms are observed, how often they appeared, and how many TLS sessions were established.
 
