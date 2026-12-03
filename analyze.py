@@ -1,10 +1,8 @@
 """From the checkout, run: uv run analyze.py ./data/sample"""
-from campus_analysis.analyze import cli, parse_args
-from data.sample.generate import SAMPLE_DIR, prepare_sample
-
+import os
+import sys
+from pathlib import Path
 
 if __name__ == "__main__":
-    args = parse_args()
-    if args.input.resolve() == SAMPLE_DIR:
-        prepare_sample()
-    cli(args)
+    script = Path(__file__).resolve().parent / "src/getting-started/analyze.py"
+    os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])

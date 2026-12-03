@@ -97,6 +97,11 @@ LABELS = {
     "version": classify("DTLSv10 DTLSv12 DTLSv13 SSLv2 SSLv3 TLSv10 TLSv11 TLSv12 TLSv13".split()),
     "cipher": classify(TLS_SUITES),
     "curve": classify(TLS_GROUPS, PQ_TLS_GROUPS),
+    "cipher_alg": classify("""
+        3des-cbc aes128-cbc aes192-cbc aes256-cbc aes128-ctr aes192-ctr aes256-ctr
+        aes128-gcm@openssh.com aes256-gcm@openssh.com chacha20-poly1305@openssh.com
+        blowfish-cbc cast128-cbc arcfour arcfour128 arcfour256 none
+    """.split()),
     "kex_alg": classify(SSH_EXCHANGES, PQ_SSH_EXCHANGES),
     "host_key_alg": classify(SSH_HOST_KEYS, PQ_SSH_HOST_KEYS),
     "certificate.key_alg": classify(["id-ecPublicKey", "rsaEncryption"], PQ_CERTIFICATES),

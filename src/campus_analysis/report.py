@@ -63,6 +63,15 @@ def publish(directory, daily, totals, labels):
                             sorted(counts.items(), key=lambda item: (-item[1], item[0])))
     write_table(directory/"algorithm-totals.csv", ("protocol_log","field","value","records"), alg_rows)
 
+    pq_fields = ("kex_alg", "host_key_alg", "curve", "certificate.key_alg", "certificate.sig_alg")
+    pq_counts = defaultdict(Counter)
+    for _, field, value, count in alg_rows:
+        if field in pq_fields and labels[field].get(value):
+            pq_counts[value][field] += count
+    write_table(directory/"pqc-algorithms.csv", ("algorithm", *pq_fields),
+                ((value, *(counts[field] for field in pq_fields))
+                 for value, counts in sorted(pq_counts.items())))
+
     pairs, outcomes = defaultdict(Counter), defaultdict(Counter)
     if "ssl" in totals:
         for (version, cipher, group, status), count in totals["ssl"].algorithms.items():
