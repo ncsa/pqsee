@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Analyze rotated Zeek JSON logs and publish aggregate CSVs."""
 import argparse
+import errno
 import gzip
 import hashlib
 import ipaddress
@@ -160,26 +161,54 @@ def boundary(value):
     raise argparse.ArgumentTypeError("Use YYYY-MM-DD or YYYY-MM-DDTHH in archive time")
 
 
-def main():
+def parse_args():
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="Requires gzip and grep. TLS analysis also requires a C++17 compiler, "
                "pkg-config and json-c development headers. Dates use the archive clock.",
     )
     parser.add_argument("input", type=Path, help="Directory containing YYYY-MM-DD protocol archives")
-    parser.add_argument("output", type=Path, help="New directory for aggregate tables")
+    parser.add_argument("output", nargs="?", type=Path,
+                        help="New CSV directory (default: pqsee-results, numbered if it exists)")
     parser.add_argument("--start", type=boundary, help="First archive hour, inclusive")
     parser.add_argument("--end", type=boundary, help="Last boundary, exclusive")
     parser.add_argument("--jobs", type=int, default=1, help="Concurrent archive workers")
     args = parser.parse_args()
     if args.jobs < 1 or (args.start and args.end and args.start >= args.end):
         parser.error("Specify a positive worker count and an increasing interval")
-    output = args.output.resolve()
-    if output.exists():
+    if args.output is not None and args.output.exists():
         parser.error("Output already exists. Choose a new directory.")
+    return args
+
+
+def publish_directory(tables, output):
+    if output is not None:
+        tables.rename(output)
+        return output
+
+    number = 1
+    while True:
+        candidate = Path("pqsee-results" if number == 1 else f"pqsee-results-{number}")
+        number += 1
+        if candidate.exists() or candidate.is_symlink():
+            continue
+        try:
+            tables.rename(candidate)
+        except OSError as exc:
+            # Two runs can finish between the existence check and the rename.
+            if exc.errno in (errno.EEXIST, errno.ENOTEMPTY):
+                continue
+            raise
+        return candidate
+
+
+def main(args=None):
+    if args is None:
+        args = parse_args()
+    parent = args.output.parent.resolve() if args.output is not None else Path.cwd()
     archives = discover(args.input, args.start, args.end)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent) as tmp:
         scratch = Path(tmp)
         binary = scratch / "tls_counts"
         if any(a.protocol == "ssl" for a in archives):
@@ -195,13 +224,13 @@ def main():
         product = scratch / "tables"
         product.mkdir()
         publish(product, daily, totals, LABELS)
-        product.rename(output)
-    print(f"Published aggregate tables from {len(archives)} hourly archives.")
+        output = publish_directory(product, args.output)
+    print(f"Published aggregate CSVs in {output}. Hourly archives analyzed: {len(archives)}.")
 
 
-def cli():
+def cli(args=None):
     try:
-        main()
+        main(args)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         # Unexpected input and OS errors may contain absolute paths or record values.
         sys.exit(str(exc) if isinstance(exc, ValueError) and str(exc).startswith("Could not analyze ")

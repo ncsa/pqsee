@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build a redistributable wheel and install pqsee-campus for the current user.
 # From the checkout: ./install.sh
-# To try the analyzer on synthetic logs: uv run examples/campus_demo.py
+# To analyze the synthetic X.509 archive: uv run analyze.py ./data/sample
 # Requires uv, gzip and grep. TLS analysis needs c++, pkg-config and json-c headers.
 set -eu
 
@@ -21,4 +21,5 @@ set -- "$stage"/pqsee_campus-*.whl
 wheel="$wheel_dir/${1##*/}"
 mv "$1" "$wheel"
 uv tool install --reinstall "$wheel"
-printf 'Wheel: %s\nTry: pqsee-campus --help\n' "$wheel"
+uv run --no-project "$project_dir/data/sample/generate.py"
+printf 'Wheel: %s\nFrom the checkout, run: uv run analyze.py ./data/sample\n' "$wheel"

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pqsee-campus"
-version = "0.1.0"
+version = "0.1.1"
 description = "Measure post-quantum adoption in hourly Zeek TLS, SSH and X.509 archives"
 requires-python = ">=3.8"
 
@@ -24,5 +24,7 @@ only-include = [
 sources = ["src"]
 
 [tool.hatch.build.targets.sdist.force-include]
+"analyze.py" = "analyze.py"
+"data/sample/generate.py" = "data/sample/generate.py"
 "install.sh" = "install.sh"
 "examples/campus_demo.py" = "examples/campus_demo.py"

@@ -12,6 +12,27 @@ Measuring adoption and fixing parsing vulnerabilities are critical steps in prep
 
 ![PQSee Pipeline](pipeline_v2.png)
 
+## Try the certificate sample
+
+From a shell with `uv`, `gzip`, and `grep`, run
+
+```sh
+git clone https://github.com/ncsa/pqsee
+cd pqsee
+export INPUT_ZEEK_LOGS=./data/sample
+uv run analyze.py "$INPUT_ZEEK_LOGS"
+cat pqsee-results/algorithm-totals.csv
+cat pqsee-results/daily-adoption.csv
+```
+
+On first use, the sample generator writes four synthetic Zeek X.509 records under `data/sample/2025-01-01/`. To inspect the certificate fields in those records, run `gzip -cd "$INPUT_ZEEK_LOGS"/*/x509*.log.gz`.
+
+`algorithm-totals.csv` counts each value of `certificate.key_alg` (the subject's public key algorithm) and `certificate.sig_alg` (the issuer's signature algorithm). In the sample, the ML-DSA-44 identifier `2.16.840.1.101.3.4.3.17` appears in two of the three recorded public key fields and one of the four signature fields. One public key field is missing. The `TOTAL` rows in `daily-adoption.csv` report **66.67%** and **25.00%**, respectively.
+
+The analyzer writes five CSVs. The three SSH and TLS tables contain only headers for this certificate-only sample. Each repeat run prints its new output directory (`pqsee-results-2`, then `pqsee-results-3`). To choose a directory, pass its path as the second argument.
+
+For a user-level installation, run `./install.sh` from the checkout. It builds a wheel under `dist/`, installs the `pqsee-campus` command, and prepares the sample for `pqsee-campus "$INPUT_ZEEK_LOGS"`. The `uv run` example above also works directly after cloning.
+
 
 
 
