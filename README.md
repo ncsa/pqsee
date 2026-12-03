@@ -8,8 +8,8 @@ Run our synthetic sample, inspect the certificate and SSH fields, then try it on
 
 # PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
-ML-KEM
-sntrup761
+ML-KEM 
+sntrup761 
 ML-DSA
 SLH-DSA
 
