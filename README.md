@@ -37,8 +37,6 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 3. Running it on your own Zeek logs or a packet capture
 4. Creating an adoption report and comparing it with published rates
 
-**[→ Open the Getting Started guide](src/getting-started/README.md)**
-
 
 # PQC Signature Identifiers for Zeek
 
