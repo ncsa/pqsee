@@ -24,28 +24,6 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 - **SSH server host key:** the `host_key_alg` field in `ssh.log`. Examples: `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust`
 
 
-
-# Quick Start
-1. First clone the repo.
-2. Run PQSee on the sample:
-
-```sh
-   export INPUT_ZEEK_LOGS=./data/sample
-   uv run analyze.py "$INPUT_ZEEK_LOGS"
-```
-3. Test pqsee scripts on a sample which produces a csv file with PQC statistics. You will be looking for the certificate fields. 
- The algorithms are in the first column (i.e. ssh-mldsa44 for SSH)
- The certificate fields are in other columns.  
- In the example below, you see the identifier of PQC algorithm used in X.509 certificate, together with the corresponding count
-
-ASN.1 OIDs (for X.509 certificate validation fields):
-2.16.840.1.101.3.4.3.17 (id-ml-dsa-44)
-2.16.840.1.101.3.4.3.18 (id-ml-dsa-65)
-2.16.840.1.101.3.4.3.19 (id-ml-dsa-87)
-
-
-
-
 # PQC Signature Identifiers for Zeek
 
 ## Requirements
