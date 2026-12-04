@@ -26,11 +26,7 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 
 
 # Quick Start
-1. Run the synthetic example. Clone the repo:
-```sh
-   git clone https://github.com/ncsa/pqsee
-   cd pqsee
-```
+1. First clone the repo.
 2. Run PQSee on the sample:
 
 ```sh
