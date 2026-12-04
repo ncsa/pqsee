@@ -113,10 +113,12 @@ How the counts work:
 
 
 ### Certificate signatures
+```sh
 src/getting-started/count_tls_pqc_signatures.sh
 ```
 
-**SSH negotiations.** The SSH helper emits one row per SSH record. The PQC flag describes the negotiated key exchange. `Y` identifies a recognized hybrid exchange, `N` a recognized classical exchange, and `unknown` a missing, failed, or unrecognized exchange. The encryption and server host key appear separately. Two sample connections use the same server and cipher. [Zeek SSH fields](https://docs.zeek.org/en/current/scripts/base/protocols/ssh/main.zeek.html)
+This counts PQC algorithms in the `certificate.sig_alg` field of `x509.log`. For the sample:
+
 
 | Src | Dest | Key Exchange | Encryption | PQC (Y/N) | Host Key |
 |---|---|---|---|:---:|---|
@@ -138,31 +140,33 @@ algorithm,certificate_field,records
 2.16.840.1.101.3.4.3.17,certificate.sig_alg,1
 ```
 
-## 4. Use pqsee on your own logs or packet capture
+## 4. Run pqsee on your own logs or packet capture
 
-Start with a single day. Point `INPUT_ZEEK_LOGS` at an archive root containing dated directories, for example `2025-01-01/ssh.00:00:00-01:00:00.log.gz`. The other supported log names begin with `ssl.` and `x509.`. Use your archive's dates. The start is inclusive and the end is exclusive.
+Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, for example `2025-01-01/ssh.00:00:00-01:00:00.log.gz`. PQSee reads files whose names begin with `ssh.`, `ssl.` and `x509.`
+
+Change the dates below to a day in your logs. `--start` is inclusive and `--end` is exclusive. The output folder (`day-results` here) must not exist yet.
 
 ```sh
 export INPUT_ZEEK_LOGS=/path/to/zeek-archive
 uv run analyze.py "$INPUT_ZEEK_LOGS" day-results --start 2025-01-01 --end 2025-01-02
 ```
 
-For an offline capture, point the checkout command at a `.pcap` or `.pcapng` file. It runs Zeek locally, groups SSH, TLS, and X.509 JSON records by UTC hour, and removes the temporary logs when the command finishes. The visibility of certificate fields depends on what Zeek could observe. [Zeek offline capture guide](https://docs.zeek.org/en/current/quickstart.html)
+To analyze a packet capture, pass a `.pcap` or `.pcapng` file instead. PQSee runs Zeek on it, groups the SSH, TLS and X.509 records by UTC hour, and deletes the temporary logs when it finishes. Certificate fields appear only if Zeek could see the certificates (see [Known limitations](../../README.md#known-limitations)). See [Zeek's quick start](https://docs.zeek.org/en/current/quickstart.html) for more on reading captures.
 
 ```sh
 uv run analyze.py /path/to/traffic.pcap capture-results
 ```
 
-## 5. Look at the report
+## 5. Create the adoption report
 
-Open the [example report](example-report.md) to see adoption rates, the most frequent negotiated ciphers, and PQC record counts for each client network. To reproduce it from the synthetic sample, run
+The [example report](example-report.md) shows adoption rates, the most common negotiated ciphers, and PQC record counts for each client network. To create the same report from the sample:
 
 ```sh
 uv run src/getting-started/inspect_logs.py report ./data/sample > "$RESULTS/report.md"
 cat "$RESULTS/report.md"
 ```
 
-For your own report, pass the same input and time range used in step 4. For a one-day report, run
+For your own report, use the same input as step 4. 
 
 ```sh
 uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
@@ -171,7 +175,8 @@ uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
 
 In the sample, hybrid TLS accounts for **2 of 3 selected groups (66.67%)** and **1 of 2 established sessions with a recorded group (50%)**. SSH uses hybrid key exchange in **2 of 4 records (50%)**. The DNS section marks adoption and network counts **not measured** because PQSee's getting-started workflow covers TLS and SSH. DNSSEC authenticates records with digital signatures.
 
-### Comparison with published baselines
+## 6. Compare with published baselines
+Two published figures make useful reference points. They count different things, so keep the dates and units with every rate you compare.
 
 | Sector | What the baseline counted | What to use from your report |
 |---|---|---|
@@ -179,3 +184,9 @@ In the sample, hybrid TLS accounts for **2 of 3 selected groups (66.67%)** and *
 | Industry · Cloudflare | On September 29, 2026, Cloudflare reported that **about 70%** of browser-generated HTTPS requests reaching its edge used hybrid ML-KEM. [Cloudflare measurement](https://blog.cloudflare.com/post-quantum-visibility/) | Use the established TLS rate with a recorded group as the closest local indicator. One TLS session can carry several requests, and the local traffic may include non-browser clients. |
 
 For historical context, Figure 2 of the NCSA study compared its SSH baseline with about **1.78% TLS adoption at Cloudflare** during the earlier comparison period. For a later site measurement, select the same dates and browser traffic filter in Cloudflare Radar and record the period with your result. The synthetic sample illustrates the arithmetic. Use real site traffic to assess deployment. [NCSA study](https://arxiv.org/pdf/2408.00054) · [Cloudflare Radar](https://radar.cloudflare.com/post-quantum)
+
+## Troubleshooting
+- **"Output already exists. Choose a new directory."** Pick a new output folder name, or remove the old folder.
+- **"Install Zeek 8.2.0 or newer to read a packet capture."** Zeek is not installed or not on your `PATH`. It is needed only for packet captures.
+- **"Zeek found no SSH, TLS or X.509 records in the capture."** The capture contains no traffic PQSee can analyze.
+- **`uv` cannot download packages.** The first run needs internet access to set up PQSee's environment.
