@@ -1,6 +1,7 @@
 # Getting started with PQSee
 
-PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. It reads the algorithms Zeek observed during key exchange, SSH server authentication, and X.509 certificate processing.
+This guide takes you through PQSee step by step. You will run it on a small synthetic sample, learn to read each output, then run it on your own Zeek logs or a packet capture and create an adoption report.
+PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. It reads the algorithms Zeek recorded during key exchange, SSH server authentication, and X.509 certificate processing.
 
 ## What you need
 
