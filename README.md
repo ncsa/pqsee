@@ -4,7 +4,7 @@ PQSee provides a set of scripts to measure PQC adoption across key network proto
 
 Run our synthetic sample for practice, then try it on your network data. Once done, you can make comparisons with published adoption rates.
 
-# **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
+**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
 
 
 # Project Background and Data Pipeline
