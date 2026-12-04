@@ -26,6 +26,19 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 - **SSH key exchange:** the `kex_alg` field in `ssh.log`. Examples: `mlkem768x25519-sha256`, `sntrup761x25519-sha512`
 - **SSH server host key:** the `host_key_alg` field in `ssh.log`. Examples: `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust`
 
+The full lists are in [`src/campus_analysis/algorithms.py`](src/campus_analysis/algorithms.py). To recognize a new algorithm, add it there.
+
+## Get started
+
+The [Getting Started guide](src/getting-started/README.md) walks you through:
+
+1. Installing PQSee and the tools it needs
+2. Running it on a synthetic sample and reading the results
+3. Running it on your own Zeek logs or a packet capture
+4. Creating an adoption report and comparing it with published rates
+
+**[→ Open the Getting Started guide](src/getting-started/README.md)**
+
 
 # PQC Signature Identifiers for Zeek
 
