@@ -52,13 +52,67 @@ X.509 certificates name algorithms with object identifiers (OIDs). The ML-DSA OI
 
 Only ML-DSA-44 appears in this sample. See the [NIST algorithm register](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration) for the full list.
 
-## 3. Inspect SSH, network counts, and certificate signatures
+### The other files
 
-Run these commands from the repository root. Each helper reads `INPUT_ZEEK_LOGS` by default and writes CSV to standard output. With real traffic, keep endpoint and network reports local.
+- `daily-adoption.csv`: adoption rates by day and protocol, with the counts behind each rate.
+- `algorithm-totals.csv`: every value seen in each field, including classical algorithms and missing values.
+- `ssh-host-key-summary.csv`: daily counts of SSH connections with a PQC host key, and how many distinct servers presented one.
+- `tls-cipher-group-pairs.csv`: TLS records by TLS version, cipher suite and key-exchange group, split by whether the handshake completed.
+- `tls-handshake-outcomes.csv`: completed and incomplete TLS handshakes by cipher suite and key-exchange group.
+
+These files contain algorithm names, dates and counts, but no IP addresses.
+
+## 3. Look at SSH connections, client networks and certificates
+
+Three helper scripts show more detail. Run them from the repository root. Each reads `INPUT_ZEEK_LOGS` and prints CSV.
+
+These helpers show client addresses and networks. With real traffic, keep their output local. They are also different from the older scripts with the same names in `src/separated_scripts`.
+
+### SSH connections
 
 ```sh
 src/getting-started/extract_ssh_pqc_signatures.sh
+
+This prints one row per SSH connection. For the sample:
+
+```csv
+Src,Dest,Key Exchange,Encryption,PQC (Y/N),Host Key
+192.0.2.10,198.51.100.20,mlkem768x25519-sha256,aes256-ctr,Y,ssh-mldsa44
+192.0.2.11,198.51.100.20,curve25519-sha256,aes256-ctr,N,ssh-ed25519
+192.0.2.12,203.0.113.30,sntrup761x25519-sha512@openssh.com,chacha20-poly1305@openssh.com,Y,ssh-ed25519
+192.0.2.13,203.0.113.30,diffie-hellman-group14-sha256,aes128-ctr,N,ssh-ed25519
+```
+
+The `PQC (Y/N)` column describes the key exchange only:
+
+- `Y`: a recognized hybrid key exchange
+- `N`: a recognized classical key exchange
+- `unknown`: the key exchange is missing, failed or not recognized
+
+The host key is shown separately, so a connection can use PQC key exchange with a classical host key, as the third row does. See [Zeek's SSH log fields](https://docs.zeek.org/en/current/scripts/base/protocols/ssh/main.zeek.html) for what each field means.
+
+### Client networks
+
 src/getting-started/count_unique_client_ip_prefix.sh
+
+This counts PQC records for each client network. For the sample:
+
+```csv
+client_network,ssh_pqc,tls_pqc,total_pqc,tls_pqc_established
+192.0.0.0/16,2,1,3,1
+198.51.0.0/16,0,1,1,0
+```
+
+How the counts work:
+
+- Client addresses (`id.orig_h`) are grouped by IPv4 `/16` or IPv6 `/48`.
+- An SSH record counts if its key exchange or server host key is PQC.
+- A TLS record counts if its selected group is hybrid, or if its server certificate chain matches an X.509 record with a PQC key or signature.
+- Each record counts once, even when several fields match.
+- `tls_pqc_established` counts only the TLS records Zeek marked as established, because a group can be selected for a handshake that later fails.
+
+
+### Certificate signatures
 src/getting-started/count_tls_pqc_signatures.sh
 ```
 
