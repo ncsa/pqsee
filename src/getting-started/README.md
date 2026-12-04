@@ -1,6 +1,7 @@
 # Getting Started with PQSee
 
 This guide takes you through PQSee step by step. You will run it on a small synthetic sample, learn to read each output, run it on your own Zeek logs or a packet capture and create an adoption report.
+
 PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. It reads the algorithms Zeek recorded during key exchange, SSH server authentication, and X.509 certificate processing.
 
 ## What you need
@@ -72,6 +73,7 @@ These helpers show client addresses and networks. With real traffic, keep their 
 
 ```sh
 src/getting-started/extract_ssh_pqc_signatures.sh
+```
 
 This prints one row per SSH connection. For the sample:
 
@@ -87,13 +89,15 @@ The `PQC (Y/N)` column describes the key exchange only:
 
 - `Y`: a recognized hybrid key exchange
 - `N`: a recognized classical key exchange
-- `unknown`: the key exchange is missing, failed or not recognized
+- `unknown`: the key exchange is missing, failed or not recognized. The Key Exchange column then shows `(missing)`, `Algorithm negotiation failed` or `(unlisted)`.
 
 The host key is shown separately, so a connection can use PQC key exchange with a classical host key, as the third row does. See [Zeek's SSH log fields](https://docs.zeek.org/en/current/scripts/base/protocols/ssh/main.zeek.html) for what each field means.
 
 ### Client networks
 
+```sh
 src/getting-started/count_unique_client_ip_prefix.sh
+```
 
 This counts PQC records for each client network. For the sample:
 
@@ -110,39 +114,28 @@ How the counts work:
 - A TLS record counts if its selected group is hybrid, or if its server certificate chain matches an X.509 record with a PQC key or signature.
 - Each record counts once, even when several fields match.
 - `tls_pqc_established` counts only the TLS records Zeek marked as established, because a group can be selected for a handshake that later fails.
+- Records without a usable client address count only in the protocol-wide totals.
 
+See [Zeek's TLS log fields](https://docs.zeek.org/en/current/scripts/base/protocols/ssl/main.zeek.html) for what each field means.
 
 ### Certificate signatures
+
 ```sh
 src/getting-started/count_tls_pqc_signatures.sh
 ```
 
 This counts PQC algorithms in the `certificate.sig_alg` field of `x509.log`. For the sample:
 
-
-| Src | Dest | Key Exchange | Encryption | PQC (Y/N) | Host Key |
-|---|---|---|---|:---:|---|
-| 192.0.2.10 | 198.51.100.20 | mlkem768x25519-sha256 | aes256-ctr | Y | ssh-mldsa44 |
-| 192.0.2.11 | 198.51.100.20 | curve25519-sha256 | aes256-ctr | N | ssh-ed25519 |
-
-**Network counts.** The prefix helper groups the client address (`id.orig_h`) by IPv4 /16 or IPv6 /48. An SSH record qualifies if the key exchange or server host key uses PQC. A TLS record qualifies if the selected group is hybrid or an observed server-chain fingerprint matches an X.509 record with a PQC key or signature in the input. Each qualifying record counts once. A TLS selection can appear before the handshake completes, so the last column counts the subset Zeek marked established. Records with no usable client address contribute only to the protocol-wide statistics. [Zeek TLS fields](https://docs.zeek.org/en/current/scripts/base/protocols/ssl/main.zeek.html)
-
-```csv
-client_network,ssh_pqc,tls_pqc,total_pqc,tls_pqc_established
-192.0.0.0/16,2,1,3,1
-198.51.0.0/16,0,1,1,0
-```
-
-**Certificate signatures.** The TLS certificate helper counts recognized PQC algorithms in `x509.log`'s `certificate.sig_alg` field. In the sample it prints the following row. A certificate record alone identifies neither the client nor a completed TLS session.
-
 ```csv
 algorithm,certificate_field,records
 2.16.840.1.101.3.4.3.17,certificate.sig_alg,1
 ```
 
-## 4. Run pqsee on your own logs or packet capture
+A certificate record on its own does not identify the client or show that a TLS session completed.
 
-Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, for example `2025-01-01/ssh.00:00:00-01:00:00.log.gz`. PQSee reads files whose names begin with `ssh.`, `ssl.` and `x509.`
+## 4. Run PQsee on your own logs or packet capture
+
+Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, named `YYYY-MM-DD`. PQSee reads only hourly files named like `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz` and `x509.00:00:00-01:00:00.log.gz`, and skips any other file without a warning, so check your file names first.
 
 Change the dates below to a day in your logs. `--start` is inclusive and `--end` is exclusive. The output folder (`day-results` here) must not exist yet.
 
@@ -165,7 +158,7 @@ The [example report](example-report.md) shows adoption rates, the most common ne
 uv run src/getting-started/inspect_logs.py report ./data/sample > "$RESULTS/report.md"
 cat "$RESULTS/report.md"
 ```
-
+Run this in the same terminal as step 1, so `RESULTS` is still set. In a new terminal, run `RESULTS=pqsee-results` first.
 For your own report, use the same input as step 4. 
 
 ```sh
@@ -173,7 +166,7 @@ uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
   --start 2025-01-01 --end 2025-01-02 > day-results/report.md
 ```
 
-In the sample, hybrid TLS accounts for **2 of 3 selected groups (66.67%)** and **1 of 2 established sessions with a recorded group (50%)**. SSH uses hybrid key exchange in **2 of 4 records (50%)**. The DNS section marks adoption and network counts **not measured** because PQSee's getting-started workflow covers TLS and SSH. DNSSEC authenticates records with digital signatures.
+In the sample, hybrid TLS accounts for **2 of 3 selected groups (66.67%)** and **1 of 2 established sessions with a recorded group (50%)**. SSH uses hybrid key exchange in **2 of 4 records (50%)**. The DNS section marks adoption and network counts **not measured** because PQSee's getting-started workflow covers TLS and SSH. 
 
 ## 6. Compare with published baselines
 Two published figures make useful reference points. They count different things, so keep the dates and units with every rate you compare.
@@ -190,3 +183,4 @@ For historical context, Figure 2 of the NCSA study compared its SSH baseline wit
 - **"Install Zeek 8.2.0 or newer to read a packet capture."** Zeek is not installed or not on your `PATH`. It is needed only for packet captures.
 - **"Zeek found no SSH, TLS or X.509 records in the capture."** The capture contains no traffic PQSee can analyze.
 - **`uv` cannot download packages.** The first run needs internet access to set up PQSee's environment.
+- **"Analysis failed. Check the archive layout, time range, build dependencies and output permissions."** The most common cause is a missing C++ compiler, `pkg-config` or json-c library (see [What you need](#what-you-need)). Also check that your day folders are named `YYYY-MM-DD` and that your `--start` and `--end` dates fall within them.
