@@ -5,9 +5,11 @@ PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. 
 
 ## What you need
 
-- Read access to the log directory or an offline packet capture. For logs, use gzip-compressed Zeek JSON, one record per line. The sample generator creates these files locally.
-- Python 3.8 or newer and `uv`. From the cloned repository, `uv run` prepares the project environment. The analyzer also uses `gzip` and `grep`. TLS log analysis requires a C++17 compiler (`c++`), `pkg-config`, and the json-c development headers and library. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Python 3.8 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/). The first `uv run` sets up PQSee's environment, so it needs internet access.
+- The analyzer also uses `gzip` and `grep`.
+- A C++17 compiler (`c++`), `pkg-config`, and the json-c development headers and library. PQSee compiles a small helper to read TLS logs. The sample includes TLS logs, so you need these for step 1 too.
 - Zeek 8.2.0 or newer to generate logs or process packet captures. You can run the sample or analyze existing JSON archives without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
+- For your own data: read access to gzip-compressed Zeek logs in JSON format (one record per line), or to a packet capture.
 
 ## 1. Run the sample to get acquainted with pqsee
 
