@@ -12,7 +12,7 @@ PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. 
 - Zeek 8.2.0 or newer to generate logs or process packet captures. You can run the sample or analyze existing JSON archives without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
 - For your own data: read access to gzip-compressed Zeek logs in JSON format (one record per line), or to a packet capture.
 
-## 1. Run the sample to get acquainted with pqsee
+## 1. Run the sample to get acquainted with PQsee
 
 ```sh
 git clone https://github.com/ncsa/pqsee
