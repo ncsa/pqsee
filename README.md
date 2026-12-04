@@ -1,11 +1,11 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
-PQSee measures post-quantum cryptography (PQC) adoption in TLS and SSH traffic. It reads Zeek logs or a packet capture and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and the FABRIC testbed.
+PQSee measures post-quantum cryptography (PQC) adoption in TLS and SSH traffic. It reads Zeek logs or a packet capture and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and on the FABRIC testbed.
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
 
 
-# PQC Terms
+## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
 
 - **ML-KEM**, for key exchange. NIST standard FIPS 203. Appears in hybrids such as `X25519MLKEM768` (TLS) and `mlkem768x25519-sha256` (SSH). Early deployments used a pre-standard version, `X25519Kyber768Draft00`.
@@ -14,7 +14,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. 
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
-# What PQSee Looks For
+## What PQSee Looks For
 PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
 
 - **TLS key exchange:** the `curve` field in `ssl.log`. Examples: `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00`
@@ -39,8 +39,6 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 - **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
 - **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
 
-A detailed description of how Zeek parses PQC signatures can be found in the sub-directory [src/zeek-pqc-poc](src/zeek-pqc-poc). (Note, descriptions of these "bugs" were created with the help of Gemini and have since been reported to Zeek and fixed.)
-
 
 ## Sample data
 
@@ -48,9 +46,9 @@ A sample of processed data and statistics can be found in [data](data)
 
 A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
 
-## Scripts structure
+## Older shell scripts
 
-The analysis scripts are located in the [src/separated_scripts/](src/separated_scripts) directory:
+The scripts in [`src/separated_scripts`](src/separated_scripts) predate `analyze.py`. They search log text with `zgrep` instead of reading fields, so their output counts matching lines, not adoption rates. Use `analyze.py` for adoption figures.
 
 ### TLS / X.509
 * [count_tls_pqc_signatures.sh](src/separated_scripts/count_tls_pqc_signatures.sh): Counts occurrences of TLS/X.509 PQC signatures.
@@ -69,14 +67,14 @@ The analysis scripts are located in the [src/separated_scripts/](src/separated_s
 ### Utility
 * [count_non_comment.sh](src/separated_scripts/count_non_comment.sh): Counts the total number of non-comment records in any Zeek compressed logs.
 
-# Project Background and Data Pipeline
+## Project Background and Data Pipeline
 
 
 ![PQSee Pipeline](pipeline_v2.png)
 
-# Publications
+## Publications
 
-Please cite when refering to statistics of state of PQC adoption:
+Please cite when referring to statistics of state of PQC adoption:
 
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
 Iyer, and Phuong Cao. "Post-quantum cryptography (pqc) network instrument:
@@ -87,7 +85,7 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 
 ## BibTeX and citations
 
-```
+```bibtex
 @inproceedings{sowa2024post,
   title={Post-quantum cryptography (pqc) network instrument: Measuring pqc adoption rates and identifying migration pathways},
   author={Sowa, Jakub and Hoang, Bach and Yeluru, Advaith and Qie, Steven and Nikolich, Anita and Iyer, Ravishankar and Cao, Phuong},
@@ -99,7 +97,7 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 }
 ```
 
-# Acknowledgements
+## Acknowledgements
 
 This material is based upon work supported by the National Science Foundation
 under Grant No. 2402940
