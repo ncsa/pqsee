@@ -7,10 +7,7 @@ Run our synthetic sample for practice, then try it on your network data. Once do
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
 
 
-# Project Background and Data Pipeline
 
-
-![PQSee Pipeline](pipeline_v2.png)
 
 # PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
@@ -99,6 +96,10 @@ The analysis scripts are located in the [src/separated_scripts/](src/separated_s
 ### Utility
 * [count_non_comment.sh](src/separated_scripts/count_non_comment.sh): Counts the total number of non-comment records in any Zeek compressed logs.
 
+# Project Background and Data Pipeline
+
+
+![PQSee Pipeline](pipeline_v2.png)
 
 # Publications
 
