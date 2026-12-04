@@ -42,13 +42,15 @@ Start with this file. Each row is a PQC algorithm PQSee found. The other columns
 
 The first row shows ML-DSA-44 twice as the subject's public key algorithm and once as the issuer's certificate signature algorithm. The SSH row shows one server host key. For classical algorithms and missing fields, see `algorithm-totals.csv`. For adoption rates and their denominators, see `daily-adoption.csv`.
 
+X.509 certificates name algorithms with object identifiers (OIDs). The ML-DSA OIDs are:
+
 | X.509 ASN.1 object identifier | Algorithm |
 |---|---|
 | `2.16.840.1.101.3.4.3.17` | id-ml-dsa-44 |
 | `2.16.840.1.101.3.4.3.18` | id-ml-dsa-65 |
 | `2.16.840.1.101.3.4.3.19` | id-ml-dsa-87 |
 
-The OIDs identify ML-DSA variants. Only ML-DSA-44 appears in this sample. [NIST algorithm register](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration)
+Only ML-DSA-44 appears in this sample. See the [NIST algorithm register](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration) for the full list.
 
 ## 3. Inspect SSH, network counts, and certificate signatures
 
