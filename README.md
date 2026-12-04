@@ -37,14 +37,13 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 3. Running it on your own Zeek logs or a packet capture
 4. Creating an adoption report and comparing it with published rates
 
+## Known Limitations
+- **DNSSEC is not measured.** PQSee covers TLS and SSH. Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
+- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
+- **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
+
 
 # PQC Signature Identifiers for Zeek
-
-## Requirements
-
-Zeek version (>= 8.2.0)
-Compressed Zeek logs because the scripts only read .gz files.
-Python 3.8 or newer and uv
 
 The keyword list of current PQC signatures in Zeek logs is provided below.
 
