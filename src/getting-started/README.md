@@ -12,7 +12,7 @@ PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. 
 - Zeek 8.2.0 or newer to generate logs or process packet captures. You can run the sample or analyze existing JSON archives without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
 - For your own data: read access to gzip-compressed Zeek logs in JSON format (one record per line), or to a packet capture.
 
-## 1. Run the sample to get acquainted with PQsee
+## 1. Run the sample to get acquainted with PQSee
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -133,7 +133,7 @@ algorithm,certificate_field,records
 
 A certificate record on its own does not identify the client or show that a TLS session completed.
 
-## 4. Run PQsee on your own logs or packet capture
+## 4. Run PQSee on your own logs or packet capture
 
 Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, named `YYYY-MM-DD`. PQSee reads only hourly files named like `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz` and `x509.00:00:00-01:00:00.log.gz`, and skips any other file without a warning, so check your file names first.
 
@@ -159,7 +159,8 @@ uv run src/getting-started/inspect_logs.py report ./data/sample > "$RESULTS/repo
 cat "$RESULTS/report.md"
 ```
 Run this in the same terminal as step 1, so `RESULTS` is still set. In a new terminal, run `RESULTS=pqsee-results` first.
-For your own report, use the same input as step 4. 
+
+For your own report, use the same input and dates as step 4. 
 
 ```sh
 uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
