@@ -29,9 +29,11 @@ cat "$RESULTS/pqc-algorithms.csv"
 
 For a user-level installation of the archive analyzer, run `./install.sh`. From the checkout, `pqsee-campus "$INPUT_ZEEK_LOGS"` then analyzes the prepared sample archives.
 
-## 2. Read the certificate fields
+## 2. Read the results
 
-In `pqc-algorithms.csv`, the first column identifies an observed PQC algorithm. Each remaining column counts records containing that value in one Zeek field. A certificate can contribute to both certificate columns. Two rows from the sample illustrate how to read the CSV.
+### `pqc-algorithms.csv`
+
+Start with this file. Each row is a PQC algorithm PQSee found. The other columns count the log records where it appeared, one column per Zeek field. A certificate can count in both certificate columns. These rows are from the sample:
 
 | algorithm | kex_alg | host_key_alg | curve | certificate.key_alg | certificate.sig_alg |
 |---|---:|---:|---:|---:|---:|
