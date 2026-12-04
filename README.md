@@ -8,7 +8,6 @@ Run our synthetic sample for practice, then try it on your network data. Once do
 
 
 
-
 # PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
 
@@ -41,42 +40,9 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 - **DNSSEC is not measured.** PQSee covers TLS and SSH. Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
 - **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
 - **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
+- - **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
 
-
-# PQC Signature Identifiers for Zeek
-
-The keyword list of current PQC signatures in Zeek logs is provided below.
-
-### 1. Transport Layer Security (TLS) / X.509 Certificates
-TLS signature schemes and X.509 algorithm identifiers use separate registries. In TLS, ML-DSA-44, ML-DSA-65, and ML-DSA-87 use `0x0904`, `0x0905`, and `0x0906`, respectively. The field-based certificate report reads the public key and signature OIDs recorded by Zeek. [IANA TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme)
-
-* **ASN.1 OIDs (for X.509 certificate validation fields):**
-  * `2.16.840.1.101.3.4.3.17` (id-ml-dsa-44)
-  * `2.16.840.1.101.3.4.3.18` (id-ml-dsa-65)
-  * `2.16.840.1.101.3.4.3.19` (id-ml-dsa-87)
-  * `1.3.9999.3.1` (Common academic/test identifier for Falcon-512)
-  * `1.3.9999.3.4` (Common academic/test identifier for Falcon-1024)
-
-### 2. Secure Shell (SSH)
-Zeek records the selected key exchange in `kex_alg`, encryption in `cipher_alg`, and the server host key algorithm in `host_key_alg`.
-
-* **Keywords for `ssh.log`:**
-  * `mldsa-44-ecdsa-p256-sha256` (Hybrid ML-DSA)
-  * `mldsa-65-ecdsa-p256-sha256`
-  * `mldsa-87-ecdsa-p384-sha384`
-  * `ssh-mldsa44` (Pure ML-DSA)
-  * `ssh-mldsa65` (Pure ML-DSA)
-  * `ssh-mldsa87` (Pure ML-DSA)
-  * `ssh-falcon512` (Pure Falcon)
-  * `ssh-falcon1024` (Pure Falcon)
-  * `ssh-sphincs-shake256-128f-robust` (State-free hash-based signatures)
-  * `ssh-sphincs-sha256-128f-robust` (State-free hash-based signatures)
-
-### DNSSEC
-
-The getting-started report measures TLS and SSH. The older DNS scripts search for text patterns and require independent validation against DNSKEY or RRSIG fields before use in an adoption estimate. [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/)
-
-A detailed description of how Zeek parsed these PQC signatures can be found in the sub-directory [src/zeek-pqc-poc](src/zeek-pqc-poc). (Note, descriptions of these "bugs" were created with the help of Gemini and have since been reported to Zeek and fixed.)
+A detailed description of how Zeek parses PQC signatures can be found in the sub-directory [src/zeek-pqc-poc](src/zeek-pqc-poc). (Note, descriptions of these "bugs" were created with the help of Gemini and have since been reported to Zeek and fixed.)
 
 
 ## Sample data
