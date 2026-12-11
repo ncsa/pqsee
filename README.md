@@ -4,6 +4,21 @@ PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on y
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
 
+## Contents
+
+- **Use it:** [Get started](#get-started)
+- **Understand it:** [PQC terms](#pqc-terms) · [What PQSee looks for](#what-pqsee-looks-for) · [Data pipeline](#project-background-and-data-pipeline) · [Known limitations](#known-limitations) · [Sample data](#sample-data)
+- **Reference:** [PQC signatures supported](#pqc-signatures-supported), by protocol: [TLS](#tls) · [X.509 certificates](#x509-certificates) · [SSH](#ssh) · [DNSSEC](#dnssec) · [Sovereign PQC signatures](#sovereign-pqc-signatures)
+- **More:** [Older shell scripts](#older-shell-scripts) · [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
+
+## Get started
+
+The [Getting Started guide](src/getting-started/README.md) walks you through:
+
+1. Installing PQSee and the tools it needs
+2. Running it on a synthetic sample and reading the results
+3. Running it on your own Zeek logs or a packet capture
+4. Creating an adoption report and comparing it with published rates
 
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
@@ -23,6 +38,25 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 - **SSH server host key:** the `host_key_alg` field in `ssh.log`. Examples: `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust`
 
 The full lists are in [`src/campus_analysis/algorithms.py`](src/campus_analysis/algorithms.py). To recognize a new algorithm, add it there.
+
+Every signature identifier that PQSee recognizes, including the algorithms of national programs outside NIST, is listed in [PQC signatures supported](#pqc-signatures-supported).
+
+## Project Background and Data Pipeline
+
+
+![PQSee Pipeline](pipeline_v2.png)
+
+## Known Limitations
+- **DNSSEC is not measured.** PQSee covers TLS and SSH. Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
+- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
+- **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
+- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
+
+## Sample data
+
+A sample of processed data and statistics can be found in [data](data)
+
+A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
 
 <!-- pqc-signatures:start -->
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
@@ -482,28 +516,6 @@ Sovereign algorithms that PQSee recognizes by size. *Identifier* says whether th
 Limits: TLS 1.3 encrypts the server's certificate and CertificateVerify, so in TLS 1.3 only the client's offers and the key shares are visible. A size match is evidence, not proof: two algorithms can share a size (ML-DSA-44 and Aigis-sig-2 both have 1312-byte keys).
 <!-- pqc-signatures:end -->
 
-## Get started
-
-The [Getting Started guide](src/getting-started/README.md) walks you through:
-
-1. Installing PQSee and the tools it needs
-2. Running it on a synthetic sample and reading the results
-3. Running it on your own Zeek logs or a packet capture
-4. Creating an adoption report and comparing it with published rates
-
-## Known Limitations
-- **DNSSEC is not measured.** PQSee covers TLS and SSH. Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
-- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
-- **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
-- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
-
-
-## Sample data
-
-A sample of processed data and statistics can be found in [data](data)
-
-A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
-
 ## Older shell scripts
 
 The scripts in [`src/separated_scripts`](src/separated_scripts) predate `analyze.py`. They search log text with `zgrep` instead of reading fields, so their output counts matching lines, not adoption rates. Use `analyze.py` for adoption figures.
@@ -524,11 +536,6 @@ The scripts in [`src/separated_scripts`](src/separated_scripts) predate `analyze
 
 ### Utility
 * [count_non_comment.sh](src/separated_scripts/count_non_comment.sh): Counts the total number of non-comment records in any Zeek compressed logs.
-
-## Project Background and Data Pipeline
-
-
-![PQSee Pipeline](pipeline_v2.png)
 
 ## Publications
 
