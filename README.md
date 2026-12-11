@@ -56,7 +56,7 @@ Every signature identifier that PQSee recognizes, including the algorithms of na
 
 **PQC capture dataset.** [`data/pqc-pcaps`](data/pqc-pcaps/README.md) has 384 packet captures with post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC, for testing a monitor or a parser: one capture for each of 300 post-quantum identifiers (NIST and IETF standards, experimental code points, and the algorithms of national programs), in varied combinations and tunnel types, plus one capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox and other software. Every flow uses loopback addresses. `index.csv` and `expected.csv` say what each capture holds.
 
-A sample of processed data and statistics can be found in [data](data)
+A generator for sample Zeek logs is in [data/sample](data/sample).
 
 A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
 
