@@ -9,7 +9,7 @@ These are the `ssl.log`, `ssh.log` and `x509.log` files that Zeek 8.0.6 and Zeek
 | [`zeek-8.0.6/`](zeek-8.0.6) | 11 | 6 | 5 |
 | [`zeek-9.0.2/`](zeek-9.0.2) | 11 | 6 | 5 |
 
-The logs are JSON, one record per line, as written by `zeek -C -r <capture> LogAscii::use_json=T`. The traffic is synthetic: every address is `127.0.0.1`, server names end in `.demo.test`, and keys and signatures are random bytes.
+The logs are JSON, one record per line, as written by `zeek -C -r <capture> LogAscii::use_json=T`. The traffic is synthetic: every address is `127.0.0.1`, server names end in `.example.org`, and keys and signatures are random bytes.
 
 ## Run PQSee on them
 
