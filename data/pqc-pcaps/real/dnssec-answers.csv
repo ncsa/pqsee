@@ -1,0 +1,9 @@
+query,transport,exit,dig_dnskey,pqsee_dnskey,dig_ds,pqsee_ds,dig_rrsig,pqsee_rrsig,largest_bytes,post_quantum
+. DNSKEY,UDP,0,[8],[8],[],[],[8],[8],260,False
+org. DNSKEY,UDP,0,[8],[8],[],[],[8],[8],260,False
+com. DNSKEY,UDP,0,[13],[13],[],[],[13],[13],64,False
+nl. DNSKEY,UDP,0,[13],[13],[],[],[13],[13],64,False
+cloudflare.com. DNSKEY,UDP,0,[13],[13],[],[],[13],[13],64,False
+ietf.org. DNSKEY,UDP,0,[13],[13],[],[],[13],[13],64,False
+org. DS,UDP,0,[],[],[8],[8],[8],[8],256,False
+www.ietf.org. A,UDP,0,[],[],[],[],[13],[13],64,False

@@ -1,0 +1,46 @@
+Extended PQC report, 2026-12-11 (identifier catalog: 336 entries):
+Signatures in use:
+  TLS 1.2 server signature             0 of 29 handshakes             0.0%
+  TLS 1.2 client signature             0 of 2 handshakes              0.0%
+  Stapled OCSP response signature      9 of 9 handshakes            100.0%  ML-DSA-87 9
+  X.509 certificate signature          6 of 7 certificates           85.7%  ML-DSA-87 4, SLH-DSA-SHA2-128s 2
+  X.509 certificate key                3 of 7 certificates           42.9%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
+  SSH negotiated host key              1 of 7 sessions               14.3%  ssh-mldsa44-ed25519@openssh.com 1
+  SSH host key sent                    1 of 7 sessions               14.3%  ssh-mldsa44-ed25519@openssh.com 1
+  SSH host key signature               1 of 7 sessions               14.3%  ssh-mldsa44-ed25519@openssh.com 1
+  DNSSEC signature (RRSIG)             0 of 8 answers                 0.0%
+  DNSSEC key (DNSKEY)                  0 of 12 answers                0.0%
+  DNSSEC delegation (DS)               0 of 1 answers                 0.0%
+Signatures offered:
+  TLS client signature schemes         45 of 80 handshakes           56.2%  mldsa44 45, mldsa65 45, mldsa87 45, +12 more
+  TLS client certificate schemes       0 of 10 handshakes             0.0%
+  TLS delegated credential schemes     0 of 15 handshakes             0.0%
+  TLS 1.2 certificate request schemes  0 of 2 handshakes              0.0%
+  SSH client host key offers           1 of 7 sessions               14.3%  ssh-mldsa44-ed25519@openssh.com 1
+  SSH server host key offers           7 of 7 sessions              100.0%  ssh-mldsa44-ed25519@openssh.com 7
+Key exchange in use:
+  TLS key exchange                     21 of 70 handshakes           30.0%  X25519MLKEM768 21
+  SSH key exchange                     4 of 7 sessions               57.1%  mlkem768x25519-sha256 2, mlkem768nistp256-sha256 1, sntrup761x25519-sha512 1
+Key exchange offered:
+  TLS client groups                    55 of 80 handshakes           68.8%  X25519MLKEM768 55, SecP256r1MLKEM768 20, curveSM2MLKEM768 20
+  TLS client key shares                55 of 80 handshakes           68.8%  X25519MLKEM768 55
+  SSH client key exchange offers       4 of 7 sessions               57.1%  sntrup761x25519-sha512 3, mlkem768x25519-sha256 2, sntrup761x25519-sha512@openssh.com 2, +1 more
+  SSH server key exchange offers       7 of 7 sessions              100.0%  mlkem768x25519-sha256 7, mlkem768nistp256-sha256 7, sntrup761x25519-sha512 7, +1 more
+National algorithms that are not post-quantum:
+  curveSM2 20 (TLS client groups), sm2sig_sm3 20 (TLS client signature schemes)
+By origin (post-quantum records; a record counts once in each measure):
+  NIST             in use 42           offered 165
+  OpenSSH          in use 3            offered 17
+  IETF             in use 1            offered 10
+  China            in use 0            offered 20
+By endorsement (post-quantum records; a record counts once in each measure):
+  KCMVP            in use 45           offered 173
+  NIST             in use 45           offered 173
+  CRYPTREC         in use 24           offered 120
+  CRYPTREC-draft   in use 18           offered 53
+DNSSEC signature algorithms (RRSIG):
+   13 ECDSAP256SHA256      5 answers, 4 zones, signatures up to 64 bytes
+    8 RSASHA256            3 answers, 2 zones, signatures up to 256 bytes
+None in this traffic: X.509 alternative signature, X.509 alternative key, X.509 delta certificate signature, X.509 delta certificate key.
+In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
+Parsed 1 capture: 2294 packets (2278 TCP, 16 UDP, 0 tunneled, 0 other), 103 connections; wrote 80 ssl, 7 ssh, 21 dnssec and 7 x509 records to 4 hourly files

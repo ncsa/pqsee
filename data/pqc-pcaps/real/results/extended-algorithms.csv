@@ -1,0 +1,44 @@
+protocol,measure,role,identifier_type,identifier,name,family,kind,origin,status,endorsed_by,records
+TLS,ocsp_signature,in_use,x509-oid,2.16.840.1.101.3.4.3.19,ML-DSA-87,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,9
+X.509,certificate_signature,in_use,x509-oid,2.16.840.1.101.3.4.3.19,ML-DSA-87,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,4
+X.509,certificate_signature,in_use,x509-oid,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,NIST;KCMVP,2
+X.509,certificate_public_key,in_use,x509-oid,2.16.840.1.101.3.4.3.19,ML-DSA-87,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,2
+X.509,certificate_public_key,in_use,x509-oid,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,NIST;KCMVP,1
+SSH,host_key,in_use,ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,1
+SSH,host_key_type,in_use,ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,1
+SSH,host_key_signature,in_use,ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,1
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0904,mldsa44,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,45
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0905,mldsa65,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,45
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0906,mldsa87,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,45
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0911,slhdsa_sha2_128s,SLH-DSA,signature,NIST,draft,NIST;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0912,slhdsa_sha2_128f,SLH-DSA,signature,NIST,draft,NIST;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0913,slhdsa_sha2_192s,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0914,slhdsa_sha2_192f,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0915,slhdsa_sha2_256s,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0916,slhdsa_sha2_256f,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0917,slhdsa_shake_128s,SLH-DSA,signature,NIST,draft,NIST;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0918,slhdsa_shake_128f,SLH-DSA,signature,NIST,draft,NIST;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x091A,slhdsa_shake_192f,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x091B,slhdsa_shake_256s,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x091C,slhdsa_shake_256f,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,20
+TLS,client_signature_algorithms,offered,tls-sigscheme,0x0708,sm2sig_sm3,SM2,classical,China,standard,,20
+SSH,client_host_key_algorithms,offered,ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,1
+SSH,server_host_key_algorithms,offered,ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,7
+TLS,key_exchange,in_use,tls-group,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,21
+SSH,key_exchange,in_use,ssh-kex,mlkem768x25519-sha256,mlkem768x25519-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,2
+SSH,key_exchange,in_use,ssh-kex,mlkem768nistp256-sha256,mlkem768nistp256-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,1
+SSH,key_exchange,in_use,ssh-kex,sntrup761x25519-sha512,sntrup761x25519-sha512,NTRU Prime,hybrid-kem,IETF,standard,,1
+TLS,client_groups,offered,tls-group,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,55
+TLS,client_groups,offered,tls-group,0x11EB,SecP256r1MLKEM768,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,20
+TLS,client_groups,offered,tls-group,0x11EE,curveSM2MLKEM768,ML-KEM,hybrid-kem,China,draft,NIST;CRYPTREC;KCMVP,20
+TLS,client_groups,offered,tls-group,0x0029,curveSM2,SM2,classical,China,standard,,20
+TLS,client_key_shares,offered,tls-group,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,55
+SSH,client_kex_algorithms,offered,ssh-kex,sntrup761x25519-sha512,sntrup761x25519-sha512,NTRU Prime,hybrid-kem,IETF,standard,,3
+SSH,client_kex_algorithms,offered,ssh-kex,mlkem768x25519-sha256,mlkem768x25519-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,2
+SSH,client_kex_algorithms,offered,ssh-kex,sntrup761x25519-sha512@openssh.com,sntrup761x25519-sha512@openssh.com,NTRU Prime,hybrid-kem,OpenSSH,vendor,,2
+SSH,client_kex_algorithms,offered,ssh-kex,mlkem768nistp256-sha256,mlkem768nistp256-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,1
+SSH,server_kex_algorithms,offered,ssh-kex,mlkem768x25519-sha256,mlkem768x25519-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,7
+SSH,server_kex_algorithms,offered,ssh-kex,mlkem768nistp256-sha256,mlkem768nistp256-sha256,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,7
+SSH,server_kex_algorithms,offered,ssh-kex,sntrup761x25519-sha512,sntrup761x25519-sha512,NTRU Prime,hybrid-kem,IETF,standard,,7
+SSH,server_kex_algorithms,offered,ssh-kex,sntrup761x25519-sha512@openssh.com,sntrup761x25519-sha512@openssh.com,NTRU Prime,hybrid-kem,OpenSSH,vendor,,7

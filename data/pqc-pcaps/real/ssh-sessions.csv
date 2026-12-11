@@ -1,0 +1,8 @@
+session,exit,client_kex,zeek_kex,pqsee_kex,kex_post_quantum,kex_client_bytes,kex_server_bytes,client_host_key,zeek_host_key,pqsee_host_key,host_key_post_quantum,host_key_bytes,signature_bytes
+defaults,0,mlkem768x25519-sha256,mlkem768x25519-sha256,mlkem768x25519-sha256,True,1216,1120,ssh-ed25519,ssh-ed25519,ssh-ed25519,False,32,64
+composite ML-DSA-44 with Ed25519 host key,0,mlkem768x25519-sha256,mlkem768x25519-sha256,mlkem768x25519-sha256,True,1216,1120,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,True,1344,2484
+ML-KEM-768 with P-256,0,mlkem768nistp256-sha256,mlkem768nistp256-sha256,mlkem768nistp256-sha256,True,1249,1153,ssh-ed25519,ssh-ed25519,ssh-ed25519,False,32,64
+sntrup761 (default of OpenSSH 9.0 to 9.9),0,sntrup761x25519-sha512,sntrup761x25519-sha512,sntrup761x25519-sha512,True,1190,1071,ssh-ed25519,ssh-ed25519,ssh-ed25519,False,32,64
+X25519 (default of OpenSSH 6.5 to 8.9),0,curve25519-sha256,curve25519-sha256,curve25519-sha256,False,32,32,ssh-ed25519,ssh-ed25519,ssh-ed25519,False,32,64
+"ECDH P-256, RSA host key",0,ecdh-sha2-nistp256,ecdh-sha2-nistp256,ecdh-sha2-nistp256,False,65,65,rsa-sha2-512,rsa-sha2-512,ssh-rsa,False,385,384
+"Diffie-Hellman group 14, ECDSA host key",0,diffie-hellman-group14-sha256,diffie-hellman-group14-sha256,diffie-hellman-group14-sha256,False,,,ecdsa-sha2-nistp256,ecdsa-sha2-nistp256,ecdsa-sha2-nistp256,False,65,74

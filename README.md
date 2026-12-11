@@ -6,7 +6,7 @@ PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on y
 
 ## Contents
 
-- **Use it:** [Get started](#get-started)
+- **Use it:** [Get started](#get-started) · [PQC capture dataset](data/pqc-pcaps/README.md)
 - **Understand it:** [PQC terms](#pqc-terms) · [What PQSee looks for](#what-pqsee-looks-for) · [Data pipeline](#project-background-and-data-pipeline) · [Known limitations](#known-limitations) · [Sample data](#sample-data)
 - **Reference:** [PQC signatures supported](#pqc-signatures-supported), by protocol: [TLS](#tls) · [X.509 certificates](#x509-certificates) · [SSH](#ssh) · [DNSSEC](#dnssec) · [Sovereign PQC signatures](#sovereign-pqc-signatures)
 - **More:** [Older shell scripts](#older-shell-scripts) · [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
@@ -47,12 +47,14 @@ Every signature identifier that PQSee recognizes, including the algorithms of na
 ![PQSee Pipeline](pipeline_v2.png)
 
 ## Known Limitations
-- **DNSSEC is not measured.** PQSee covers TLS and SSH. Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
+- **`analyze.py` does not measure DNSSEC.** It covers TLS and SSH. The Rust parser, which is not in this repository yet, reads DNSKEY, DS and RRSIG records from a packet capture (see [DNSSEC](#dnssec)). Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
 - **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
 - **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
 - **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
 
 ## Sample data
+
+**PQC capture dataset.** [`data/pqc-pcaps`](data/pqc-pcaps/README.md) has 384 packet captures with post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC, for testing a monitor or a parser: one capture for each of 300 post-quantum identifiers (NIST and IETF standards, experimental code points, and the algorithms of national programs), in varied combinations and tunnel types, plus one capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox and other software. Every flow uses loopback addresses. `index.csv` and `expected.csv` say what each capture holds.
 
 A sample of processed data and statistics can be found in [data](data)
 

@@ -1,0 +1,6 @@
+measure,algorithm,private_algorithm,name,answers,records,zones,largest_key_or_signature_bytes,note
+rrsig,8,,RSASHA256,3,3,2,256,
+rrsig,13,,ECDSAP256SHA256,5,5,4,64,
+dnskey,8,,RSASHA256,4,7,2,260,
+dnskey,13,,ECDSAP256SHA256,8,9,4,64,
+ds,8,,RSASHA256,1,1,1,0,
