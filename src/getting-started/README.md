@@ -1,22 +1,122 @@
 # Getting Started with PQSee
 
-This guide takes you through PQSee step by step. You will run it on a small synthetic sample, learn to read each output, run it on your own Zeek logs or a packet capture and create an adoption report.
+This guide takes you through PQSee step by step. You will run it on a packet capture of real post-quantum handshakes, on logs written by Zeek 8 and Zeek 9, and on a small synthetic sample. Then you will learn to read each output, run PQSee on your own Zeek logs or packet capture, and create an adoption report.
 
-PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. It reads the algorithms Zeek recorded during key exchange, SSH server authentication, and X.509 certificate processing.
+PQSee finds evidence of post-quantum cryptography (PQC) in TLS and SSH traffic. It reads the algorithms Zeek recorded during key exchange, SSH server authentication, and X.509 certificate processing. It takes three kinds of input:
+
+| Input | Example in this repository | Needs Zeek installed |
+|---|---|---|
+| A packet capture (`.pcap`, `.pcapng`). PQSee runs Zeek on it. | [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md), 384 captures | yes |
+| A folder of Zeek logs as Zeek writes them (`ssl.log`, `ssh.log`, `x509.log`, in JSON) | [`data/zeek-logs`](../../data/zeek-logs/README.md), from Zeek 8.0.6 and Zeek 9.0.2 | no |
+| A Zeek archive: one folder per day with hourly `*.log.gz` files | `data/sample`, written on first use | no |
+
+All the example data is synthetic or was recorded on a loopback interface. It has no real addresses.
 
 ## What you need
 
 - Python 3.8 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/). The first `uv run` sets up PQSee's environment, so it needs internet access.
 - The analyzer also uses `gzip` and `grep`.
-- A C++17 compiler (`c++`), `pkg-config`, and the json-c development headers and library. PQSee compiles a small helper to read TLS logs. The sample includes TLS logs, so you need these for step 1 too.
-- Zeek 8.2.0 or newer to generate logs or process packet captures. You can run the sample or analyze existing JSON archives without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
+- A C++17 compiler (`c++`), `pkg-config`, and the json-c development headers and library. PQSee compiles a small helper to read TLS logs. Every example includes TLS logs, so you need these from step 1 on.
+- Zeek 8.2.0 or newer to generate logs or process packet captures (step 1). You can run the Zeek log examples and the sample (steps 2 and 3), or analyze existing JSON logs, without installing Zeek. [Zeek installation](https://docs.zeek.org/en/current/install.html)
 - For your own data: read access to gzip-compressed Zeek logs in JSON format (one record per line), or to a packet capture.
 
-## 1. Run the sample to get acquainted with PQSee
+## 1. Run PQSee on a packet capture
+
+One command reads a capture and counts the PQC in it. [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md) holds real handshakes: OpenSSL, LibreSSL, curl, Python, Node.js, Go, Java, Chrome, Firefox and OpenSSH, each with its own defaults, talking to test servers on one machine.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
 cd pqsee
+uv run analyze.py data/pqc-pcaps/real/real-handshakes.pcap capture-results
+```
+
+PQSee runs Zeek on the capture and writes six CSV files to `capture-results`. With Zeek 9.0.2 the terminal shows:
+
+```console
+$ uv run analyze.py data/pqc-pcaps/real/real-handshakes.pcap capture-results
+Published aggregate CSVs in capture-results. Hourly archives analyzed: 3.
+$ cat capture-results/pqc-algorithms.csv
+algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
+ML-DSA-87,0,0,0,2,4
+SLH-DSA-SHA2-128s,0,0,0,1,2
+X25519MLKEM768,0,0,19,0,0
+mlkem768nistp256-sha256,1,0,0,0,0
+mlkem768x25519-sha256,2,0,0,0,0
+sntrup761x25519-sha512,1,0,0,0,0
+ssh-mldsa44-ed25519@openssh.com,0,1,0,0,0
+$ head -7 capture-results/daily-adoption.csv | cut -d, -f3-8
+protocol,measure,log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm
+SSH,hybrid_key_exchange,7,7,4,57.142857
+SSH,host_key,7,7,1,14.285714
+TLS,hybrid_key_exchange,78,68,19,27.941176
+TLS,hybrid_key_exchange_established_only,68,68,19,27.941176
+X.509,certificate_public_key,7,7,3,42.857143
+X.509,certificate_signature,7,7,6,85.714286
+```
+
+How to read it:
+
+- **TLS:** 19 handshakes selected the hybrid group `X25519MLKEM768`. That is 27.9% of the 68 handshakes with a recorded group.
+- **SSH:** 4 of 7 sessions used a hybrid key exchange (three with ML-KEM, one with sntrup761), and one server presented a composite ML-DSA host key.
+- **Certificates:** 3 of 7 certificates carry a post-quantum key (two ML-DSA-87, one SLH-DSA), and 6 are signed with ML-DSA-87 or SLH-DSA. They are visible because those handshakes used TLS 1.2 (see [Known limitations](../../README.md#known-limitations)).
+
+Step 4 explains each file and column. Every capture in [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md) works the same way, for example `data/pqc-pcaps/profiles/01-tls-standards.pcap`. That dataset also has captures with experimental and national algorithms. `analyze.py` counts the algorithms on its list ([`algorithms.py`](../campus_analysis/algorithms.py)) and reports any other name as `(unlisted)`.
+
+## 2. Run PQSee on Zeek 8 and Zeek 9 logs
+
+If you already have Zeek logs, PQSee reads them directly, and you do not need Zeek on the machine where you run PQSee. [`data/zeek-logs`](../../data/zeek-logs/README.md) holds the logs that Zeek 8.0.6 and Zeek 9.0.2 wrote for the same two synthetic captures (TLS 1.3, TLS 1.2 with post-quantum certificates, and SSH). Point PQSee at a folder with `ssl.log`, `ssh.log` and `x509.log`:
+
+```console
+$ uv run analyze.py data/zeek-logs/zeek-9.0.2 zeek-9-results
+Published aggregate CSVs in zeek-9-results. Hourly archives analyzed: 3.
+$ cat zeek-9-results/pqc-algorithms.csv
+algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
+ML-DSA-65,0,0,0,1,0
+ML-DSA-87,0,0,0,1,2
+MLKEM768,0,0,1,0,0
+SLH-DSA-SHA2-128s,0,0,0,1,1
+SecP256r1MLKEM768,0,0,1,0,0
+SecP384r1MLKEM1024,0,0,1,0,0
+X25519MLKEM768,0,0,3,0,0
+mlkem1024nistp384-sha384,1,0,0,0,0
+mlkem768x25519-sha256,1,0,0,0,0
+sntrup761x25519-sha512,1,0,0,0,0
+ssh-mldsa-65,0,1,0,0,0
+ssh-mldsa44-ed25519,0,1,0,0,0
+$ uv run analyze.py data/zeek-logs/zeek-8.0.6 zeek-8-results
+Published aggregate CSVs in zeek-8-results. Hourly archives analyzed: 3.
+$ diff -r zeek-8-results zeek-9-results
+```
+
+`diff` prints nothing: PQSee reports the same algorithms and counts from both Zeek versions. The logs themselves differ:
+
+| Log | Field | Zeek 8.0.6 | Zeek 9.0.2 |
+|---|---|---|---|
+| `x509.log` | `certificate.key_type`, `certificate.key_length` | logged for the RSA certificate only | also logged for the ML-DSA and SLH-DSA certificates |
+| `ssh.log` | host key fingerprint | `host_key` | `host_key_fingerprint` |
+
+PQSee reads the algorithm from `certificate.key_alg` and `certificate.sig_alg`, which both versions log, so it does not depend on the fields that changed. [`data/zeek-logs/README.md`](../../data/zeek-logs/README.md) lists every value in the two sets of logs.
+
+The helper scripts of step 5 read these folders too:
+
+```console
+$ INPUT_ZEEK_LOGS=data/zeek-logs/zeek-9.0.2 src/getting-started/extract_ssh_pqc_signatures.sh
+Src,Dest,Key Exchange,Encryption,PQC (Y/N),Host Key
+127.0.0.1,127.0.0.1,mlkem768x25519-sha256,chacha20-poly1305@openssh.com,Y,ssh-mldsa-65
+127.0.0.1,127.0.0.1,mlkem1024nistp384-sha384,chacha20-poly1305@openssh.com,Y,ssh-mldsa44-ed25519
+127.0.0.1,127.0.0.1,sntrup761x25519-sha512,chacha20-poly1305@openssh.com,Y,ssh-ed25519
+127.0.0.1,127.0.0.1,(unlisted),chacha20-poly1305@openssh.com,unknown,ssh-ed25519
+127.0.0.1,127.0.0.1,(unlisted),chacha20-poly1305@openssh.com,unknown,ssh-ed25519
+127.0.0.1,127.0.0.1,curve25519-sha256,chacha20-poly1305@openssh.com,N,ssh-ed25519
+```
+
+The two `(unlisted)` rows are key exchanges that `analyze.py` does not have on its list: `frodokem976x25519-sha512` and `scloudp192aesnistp384-sha384`, experimental names for hybrids with FrodoKEM and with China's SCloud+. The synthetic captures carry them on purpose, to show what a tool does with a name it does not know.
+
+## 3. Run the sample to get acquainted with the output
+
+The sample is the smallest input: a Zeek archive with a few hand-written records, which PQSee writes on first use.
+
+```sh
 export INPUT_ZEEK_LOGS=./data/sample
 uv run analyze.py "$INPUT_ZEEK_LOGS"
 ```
@@ -30,7 +130,7 @@ cat "$RESULTS/pqc-algorithms.csv"
 
 For a user-level installation of the archive analyzer, run `./install.sh`. From the checkout, `pqsee-campus "$INPUT_ZEEK_LOGS"` then analyzes the prepared sample archives.
 
-## 2. Read the results
+## 4. Read the results
 
 ### `pqc-algorithms.csv`
 
@@ -63,7 +163,7 @@ Only ML-DSA-44 appears in this sample. See the [NIST algorithm register](https:/
 
 These files contain algorithm names, dates and counts, but no IP addresses.
 
-## 3. Look at SSH connections, client networks and certificates
+## 5. Look at SSH connections, client networks and certificates
 
 Three helper scripts show more detail. Run them from the repository root. Each reads `INPUT_ZEEK_LOGS` and prints CSV.
 
@@ -133,9 +233,9 @@ algorithm,certificate_field,records
 
 A certificate record on its own does not identify the client or show that a TLS session completed.
 
-## 4. Run PQSee on your own logs or packet capture
+## 6. Run PQSee on your own logs or packet capture
 
-Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, named `YYYY-MM-DD`. PQSee reads only hourly files named like `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz` and `x509.00:00:00-01:00:00.log.gz`, and skips any other file without a warning, so check your file names first.
+**A Zeek archive.** Start with a single day. Point `INPUT_ZEEK_LOGS` at the folder that holds one subfolder per day, named `YYYY-MM-DD`. In an archive PQSee reads only hourly files named like `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz` and `x509.00:00:00-01:00:00.log.gz`, and skips any other file without a warning, so check your file names first.
 
 Change the dates below to a day in your logs. `--start` is inclusive and `--end` is exclusive. The output folder (`day-results` here) must not exist yet.
 
@@ -144,13 +244,19 @@ export INPUT_ZEEK_LOGS=/path/to/zeek-archive
 uv run analyze.py "$INPUT_ZEEK_LOGS" day-results --start 2025-01-01 --end 2025-01-02
 ```
 
-To analyze a packet capture, pass a `.pcap` or `.pcapng` file instead. PQSee runs Zeek on it, groups the SSH, TLS and X.509 records by UTC hour, and deletes the temporary logs when it finishes. Certificate fields appear only if Zeek could see the certificates (see [Known limitations](../../README.md#known-limitations)). See [Zeek's quick start](https://docs.zeek.org/en/current/quickstart.html) for more on reading captures.
+**Zeek logs that are not rotated.** Pass the folder that holds `ssl.log`, `ssh.log` and `x509.log`, as in step 2. The logs must be JSON (`LogAscii::use_json=T`). PQSee groups the records by UTC hour itself.
 
 ```sh
-uv run analyze.py /path/to/traffic.pcap capture-results
+uv run analyze.py /path/to/zeek-logs logs-results
 ```
 
-## 5. Create the adoption report
+**A packet capture.** Pass a `.pcap` or `.pcapng` file, as in step 1. PQSee runs Zeek on it, groups the SSH, TLS and X.509 records by UTC hour, and deletes the temporary logs when it finishes. Certificate fields appear only if Zeek could see the certificates (see [Known limitations](../../README.md#known-limitations)). See [Zeek's quick start](https://docs.zeek.org/en/current/quickstart.html) for more on reading captures.
+
+```sh
+uv run analyze.py /path/to/traffic.pcap my-capture-results
+```
+
+## 7. Create the adoption report
 
 The [example report](example-report.md) shows adoption rates, the most common negotiated ciphers, and PQC record counts for each client network. To create the same report from the sample:
 
@@ -158,9 +264,9 @@ The [example report](example-report.md) shows adoption rates, the most common ne
 uv run src/getting-started/inspect_logs.py report ./data/sample > "$RESULTS/report.md"
 cat "$RESULTS/report.md"
 ```
-Run this in the same terminal as step 1, so `RESULTS` is still set. In a new terminal, run `RESULTS=pqsee-results` first.
+Run this in the same terminal as step 3, so `RESULTS` is still set. In a new terminal, run `RESULTS=pqsee-results` first.
 
-For your own report, use the same input and dates as step 4. 
+For your own report, use the same input and dates as step 6. 
 
 ```sh
 uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
@@ -169,7 +275,7 @@ uv run src/getting-started/inspect_logs.py report "$INPUT_ZEEK_LOGS" \
 
 In the sample, hybrid TLS accounts for **2 of 3 selected groups (66.67%)** and **1 of 2 established sessions with a recorded group (50%)**. SSH uses hybrid key exchange in **2 of 4 records (50%)**. The DNS section marks adoption and network counts **not measured** because PQSee's getting-started workflow covers TLS and SSH. 
 
-## 6. Compare with published baselines
+## 8. Compare with published baselines
 Two published figures make useful reference points. They count different things, so keep the dates and units with every rate you compare.
 
 | Sector | What the baseline counted | What to use from your report |
@@ -183,5 +289,6 @@ For historical context, Figure 2 of the NCSA study compared its SSH baseline wit
 - **"Output already exists. Choose a new directory."** Pick a new output folder name, or remove the old folder.
 - **"Install Zeek 8.2.0 or newer to read a packet capture."** Zeek is not installed or not on your `PATH`. It is needed only for packet captures.
 - **"Zeek found no SSH, TLS or X.509 records in the capture."** The capture contains no traffic PQSee can analyze.
+- **"Zeek logs must be JSON, one record per line (LogAscii::use_json=T)."** The folder holds Zeek's default tab-separated logs. Write JSON logs: add `LogAscii::use_json=T` to the Zeek command, or `redef LogAscii::use_json = T;` to the site configuration.
 - **`uv` cannot download packages.** The first run needs internet access to set up PQSee's environment.
 - **"Analysis failed. Check the archive layout, time range, build dependencies and output permissions."** The most common cause is a missing C++ compiler, `pkg-config` or json-c library (see [What you need](#what-you-need)). Also check that your day folders are named `YYYY-MM-DD` and that your `--start` and `--end` dates fall within them.

@@ -6,7 +6,7 @@ PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on y
 
 ## Contents
 
-- **Use it:** [Get started](#get-started) · [PQC capture dataset](data/pqc-pcaps/README.md)
+- **Use it:** [Get started](#get-started) · [PQC capture dataset](data/pqc-pcaps/README.md) · [Zeek 8 and Zeek 9 sample logs](data/zeek-logs/README.md)
 - **Understand it:** [PQC terms](#pqc-terms) · [What PQSee looks for](#what-pqsee-looks-for) · [Data pipeline](#project-background-and-data-pipeline) · [Known limitations](#known-limitations) · [Sample data](#sample-data)
 - **Reference:** [PQC signatures supported](#pqc-signatures-supported), by protocol: [TLS](#tls) · [X.509 certificates](#x509-certificates) · [SSH](#ssh) · [DNSSEC](#dnssec) · [Sovereign PQC signatures](#sovereign-pqc-signatures)
 - **More:** [Older shell scripts](#older-shell-scripts) · [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
@@ -16,9 +16,25 @@ PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on y
 The [Getting Started guide](src/getting-started/README.md) walks you through:
 
 1. Installing PQSee and the tools it needs
-2. Running it on a synthetic sample and reading the results
-3. Running it on your own Zeek logs or a packet capture
-4. Creating an adoption report and comparing it with published rates
+2. Running it on a packet capture of real post-quantum handshakes, with one command
+3. Running it on logs written by Zeek 8 and Zeek 9
+4. Running it on a synthetic sample and reading the results
+5. Running it on your own Zeek logs or a packet capture
+6. Creating an adoption report and comparing it with published rates
+
+```console
+$ uv run analyze.py data/pqc-pcaps/real/real-handshakes.pcap capture-results
+Published aggregate CSVs in capture-results. Hourly archives analyzed: 3.
+$ cat capture-results/pqc-algorithms.csv
+algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
+ML-DSA-87,0,0,0,2,4
+SLH-DSA-SHA2-128s,0,0,0,1,2
+X25519MLKEM768,0,0,19,0,0
+mlkem768nistp256-sha256,1,0,0,0,0
+mlkem768x25519-sha256,2,0,0,0,0
+sntrup761x25519-sha512,1,0,0,0,0
+ssh-mldsa44-ed25519@openssh.com,0,1,0,0,0
+```
 
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
@@ -56,7 +72,9 @@ Every signature identifier that PQSee recognizes, including the algorithms of na
 
 **PQC capture dataset.** [`data/pqc-pcaps`](data/pqc-pcaps/README.md) has 384 packet captures with post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC, for testing a monitor or a parser: one capture for each of 300 post-quantum identifiers (NIST and IETF standards, experimental code points, and the algorithms of national programs), in varied combinations and tunnel types, plus one capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox and other software. Every flow uses loopback addresses. `index.csv` and `expected.csv` say what each capture holds.
 
-A generator for sample Zeek logs is in [data/sample](data/sample).
+**Zeek 8 and Zeek 9 logs.** [`data/zeek-logs`](data/zeek-logs/README.md) has the `ssl.log`, `ssh.log` and `x509.log` files that Zeek 8.0.6 and Zeek 9.0.2 write for two of the synthetic captures, with a comparison of what each version logs. PQSee reads these folders directly, so you can try it without installing Zeek.
+
+**Sample archive.** `data/sample` is a small hourly Zeek archive of hand-written records. PQSee writes it the first time you run `uv run analyze.py ./data/sample`.
 
 A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
 
@@ -567,7 +585,7 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 ## Acknowledgements
 
 This material is based upon work supported by the National Science Foundation
-under Grant No. 2402940
+under Grant No. 2430244
 
 Any opinions, findings, and conclusions or recommendations expressed in this
 material are those of the author(s) and do not necessarily reflect the views of

@@ -1,8 +1,12 @@
 """Public protocol identifiers accepted in aggregate reports. Extend these lists for new algorithms."""
 
-# The NIST CSOR assigns signature OIDs 17–19 to ML-DSA and 20–31 to SLH-DSA.
+# The NIST CSOR assigns signature OIDs 17–19 to ML-DSA and 20–31 to SLH-DSA. Zeek logs
+# OpenSSL's name for an OID that its OpenSSL knows (3.5 or newer), otherwise the dotted OID.
 PQ_CERTIFICATES = """
 ML-DSA-44 ML-DSA-65 ML-DSA-87 falcon1024 falcon512 mldsa44 mldsa65 mldsa87
+SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f
+SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f
+SLH-DSA-SHAKE-192s SLH-DSA-SHAKE-192f SLH-DSA-SHAKE-256s SLH-DSA-SHAKE-256f
 """.split() + [
     f"2.16.840.1.101.3.4.3.{n}" for n in range(17, 32)
 ]
@@ -67,6 +71,7 @@ MLKEM1024X448 MLKEM512X25519 SecP256r1Kyber768Draft00 SecP256r1MLKEM512 SecP256r
 SecP384r1MLKEM1024 X25519Kyber768Draft00 X25519MLKEM768 curveSM2MLKEM768 unknown-25497
 unknown-25498 unknown-4585 unknown-4586 unknown-4587 unknown-4588 unknown-4589
 unknown-4590 unknown-4591
+MLKEM512 MLKEM768 MLKEM1024
 """.split()
 
 SSH_EXCHANGES = """
@@ -78,6 +83,7 @@ diffie-hellman-group16-sha512 ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-ni
 
 PQ_SSH_EXCHANGES = """
 mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com
+mlkem768nistp256-sha256 mlkem1024nistp384-sha384
 """.split()
 
 SSH_HOST_KEYS = """
@@ -91,6 +97,7 @@ ssh-falcon1024 ssh-falcon512 ssh-mldsa44 ssh-mldsa44-ed25519
 ssh-mldsa44-ed25519-cert-v01@openssh.com ssh-mldsa44-ed25519@openssh.com ssh-mldsa65
 ssh-mldsa87 ssh-mldsa87-p384 ssh-sphincs-sha256-128f-robust
 ssh-sphincs-shake256-128f-robust
+ssh-mldsa-44 ssh-mldsa-65 ssh-mldsa-87
 """.split()
 
 LABELS = {
