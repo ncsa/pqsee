@@ -24,6 +24,229 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 
 The full lists are in [`src/campus_analysis/algorithms.py`](src/campus_analysis/algorithms.py). To recognize a new algorithm, add it there.
 
+<!-- pqc-signatures:start -->
+<!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
+## PQC signatures supported
+
+PQSee recognizes 159 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
+
+Two columns say where each signature can be seen:
+
+- **Zeek**: what a stock Zeek 9 writes to its logs.
+- **Rust parser**: what the PQSee Rust parser (`pqsee`) reads from a raw packet capture, without Zeek. It writes Zeek-style logs with extra `pqsee.*` fields. The Rust parser is not in this repository yet.
+
+The other columns:
+
+- **Type**: *pure* is a post-quantum signature on its own. *Composite* and *hybrid* combine it with RSA, ECDSA or EdDSA. *Stateful hash-based* is XMSS or LMS.
+- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends).
+
+### TLS
+
+TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme) and from the Open Quantum Safe provider. Zeek's `ssl.log` has no signature scheme field. The optional `policy/protocols/ssl/ssl-log-ext` script adds the schemes that a client offers, as numbers. Every other use of a scheme must be parsed from the capture. The default analysis does not count TLS signature schemes.
+
+| What the handshake shows | Zeek | Rust parser |
+| --- | --- | --- |
+| Schemes that a client offers (`signature_algorithms`) | only with `policy/protocols/ssl/ssl-log-ext`: `sigalgs` and `hashalgs`, the low and high byte of each code point | yes |
+| Schemes that a client accepts in certificates (`signature_algorithms_cert`) | not logged | yes: `pqsee.client_signature_algorithms_cert` |
+| Scheme that signs a TLS 1.2 ServerKeyExchange | not logged | yes: `pqsee.server_signature` |
+| Scheme of a TLS 1.3 CertificateVerify | encrypted | encrypted |
+
+In the table below, *offers only* means that Zeek shows the code point only in a client's offer, and only with `policy/protocols/ssl/ssl-log-ext`.
+
+| Code point | Signature scheme | Family | Type | Origin | Status | Zeek | Rust parser |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [`0x0904`](https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/) | mldsa44 | ML-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0905`](https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/) | mldsa65 | ML-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0906`](https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/) | mldsa87 | ML-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0911`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_128s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0912`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_128f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0913`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_192s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0914`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_192f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0915`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_256s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0916`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_sha2_256f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0917`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_128s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0918`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_128f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x0919`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_192s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x091A`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_192f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x091B`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256s | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0x091C`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256f | SLH-DSA | pure | NIST | draft | offers only | yes |
+| [`0xFF06-0xFF09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | ML-DSA hybrids (OQS) | ML-DSA | hybrid | OQS | experimental | offers only | yes |
+| [`0xFED7-0xFEE0`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Falcon and hybrids (OQS) | FN-DSA | pure | OQS | experimental | offers only | yes |
+| [`0xFF7B-0xFF82`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MAYO and hybrids (OQS) | MAYO | pure | OQS | experimental | offers only | yes |
+| [`0xFF83-0xFF94`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SNOVA and hybrids (OQS) | SNOVA | pure | OQS | experimental | offers only | yes |
+| [`0xFE00-0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | pure | OQS | experimental | offers only | yes |
+| [`0xFE04-0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST (OQS) | FAEST | pure | OQS | experimental | offers only | yes |
+| [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | offers only | yes |
+| [`0xFE10-0xFE14`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | offers only | yes |
+| [`0xFE15-0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign (OQS) | SQIsign | pure | OQS | experimental | offers only | yes |
+| [`0xFE1B-0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | QR-UOV | pure | Japan | experimental | offers only | yes |
+| [`0xFF53`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | CROSS (OQS) | CROSS | pure | OQS | experimental | offers only | yes |
+| [`0xFF99`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFF9A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFFA5`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFFA6`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFFB1`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFFB2`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | offers only | yes |
+| [`0xFF32-0xFF7A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12) | NIST on-ramp | pure | OQS | experimental | offers only | yes |
+
+### X.509 certificates
+
+Certificates are identified by the OIDs of their public key (`certificate.key_alg` in Zeek's `x509.log`) and of the issuer's signature (`certificate.sig_alg`). A trailing `.*` matches every OID below the arc. Certificates are visible in TLS 1.2 and earlier handshakes only, because TLS 1.3 encrypts them.
+
+Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for 42 of the 73 identifiers below, which the table marks *key only*. The Rust parser always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`.
+
+The Zeek column is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need OpenSSL 3.5 or newer; with an older OpenSSL these rows are *key only* too.
+
+| OID | Algorithm | Family | Type | Origin | Status | Zeek | Rust parser |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [`2.16.840.1.101.3.4.3.17`](https://www.rfc-editor.org/rfc/rfc9881) | ML-DSA-44 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.18`](https://www.rfc-editor.org/rfc/rfc9881) | ML-DSA-65 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.19`](https://www.rfc-editor.org/rfc/rfc9881) | ML-DSA-87 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.20`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-128s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.21`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-128f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.22`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-192s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.23`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-192f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.24`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-256s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.25`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-256f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.26`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-128s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.27`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-128f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.28`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-192s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.29`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-192f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.30`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-256s | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.31`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-256f | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.32`](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration) | HASH-ML-DSA-44-WITH-SHA512 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.33`](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration) | HASH-ML-DSA-65-WITH-SHA512 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.34`](https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration) | HASH-ML-DSA-87-WITH-SHA512 | ML-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.35`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-128s-WITH-SHA256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.36`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-128f-WITH-SHA256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.37`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-192s-WITH-SHA512 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.38`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-192f-WITH-SHA512 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.39`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-256s-WITH-SHA512 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.40`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHA2-256f-WITH-SHA512 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.41`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-128s-WITH-SHAKE128 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.42`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-128f-WITH-SHAKE128 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.43`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-192s-WITH-SHAKE256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.44`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-192f-WITH-SHAKE256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.45`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-256s-WITH-SHAKE256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`2.16.840.1.101.3.4.3.46`](https://www.rfc-editor.org/rfc/rfc9909) | SLH-DSA-SHAKE-256f-WITH-SHAKE256 | SLH-DSA | pure | NIST | standard | yes | yes |
+| [`1.3.6.1.5.5.7.6.37`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA44-RSA2048-PSS-SHA256 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.38`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA44-RSA2048-PKCS15-SHA256 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.39`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA44-Ed25519-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.40`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA44-ECDSA-P256-SHA256 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.41`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-RSA3072-PSS-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.42`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-RSA3072-PKCS15-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.43`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-RSA4096-PSS-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.44`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-RSA4096-PKCS15-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.45`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-ECDSA-P256-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.46`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-ECDSA-P384-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.47`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-ECDSA-brainpoolP256r1-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.48`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA65-Ed25519-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.49`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-ECDSA-P384-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.50`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-ECDSA-brainpoolP384r1-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.51`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-Ed448-SHAKE256 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.52`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-RSA3072-PSS-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.53`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-RSA4096-PSS-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.54`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-ECDSA-P521-SHA512 | ML-DSA | composite | IETF | standard | key only | yes |
+| [`2.16.840.1.114027.80.8.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | obsolete | key only | yes |
+| [`2.16.840.1.114027.80.9.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | obsolete | key only | yes |
+| [`1.3.6.1.5.5.7.6.34`](https://www.rfc-editor.org/rfc/rfc9802) | XMSS | XMSS | stateful hash-based | NIST | standard | key only | yes |
+| [`1.3.6.1.5.5.7.6.35`](https://www.rfc-editor.org/rfc/rfc9802) | XMSS^MT | XMSS | stateful hash-based | NIST | standard | key only | yes |
+| [`1.2.840.113549.1.9.16.3.17`](https://www.rfc-editor.org/rfc/rfc9708) | id-alg-hss-lms-hashsig | LMS | stateful hash-based | NIST | standard | yes | yes |
+| [`1.2.840.113549.1.9.16.3.17.1`](https://github.com/guanzhi/GmSSL/blob/master/src/x509_alg.c) | LMS (GmSSL) | LMS | stateful hash-based | China | experimental | key only | yes |
+| [`1.3.9999.3.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Falcon and hybrids (OQS) | FN-DSA | pure | OQS | experimental | key only | yes |
+| [`1.3.9999.7.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | ML-DSA hybrids (OQS) | ML-DSA | hybrid | OQS | experimental | key only | yes |
+| [`1.3.9999.8.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MAYO and hybrids (OQS) | MAYO | pure | OQS | experimental | key only | yes |
+| [`1.3.9999.10.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SNOVA and hybrids (OQS) | SNOVA | pure | OQS | experimental | key only | yes |
+| [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | MQOM | pure | OQS | experimental | key only | yes |
+| [`1.3.9999.9.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV hybrids (OQS) | UOV | hybrid | OQS | experimental | key only | yes |
+| [`1.3.9999.12.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST hybrids (OQS) | FAEST | hybrid | OQS | experimental | key only | yes |
+| [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | SDitH | hybrid | OQS | experimental | key only | yes |
+| [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | SQIsign | hybrid | OQS | experimental | key only | yes |
+| [`1.3.9999.15.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV hybrids (OQS) | QR-UOV | hybrid | Japan | experimental | key only | yes |
+| [`1.3.9999.6.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | SPHINCS+ (OQS legacy) | SPHINCS+ | pure | OQS | obsolete | key only | yes |
+| [`1.3.9999.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Other OQS experimental | OQS | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.22554.2.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.22554.2.12.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST (OQS) | FAEST | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.22554.2.16.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.22554.2.19.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign (OQS) | SQIsign | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.22554.2.17.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | QR-UOV | pure | Japan | experimental | key only | yes |
+| [`1.3.6.1.4.1.62245.2.1.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | CROSS (OQS) | CROSS | pure | OQS | experimental | key only | yes |
+| [`1.3.6.1.4.1.2.267.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | Dilithium/Kyber round 3 (legacy) | Dilithium | pure | OQS | obsolete | key only | yes |
+
+### SSH
+
+SSH signatures are the server host key algorithms. Zeek logs the negotiated algorithm by name, whatever the name is, so every identifier below can appear in `ssh.log`. The algorithms that each side offers and the host key that the server actually sends must be parsed from the capture. `*` matches any text.
+
+| What the key exchange shows | Zeek | Rust parser |
+| --- | --- | --- |
+| Negotiated host key algorithm | yes: `host_key_alg` | yes: `host_key_alg` |
+| Host key algorithms that the client and the server offer | not logged | yes: `pqsee.client_host_key_algorithms`, `pqsee.server_host_key_algorithms` |
+| Type of the host key that the server sends, and the algorithm of its signature | not logged | yes: `pqsee.host_key_type`, `pqsee.host_key_signature` |
+
+| Host key algorithm | Family | Type | Origin | Status | Zeek | Rust parser |
+| --- | --- | --- | --- | --- | --- | --- |
+| [`ssh-mldsa-44`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-ml-dsa-44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`ssh-mldsa44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`x509v3-mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-mldsa-65`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-ml-dsa-65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`ssh-mldsa65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`x509v3-mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-mldsa-87`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-ml-dsa-87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`ssh-mldsa87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes | yes |
+| [`mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`x509v3-mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes | yes |
+| [`ssh-mldsa44-ed25519`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa87-p384`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa44-ed25519-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa87-p384-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa44-ed25519@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | obsolete | yes | yes |
+| [`ssh-mldsa44-ed25519-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | obsolete | yes | yes |
+| [`ssh-mldsa65-ed25519@openssh.com`](https://datatracker.ietf.org/doc/draft-miller-sshm-mldsa65-ed25519-composite-sigs/) | ML-DSA | composite | OpenSSH | draft | yes | yes |
+| [`ssh-mldsa44-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa65-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa65-ed25519`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa87-es384`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-mldsa87-ed448`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-ed25519-ml-dsa-65`](https://datatracker.ietf.org/doc/draft-josefsson-ssh-ed25519mldsa65/) | ML-DSA | composite | IETF | draft | yes | yes |
+| [`ssh-xmss@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | obsolete | yes | yes |
+| [`ssh-xmss-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | obsolete | yes | yes |
+| [`ssh-falcon512`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | FN-DSA | pure | OQS | experimental | yes | yes |
+| [`ssh-falcon1024`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | FN-DSA | pure | OQS | experimental | yes | yes |
+| [`ssh-mayo2`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | MAYO | pure | OQS | experimental | yes | yes |
+| [`ssh-mayo3`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | MAYO | pure | OQS | experimental | yes | yes |
+| [`ssh-mayo5`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | MAYO | pure | OQS | experimental | yes | yes |
+| [`ssh-slhdsapuresha2128f`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | SLH-DSA | pure | OQS | experimental | yes | yes |
+| [`ssh-slhdsapuresha2256f`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | SLH-DSA | pure | OQS | experimental | yes | yes |
+| [`ssh-rsa3072-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes | yes |
+| [`ssh-ecdsa-nistp256-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes | yes |
+| [`ssh-ecdsa-nistp384-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes | yes |
+| [`ssh-ecdsa-nistp521-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes | yes |
+| [`ssh-p256-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes | yes |
+| [`ssh-sphincssha2128fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes | yes |
+| [`ssh-sphincssha2256fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes | yes |
+| [`ssh-sphincssha256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes | yes |
+| [`ssh-sphincsshake256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes | yes |
+| [`ssh-sphincsharaka128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes | yes |
+| [`ssh-dilithium2`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes | yes |
+| [`ssh-dilithium3`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes | yes |
+| [`ssh-dilithium5`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes | yes |
+| [`ssh-picnic*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v7.9/ssh-oqs.c) | Picnic | pure | OQS | obsolete | yes | yes |
+
+### DNSSEC
+
+DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. The Rust parser does not parse DNS yet. The older [DNS scripts](src/separated_scripts) search `dns.log` for text patterns; validate their matches against DNSKEY or RRSIG fields before you use them in an adoption estimate.
+
+| Algorithm number | Mnemonic | Family | Type | Origin | Status | Zeek | Rust parser |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [`18`](https://www.iana.org/assignments/dns-sec-alg-numbers/dns-sec-alg-numbers.xhtml) | MLDSA44 | ML-DSA | pure | NIST | draft | DNSKEY and DS only | not yet |
+| [`19`](https://www.iana.org/assignments/dns-sec-alg-numbers/dns-sec-alg-numbers.xhtml) | MTLMLDSA44 | ML-DSA | pure | NIST | draft | DNSKEY and DS only | not yet |
+<!-- pqc-signatures:end -->
+
 ## Get started
 
 The [Getting Started guide](src/getting-started/README.md) walks you through:
