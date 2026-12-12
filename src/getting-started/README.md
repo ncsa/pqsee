@@ -202,7 +202,7 @@ The `By origin` lines count the post-quantum records by the program that defined
 
 The `Unlisted identifiers` lines report code points that no catalog entry covers. For each one, `pqsee` reports the sizes of its keys and signatures and the known algorithms with the same sizes. A size match is evidence only, because two algorithms can share a size.
 
-The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../README.md#pqc-signatures-supported) lists every signature identifier in the catalog.
+The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog.
 
 ## 4. PQC in DNSSEC
 
