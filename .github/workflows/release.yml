@@ -67,6 +67,13 @@ jobs:
           "$exe" analyze ../../data/sample --summary > report.txt
           grep -Eq 'TLS key exchange +2 of 3' report.txt
           grep -Eq 'SSH key exchange +2 of 4' report.txt
+          sample=../../data/pqc-pcaps/encapsulation/x25519mlkem768-in-eth.pcap
+          "$exe" analyze "$sample" --live --speed 0 > plain.txt
+          if grep -q '^System ' plain.txt; then exit 1; fi
+          "$exe" analyze "$sample" --live --speed 0 --system-info > system.txt
+          grep -q '^System .*Kernel' system.txt
+          grep -q '^CPU ' system.txt
+          grep -q '^Network .*file replay' system.txt
           mkdir -p ../../out
           cp "$exe" "../../out/pqsee-$version-$PLATFORM"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

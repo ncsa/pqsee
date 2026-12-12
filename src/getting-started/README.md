@@ -59,7 +59,7 @@ uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 
 ## 2. Live capture
 
-Live capture uses the prebuilt Rust executable. Choose your platform for a 20-second capture. Use the [0.2.1 release binaries](https://github.com/ncsa/pqsee/releases/tag/v0.2.1) or [build from source](#build-from-source).
+Choose your platform to download [PQSee 0.2.2](https://github.com/ncsa/pqsee/releases/tag/v0.2.2) and capture 20 seconds of traffic. If you already have the executable in your current folder, run only the last line.
 
 <details>
 <summary><strong>Windows CMD</strong></summary>
@@ -67,8 +67,8 @@ Live capture uses the prebuilt Rust executable. Choose your platform for a 20-se
 Open Command Prompt **as Administrator** in a writable folder.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-Windows-x86_64.exe -o pqsee.exe
-pqsee.exe analyze -i auto --live --extended --duration 20
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Windows-x86_64.exe -o pqsee.exe
+pqsee.exe analyze -i auto --live --extended --system-info --duration 20
 ```
 
 </details>
@@ -79,9 +79,9 @@ pqsee.exe analyze -i auto --live --extended --duration 20
 Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
 
 ```sh
-curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-$(uname -s)-$(uname -m)" -o pqsee
+curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-$(uname -s)-$(uname -m)" -o pqsee
 chmod +x ./pqsee
-sudo ./pqsee analyze -i auto --live --extended --duration 20
+sudo ./pqsee analyze -i auto --live --extended --system-info --duration 20
 ```
 
 </details>
@@ -92,7 +92,9 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 ![PQSee displaying a 20-second capture on macOS](demo/live-en0.svg)
 
-For the full view, use a terminal at least 110 columns wide and 40 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
+With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
+
+For the full view with the footer, use a terminal at least 110 columns wide and 43 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
 
 ## Build from Source
 
@@ -141,7 +143,7 @@ From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build.
 - **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
 - **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
 - **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Windows CMD as Administrator.
-- **Windows capture fails?** Use PQSee 0.2.1 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
+- **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
 - **Want a longer capture?** Omit `--duration 20` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
 - **Windows cannot find uv?** Reopen Command Prompt in `pqsee-main` and run `uv run src/pqsee_zeek_demo.py data/sample`.
 

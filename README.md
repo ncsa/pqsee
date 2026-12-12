@@ -1,6 +1,6 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
-[![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.1)
+[![Release v0.2.2](https://img.shields.io/badge/release-v0.2.2-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.2)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana Champaign, and on the FABRIC testbed.
@@ -44,7 +44,7 @@ Replace `data/sample` with the folder containing your Zeek JSON logs. See [Getti
 
 ### Live capture
 
-Download [PQSee 0.2.1](https://github.com/ncsa/pqsee/releases/tag/v0.2.1) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
+Download [PQSee 0.2.2](https://github.com/ncsa/pqsee/releases/tag/v0.2.2) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
 
 Install the Rust CLI from [crates.io](https://crates.io/crates/pqsee) with [Cargo](https://rustup.rs).
 
@@ -53,7 +53,7 @@ cargo install pqsee --locked
 pqsee --version
 ```
 
-## Sample data
+### Sample data
 
 PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md). It holds packet captures (pcap) that cover 300 PQC identifiers of 36 algorithm families from NIST, IETF, and [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC.
 

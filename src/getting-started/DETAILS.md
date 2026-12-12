@@ -36,7 +36,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.1`.
+The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.2`.
 
 ```sh
 curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
@@ -81,10 +81,10 @@ cargo build --release --locked --manifest-path src\pqsee-rs\Cargo.toml
 For a live capture, open **Command Prompt as Administrator**. If you built from source, change to the repository root and run `set "PATH=%CD%\src\pqsee-rs\target\release;%PATH%"` in this window. Start a capture on the default interface.
 
 ```cmd
-pqsee analyze -i auto --live --extended --duration 20
+pqsee analyze -i auto --live --extended --system-info --duration 20
 ```
 
-Visit a new HTTPS site while the display updates. The timer or Ctrl+C ends the capture and PQSee writes the report in the current directory. Omit `--duration 20` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+Omit `--system-info` when using the 0.2.1 release. Visit a new HTTPS site while the display updates. The timer or Ctrl+C ends the capture and PQSee writes the report in the current directory. Omit `--duration 20` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
@@ -140,6 +140,8 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 *A live capture on the interface `en0` of a Mac, stopped with Ctrl-C after 1,973 packets. The hybrid group `X25519MLKEM768` protected 88.1% (37/42) of the TLS connections.*
 
 Both `pqsee analyze` and `pqsee capture` accept `-i auto` to select the default IPv4 interface or, if unavailable, the default IPv6 interface. To choose a specific interface, use `-i NAME`. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee` uses a packet socket on Linux, a BPF device on macOS, and [Packet Monitor on Windows](#windows).
+
+Add `--system-info` to `analyze --live` or `capture --live` to show the local OS, kernel, CPU, interface, and TCP and UDP counts below the live view and the final report. During replay, the machine details describe the computer running PQSee and the network counts come from the recording. PQSee leaves system information out of the CSV files.
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 
@@ -249,8 +251,8 @@ A live capture needs the right to read packets, as the install section describes
 The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The picture at the top of this step shows such a run on `en0`. The second command below writes logs in place of counts, as in step 5.
 
 ```sh
-sudo pqsee analyze -i eth0 --live --duration 600 live-results
-sudo pqsee capture -i eth0 --live --extended --output live-logs
+sudo pqsee analyze -i eth0 --live --system-info --duration 600 live-results
+sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 ```
 
 The recording above step 1 shows 20 seconds on `en0` of a Mac with `--live --extended`. `pqsee` read 8,496 packets in 193 connections. The capture has the traffic of the Mac and test traffic that we sent to public servers during the recording:

@@ -1,3 +1,32 @@
+# PQSee 0.2.2
+
+Use `--system-info` with `pqsee analyze --live` or `pqsee capture --live` to show the OS, kernel version, CPU, interface, and TCP and UDP counts at the bottom of the live view and final report. During replay, the system details describe the computer running PQSee.
+
+The [Getting Started guide](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md) now uses this flag for live capture. Omit it to keep system details private. The CSV files are unchanged.
+
+## Download PQSee 0.2.2
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.2.2/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-sample.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
+Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a terminal in the download folder. For a 20-second live view, run the command for your system.
+
+| Terminal | Command |
+|---|---|
+| Windows CMD as Administrator | `pqsee.exe analyze -i auto --live --extended --system-info --duration 20` |
+| macOS, Linux, WSL 2 | `chmod +x ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 20` |
+
+To try the sample without capture privileges, extract the sample ZIP and run `pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
+
 # PQSee 0.2.1
 
 PQSee can now capture traffic directly in Windows Command Prompt using built-in Packet Monitor and ETW. On Windows, macOS, Linux, and WSL 2, use `-i auto` to select the default interface. You can still specify a name such as `-i "Wi-Fi"`.

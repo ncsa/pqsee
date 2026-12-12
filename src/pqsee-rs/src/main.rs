@@ -70,6 +70,9 @@ enum Command {
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
+        /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
+        #[arg(long, requires = "live")]
+        system_info: bool,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
@@ -112,6 +115,9 @@ enum Command {
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
+        /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
+        #[arg(long, requires = "live")]
+        system_info: bool,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
@@ -215,6 +221,13 @@ fn main() -> ExitCode {
         }
         _ => {}
     }
+    let info = match &command {
+        Command::Analyze { system_info: true, interface, .. } | Command::Capture { system_info: true, interface, .. } => {
+            Some(capture::SystemInfo::collect(interface.as_deref()))
+        }
+        _ => None,
+    };
+    let mut footer = None;
     match command {
         Command::Analyze {
             input,
@@ -230,6 +243,7 @@ fn main() -> ExitCode {
             packets,
             no_promiscuous,
             live: live_stats,
+            system_info: _,
             refresh,
             speed,
             zeek,
@@ -303,10 +317,12 @@ fn main() -> ExitCode {
                 };
                 let features = if extended { capture::Features::extended() } else { capture::Features::default() };
                 let options = capture::Options { zeek, local_networks: Vec::new(), features };
-                match capture::run_live(config, scratch.path(), &options) {
+                match capture::run_live_with_info(config, scratch.path(), &options, info.as_ref()) {
                     Ok(parsed) => {
+                        footer = info.as_ref().map(|host| host.report(&parsed));
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
                             eprintln!("Found no SSH, TLS, X.509 or DNSSEC records on {} ({parsed}).", config.interface);
+                            if let Some(text) = footer { eprintln!("{text}"); }
                             return ExitCode::FAILURE;
                         }
                         eprintln!("Parsed the live capture: {parsed}");
@@ -331,17 +347,19 @@ fn main() -> ExitCode {
                     output: output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string()),
                 });
                 let result = match &replay {
-                    Some(replay) => capture::run_replay(captures, scratch.path(), &options, replay),
+                    Some(replay) => capture::run_replay_with_info(captures, scratch.path(), &options, replay, info.as_ref()),
                     None => capture::run(captures, scratch.path(), &options),
                 };
                 match result {
                     Ok(parsed) => {
+                        footer = info.as_ref().map(|host| host.report(&parsed));
                         warn_damaged(&parsed);
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
                             eprintln!(
                                 "Found no SSH, TLS, X.509 or DNSSEC records in {} ({parsed}).",
                                 plural(captures.len(), "capture")
                             );
+                            if let Some(text) = footer { eprintln!("{text}"); }
                             return ExitCode::FAILURE;
                         }
                         eprintln!("Parsed {}: {parsed}", plural(captures.len(), "capture"));
@@ -425,7 +443,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -444,16 +462,17 @@ fn main() -> ExitCode {
                         stats: live.then_some(refresh),
                         output: output.display().to_string(),
                     };
-                    capture::run_live(&config, &output, &options)
+                    capture::run_live_with_info(&config, &output, &options, info.as_ref())
                 }
                 None if live => {
                     let replay = capture::Replay { refresh, speed, output: output.display().to_string() };
-                    capture::run_replay(&inputs, &output, &options, &replay)
+                    capture::run_replay_with_info(&inputs, &output, &options, &replay, info.as_ref())
                 }
                 None => capture::run(&inputs, &output, &options),
             };
             match result {
                 Ok(summary) => {
+                    footer = info.as_ref().map(|host| host.report(&summary));
                     warn_damaged(&summary);
                     println!("Zeek {zeek} logs: {summary}");
                 }
@@ -465,5 +484,27 @@ fn main() -> ExitCode {
         }
         Command::Catalog => println!("{}", serde_json::to_string_pretty(&catalog::to_json()).expect("JSON")),
     }
+    if let Some(text) = footer {
+        println!("\n{text}");
+    }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_info_requires_live_and_defaults_off() {
+        for args in [vec!["pqsee", "analyze", "-i", "auto"], vec!["pqsee", "capture", "test.pcap", "-o", "out"]] {
+            let parse = |extra: &[&str]| Cli::try_parse_from(args.iter().chain(extra));
+            assert!(parse(&["--system-info"]).is_err());
+            for (extra, expected) in [(vec!["--live"], false), (vec!["--live", "--system-info"], true)] {
+                match parse(&extra).unwrap().command {
+                    Command::Analyze { system_info, .. } | Command::Capture { system_info, .. } => assert_eq!(system_info, expected),
+                    _ => unreachable!(),
+                }
+            }
+        }
+    }
 }

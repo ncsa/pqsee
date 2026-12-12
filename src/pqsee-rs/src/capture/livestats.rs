@@ -391,6 +391,7 @@ impl Counts {
 /// Counts shared by the parser and the display thread.
 pub struct LiveStats {
     setup: Setup,
+    system: Option<super::SystemInfo>,
     started: Instant,
     /// The time in the capture files of a replay, in seconds, as the bits of an `f64`.
     capture_clock: AtomicU64,
@@ -687,8 +688,13 @@ fn hexdump(bytes: &[u8], glyphs: &Glyphs) -> Vec<Line> {
 
 impl LiveStats {
     pub fn new(setup: Setup) -> Arc<Self> {
+        Self::with_info(setup, None)
+    }
+
+    pub(super) fn with_info(setup: Setup, info: Option<&super::SystemInfo>) -> Arc<Self> {
         Arc::new(LiveStats {
             setup,
+            system: info.cloned(),
             started: Instant::now(),
             capture_clock: AtomicU64::new(0f64.to_bits()),
             traffic: Mutex::new(Traffic::default()),
@@ -1049,6 +1055,14 @@ impl LiveStats {
         ];
         lines.extend(wrapped("Settings", settings.into_iter().map(|item| vec![(Style::Dim, item)]).collect(), glyphs.dot, width));
 
+        // Reserve space even when the terminal cannot show the full hexdump.
+        if let Some(info) = &self.system {
+            let footer = info.rows(traffic.counters.tcp, traffic.counters.udp);
+            lines.truncate(rows.saturating_sub(footer.len()));
+            for (label, value) in footer {
+                lines.push(Line::of(Style::Title, format!("{label:<TITLE_WIDTH$}")).add(Style::Dim, value));
+            }
+        }
         // A terminal with few rows gets the top of the view.
         lines.truncate(rows);
         lines
@@ -1144,6 +1158,23 @@ mod tests {
             output: "out".to_string(),
             replay: None,
         })
+    }
+
+    #[test]
+    fn system_footer_is_opt_in_and_stays_visible_on_short_screens() {
+        let mut view = stats(true);
+        fill(&view);
+        let plain = view.text(110);
+        assert!(!plain.iter().any(|line| line.starts_with("System ")));
+        Arc::get_mut(&mut view).unwrap().system = Some(super::super::SystemInfo::collect(Some("test0")));
+        let full = view.text(110);
+        assert_eq!(full.len(), plain.len() + 3);
+        let short = view.frame(80, 12, false);
+        assert_eq!(short.len(), 12);
+        let footer: Vec<_> = short[9..].iter().map(|line| line.render(80, false)).collect();
+        assert!(footer[0].starts_with("System ") && footer[0].contains("Kernel"));
+        assert!(footer[1].starts_with("CPU ") && footer[1].contains(std::env::consts::ARCH));
+        assert!(footer[2].contains("test0 | TCP 4000 segments | UDP 150 datagrams"));
     }
 
     fn counters(packets: u64, tcp: u64, udp: u64, ipv4: u64, ipv6: u64) -> Counters {

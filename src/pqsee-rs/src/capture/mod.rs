@@ -14,6 +14,8 @@ mod dns;
 pub mod dtoa;
 pub mod live;
 pub mod livestats;
+mod system_info;
+pub use system_info::SystemInfo;
 pub mod json;
 mod oid_names;
 pub mod pcap;
@@ -399,17 +401,27 @@ impl Input<'_> {
 
 /// Parses every capture in order and writes hourly ssl, ssh and x509 archives below `output`.
 pub fn run(inputs: &[PathBuf], output: &Path, options: &Options) -> io::Result<Summary> {
-    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None)
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None, None)
 }
 
 /// Captures on a live interface until its limits or a signal, and writes the same archives.
 pub fn run_live(config: &live::Config, output: &Path, options: &Options) -> io::Result<Summary> {
-    run_inputs(vec![Input::Live(config)], output, options, None)
+    run_live_with_info(config, output, options, None)
+}
+
+/// Like run_live, with optional analysis host details in the dashboard.
+pub fn run_live_with_info(config: &live::Config, output: &Path, options: &Options, info: Option<&SystemInfo>) -> io::Result<Summary> {
+    run_inputs(vec![Input::Live(config)], output, options, None, info)
 }
 
 /// As [`run`], with the live view: the packets pass at the pace of their time stamps.
 pub fn run_replay(inputs: &[PathBuf], output: &Path, options: &Options, replay: &Replay) -> io::Result<Summary> {
-    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, Some(replay))
+    run_replay_with_info(inputs, output, options, replay, None)
+}
+
+/// Like run_replay, with optional analysis host details in the dashboard.
+pub fn run_replay_with_info(inputs: &[PathBuf], output: &Path, options: &Options, replay: &Replay, info: Option<&SystemInfo>) -> io::Result<Summary> {
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, Some(replay), info)
 }
 
 /// The live view for capture files.
@@ -480,7 +492,7 @@ fn replay_name(inputs: &[Input]) -> String {
     }
 }
 
-fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>) -> io::Result<Summary> {
+fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>, info: Option<&SystemInfo>) -> io::Result<Summary> {
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
     let mut sink = Sink {
@@ -503,7 +515,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     // The live view of a replay covers every file and ends after the last one.
     let replay_name = replay_name(&inputs);
     let _replay_display = replay.map(|replay| {
-        let stats = livestats::LiveStats::new(livestats::Setup {
+        let stats = livestats::LiveStats::with_info(livestats::Setup {
             interface: replay_name.clone(),
             promiscuous: false,
             seconds: None,
@@ -513,7 +525,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             zeek: zeek_release,
             output: replay.output.clone(),
             replay: Some(replay.speed),
-        });
+        }, info);
         sink.live = Some(std::sync::Arc::clone(&stats));
         live::stop_on_signals();
         livestats::Display::start(stats, std::time::Duration::from_secs_f64(replay.refresh.clamp(0.1, 3600.0)))
@@ -535,7 +547,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         // The live view starts after the interface is open and ends with this capture.
         let _display = match input {
             Input::Live(config) => config.stats.map(|seconds| {
-                let stats = livestats::LiveStats::new(livestats::Setup {
+                let stats = livestats::LiveStats::with_info(livestats::Setup {
                     interface: config.interface.clone(),
                     promiscuous: !cfg!(windows) && config.promiscuous,
                     seconds: config.seconds,
@@ -545,7 +557,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     zeek: zeek_release,
                     output: config.output.clone(),
                     replay: None,
-                });
+                }, info);
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
             }),
