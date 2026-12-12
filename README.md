@@ -34,7 +34,10 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 3. Running it on your own Zeek logs, a packet capture, or a live network interface
 4. Reading the adoption report and comparing it with published rates
 
-**Two programs.** `pqsee`, written in Rust, is the main tool: it captures from a live network interface and shows live PQC statistics, and it also reads packet captures and Zeek logs. [`pqsee_zeek_demo.py`](pqsee_zeek_demo.py) is one Python file for demonstration only: it parses Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the adoption summary (`uv run pqsee_zeek_demo.py data/sample`).
+PQSee has two programs, one for each kind of input:
+
+- **PQC Zeek log parsing:** [`pqsee_zeek_demo.py`](pqsee_zeek_demo.py), one Python file for demonstration, reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC statistics (`uv run pqsee_zeek_demo.py data/sample`).
+- **PQC live network view:** `pqsee`, the main program, written in Rust, captures from a live network interface and shows the PQC statistics live. It also reads packet captures and Zeek logs.
 
 ## Known Limitations
 - **DNSSEC needs packets.** `pqsee` counts the algorithms of DNSKEY, DS, and RRSIG records with `--extended` on a packet capture or a live interface (see [DNSSEC](CATALOG.md#dnssec)). It does not read Zeek's `dns.log`. The [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) lists the algorithm numbers.
