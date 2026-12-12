@@ -1,7 +1,7 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
 [![Release v0.2.3](https://img.shields.io/badge/release-v0.2.3-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.3)
-[![PQSee on crates.io](https://img.shields.io/crates/v/pqsee.svg)](https://crates.io/crates/pqsee)
+[![PQSee version on crates.io](https://img.shields.io/crates/v/pqsee.svg?logo=rust&logoColor=white)](https://crates.io/crates/pqsee)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana Champaign, and on the FABRIC testbed.
@@ -35,30 +35,87 @@ The full lists are in the [PQC catalog](CATALOG.md).
 
 ## Get started
 
-### Read raw Zeek logs with Python
+The [Getting Started guide](src/getting-started/README.md) walks you through:
 
-From the repository root, run the [Python demo](src/pqsee_zeek_demo.py) with [uv](https://docs.astral.sh/uv/).
+<details>
+<summary><strong>1. Installing PQSee and the tools it needs</strong></summary>
 
-```sh
-uv run src/pqsee_zeek_demo.py data/sample
+Start in an empty, writable folder. Run the command for your platform to download the [PQSee 0.2.3 binary](https://github.com/ncsa/pqsee/releases/tag/v0.2.3), verify its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS), and print the version. Use the same folder for the remaining steps. No Rust, Python, or Zeek installation is required.
+
+**Windows CMD (x64)**
+
+```cmd
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version
 ```
 
-Replace `data/sample` with the folder containing your Zeek JSON logs. See [Getting Started](src/getting-started/README.md#1-read-raw-zeek-logs) for installation commands and expected output.
-
-### Live capture
-
-Download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
-
-Install the Rust CLI from [crates.io](https://crates.io/crates/pqsee) with [Cargo](https://rustup.rs).
+**WSL 2, macOS and Linux**
 
 ```sh
-cargo install pqsee --locked
-pqsee --version
+base=https://github.com/ncsa/pqsee/releases/download/v0.2.3 && file=pqsee-0.2.3-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./pqsee --version
 ```
 
-### Sample data
+Continue when you see `pqsee 0.2.3`. The sample in step 2 uses `tar` on Windows and `unzip` on the other platforms.
 
-PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md). It holds packet captures (pcap) that cover 300 PQC identifiers of 36 algorithm families from NIST, IETF, and [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC.
+</details>
+
+<details>
+<summary><strong>2. Running it on a synthetic sample and reading the results</strong></summary>
+
+Download and extract the [synthetic Zeek logs](data/sample), then run PQSee.
+
+**Windows CMD**
+
+```cmd
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && tar -xf sample.zip && .\pqsee.exe analyze sample --summary
+```
+
+**WSL 2, macOS and Linux**
+
+```sh
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && unzip -qo sample.zip && ./pqsee analyze sample --summary
+```
+
+The sample shows PQC key exchange in **2 of 3 TLS connections (66.7%)** and **2 of 4 SSH sessions (50%)**. These percentages count records that name a key exchange. The [sample packet captures](data/pqc-pcaps/README.md) cover additional algorithms and protocols. You can also [run PQSee on your own Zeek logs](src/getting-started/DETAILS.md#8-your-own-captures-and-logs).
+
+</details>
+
+<details>
+<summary><strong>3. Running it on a live packet capture</strong></summary>
+
+**Windows CMD (as Administrator)**
+
+```cmd
+.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
+```
+
+**WSL 2, macOS and Linux**
+
+```sh
+sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
+```
+
+</details>
+
+<details>
+<summary><strong>4. Creating an adoption report and comparing it with published rates</strong></summary>
+
+Run this example on the sample from step 2, or replace `sample` with your own log folder or capture file. Choose a new output folder for each report.
+
+**Windows CMD**
+
+```cmd
+.\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv
+```
+
+**WSL 2, macOS and Linux**
+
+```sh
+./pqsee analyze sample adoption-report --summary && cat adoption-report/daily-adoption.csv
+```
+
+Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
+
+</details>
 
 ## Publications, Citations, and Acknowledgements
 
