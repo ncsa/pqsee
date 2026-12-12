@@ -123,7 +123,7 @@ The line that starts with `Parsed` reports what `pqsee` read: 2,294 packets in 1
 
 The hybrid group `X25519MLKEM768` protects 25.8% (17/66) of the TLS connections that recorded a group. A hybrid key exchange protects 57.1% (4/7) of the SSH sessions: three with ML-KEM and one with sntrup761. One SSH server presented a composite ML-DSA host key.
 
-Three of the seven certificates carry a post-quantum key, and six carry an ML-DSA-87 or SLH-DSA signature. The capture shows these certificates because the handshakes used TLS 1.2 (see [Known limitations](../../README.md#known-limitations)). We gave the test servers post-quantum certificates on purpose, so the certificate share describes the test setup and says nothing about adoption.
+Three of the seven certificates carry a post-quantum key, and six carry an ML-DSA-87 or SLH-DSA signature. The capture shows these certificates because the handshakes used TLS 1.2 (see [Known limitations](../../README.md#publications-citations-and-acknowledgements)). We gave the test servers post-quantum certificates on purpose, so the certificate share describes the test setup and says nothing about adoption.
 
 The folder `capture-results` holds six files of comma-separated values (CSV). The file `pqc-algorithms.csv` has one row for each PQC algorithm in the capture, and step 7 explains every file. Each capture in [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md) runs the same way.
 

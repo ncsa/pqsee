@@ -39,10 +39,6 @@ PQSee has two programs, one for each kind of input:
 - **PQC Zeek log parsing:** [`pqsee_zeek_demo.py`](pqsee_zeek_demo.py), one Python file for demonstration, reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC statistics (`uv run pqsee_zeek_demo.py data/sample`).
 - **PQC live network view:** `pqsee`, the main program, written in Rust, captures from a live network interface and shows the PQC statistics live. It also reads packet captures and Zeek logs.
 
-## Known Limitations
-- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so a passive monitor such as `pqsee` or Zeek cannot log it. Certificate counts mostly reflect TLS 1.2 and earlier traffic.
-- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust`, and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations that no standard defines, so a match usually indicates a test system. `pqsee` matches the `1.3.9999` OIDs with `--extended` only.
-
 ## Sample data
 
 PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md):
@@ -52,14 +48,16 @@ PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps
 - 11 origins, among them NIST, IETF, Open Quantum Safe, OpenSSH, and national programs
 - 1,704 planted items, and `pqsee` finds all of them
 
-## Project Background and Data Pipeline
-
+## Publications, Citations, and Acknowledgements
 
 ![PQSee Pipeline](pipeline_v2.png)
 
-## Publications
+**Known Limitations**
 
-Please cite when referring to statistics of state of PQC adoption:
+- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so a passive monitor such as `pqsee` or Zeek cannot log it. Certificate counts mostly reflect TLS 1.2 and earlier traffic.
+- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust`, and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations that no standard defines, so a match usually indicates a test system. `pqsee` matches the `1.3.9999` OIDs with `--extended` only.
+
+Please cite the following paper when using PQSee’s statistics on PQC adoption.
 
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
 Iyer, and Phuong Cao. "Post-quantum cryptography (pqc) network instrument:
@@ -67,8 +65,6 @@ Measuring pqc adoption rates and identifying migration pathways." In 2024 IEEE
 International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 1835-1846. IEEE, 2024. DOI
 [10.1109/QCE60285.2024.00213](https://ieeexplore.ieee.org/abstract/document/10821264)
-
-## BibTeX and citations
 
 ```bibtex
 @inproceedings{sowa2024post,
@@ -82,10 +78,8 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 }
 ```
 
-## Acknowledgements
-
 This material is based upon work supported by the National Science Foundation
-under Grant No. 2402940
+under Grant No. 2402940.
 
 Any opinions, findings, and conclusions or recommendations expressed in this
 material are those of the author(s) and do not necessarily reflect the views of
