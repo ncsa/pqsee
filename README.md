@@ -42,10 +42,10 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 
 Start in an empty, writable folder. Run the command for your platform to download the [PQSee 0.2.3 binary](https://github.com/ncsa/pqsee/releases/tag/v0.2.3), verify its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS), and print the version. Use the same folder for the remaining steps. No Rust, Python, or Zeek installation is required.
 
-**Windows CMD (x64)**
+**Windows CMD or PowerShell (x64)**
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
 ```
 
 **WSL 2, macOS and Linux**
@@ -63,10 +63,10 @@ Continue when you see `pqsee 0.2.3`. The sample in step 2 uses `tar` on Windows 
 
 Download and extract the [synthetic Zeek logs](data/sample), then run PQSee.
 
-**Windows CMD**
+**Windows CMD or PowerShell**
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && tar -xf sample.zip && .\pqsee.exe analyze sample --summary
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && tar.exe -xf sample.zip && .\pqsee.exe analyze sample --summary"
 ```
 
 **WSL 2, macOS and Linux**
@@ -82,7 +82,7 @@ The sample shows PQC key exchange in **2 of 3 TLS connections (66.7%)** and **2 
 <details>
 <summary><strong>3. Running it on a live packet capture</strong></summary>
 
-**Windows CMD (as Administrator)**
+**Windows CMD or PowerShell (as Administrator)**
 
 ```cmd
 .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
@@ -101,10 +101,10 @@ sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 
 Run this example on the sample from step 2, or replace `sample` with your own log folder or capture file. Choose a new output folder for each report.
 
-**Windows CMD**
+**Windows CMD or PowerShell**
 
 ```cmd
-.\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv
+cmd.exe /d /c ".\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv"
 ```
 
 **WSL 2, macOS and Linux**
@@ -118,8 +118,6 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 </details>
 
 ## Publications, Citations, and Acknowledgements
-
-![PQSee Pipeline](pipeline_v2.png)
 
 **Known Limitations**
 
@@ -146,6 +144,8 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
   organization={IEEE}
 }
 ```
+
+![PQSee Pipeline](pipeline_v2.png)
 
 This material is based upon work supported by the National Science Foundation
 under Grant No. 2402940. Principal Investigator: Phuong Cao, Co-PI: Anita Nikolich, Santiago Nuñez-Corrales, Ravishankar Iyer.
