@@ -18,10 +18,12 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 ## What PQSee Looks For
 PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
 
-- **TLS key exchange:** the `curve` field in `ssl.log`. Examples: `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00`
-- **TLS certificate:** the `certificate.key_alg` and `certificate.sig_alg` fields in `x509.log`. Examples: `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512`
-- **SSH key exchange:** the `kex_alg` field in `ssh.log`. Examples: `mlkem768x25519-sha256`, `sntrup761x25519-sha512`
-- **SSH server host key:** the `host_key_alg` field in `ssh.log`. Examples: `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust`
+| Measurement | Zeek log | Fields | Examples |
+| --- | --- | --- | --- |
+| TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
+| TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
+| SSH key exchange | `ssh.log` | `kex_alg` | `mlkem768x25519-sha256`, `sntrup761x25519-sha512` |
+| SSH server host key | `ssh.log` | `host_key_alg` | `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
 
 The full lists are in the [PQC catalog](CATALOG.md).
 
