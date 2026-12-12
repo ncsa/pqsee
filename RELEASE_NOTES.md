@@ -38,6 +38,21 @@ Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a termi
 
 To try the sample without capture privileges, extract the sample ZIP and run `pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
 
+<!-- checksums:start -->
+## SHA-256 checksums
+
+Built by [GitHub Actions run 48999891970](https://github.com/ncsa/pqsee/actions/runs/48999891970) at commit 15f1118029bec0784886edf2d9d3621ce6adf7b1.
+
+```text
+65aaa9c765566074e1828eca530376b33e6feb744eb6b67bc1d50fd5549d09f4  pqsee-0.2.3-Darwin-arm64
+291dfd86a42a6f904b6239627dbb1b3fb7447acd53cd9c3e9c6ede59119545ac  pqsee-0.2.3-Darwin-x86_64
+5f84b0168c80030007ff2b5150ac74c80a9830a6bcbee13a7b0543b2aaf31f09  pqsee-0.2.3-Linux-aarch64
+d3fc51b8be962a65d2640f9885d223734829d3d60eb962807dd797cba1ea7cb7  pqsee-0.2.3-Linux-x86_64
+6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12  pqsee-0.2.3-Windows-x86_64.exe
+6bfab53a008d7790319c2a11e34ac44304c81fc24522c3d66af09f33e7302722  pqsee-0.2.3-sample.zip
+```
+<!-- checksums:end -->
+
 # PQSee 0.2.2
 
 Use `--system-info` with `pqsee analyze --live` or `pqsee capture --live` to show the OS, kernel version, CPU, interface, and TCP and UDP counts at the bottom of the live view and final report. During replay, the system details describe the computer running PQSee.
