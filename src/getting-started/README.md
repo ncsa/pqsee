@@ -29,7 +29,7 @@ pqsee --version
 
 The example captures and logs are in the same repository. Run every command of this guide from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
-![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.gif)
+![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.svg)
 
 *`pqsee` measures PQC on the interface `en0` of a Mac for 15 seconds, with live statistics. Step 2 explains the command and the numbers.*
 

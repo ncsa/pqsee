@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 872 492" width="872" height="492" role="img">
+<title>pqsee analyze -i en0 --live --duration 15: live PQC statistics that update every second, then the report</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace;font-size:14px;fill:#c9d1d9;white-space:pre}
+.c{fill:#ffffff;font-weight:bold}.s{fill:#7ee787}.h{fill:#ffffff;font-weight:bold}
+.f{opacity:0;animation-duration:20.29s;animation-iteration-count:infinite;animation-timing-function:step-end}
+@keyframes f0{0%{opacity:1}1.137%{opacity:0}100%{opacity:0}}#f0{animation-name:f0}
+@keyframes f1{0%{opacity:0}1.137%{opacity:1}6.082%{opacity:0}100%{opacity:0}}#f1{animation-name:f1}
+@keyframes f2{0%{opacity:0}6.082%{opacity:1}11.001%{opacity:0}100%{opacity:0}}#f2{animation-name:f2}
+@keyframes f3{0%{opacity:0}11.001%{opacity:1}15.946%{opacity:0}100%{opacity:0}}#f3{animation-name:f3}
+@keyframes f4{0%{opacity:0}15.946%{opacity:1}20.875%{opacity:0}100%{opacity:0}}#f4{animation-name:f4}
+@keyframes f5{0%{opacity:0}20.875%{opacity:1}25.795%{opacity:0}100%{opacity:0}}#f5{animation-name:f5}
+@keyframes f6{0%{opacity:0}25.795%{opacity:1}30.708%{opacity:0}100%{opacity:0}}#f6{animation-name:f6}
+@keyframes f7{0%{opacity:0}30.708%{opacity:1}35.657%{opacity:0}100%{opacity:0}}#f7{animation-name:f7}
+@keyframes f8{0%{opacity:0}35.657%{opacity:1}40.583%{opacity:0}100%{opacity:0}}#f8{animation-name:f8}
+@keyframes f9{0%{opacity:0}40.583%{opacity:1}45.496%{opacity:0}100%{opacity:0}}#f9{animation-name:f9}
+@keyframes f10{0%{opacity:0}45.496%{opacity:1}50.434%{opacity:0}100%{opacity:0}}#f10{animation-name:f10}
+@keyframes f11{0%{opacity:0}50.434%{opacity:1}55.363%{opacity:0}100%{opacity:0}}#f11{animation-name:f11}
+@keyframes f12{0%{opacity:0}55.363%{opacity:1}60.294%{opacity:0}100%{opacity:0}}#f12{animation-name:f12}
+@keyframes f13{0%{opacity:0}60.294%{opacity:1}65.222%{opacity:0}100%{opacity:0}}#f13{animation-name:f13}
+@keyframes f14{0%{opacity:0}65.222%{opacity:1}70.158%{opacity:0}100%{opacity:0}}#f14{animation-name:f14}
+@keyframes f15{0%{opacity:0}70.158%{opacity:1}75.084%{opacity:0}100%{opacity:0}}#f15{animation-name:f15}
+@keyframes f16{0%{opacity:0}75.084%{opacity:1}75.359%{opacity:0}100%{opacity:0}}#f16{animation-name:f16}
+@keyframes f17{0%{opacity:0}75.359%{opacity:1}100%{opacity:1}}#f17{animation-name:f17}
+</style>
+<rect width="872" height="492" rx="8" fill="#0d1117"/>
+<g class="f" id="f0">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+</g>
+<g class="f" id="f1">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="462.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:00 elapsed, 0 packets</text>
+<text x="32.8" y="91" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              0 of 0 connections              -</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 0 certificates             -</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 0 certificates             -</text>
+</g>
+<g class="f" id="f2">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="478.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:01 elapsed, 490 packets</text>
+<text x="32.8" y="91" textLength="680.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              5 of 5 connections         100.0%  X25519MLKEM768 5</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f3">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:02 elapsed, 1135 packets</text>
+<text x="32.8" y="91" textLength="680.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              9 of 11 connections         81.8%  X25519MLKEM768 9</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f4">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:03 elapsed, 1495 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              14 of 17 connections        82.4%  X25519MLKEM768 14</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f5">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:04 elapsed, 1781 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              19 of 22 connections        86.4%  X25519MLKEM768 19</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f6">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:05 elapsed, 5419 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              24 of 28 connections        85.7%  X25519MLKEM768 24</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f7">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:06 elapsed, 6277 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              29 of 35 connections        82.9%  X25519MLKEM768 29</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 2 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 2 certificates          0.0%</text>
+</g>
+<g class="f" id="f8">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:07 elapsed, 7308 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              34 of 44 connections        77.3%  X25519MLKEM768 34</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 5 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 5 certificates          0.0%</text>
+</g>
+<g class="f" id="f9">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:08 elapsed, 8561 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              43 of 60 connections        71.7%  X25519MLKEM768 43</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 5 certificates          0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 5 certificates          0.0%</text>
+</g>
+<g class="f" id="f10">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:09 elapsed, 9605 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              49 of 72 connections        68.1%  X25519MLKEM768 49</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 14 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 14 certificates         0.0%</text>
+</g>
+<g class="f" id="f11">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:10 elapsed, 10105 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              52 of 78 connections        66.7%  X25519MLKEM768 52</text>
+<text x="32.8" y="111" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              0 of 0 sessions                 -</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 0 sessions                 -</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 18 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 18 certificates         0.0%</text>
+</g>
+<g class="f" id="f12">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:11 elapsed, 10406 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              58 of 84 connections        69.0%  X25519MLKEM768 58</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 18 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 18 certificates         0.0%</text>
+</g>
+<g class="f" id="f13">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:12 elapsed, 12092 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              64 of 92 connections        69.6%  X25519MLKEM768 64</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+</g>
+<g class="f" id="f14">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:13 elapsed, 13201 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              68 of 96 connections        70.8%  X25519MLKEM768 68</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+</g>
+<g class="f" id="f15">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:14 elapsed, 13493 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              72 of 101 connections       71.3%  X25519MLKEM768 72</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+</g>
+<g class="f" id="f16">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:15 elapsed, 13771 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              76 of 106 connections       71.7%  X25519MLKEM768 76</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+<text x="16.0" y="191" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Captured 13771 packets on en0.</text>
+</g>
+<g class="f" id="f17">
+<text x="16.0" y="31" textLength="470.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="c">$ pqsee analyze -i en0 --live --duration 15 live-results</text>
+<text x="16.0" y="51" textLength="386.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Listening on en0 (Ethernet). Stop with Ctrl-C.</text>
+<text x="16.0" y="71" textLength="495.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="h">Live PQC statistics on en0, 00:00:15 elapsed, 13771 packets</text>
+<text x="32.8" y="91" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">TLS key exchange              76 of 106 connections       71.7%  X25519MLKEM768 76</text>
+<text x="32.8" y="111" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="131" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="151" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="171" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve" class="s">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+<text x="16.0" y="191" textLength="252.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Captured 13771 packets on en0.</text>
+<text x="16.0" y="211" textLength="840.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Parsed the live capture: 13771 packets (12256 TCP, 1494 UDP, 0 tunneled, 21 other), 195 connections;</text>
+<text x="24.4" y="231" textLength="487.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">wrote 113 ssl, 1 ssh and 21 x509 records to 3 hourly files</text>
+<text x="16.0" y="251" textLength="588.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Published aggregate CSVs in live-results. Hourly archives analyzed: 3.</text>
+<text x="16.0" y="271" textLength="260.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">PQC adoption, 2026-12-12 (UTC):</text>
+<text x="32.8" y="291" textLength="688.8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">TLS key exchange              82 of 112 connections       73.2%  X25519MLKEM768 82</text>
+<text x="49.6" y="311" textLength="512.4" lengthAdjust="spacingAndGlyphs" xml:space="preserve">completed handshakes only   76 of 106 connections       71.7%</text>
+<text x="32.8" y="331" textLength="739.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">SSH key exchange              1 of 1 sessions            100.0%  mlkem768x25519-sha256 1</text>
+<text x="32.8" y="351" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">SSH server host key           0 of 1 sessions              0.0%</text>
+<text x="32.8" y="371" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">X.509 certificate key         0 of 21 certificates         0.0%</text>
+<text x="32.8" y="391" textLength="529.2" lengthAdjust="spacingAndGlyphs" xml:space="preserve">X.509 certificate signature   0 of 21 certificates         0.0%</text>
+<text x="16.0" y="411" textLength="705.6" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Counts include only records that name an algorithm; certificates count once per day.</text>
+</g>
+</svg>
