@@ -101,8 +101,25 @@ jobs:
           done
           (cd data && zip -X ../assets/pqsee-"$version"-sample.zip sample/*.log)
           (cd assets && sha256sum pqsee-* > SHA256SUMS && sha256sum -c SHA256SUMS)
-          awk -v v="$version" '/^# PQSee / { if (found) exit; found=($3 == v); next } found' RELEASE_NOTES.md > notes.md
+          # Always calculate the hashes from this run, even for a rebuilt version.
+          awk -v v="$version" '
+            /^# PQSee / { if (found) exit; found=($3 == v); next }
+            /^<!-- checksums:start -->/ { skip=1; next }
+            /^<!-- checksums:end -->/ { skip=0; next }
+            found && !skip
+          ' RELEASE_NOTES.md > notes.md
           grep -q '[^[:space:]]' notes.md
+          {
+            echo '<!-- checksums:start -->'
+            echo '## SHA-256 checksums'
+            echo
+            echo "Built by [GitHub Actions run $GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) at commit $GITHUB_SHA."
+            echo
+            echo '```text'
+            cat assets/SHA256SUMS
+            echo '```'
+            echo '<!-- checksums:end -->'
+          } >> notes.md
       - name: Create draft without publishing or replacing a release
         env:
           GH_TOKEN: ${{ github.token }}

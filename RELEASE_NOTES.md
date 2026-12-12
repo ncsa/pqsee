@@ -27,6 +27,21 @@ To try the sample without capture privileges, extract the sample ZIP and run `pq
 
 The crate now uses the Rust 2024 edition. See [Build from Source](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#build-from-source).
 
+<!-- checksums:start -->
+## SHA-256 checksums
+
+Built by [GitHub Actions run 48984739239](https://github.com/ncsa/pqsee/actions/runs/48984739239) at commit 708010f6453a6b8bfa50f4f05f164cfaee025e1b.
+
+```text
+101dab3dc1a75a1d05a36ac9a0cf739c9b3c4aae5a78bd60e372b3a6cd318d75  pqsee-0.2.1-Darwin-arm64
+6c962940cbb6fb4cdd29c6945d33a69aef10d106781e05e5fc90dae05d434574  pqsee-0.2.1-Darwin-x86_64
+af3c937cc57f4ee5911e78c9ea887388e4967f260bf5e441a75fdaaeb951558c  pqsee-0.2.1-Linux-aarch64
+d39445972fa95f7e272e70b3c393918f261fc789dc04aa894ed39206809f04ec  pqsee-0.2.1-Linux-x86_64
+3d8d9e2d1a75a1b135b04e9a54146feebe04f123626041f0ea4a2713f0461a2f  pqsee-0.2.1-Windows-x86_64.exe
+b2c436ecd0bdccb5250edb8a93e79c2186be18704f6a0306aa3fb0aada4fbeaf  pqsee-0.2.1-sample.zip
+```
+<!-- checksums:end -->
+
 # PQSee 0.2.0
 
 PQSee measures post-quantum cryptography (PQC) in TLS and SSH traffic. This release adds a one-command start for Zeek logs, a live view of a network interface, and a full PQC catalog.
