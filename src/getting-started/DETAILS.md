@@ -24,7 +24,7 @@ We built every example in this repository from synthetic traffic or from traffic
 |---|---|---|
 | Linux | yes | yes, as root or with the capability `cap_net_raw` |
 | macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
-| Windows | yes | yes, in an Administrator Command Prompt with built-in Packet Monitor |
+| Windows | yes | yes, in an elevated CMD or PowerShell window with built-in Packet Monitor |
 
 ### Linux and WSL 2
 
@@ -69,19 +69,19 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 
 ### Windows
 
-The native executable runs in Command Prompt. If you already have a build with Windows live capture, skip to the capture command below. To build from source, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt and download the source with the built-in Windows tools.
+The [Windows quick start](README.md#2-live-capture) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
-tar -xf pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar.exe -xf pqsee.zip
 cd pqsee-main
-cargo build --release --locked --manifest-path src\pqsee-rs\Cargo.toml
+cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 ```
 
-For a live capture, open **Command Prompt as Administrator**. If you built from source, change to the repository root and run `set "PATH=%CD%\src\pqsee-rs\target\release;%PATH%"` in this window. Start a capture on the default interface.
+For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee-main\src\pqsee-rs\target\release`.
 
 ```cmd
-pqsee analyze -i auto --live --extended --system-info --duration 30
+.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
 ```
 
 Omit `--system-info` when using the 0.2.1 release. Visit a new HTTPS site while the display updates. The timer or Ctrl+C ends the capture and PQSee writes the report in the current directory. Omit `--duration 30` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.

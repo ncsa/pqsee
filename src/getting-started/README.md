@@ -2,26 +2,59 @@
 
 ## 1. Read raw Zeek logs
 
-Run the [Python script](../pqsee_zeek_demo.py) with [uv](https://docs.astral.sh/uv/). It reads Zeek JSON logs and prints a summary. Choose your platform to download the [sample logs](../../data/sample) and script, install uv, and run the example. If you already have uv and the repository, run only the last line from the repository root.
+Analyze the [sample Zeek JSON logs](../../data/sample) with the Windows binary or the [Python demo](../pqsee_zeek_demo.py). Both show the same key exchange rates.
 
 <details>
-<summary><strong>Windows CMD</strong></summary>
+<summary><strong>Windows CMD or PowerShell (x64) — prebuilt binary</strong></summary>
 
-Open Command Prompt in a writable folder. Windows includes both `curl` and `tar`.
+In an empty, writable folder, download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and verify its SHA-256 checksum. These commands work in both shells, including Windows PowerShell 5.1.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
-tar -xf pqsee.zip
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
+```
+
+Once you see `pqsee 0.2.3`, download the sample logs and print the summary.
+
+```cmd
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && tar.exe -xf sample.zip && .\pqsee.exe analyze sample --summary"
+```
+
+To create an [adoption report](DETAILS.md#7-output-files) and display the daily rates, run the following command in the same folder.
+
+```cmd
+cmd.exe /d /c ".\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv"
+```
+
+To analyze your own logs, replace `zeek-logs` with the folder containing your JSON logs.
+
+```cmd
+.\pqsee.exe analyze "zeek-logs" --summary
+```
+
+</details>
+
+<details>
+<summary><strong>Windows CMD or PowerShell — Python demo</strong></summary>
+
+If you need [uv](https://docs.astral.sh/uv/), install it and reopen Command Prompt or PowerShell so the new command is available.
+
+```cmd
+winget.exe install --id astral-sh.uv -e
+```
+
+Run these commands in a writable folder. If you already have the repository, run only the last line from its root.
+
+```cmd
+curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar.exe -xf pqsee.zip
 cd pqsee-main
-winget install --id astral-sh.uv -e
-set "PATH=%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
 uv run src/pqsee_zeek_demo.py data/sample
 ```
 
 </details>
 
 <details>
-<summary><strong>WSL 2 / macOS / Linux</strong></summary>
+<summary><strong>WSL 2 / macOS / Linux — Python demo</strong></summary>
 
 Open a terminal in a writable folder. You need `curl` and `unzip`.
 
@@ -36,7 +69,7 @@ uv run src/pqsee_zeek_demo.py data/sample
 
 </details>
 
-**Expected terminal output**
+**Expected Python demo output**
 
 ```text
 PQC adoption, 2025-01-01 (UTC):
@@ -51,7 +84,7 @@ Counts include only records that name an algorithm; certificates count once per 
 
 The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2 of 4 SSH sessions**.
 
-**Use your own logs.** Replace `data/sample` with the folder containing your JSON `ssl.log`, `ssh.log`, or `x509.log` files. To save six CSV tables, add a new output folder as the last argument.
+**Use your own logs with Python.** Replace `data/sample` with the folder containing your JSON `ssl.log`, `ssh.log`, or `x509.log` files. To save six CSV tables, add a new output folder as the last argument.
 
 ```sh
 uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
@@ -62,13 +95,18 @@ uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 Choose your platform to download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and capture 30 seconds of traffic. If you already have the executable in your current folder, run only the last line.
 
 <details>
-<summary><strong>Windows CMD</strong></summary>
+<summary><strong>Windows CMD or PowerShell (x64)</strong></summary>
 
-Open Command Prompt **as Administrator** in a writable folder.
+Open Command Prompt or PowerShell **as Administrator** in a writable folder. If you already verified `pqsee.exe` in step 1, open that folder and skip the download.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe
-pqsee.exe analyze -i auto --live --extended --system-info --duration 30
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
+```
+
+After the checksum matches and the command prints `pqsee 0.2.3`, start the capture.
+
+```cmd
+.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
 ```
 
 </details>
@@ -109,16 +147,20 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 Use this option to build the latest code from the main branch with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
 
 <details>
-<summary><strong>Windows CMD</strong></summary>
+<summary><strong>Windows CMD or PowerShell</strong></summary>
 
-Open Command Prompt. Accept the Visual Studio C++ build tools if prompted.
+If you need Rust, install rustup and accept the Visual Studio C++ build tools if prompted.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
-tar -xf pqsee.zip
+winget.exe install --id Rustlang.Rustup -e
+```
+
+Reopen Command Prompt or PowerShell after installation. Run these commands in an empty, writable folder.
+
+```cmd
+curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar.exe -xf pqsee.zip
 cd pqsee-main
-winget install --id Rustlang.Rustup -e
-set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
 cargo install --locked --path src/pqsee-rs
 pqsee --version
 ```
@@ -147,12 +189,12 @@ From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build.
 ## Troubleshooting and details
 
 - **Missing `winget` on Windows?** Install [App Installer](https://apps.microsoft.com/detail/9nblggh4nns1) from the Microsoft Store.
-- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, use the built-in `curl` and `tar` commands.
+- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, use the built-in `curl.exe` and `tar.exe` commands.
 - **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
 - **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
-- **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Windows CMD as Administrator.
+- **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Command Prompt or PowerShell as Administrator.
 - **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
 - **Want a longer capture?** Omit `--duration 30` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
-- **Windows cannot find uv?** Reopen Command Prompt in `pqsee-main` and run `uv run src/pqsee_zeek_demo.py data/sample`.
+- **Windows cannot find uv?** Reopen Command Prompt or PowerShell in `pqsee-main` and run `uv run src/pqsee_zeek_demo.py data/sample`.
 
 See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).

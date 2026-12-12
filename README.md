@@ -18,7 +18,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
+PQSee checks the Zeek log fields below against its [catalog of 307 PQC identifiers across 36 algorithm families](CATALOG.md).
 
 | Measurement | Zeek log | Fields | Examples |
 | --- | --- | --- | --- |
@@ -26,12 +26,6 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 | TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
 | SSH key exchange | `ssh.log` | `kex_alg` | `mlkem768x25519-sha256`, `sntrup761x25519-sha512` |
 | SSH server host key | `ssh.log` | `host_key_alg` | `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
-
-The full lists are in the [PQC catalog](CATALOG.md).
-
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
-
-*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
 ## Get started
 
@@ -116,6 +110,10 @@ cmd.exe /d /c ".\pqsee.exe analyze sample adoption-report --summary && type adop
 Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
 
 </details>
+
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
+
+*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
 ## Publications, Citations, and Acknowledgements
 
