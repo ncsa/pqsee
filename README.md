@@ -13,8 +13,6 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. 
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
-![Recording of pqsee on a live network interface: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](src/getting-started/demo/live-en0.svg)
-
 ## What PQSee Looks For
 PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
 
@@ -26,6 +24,8 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 | SSH server host key | `ssh.log` | `host_key_alg` | `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
 
 The full lists are in the [PQC catalog](CATALOG.md).
+
+![Recording of pqsee on a live network interface: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](src/getting-started/demo/live-en0.svg)
 
 ## Get started
 
