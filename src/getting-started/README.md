@@ -2,36 +2,7 @@
 
 ## 1. Read raw Zeek logs
 
-Analyze the [sample Zeek JSON logs](../../data/sample) with the Windows binary or the [Python demo](../pqsee_zeek_demo.py). Both show the same key exchange rates.
-
-<details>
-<summary><strong>Windows CMD or PowerShell (x64) — prebuilt binary</strong></summary>
-
-In an empty, writable folder, download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and verify its SHA-256 checksum. These commands work in both shells, including Windows PowerShell 5.1.
-
-```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
-```
-
-Once you see `pqsee 0.2.3`, download the sample logs and print the summary.
-
-```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip -o sample.zip && tar.exe -xf sample.zip && .\pqsee.exe analyze sample --summary"
-```
-
-To create an [adoption report](DETAILS.md#7-output-files) and display the daily rates, run the following command in the same folder.
-
-```cmd
-cmd.exe /d /c ".\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv"
-```
-
-To analyze your own logs, replace `zeek-logs` with the folder containing your JSON logs.
-
-```cmd
-.\pqsee.exe analyze "zeek-logs" --summary
-```
-
-</details>
+Use the [Python demo](../pqsee_zeek_demo.py) to analyze the [sample Zeek JSON logs](../../data/sample) and print the PQC adoption rates.
 
 <details>
 <summary><strong>Windows CMD or PowerShell — Python demo</strong></summary>
@@ -97,7 +68,7 @@ Choose your platform to download [PQSee 0.2.3](https://github.com/ncsa/pqsee/rel
 <details>
 <summary><strong>Windows CMD or PowerShell (x64)</strong></summary>
 
-Open Command Prompt or PowerShell **as Administrator** in a writable folder. If you already verified `pqsee.exe` in step 1, open that folder and skip the download.
+Open Command Prompt or PowerShell **as Administrator** in a writable folder.
 
 ```cmd
 cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
