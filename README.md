@@ -111,13 +111,13 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 </details>
 
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
-
-*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
-
 ### Live capture in one command
 
 To run the live capture example above, run the command below to download verified [PQSee binaries](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS) built from its [source code](http://localhost/src/getting-started/README.md) on GitHub.
+
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
+
+*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
 **Windows CMD or PowerShell (needs to open a new terminal as an Administrator)**
 
