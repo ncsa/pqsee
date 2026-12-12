@@ -133,6 +133,12 @@ sudo pqsee analyze -i eth0 --live --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --output live-logs
 ```
 
+The recording below shows 15 seconds on `en0` of a Mac with `--live`. The capture has the traffic of the Mac and six test connections that we opened during the recording: five TLS handshakes and one SSH session.
+
+![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.gif)
+
+The last statistics line for TLS reads 71.7% (76/106), and the first report line reads 73.2% (82/112). The statistics count a connection when its handshake ends. The report also counts six connections whose handshakes were still open when the capture ended. The SSH session used the hybrid key exchange `mlkem768x25519-sha256`, the default of OpenSSH 10.
+
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 
 ## 3. Algorithms and fields that Zeek does not log
