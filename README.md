@@ -4,8 +4,6 @@ PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on y
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report.
 
-![Recording of pqsee on a live network interface: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](src/getting-started/demo/live-en0.svg)
-
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
 
@@ -14,6 +12,8 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **ML-DSA (formerly Dilithium)**, for signatures. NIST standard FIPS 204.
 - **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. 
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
+
+![Recording of pqsee on a live network interface: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](src/getting-started/demo/live-en0.svg)
 
 ## What PQSee Looks For
 PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
