@@ -8,8 +8,9 @@ and SSH sessions use a PQC algorithm.
 The main PQSee program is `pqsee`, written in Rust (src/pqsee-rs). Use it for a live
 network interface, packet captures, live statistics and large log archives.
 
-    python3 pqsee_zeek_demo.py data/sample             # print the adoption summary
-    python3 pqsee_zeek_demo.py data/sample results     # also write the CSV tables
+    uv run pqsee_zeek_demo.py data/sample              # print the adoption summary
+    uv run pqsee_zeek_demo.py data/sample results      # also write the CSV tables
+    python3 pqsee_zeek_demo.py data/sample             # the same without uv
 
 The input is a directory of Zeek logs (ssl.log, x509.log, ssh.log, plain or .gz), a
 directory of hourly archives (YYYY-MM-DD/ssl.HH:00:00-HH:00:00.log.gz), or log files.
@@ -17,6 +18,11 @@ Zeek must write JSON (LogAscii::use_json=T). Python 3.8 or newer, standard libra
 
 The output holds algorithm names, dates and counts. It never holds an address or a name.
 """
+# The next lines tell `uv run` that this file needs Python 3.8 or newer and no package.
+# /// script
+# requires-python = ">=3.8"
+# dependencies = []
+# ///
 import argparse
 import csv
 import gzip

@@ -1,8 +1,66 @@
 # Getting started with PQSee
 
-PQSee finds post-quantum cryptography (PQC) in network traffic with one program, `pqsee`. The program parses packets itself, so it runs on a raw packet capture or a live interface with no Zeek installed. Each section of this guide gives a command and the output that it prints.
+PQSee measures post-quantum cryptography (PQC) in Transport Layer Security (TLS) and Secure Shell (SSH) traffic. The quick start below needs one command: a Python file reads sample Zeek logs and prints the PQC statistics. The sections after the quick start install the main program, `pqsee`, and show its live view, packet captures, and reports.
 
-`pqsee` reads Transport Layer Security (TLS), QUIC, X.509 certificates, Secure Shell (SSH), and DNS Security Extensions (DNSSEC). It accepts four inputs, and none of them requires Zeek on the machine that runs `pqsee`.
+| Program | Input | Purpose |
+|---|---|---|
+| [`pqsee_zeek_demo.py`](../../pqsee_zeek_demo.py), one Python file | Zeek logs | A demonstration: PQC statistics in one command |
+| `pqsee`, a Rust program | A live network interface, packet captures, and Zeek logs | The main program: live statistics and site reports |
+
+We built every example in this repository from synthetic traffic or from traffic that we recorded on a loopback interface. The examples contain no real addresses.
+
+## Quick start: PQC statistics from sample Zeek logs
+
+You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv runs the file with Python 3.8 or newer, and it downloads Python if the machine has none. The file uses the Python standard library only.
+
+```sh
+git clone https://github.com/ncsa/pqsee
+cd pqsee
+uv run pqsee_zeek_demo.py data/sample
+```
+
+The folder [`data/sample`](../../data/sample) holds three Zeek logs that we wrote by hand: three TLS records in `ssl.log`, four SSH records in `ssh.log`, and four certificates in `x509.log`. The last command prints these statistics.
+
+```console
+$ uv run pqsee_zeek_demo.py data/sample
+PQC adoption, 2025-01-01 (UTC):
+  TLS key exchange              2 of 3 connections          66.7%  X25519MLKEM768 2
+    completed handshakes only   1 of 2 connections          50.0%
+  SSH key exchange              2 of 4 sessions             50.0%  mlkem768x25519-sha256 1, sntrup761x25519-sha512@openssh.com 1
+  SSH server host key           1 of 4 sessions             25.0%  ssh-mldsa44 1
+  X.509 certificate key         2 of 3 certificates         66.7%  2.16.840.1.101.3.4.3.17 2
+  X.509 certificate signature   1 of 4 certificates         25.0%  2.16.840.1.101.3.4.3.17 1
+Counts include only records that name an algorithm; certificates count once per day.
+```
+
+Each line gives the records with a PQC algorithm, the records that name an algorithm, the share, and the PQC names.
+
+- **TLS key exchange.** 66.7% (2/3) of the connections selected the hybrid group `X25519MLKEM768`. One of the two did not complete its handshake, so the next line reads 50.0% (1/2).
+- **SSH key exchange.** 50.0% (2/4) of the sessions used a hybrid exchange, one with ML-KEM and one with sntrup761.
+- **SSH server host key.** 25.0% (1/4) of the sessions had a server with an ML-DSA-44 host key.
+- **X.509 certificates.** The object identifier `2.16.840.1.101.3.4.3.17` is ML-DSA-44. It is the public key of 2 certificates and the signature of 1 certificate.
+
+To keep the counts, name a new folder after the input. The file then writes six CSV tables to that folder, and [step 7](#7-output-files) explains each table.
+
+```sh
+uv run pqsee_zeek_demo.py data/sample sample-tables
+```
+
+For your own Zeek logs, name the folder that holds `ssl.log`, `ssh.log`, and `x509.log`. Zeek must write the logs in JSON (`LogAscii::use_json=T`). The output holds algorithm names, dates, and counts, and it holds no address.
+
+```sh
+uv run pqsee_zeek_demo.py /path/to/zeek-logs
+```
+
+Without uv, `python3 pqsee_zeek_demo.py data/sample` prints the same statistics.
+
+The Python file is a demonstration, and it reads Zeek logs only. For a live network interface, a packet capture, or a large archive, install `pqsee` as the next sections describe. `pqsee` prints the same statistics for the same logs, as [step 7](#7-output-files) shows for this sample.
+
+## The main program `pqsee`
+
+`pqsee` is one Rust program. It parses packets itself, so it runs on a raw packet capture or a live interface with no Zeek installed. Each section below gives a command and the output that it prints.
+
+`pqsee` reads TLS, QUIC, X.509 certificates, SSH, and DNS Security Extensions (DNSSEC). It accepts four inputs, and none of them requires Zeek on the machine that runs `pqsee`.
 
 | Input | Example in this repository |
 |---|---|
@@ -10,8 +68,6 @@ PQSee finds post-quantum cryptography (PQC) in network traffic with one program,
 | A live network interface, as `tcpdump -i` reads it | your own machine |
 | A folder of Zeek logs as Zeek writes them (`ssl.log`, `ssh.log`, and `x509.log` in JSON) | [`data/zeek-logs`](../../data/zeek-logs/README.md) from Zeek 8.0.6 and Zeek 9.0.2, and [`data/sample`](../../data/sample) |
 | A Zeek archive with one folder per day and hourly `*.log.gz` files | your own archive |
-
-We built every example in this repository from synthetic traffic or from traffic that we recorded on a loopback interface. The examples contain no real addresses.
 
 ## Install `pqsee` on Linux, macOS, or Windows
 
@@ -433,7 +489,7 @@ Zeek logs hold less than a capture holds. `--extended` runs on Zeek logs too, an
 
 ## 7. Output files
 
-The sample in [`data/sample`](../../data/sample) is the smallest input and shows each output file in a few lines. We wrote its three Zeek logs by hand: three TLS records, four SSH records, and four certificates.
+The sample in [`data/sample`](../../data/sample) is the smallest input and shows each output file in a few lines. We wrote its three Zeek logs by hand: three TLS records, four SSH records, and four certificates. The quick start read the same sample with the Python file, and `pqsee` prints the same statistics.
 
 ```console
 $ pqsee analyze data/sample sample-results --summary
