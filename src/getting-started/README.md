@@ -29,6 +29,10 @@ pqsee --version
 
 The example captures and logs are in the same repository. Run every command of this guide from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
+![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.gif)
+
+*`pqsee` measures PQC on the interface `en0` of a Mac for 15 seconds, with live statistics. Step 2 explains the command and the numbers.*
+
 ## 1. PQC in a raw packet capture
 
 One command reads a capture and counts the PQC in it. The capture below, [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md), holds real handshakes. We ran OpenSSL, LibreSSL, curl, Node.js, Go, Java, Chrome, Firefox, OpenSSH, and other software against test servers on one machine, each client with its own defaults.
@@ -133,9 +137,7 @@ sudo pqsee analyze -i eth0 --live --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --output live-logs
 ```
 
-The recording below shows 15 seconds on `en0` of a Mac with `--live`. The capture has the traffic of the Mac and six test connections that we opened during the recording: five TLS handshakes and one SSH session.
-
-![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.gif)
+The recording above step 1 shows 15 seconds on `en0` of a Mac with `--live`. The capture has the traffic of the Mac and six test connections that we opened during the recording: five TLS handshakes and one SSH session.
 
 The last statistics line for TLS reads 71.7% (76/106), and the first report line reads 73.2% (82/112). The statistics count a connection when its handshake ends. The report also counts six connections whose handshakes were still open when the capture ended. The SSH session used the hybrid key exchange `mlkem768x25519-sha256`, the default of OpenSSH 10.
 
