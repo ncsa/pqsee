@@ -85,9 +85,9 @@ The native program reads capture files and Zeek logs. It has no live capture, an
 
 The example captures and logs are in the same repository. Run every command of this guide from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
-![Recording of pqsee analyze -i en0 --live --extended --duration 20 on macOS: the live view of PQC in TLS, SSH, X.509 and DNSSEC updates every second](demo/live-en0.svg)
+![Recording of pqsee analyze -i en0 --live --extended --duration 20 on macOS: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](demo/live-en0.svg)
 
-*`pqsee` measures PQC on the interface `en0` of a Mac for 20 seconds, with the live view. Step 2 explains the command and the numbers.*
+*`pqsee` measures PQC on the interface `en0` of a Mac for 20 seconds. The live view shows the seven network layers between the clients and the servers. Step 2 explains the command and the numbers.*
 
 ## 1. PQC in a raw packet capture
 
@@ -130,7 +130,7 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 
 *A live capture on the interface `en0` of a Mac, stopped with Ctrl-C after 1,973 packets. The hybrid group `X25519MLKEM768` protected 88.1% (37/42) of the TLS connections.*
 
-`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view of the PQC in TLS, SSH, and X.509 during the capture. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
+`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 
@@ -139,13 +139,13 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -subj /C
 openssl s_server -accept 127.0.0.1:4433 -cert cert.pem -key key.pem -www
 ```
 
-In the second terminal, start a ten-second capture with the live view on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the hybrid group and once with the classical group X25519.
+In the second terminal, start a ten-second capture with the live view on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the classical group X25519 and once with the hybrid group.
 
 ```text
-$ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep group
-Negotiated TLS1.3 group: X25519MLKEM768
 $ openssl s_client -connect 127.0.0.1:4433 -groups X25519 </dev/null 2>/dev/null | grep "Temp Key"
 Peer Temp Key: X25519, 253 bits
+$ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep group
+Negotiated TLS1.3 group: X25519MLKEM768
 ```
 
 During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view. We recorded this trace on macOS 26 with OpenSSL 4.1.1.
@@ -153,44 +153,78 @@ During the capture, the second terminal shows the live view. After ten seconds, 
 ```text
 $ pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-PQSee 0.2.0 live · post-quantum cryptography on lo0                                00:00:10 elapsed
-Packets 270 (2/s)   TCP 263   UDP 7   other 0   Connections 9
-Records 4   ssl 2   ssh 2   x509 0   unlisted identifiers that may be PQC: 0
-────────────────────────────────────────────────────────────────────────────────────────────────────
-Key exchange in use                PQC / all    share
-  TLS key exchange                   1 / 2      50.0%  ███████░░░░░░░  X25519MLKEM768 1
-  SSH key exchange                   0 / 2       0.0%  ░░░░░░░░░░░░░░
-Signatures and keys in use
-  X.509 certificate signature        0 / 0          -  ░░░░░░░░░░░░░░
-  X.509 certificate key              0 / 0          -  ░░░░░░░░░░░░░░
-  SSH negotiated host key            0 / 2       0.0%  ░░░░░░░░░░░░░░
-────────────────────────────────────────────────────────────────────────────────────────────────────
-Latest PQC  00:00:02 TLS X25519MLKEM768
+PQSee 0.2.0 live · post-quantum cryptography on lo0 · 231 packets · 3 records                00:00:10 elapsed
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+CLIENT offers            layer and measure  share   part/all     SERVER selects
+                       ┏━ 7 APPLICATION ━━ kex ░░░░░░   0.0% ┓
+──────────────────────▶┃ SSH key exchange    0.0%        0/1 ┃─▶ [classical] curve25519-sha256 1
+──────────────────────▶┃ SSH host key        0.0%        0/1 ┃─▶ [classical] ssh-ed25519 1
+                       ┣━ 6 PRESENTATION ━ kex ███░░░  50.0% ┫
+──────────────────────▶┃ TLS key exchange   50.0%        1/2 ┃─▶ [pqc] X25519MLKEM768 1 [classical] x25519 1
+──────────────────────▶┃ X.509 signature        -        0/0 ┃─▶ no record yet
+──────────────────────▶┃ X.509 public key       -        0/0 ┃─▶ no record yet
+                       ┣━ 5 SESSION ━━━━━━ kex ██░░░░  33.3% ┫
+──────────────────────▶┃ session keys       33.3%        1/3 ┃─▶ [pqc] TLS 1 [classical] TLS 1, SSH 1
+                       ┣━ 4 TRANSPORT ━━━━ pkt ██████ 100.0% ┫
+──────────────────────▶┃ TCP packets        98.7%    228/231 ┃─▶ 228 segments · 7 connections
+──────────────────────▶┃ UDP packets         1.3%      3/231 ┃─▶ 3 datagrams · 0 QUIC connections
+                       ┣━ 3 NETWORK ━━━━━━ pkt ██████ 100.0% ┫
+──────────────────────▶┃ IPv4 packets      100.0%    231/231 ┃─▶ 231 packets
+──────────────────────▶┃ IPv6 packets        0.0%      0/231 ┃─▶ 0 packets
+                       ┣━ 2 DATA LINK ━━━━ pkt ██████ 100.0% ┫
+──────────────────────▶┃ Loopback frames   100.0%    231/231 ┃─▶ 231 frames · 81.7 kB · 0 without IP
+                       ┣━ 1 PHYSICAL ━━━━━━━━━━━━━━━━━━━━━━━━┫
+──────────────────────▶┃ lo0                             6/s ┃─▶ 16.6 kbit/s · promiscuous on
+WIRE      latest fields┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   first bytes as they were captured
+00:00:05 L6 TLS ServerHello key_share  [pqc] X25519MLKEM768 (0x11ec)  1,124 bytes
+  0000  11 ec 04 60 f1 90 68 5f ec 81 c5 bb  a0 22 38 27 51 99 ed 65 ef ba ef 18  │...`..h_....."8'Q..e....│
+  0018  23 98 32 8a bf 45 22 56 b3 d2 4f 37  ad b3 c6 44 0c e1 4d aa c6 df 2a e9  │#.2..E"V..O7...D..M...*.│
+00:00:04 L7 SSH client KEXINIT kex_algorithms  [classical] curve25519-sha256  331 bytes
+  0000  63 75 72 76 65 32 35 35 31 39 2d 73  68 61 32 35 36 2c 63 75 72 76 65 32  │curve25519-sha256,curve2│
+  0018  35 35 31 39 2d 73 68 61 32 35 36 40  6c 69 62 73 73 68 2e 6f 72 67 2c 65  │5519-sha256@libssh.org,e│
 
-────────────────────────────────────────────────────────────────────────────────────────────────────
-Settings    interface lo0 · promiscuous on · stop after 10 s · refresh 1 s · fields Zeek 9
-            output live-results · catalog of 336 identifiers
-Captured 270 packets on lo0.
-Parsed the live capture: 270 packets (263 TCP, 7 UDP, 0 tunneled, 0 other), 9 connections; wrote 2 ssl, 2 ssh and 0 x509 records to 2 hourly files
+
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Settings  stop after 10 s · refresh 1 s · fields Zeek 9 · output live-results · catalog of 336 identifiers
+          unlisted identifiers that may be PQC 0
+Captured 231 packets on lo0.
+Parsed the live capture: 231 packets (228 TCP, 3 UDP, 0 tunneled, 0 other), 7 connections; wrote 2 ssl, 1 ssh and 0 x509 records to 2 hourly files
 Published aggregate CSVs in live-results. Hourly archives analyzed: 2.
 PQC adoption, 2026-12-12 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
     completed handshakes only   1 of 2 connections          50.0%
-  SSH key exchange              0 of 2 sessions              0.0%
-  SSH server host key           0 of 2 sessions              0.0%
+  SSH key exchange              0 of 1 sessions              0.0%
+  SSH server host key           0 of 1 sessions              0.0%
 Counts include only records that name an algorithm; certificates count once per day.
 $ cat live-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 X25519MLKEM768,0,0,1,0,0
 ```
 
-`pqsee` read 270 packets in nine connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. The machine of this trace also had two SSH sessions on the loopback interface, and both used a classical key exchange. Your counts will differ, because other programs also use the loopback interface.
+`pqsee` read 231 packets in seven connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. The machine of this trace also had one SSH session on the loopback interface, and it used a classical key exchange. Your counts will differ, because other programs also use the loopback interface.
 
-The live view has four parts. The top three lines give the interface, the elapsed time, the packets, the connections, and the records for each protocol. The middle part has one line for each measure of the report. Each line gives the PQC records, all records that name an algorithm, the PQC share as a number and as a bar, and the most frequent PQC algorithms. `Latest PQC` lists the PQC algorithms that `pqsee` saw last, each with its protocol and its time. `Settings` repeats the options of the run and the size of the catalog.
+The live view places the seven layers of the OSI model in the middle, the clients on the left, and the servers on the right. Each layer has a title line with a share and a bar, and one line for each protocol field that `pqsee` reads at that layer. An arrow leads from the client to each line, and a second arrow leads from the line to the server.
 
-A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The view fits the terminal: a wider terminal shows more algorithm names, and a short terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
+| Layer | Lines | Share on the title line |
+|---|---|---|
+| 7 Application | SSH key exchange and host key, DNSSEC signatures and keys | SSH key exchanges that are post-quantum |
+| 6 Presentation | TLS key exchange and TLS 1.2 signature, X.509 signature and public key | TLS key exchanges that are post-quantum |
+| 5 Session | The key exchanges of TLS and SSH together | Sessions with post-quantum keys |
+| 4 Transport | QUIC key exchange, TCP packets, UDP packets | Packets with TCP or UDP |
+| 3 Network | IPv4 packets, IPv6 packets | Packets with IP |
+| 2 Data link | Frames of the interface | Frames that `pqsee` read |
+| 1 Physical | The interface with its packet rate and bit rate | None |
 
-With `--extended`, the view adds what clients and servers offer, the TLS 1.2 server signatures, and the DNSSEC keys and signatures. The recording above step 1 shows this larger view.
+A line of layers 7 to 5 gives the PQC share and the count as `part/all`: the records with a PQC algorithm and all records that name an algorithm. The server side names the algorithms and their records. The tag `[pqc]` marks a post-quantum or hybrid algorithm of the catalog, and `[classical]` marks every other named algorithm. The tag `[unlisted]` marks a code point that no table names. The client side shows how many clients offer a PQC algorithm, and it needs `--extended`. Layers 4 to 1 carry the handshakes, and `pqsee` reads no PQC there. Their lines give the share of the captured packets that have each protocol.
+
+The OSI model has no exact place for TLS. The view lists TLS at layer 6, where the model places encryption, and it counts the session keys at layer 5. QUIC is a transport protocol that carries a TLS 1.3 handshake, so its line stands at layer 4.
+
+`WIRE` shows the first 48 bytes of the latest handshake fields as `pqsee` captured them. Each line has the offset, the bytes in hexadecimal, and the same bytes as text. In the trace, the server key share starts with `11 ec`, the code point of `X25519MLKEM768`, and `04 60`, the length of 1,120 bytes. The view shows four kinds of fields: the TLS `key_share` extension, the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm`, and the first eight bytes of a DNSSEC signature record. None of these bytes holds an address, a host name, a certificate key, or a signature. `Settings` repeats the options of the run and the size of the catalog.
+
+A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The full view needs a terminal of 110 columns and 40 rows. A narrower terminal cuts the server side, and a shorter terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
+
+With `--extended`, the view adds the client side, the TLS 1.2 server signatures, the QUIC line, and the DNSSEC keys and signatures. The QUIC line counts the key shares of the QUIC Initial packets as they pass. The TLS lines count a QUIC handshake when its connection ends, as the report does. The recording above step 1 shows this larger view.
 
 When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second run of this step with `2> live.log`.
 
@@ -210,16 +244,16 @@ sudo pqsee analyze -i eth0 --live --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --output live-logs
 ```
 
-The recording above step 1 shows 20 seconds on `en0` of a Mac with `--live --extended`. `pqsee` read 11,247 packets in 198 connections. The capture has the traffic of the Mac and test traffic that we sent to public servers during the recording:
+The recording above step 1 shows 20 seconds on `en0` of a Mac with `--live --extended`. `pqsee` read 8,496 packets in 193 connections. The capture has the traffic of the Mac and test traffic that we sent to public servers during the recording:
 
 - 17 TLS handshakes with OpenSSL. Twelve went to the [Open Quantum Safe test server](https://test.openquantumsafe.org), two for each of the groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `MLKEM512`, `MLKEM768`, and `MLKEM1024`. Five went to public websites, three of them with TLS 1.2.
 - Three HTTP/3 requests with curl, which use QUIC.
 - Six SSH sessions to public Git servers. Five used a post-quantum key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`, or `sntrup761x25519-sha512@openssh.com`), and one used `curve25519-sha256`.
 - Seven DNS queries with the DNSSEC flag.
 
-The last frame of the view reads 74.4% (93/125) for the TLS key exchange, and the first report line reads 75.2% (97/129). The view counts a connection when its handshake ends. The report also counts four connections whose handshakes were still open when the capture ended. Post-quantum key exchange protected 83.3% (5/6) of the SSH sessions.
+The last frame of the view reads 80.3% (94/117) for the TLS key exchange, and the first report line reads 80.0% (96/120). The view counts a connection when `pqsee` writes its record. The report also counts three connections that were still open when the capture ended. Post-quantum key exchange protected 83.3% (5/6) of the SSH sessions, and layer 5 reads 80.5% (99/123) for TLS and SSH together. At layer 4, 66.7% (2/3) of the QUIC handshakes selected `X25519MLKEM768`. TCP had 77.8% (6,610/8,496) of the packets, and UDP had 21.9% (1,864/8,496).
 
-Every signature line of the recording stays at zero: 19 certificates, 30 TLS 1.2 server signatures, six SSH host keys, seven DNSSEC signatures, and eight DNSSEC keys were all classical. We know of no public server that presents a PQC certificate, a PQC host key, or a PQC DNSSEC signature. Steps 3 and 4 use synthetic captures for these.
+Every signature line of the recording stays at zero: five certificates, 22 TLS 1.2 server signatures, six SSH host keys, seven DNSSEC signatures, and six DNSSEC keys were all classical. We know of no public server that presents a PQC certificate, a PQC host key, or a PQC DNSSEC signature. Steps 3 and 4 use synthetic captures for these.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 

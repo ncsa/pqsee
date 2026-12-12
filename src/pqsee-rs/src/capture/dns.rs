@@ -25,7 +25,9 @@ use super::decode::Segment;
 use super::json::JsonLine;
 use super::tcp::{key, uid, Analyzer};
 use super::x509::oid_text;
+use super::livestats::{Source, Wire};
 use super::{ConnInfo, Ctx, Kind, Sink};
+use crate::extended::Named;
 
 pub(crate) const DNS_PORT: u16 = 53;
 
@@ -170,6 +172,8 @@ pub(crate) struct Parsed {
     pub rcode: u8,
     /// (group, records, largest key or signature in bytes), sorted.
     pub groups: Vec<(Group, u64, usize)>,
+    /// The start of the first RRSIG: type covered, algorithm, labels and original TTL.
+    pub rrsig: Option<[u8; 8]>,
 }
 
 /// Parses a DNS response. `None` when the bytes are not a DNS response.
@@ -196,6 +200,7 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
         at = next + 4;
     }
     let mut seen: BTreeMap<Group, Seen> = BTreeMap::new();
+    let mut rrsig = None;
     let total = (counts[1] + counts[2] + counts[3]).min(MAX_RECORDS);
     for _ in 0..total {
         // A cut-off message keeps the records before the cut.
@@ -215,6 +220,7 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
                 let Some((signer, end)) = name(message, start + 18) else { continue };
                 let Some(signature) = message.get(end..at) else { continue };
                 let (private, bytes) = without_name(rdata[2], signature);
+                rrsig.get_or_insert([rdata[0], rdata[1], rdata[2], rdata[3], rdata[4], rdata[5], rdata[6], rdata[7]]);
                 ((rrtype, signer, rdata[2], None, private), bytes)
             }
             _ => continue,
@@ -227,6 +233,7 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
         query,
         rcode: (flags & 0x0F) as u8,
         groups: seen.into_iter().map(|(group, seen)| (group, seen.records, seen.bytes)).collect(),
+        rrsig,
     })
 }
 
@@ -263,6 +270,9 @@ pub(crate) fn message(ctx: &mut Ctx, transport: &'static str, data: &[u8]) -> io
             _ => {}
         }
         ctx.sink.write(Kind::Dnssec, ctx.now, &line)?;
+    }
+    if let Some(bytes) = &parsed.rrsig {
+        ctx.sink.wire(Wire { source: Source::DnsSignature, client: false, algorithm: Named::Dnssec(u32::from(bytes[2])), name: "", bytes });
     }
     Ok(true)
 }

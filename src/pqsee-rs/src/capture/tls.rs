@@ -31,7 +31,9 @@ use super::x509::{self, Certificate};
 use super::zeek_names::{
     ALERTS, CIPHERS, DHE_CIPHERS, DH_ANON_CIPHERS, ECDHE_CIPHERS, ECDH_ANON_CIPHERS, GROUPS, VERSIONS, ZEEK8_UNNAMED,
 };
+use super::livestats::{Source, Wire};
 use super::{Ctx, Features, Kind, ZeekVersion};
+use crate::extended::Named;
 
 const SSLV2: u16 = 0x0002;
 const SSLV3: u16 = 0x0300;
@@ -653,6 +655,14 @@ impl Tls {
                 line.bool("host_cert", host_cert);
                 line.bool("client_cert", is_client);
                 ctx.sink.write(Kind::X509, ctx.now, &line)?;
+                let name = if cert.signature_name.is_empty() { cert.signature_oid.as_str() } else { cert.signature_name };
+                ctx.sink.wire(Wire {
+                    source: Source::CertSignature,
+                    client: is_client,
+                    algorithm: Named::Oid(&cert.signature_oid),
+                    name,
+                    bytes: &cert.signature_algorithm,
+                });
             }
         }
         if let Some(info) = self.info.as_mut() {
@@ -1192,6 +1202,13 @@ impl Tls {
                         list.take(usize::from(n))?;
                         sizes.push(n);
                     }
+                    // The first group that is not a GREASE value is the one the client prefers.
+                    let grease = |group: &&u16| **group & 0x0f0f == 0x0a0a && **group >> 8 == **group & 0xff;
+                    if let Some(first) = groups.iter().find(|group| !grease(group)).filter(|_| is_client && ctx.sink.live_view()) {
+                        let name = zeek_name(self.zeek, "GROUPS", u32::from(*first));
+                        let source = Source::TlsKeyShare { quic: self.transport == "quic" };
+                        ctx.sink.wire(Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: data });
+                    }
                     if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
                         extra.client_key_share_bytes = Some(sizes);
                     }
@@ -1217,6 +1234,12 @@ impl Tls {
                     }
                     if !is_client {
                         let zeek = self.zeek;
+                        // A HelloRetryRequest names a group and carries no key.
+                        if data.len() != 2 && ctx.sink.live_view() {
+                            let name = zeek_name(zeek, "GROUPS", u32::from(group));
+                            let source = Source::TlsKeyShare { quic: self.transport == "quic" };
+                            ctx.sink.wire(Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: data });
+                        }
                         self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
                         if let Some(extra) = self.extra(ctx) {
                             extra.group = Some(group);

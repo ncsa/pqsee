@@ -24,7 +24,9 @@ use sha2::{Digest, Sha256};
 
 use super::json::JsonLine;
 use super::tcp::Analyzer;
+use super::livestats::{Source, Wire};
 use super::{Ctx, Features, Kind, ZeekVersion};
+use crate::extended::Named;
 
 const MAX_PACKET_LENGTH: u32 = 8 * 1024 * 1024;
 const MAX_KEXINIT_ALGORITHMS: usize = 100;
@@ -620,6 +622,11 @@ impl Ssh {
                 p.u8()?;
                 p.u32()?;
                 self.update_kex(kex, is_orig);
+                if ctx.sink.live_view() {
+                    // The first name is the algorithm that the sender prefers.
+                    let first = String::from_utf8_lossy(kex.split(|b| *b == b',').next().unwrap_or_default());
+                    ctx.sink.wire(Wire { source: Source::SshKexInit, client: is_orig, algorithm: Named::SshKex(&first), name: &first, bytes: kex });
+                }
                 let zeek = self.zeek;
                 let caps = Capabilities {
                     is_server: !is_orig,

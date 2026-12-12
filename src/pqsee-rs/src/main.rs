@@ -65,7 +65,7 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
-        /// With --interface: print live PQC statistics for TLS, SSH and X.509 (and DNSSEC with --extended) while capturing
+        /// With --interface: show a live view while capturing: the PQC at each network layer, between clients and servers
         #[arg(long, requires = "interface")]
         live: bool,
         /// With --live: seconds between two updates of the statistics
@@ -104,7 +104,7 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
-        /// With --interface: print live PQC statistics for TLS, SSH and X.509 (and DNSSEC with --extended) while capturing
+        /// With --interface: show a live view while capturing: the PQC at each network layer, between clients and servers
         #[arg(long, requires = "interface")]
         live: bool,
         /// With --live: seconds between two updates of the statistics

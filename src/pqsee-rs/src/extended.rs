@@ -773,6 +773,26 @@ fn scan_line<'a>(
     Ok(())
 }
 
+/// An algorithm as a protocol writes it, to look it up in the catalog.
+pub enum Named<'a> {
+    /// A TLS named group's code point.
+    TlsGroup(u32),
+    /// An SSH key exchange method's name.
+    SshKex(&'a str),
+    /// The OID of a certificate algorithm, dotted.
+    Oid(&'a str),
+    /// A DNSSEC algorithm number.
+    Dnssec(u32),
+}
+
+/// The IANA mnemonic of a classical DNSSEC algorithm, or its number.
+pub fn dnssec_name(number: u32) -> String {
+    match dnssec_mnemonic(number) {
+        "" => format!("algorithm {number}"),
+        mnemonic => mnemonic.to_string(),
+    }
+}
+
 /// The extended tally of a capture in progress, fed one record at a time (`--live`).
 /// It counts with the code of the report, so both give the same numbers.
 pub struct LiveTally {
@@ -801,6 +821,18 @@ impl LiveTally {
 
     pub fn coverage(&self, measure: Measure) -> Coverage {
         self.tally.coverage.get(&measure).copied().unwrap_or_default()
+    }
+
+    /// The catalog's name for the algorithm when it is post-quantum or hybrid.
+    pub fn post_quantum(&mut self, named: &Named) -> Option<&'static str> {
+        let id = match named {
+            Named::TlsGroup(code) => self.resolve.code(Protocol::TlsGroup, *code),
+            Named::SshKex(name) => self.resolve.name(Protocol::SshKex, name),
+            Named::Oid(oid) => self.resolve.oid(oid),
+            Named::Dnssec(number) => self.resolve.code(Protocol::DnssecAlg, *number),
+        }?;
+        let entry = self.catalog.get(id);
+        entry.is_post_quantum().then_some(entry.name.as_str())
     }
 
     /// The post-quantum algorithms of a measure with their records, most frequent first.

@@ -23,6 +23,11 @@ const MAX_DATAGRAM: usize = 65535;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Counters {
     pub packets: u64,
+    /// Captured bytes of all packets.
+    pub bytes: u64,
+    /// Packets whose outermost network header is IPv4, and IPv6.
+    pub ipv4: u64,
+    pub ipv6: u64,
     pub tcp: u64,
     pub udp: u64,
     pub tunneled: u64,
@@ -172,6 +177,7 @@ impl PacketDecoder {
     /// does not yet complete its datagram.
     pub fn decode<'a>(&'a mut self, now: f64, linktype: u32, frame: &'a [u8]) -> Option<Segment<'a>> {
         self.counters.packets += 1;
+        self.counters.bytes += frame.len() as u64;
         let mut decoder = Decoder { counters: &mut self.counters, tunnels: 0, udp: self.udp, fragment: None };
         let segment = decoder.link(linktype, frame, 0);
         let fragment = decoder.fragment.take();
@@ -274,7 +280,16 @@ impl Decoder<'_> {
         if depth > MAX_DEPTH {
             return None;
         }
-        match packet.first()? >> 4 {
+        let version = packet.first()? >> 4;
+        // Count the outermost header only: the packets inside a tunnel are not on the wire.
+        if depth == 0 {
+            match version {
+                4 => self.counters.ipv4 += 1,
+                6 => self.counters.ipv6 += 1,
+                _ => {}
+            }
+        }
+        match version {
             4 => self.ipv4(packet, depth),
             6 => self.ipv6(packet, depth),
             _ => None,

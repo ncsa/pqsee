@@ -255,6 +255,18 @@ impl Sink {
         self.writer.write(kind, time, &line)
     }
 
+    /// True when a live view shows the bytes of handshake fields.
+    pub fn live_view(&self) -> bool {
+        self.live.is_some()
+    }
+
+    /// Hands the bytes of one handshake field to the live view. They go to no log.
+    pub fn wire(&self, wire: livestats::Wire) {
+        if let Some(live) = &self.live {
+            live.wire(wire);
+        }
+    }
+
     /// Site::is_local_addr with the private address space counted as local.
     pub fn is_local(&self, address: IpAddr) -> bool {
         let address = match address {
@@ -470,8 +482,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                 }
             }
             if let Some(live) = &sink.live {
-                let counters = &decoder.counters;
-                live.progress(counters.packets, counters.tcp, counters.udp, table.connections() + quic.connections());
+                live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections());
             }
         }
     }

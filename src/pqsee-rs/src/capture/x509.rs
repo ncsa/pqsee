@@ -342,6 +342,11 @@ pub struct Certificate {
     pub fields: JsonLine,
     san_dns: Option<Vec<Vec<u8>>>,
     last_cn: Option<Vec<u8>>,
+    /// The certificate's `signatureAlgorithm` as it is encoded, its OID and
+    /// OpenSSL's name for it (empty when OpenSSL has none), for the live view.
+    pub signature_algorithm: Vec<u8>,
+    pub signature_oid: String,
+    pub signature_name: &'static str,
 }
 
 impl Certificate {
@@ -713,7 +718,15 @@ pub fn parse(der: &[u8], zeek8: bool, extended: bool) -> Option<Certificate> {
         }
         hybrid.write(&mut line, &sig_oid);
     }
-    Some(Certificate { fingerprint, fields: line, san_dns, last_cn })
+    Some(Certificate {
+        fingerprint,
+        fields: line,
+        san_dns,
+        last_cn,
+        signature_algorithm: outer_signature.raw.to_vec(),
+        signature_name: names(&sig_oid).map_or("", |(_, long)| long),
+        signature_oid: sig_oid,
+    })
 }
 
 #[cfg(test)]
