@@ -219,7 +219,14 @@ fn main() -> ExitCode {
         } => {
             // With --interface there is no input, so a single path is the output directory.
             let stats = live_stats.then_some(refresh);
-            let live = interface.map(|interface| capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous, stats });
+            let mut live = interface.map(|interface| capture::live::Config {
+                interface,
+                seconds: duration,
+                packets,
+                promiscuous: !no_promiscuous,
+                stats,
+                output: String::new(),
+            });
             let (input, output) = match (&live, input, output) {
                 (Some(_), Some(_), Some(_)) => usage_error("With --interface, give only the output directory."),
                 (Some(_), only, None) => (PathBuf::new(), only),
@@ -227,6 +234,9 @@ fn main() -> ExitCode {
                 (None, Some(input), output) => (input, output),
                 (None, None, _) => usage_error("Supply an input, or --interface for a live capture."),
             };
+            if let Some(config) = live.as_mut() {
+                config.output = output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string());
+            }
             let loaded_catalog;
             let identifier_catalog = match (&catalog, extended) {
                 (Some(path), _) => match Catalog::load(path) {
@@ -388,7 +398,14 @@ fn main() -> ExitCode {
             let options = capture::Options { zeek, local_networks: local_nets, features };
             let result = match interface {
                 Some(interface) => {
-                    let config = capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous, stats: live.then_some(refresh) };
+                    let config = capture::live::Config {
+                        interface,
+                        seconds: duration,
+                        packets,
+                        promiscuous: !no_promiscuous,
+                        stats: live.then_some(refresh),
+                        output: output.display().to_string(),
+                    };
                     capture::run_live(&config, &output, &options)
                 }
                 None => capture::run(&inputs, &output, &options),

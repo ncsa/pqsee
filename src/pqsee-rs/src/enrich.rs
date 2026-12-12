@@ -25,6 +25,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv6Addr};
 use std::ops::Range;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -583,14 +584,26 @@ fn filter_asn_lines(lines: Vec<String>, us_only: bool, edu_only: bool) -> Vec<St
         .collect()
 }
 
+/// What tells one directory from another when links point to the same one:
+/// the device and inode on Unix, the resolved path elsewhere.
+#[cfg(unix)]
+fn directory_id(path: &Path) -> Option<(u64, u64)> {
+    fs::metadata(path).ok().map(|meta| (meta.dev(), meta.ino()))
+}
+
+#[cfg(not(unix))]
+fn directory_id(path: &Path) -> Option<PathBuf> {
+    fs::canonicalize(path).ok()
+}
+
 /// Recursively lists `ssl.*`, `ssh.*` and `x509.*` `.log.gz` files, following
 /// directory symlinks once each.
 fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
     static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
     let mut files = Vec::new();
     let mut seen = HashSet::new();
-    if let Ok(meta) = fs::metadata(root) {
-        seen.insert((meta.dev(), meta.ino()));
+    if let Some(id) = directory_id(root) {
+        seen.insert(id);
     }
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
@@ -599,7 +612,7 @@ fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
             let path = entry.path();
             match fs::metadata(&path) {
                 Ok(meta) if meta.is_dir() => {
-                    if seen.insert((meta.dev(), meta.ino())) {
+                    if directory_id(&path).is_some_and(|id| seen.insert(id)) {
                         stack.push(path);
                     }
                 }

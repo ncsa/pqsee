@@ -16,6 +16,8 @@ pqsee --version
 
 The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
 
+`pqsee` builds on Linux, macOS, and Windows. Live capture (`-i`) works on Linux and macOS. The [Getting Started guide](../getting-started/README.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
+
 A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
 
 ```sh
@@ -36,7 +38,7 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
 |---|---|
 | `pqsee analyze INPUT [OUTPUT]` | Count the PQC in a capture, a folder of captures, standard input (`-`), a folder of Zeek JSON logs, or a Zeek archive, and write CSV reports |
 | `pqsee analyze -i INTERFACE [OUTPUT]` | Capture on a live interface until `--duration`, `--packets`, or Ctrl-C, then report |
-| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with live statistics for TLS, SSH, and X.509 during the capture (`--refresh` sets the interval; `--extended` adds DNSSEC) |
+| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with a live view of the PQC in TLS, SSH, and X.509 during the capture (`--refresh` sets the interval; `--extended` adds offers, TLS 1.2 signatures, and DNSSEC) |
 | `pqsee capture INPUT... --output DIR` | Write hourly Zeek-style `ssl`, `ssh`, and `x509` logs from captures or from a live interface (`-i`) |
 | `pqsee enrich INPUT OUTPUT` | Write k-anonymized tables of network prefixes, domains, and AS numbers from a Zeek archive |
 

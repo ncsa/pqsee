@@ -420,7 +420,19 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
         // The live view starts after the interface is open and ends with this capture.
         let _display = match input {
             Input::Live(config) => config.stats.map(|seconds| {
-                let stats = livestats::LiveStats::new(&config.interface, options.features.extended);
+                let stats = livestats::LiveStats::new(livestats::Setup {
+                    interface: config.interface.clone(),
+                    promiscuous: config.promiscuous,
+                    seconds: config.seconds,
+                    packets: config.packets,
+                    refresh: seconds,
+                    extended: options.features.extended,
+                    zeek: match options.zeek {
+                        ZeekVersion::V8 => 8,
+                        ZeekVersion::V9 => 9,
+                    },
+                    output: config.output.clone(),
+                });
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
             }),
@@ -438,9 +450,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                 }
             };
             let ts = packet.ts;
-            if let Some(live) = &sink.live {
-                live.packets.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            }
             match decoder.decode(ts, packet.linktype, packet.data) {
                 Some(segment) if segment.udp => {
                     table.advance(ts, &mut sink)?;
@@ -459,6 +468,10 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                     table.advance(ts, &mut sink)?;
                     quic.advance(ts, &mut sink)?;
                 }
+            }
+            if let Some(live) = &sink.live {
+                let counters = &decoder.counters;
+                live.progress(counters.packets, counters.tcp, counters.udp, table.connections() + quic.connections());
             }
         }
     }

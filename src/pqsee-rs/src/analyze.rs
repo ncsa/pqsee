@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::net::IpAddr;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
@@ -79,9 +80,22 @@ pub struct Archive {
     mtime_ns: i128,
 }
 
+#[cfg(unix)]
 fn file_state(path: &Path) -> io::Result<(u64, i128)> {
     let meta = fs::metadata(path)?;
     Ok((meta.len(), i128::from(meta.mtime()) * 1_000_000_000 + i128::from(meta.mtime_nsec())))
+}
+
+/// The size and the modification time in nanoseconds since 1970, as on Unix.
+#[cfg(not(unix))]
+fn file_state(path: &Path) -> io::Result<(u64, i128)> {
+    let meta = fs::metadata(path)?;
+    let modified = meta.modified()?;
+    let nanos = match modified.duration_since(std::time::UNIX_EPOCH) {
+        Ok(after) => after.as_nanos() as i128,
+        Err(before) => -(before.duration().as_nanos() as i128),
+    };
+    Ok((meta.len(), nanos))
 }
 
 impl Archive {
@@ -145,7 +159,7 @@ pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result
 /// As [`discover`]; `dnssec` adds the dnssec archives of `pqsee capture --extended`.
 pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnssec: bool) -> Result<Vec<Archive>, Failure> {
     static ARCHIVE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2}):00:00-([0-9]{2}):00:00\.log\.gz$").unwrap());
+        LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
     let mut candidates = Vec::new();
     for day_dir in fs::read_dir(root)?.flatten() {
         let day_name = day_dir.file_name().to_string_lossy().into_owned();

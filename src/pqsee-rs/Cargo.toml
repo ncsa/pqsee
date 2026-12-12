@@ -15,13 +15,16 @@ aes-gcm = { version = "0.10", default-features = false, features = ["aes", "allo
 clap = { version = "4", features = ["derive"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 hkdf = "0.12"
-libc = "0.2"
 md5 = { package = "md-5", version = "0.10" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
+
+# The terminal size and the capture sockets of Linux and macOS.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [profile.release]
 lto = "thin"

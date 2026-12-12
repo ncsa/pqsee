@@ -5,6 +5,7 @@
 //! one record per packet), so a live interface goes through the same code as
 //! a capture file. The stream ends when the packet or time limit is reached,
 //! or at the first SIGINT or SIGTERM; a second signal ends the program.
+#![cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,6 +23,8 @@ pub struct Config {
     pub promiscuous: bool,
     /// Print live statistics at this interval, in seconds.
     pub stats: Option<f64>,
+    /// The output directory as the user gave it, for the live statistics.
+    pub output: String,
 }
 
 /// Set by the first SIGINT or SIGTERM.
@@ -144,7 +147,10 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         let _ = config;
-        Err(io::Error::new(io::ErrorKind::Unsupported, "live capture works on Linux and macOS; on this system, pipe a capture in: tcpdump -w - | pqsee analyze -"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "live capture works on Linux and macOS; on this system, record a capture file with another tool and give it to pqsee analyze",
+        ))
     }
 }
 

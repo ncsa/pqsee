@@ -146,6 +146,16 @@ impl Measure {
         Measure::TlsCipherOffer,
     ];
 
+    /// The measure's name in the reports.
+    pub fn label(self) -> &'static str {
+        self.spec().label
+    }
+
+    /// The protocol of the measure: TLS, SSH, X.509 or DNSSEC.
+    pub fn protocol(self) -> &'static str {
+        self.spec().protocol
+    }
+
     fn spec(self) -> Spec {
         use Class::{Cipher, KeyExchange, Signature};
         use Role::{InUse, Offered};
@@ -292,6 +302,9 @@ pub struct Tally<'a> {
     groups: HashMap<(Measure, Grouping, &'a str, bool), u64>,
     /// (measure, algorithm number, private algorithm) → sightings.
     dnssec: HashMap<(Measure, u32, Option<String>), DnsAlgorithm>,
+    /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
+    track: bool,
+    recent: Vec<(Measure, usize)>,
 }
 
 impl<'a> Tally<'a> {
@@ -357,6 +370,9 @@ impl<'a> Tally<'a> {
             let entry = catalog.get(id);
             let post_quantum = entry.is_post_quantum();
             pqc |= post_quantum;
+            if self.track && post_quantum && measure.spec().role == Role::InUse {
+                self.recent.push((measure, id));
+            }
             groups.push((Grouping::Origin, entry.origin.as_str(), post_quantum));
             groups.push((Grouping::Status, entry.status.as_str(), post_quantum));
             groups.push((Grouping::Kind, entry.kind.as_str(), post_quantum));
@@ -576,175 +592,238 @@ fn scan_archive<'a>(archive: &Archive, catalog: &'a Catalog) -> Result<Tally<'a>
     let mut tally = Tally::default();
     let mut resolve = Resolver::new(catalog);
     let mut ids: Vec<usize> = Vec::new();
-    gz::for_each_line(&archive.path, |line| -> Result<(), Bad> {
-        match archive.proto {
-            Proto::Ssl => {
-                let row: SslRow = serde_json::from_slice(line).map_err(|_| Bad)?;
-                tally.pqsee_logs |= row.transport.is_some();
-                // The server's choice: the code point when a log has it, else Zeek's name.
-                let group = row.group.or(row.server_key_share_group);
-                let curve = set(&row.curve);
-                ids.extend(match (group, curve) {
-                    (Some(code), _) => resolve.code(Protocol::TlsGroup, code),
-                    (None, Some(text)) => resolve.zeek_code(Protocol::TlsGroup, text),
-                    (None, None) => None,
-                });
-                tally.count(catalog, Measure::TlsGroup, group.is_some() || curve.is_some(), &mut ids);
-                let selected = group.or_else(|| curve.and_then(|t| t.strip_prefix("unknown-")).and_then(|d| d.parse().ok()));
-                if let Some(code) = selected {
-                    if resolve.code(Protocol::TlsGroup, code).is_none() && !unlisted::classical_code(Protocol::TlsGroup, code) {
-                        let sizes = [0, row.server_key_share_bytes.unwrap_or(0)];
-                        tally.note(Ident::Code(Protocol::TlsGroup, code), Measure::TlsGroup, sizes);
-                    }
+    gz::for_each_line(&archive.path, |line| scan_line(&mut tally, &mut resolve, &mut ids, catalog, archive.proto, line))?;
+    Ok(tally)
+}
+
+/// Counts one log record. `ids` is scratch space that is empty between records.
+fn scan_line<'a>(
+    tally: &mut Tally<'a>,
+    resolve: &mut Resolver<'a>,
+    ids: &mut Vec<usize>,
+    catalog: &'a Catalog,
+    proto: Proto,
+    line: &[u8],
+) -> Result<(), Bad> {
+    match proto {
+        Proto::Ssl => {
+            let row: SslRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs |= row.transport.is_some();
+            // The server's choice: the code point when a log has it, else Zeek's name.
+            let group = row.group.or(row.server_key_share_group);
+            let curve = set(&row.curve);
+            ids.extend(match (group, curve) {
+                (Some(code), _) => resolve.code(Protocol::TlsGroup, code),
+                (None, Some(text)) => resolve.zeek_code(Protocol::TlsGroup, text),
+                (None, None) => None,
+            });
+            tally.count(catalog, Measure::TlsGroup, group.is_some() || curve.is_some(), ids);
+            let selected = group.or_else(|| curve.and_then(|t| t.strip_prefix("unknown-")).and_then(|d| d.parse().ok()));
+            if let Some(code) = selected {
+                if resolve.code(Protocol::TlsGroup, code).is_none() && !unlisted::classical_code(Protocol::TlsGroup, code) {
+                    let sizes = [0, row.server_key_share_bytes.unwrap_or(0)];
+                    tally.note(Ident::Code(Protocol::TlsGroup, code), Measure::TlsGroup, sizes);
                 }
-
-                let cipher = set(&row.cipher);
-                ids.extend(cipher.and_then(|text| resolve.zeek_code(Protocol::TlsCipher, text)));
-                tally.count(catalog, Measure::TlsCipher, cipher.is_some(), &mut ids);
-
-                // `sizes` runs parallel to `list` and fills size slot `slot`.
-                let mut sized_codes =
-                    |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>, sizes: Option<&Vec<u64>>, slot: usize| {
-                        for (i, code) in list.iter().flatten().enumerate() {
-                            match resolve.code(protocol, *code) {
-                                Some(id) => ids.push(id),
-                                None if !unlisted::classical_code(protocol, *code) => {
-                                    let mut seen = [0u64; 2];
-                                    seen[slot] = sizes.and_then(|s| s.get(i)).copied().unwrap_or(0);
-                                    tally.note(Ident::Code(protocol, *code), measure, seen);
-                                }
-                                None => {}
-                            }
-                        }
-                        tally.count(catalog, measure, list.is_some(), &mut ids);
-                    };
-                sized_codes(Measure::TlsKeyShare, Protocol::TlsGroup, &row.client_key_share_groups, row.client_key_share_bytes.as_ref(), 0);
-                let one = |value: Option<u64>| value.map(|v| vec![v]);
-                let signature = |scheme: Option<u32>| scheme.map(|s| vec![s]);
-                let (server, client) = (one(row.server_signature_bytes), one(row.client_signature_bytes));
-                sized_codes(Measure::TlsServerSignature, Protocol::TlsSigscheme, &signature(row.server_signature), server.as_ref(), 1);
-                sized_codes(Measure::TlsClientSignature, Protocol::TlsSigscheme, &signature(row.client_signature), client.as_ref(), 1);
-                let mut codes = |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>| sized_codes(measure, protocol, list, None, 0);
-                codes(Measure::TlsGroupOffer, Protocol::TlsGroup, &row.client_curves);
-                codes(Measure::TlsCipherOffer, Protocol::TlsCipher, &row.client_ciphers);
-                // ssl-log-ext splits each scheme into its hash (high) and signature (low) byte.
-                let schemes: Option<Vec<u32>> = match (&row.sigalgs, &row.hashalgs) {
-                    (Some(low), Some(high)) => Some(low.iter().zip(high).map(|(l, h)| (h & 0xFF) << 8 | (l & 0xFF)).collect()),
-                    _ => None,
-                };
-                codes(Measure::TlsSignatureOffer, Protocol::TlsSigscheme, &schemes);
-                codes(Measure::TlsSignatureCertOffer, Protocol::TlsSigscheme, &row.signature_algorithms_cert);
-                codes(Measure::TlsDelegatedCredentialOffer, Protocol::TlsSigscheme, &row.delegated_credential_algorithms);
-                codes(Measure::TlsCertificateRequest, Protocol::TlsSigscheme, &row.certificate_request_algorithms);
-
-                let ocsp = set(&row.ocsp_signature);
-                match ocsp.map(|oid| (oid, resolve.oid(oid))) {
-                    Some((_, Some(id))) => ids.push(id),
-                    Some((oid, None)) if !openssl_knows(oid) => tally.note(Ident::Oid(oid.to_string()), Measure::TlsOcspSignature, [0, 0]),
-                    _ => {}
-                }
-                tally.count(catalog, Measure::TlsOcspSignature, ocsp.is_some(), &mut ids);
             }
-            Proto::Ssh => {
-                let row: SshRow = serde_json::from_slice(line).map_err(|_| Bad)?;
-                tally.pqsee_logs |= row.client_kex.is_some() || row.server_kex.is_some();
-                let size = |bytes: Option<u64>| bytes.unwrap_or(0);
-                let (key, signature) = (size(row.host_key_bytes), size(row.host_key_signature_bytes));
-                let mut name = |measure: Measure, protocol: Protocol, text: Option<&str>, sizes: [u64; 2]| {
-                    match text.map(|t| (t, resolve.name(protocol, t))) {
-                        Some((_, Some(id))) => ids.push(id),
-                        Some((t, None)) if !unlisted::classical_ssh(protocol, t) => {
-                            tally.note(Ident::Name(protocol, t.to_string()), measure, sizes);
-                        }
-                        _ => {}
-                    }
-                    tally.count(catalog, measure, text.is_some(), &mut ids);
-                };
-                name(Measure::SshKex, Protocol::SshKex, set(&row.kex_alg), [size(row.kex_client_bytes), size(row.kex_server_bytes)]);
-                name(Measure::SshHostKey, Protocol::SshHostkey, set(&row.host_key_alg), [key, signature]);
-                name(Measure::SshHostKeyType, Protocol::SshHostkey, set(&row.host_key_type), [key, 0]);
-                name(Measure::SshHostKeySignature, Protocol::SshHostkey, set(&row.host_key_signature), [0, signature]);
-                let mut names = |measure: Measure, protocol: Protocol, list: &Option<Vec<String>>| {
-                    for text in list.iter().flatten() {
-                        match resolve.name(protocol, text) {
+
+            let cipher = set(&row.cipher);
+            ids.extend(cipher.and_then(|text| resolve.zeek_code(Protocol::TlsCipher, text)));
+            tally.count(catalog, Measure::TlsCipher, cipher.is_some(), ids);
+
+            // `sizes` runs parallel to `list` and fills size slot `slot`.
+            let mut sized_codes =
+                |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>, sizes: Option<&Vec<u64>>, slot: usize| {
+                    for (i, code) in list.iter().flatten().enumerate() {
+                        match resolve.code(protocol, *code) {
                             Some(id) => ids.push(id),
-                            None if !unlisted::classical_ssh(protocol, text) => {
-                                tally.note(Ident::Name(protocol, text.clone()), measure, [0, 0]);
+                            None if !unlisted::classical_code(protocol, *code) => {
+                                let mut seen = [0u64; 2];
+                                seen[slot] = sizes.and_then(|s| s.get(i)).copied().unwrap_or(0);
+                                tally.note(Ident::Code(protocol, *code), measure, seen);
                             }
                             None => {}
                         }
                     }
-                    tally.count(catalog, measure, list.is_some(), &mut ids);
+                    tally.count(catalog, measure, list.is_some(), ids);
                 };
-                names(Measure::SshKexClientOffer, Protocol::SshKex, &row.client_kex);
-                names(Measure::SshKexServerOffer, Protocol::SshKex, &row.server_kex);
-                names(Measure::SshHostKeyClientOffer, Protocol::SshHostkey, &row.client_host_key);
-                names(Measure::SshHostKeyServerOffer, Protocol::SshHostkey, &row.server_host_key);
+            sized_codes(Measure::TlsKeyShare, Protocol::TlsGroup, &row.client_key_share_groups, row.client_key_share_bytes.as_ref(), 0);
+            let one = |value: Option<u64>| value.map(|v| vec![v]);
+            let signature = |scheme: Option<u32>| scheme.map(|s| vec![s]);
+            let (server, client) = (one(row.server_signature_bytes), one(row.client_signature_bytes));
+            sized_codes(Measure::TlsServerSignature, Protocol::TlsSigscheme, &signature(row.server_signature), server.as_ref(), 1);
+            sized_codes(Measure::TlsClientSignature, Protocol::TlsSigscheme, &signature(row.client_signature), client.as_ref(), 1);
+            let mut codes = |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>| sized_codes(measure, protocol, list, None, 0);
+            codes(Measure::TlsGroupOffer, Protocol::TlsGroup, &row.client_curves);
+            codes(Measure::TlsCipherOffer, Protocol::TlsCipher, &row.client_ciphers);
+            // ssl-log-ext splits each scheme into its hash (high) and signature (low) byte.
+            let schemes: Option<Vec<u32>> = match (&row.sigalgs, &row.hashalgs) {
+                (Some(low), Some(high)) => Some(low.iter().zip(high).map(|(l, h)| (h & 0xFF) << 8 | (l & 0xFF)).collect()),
+                _ => None,
+            };
+            codes(Measure::TlsSignatureOffer, Protocol::TlsSigscheme, &schemes);
+            codes(Measure::TlsSignatureCertOffer, Protocol::TlsSigscheme, &row.signature_algorithms_cert);
+            codes(Measure::TlsDelegatedCredentialOffer, Protocol::TlsSigscheme, &row.delegated_credential_algorithms);
+            codes(Measure::TlsCertificateRequest, Protocol::TlsSigscheme, &row.certificate_request_algorithms);
+
+            let ocsp = set(&row.ocsp_signature);
+            match ocsp.map(|oid| (oid, resolve.oid(oid))) {
+                Some((_, Some(id))) => ids.push(id),
+                Some((oid, None)) if !openssl_knows(oid) => tally.note(Ident::Oid(oid.to_string()), Measure::TlsOcspSignature, [0, 0]),
+                _ => {}
             }
-            Proto::X509 => {
-                let row: CertRow = serde_json::from_slice(line).map_err(|_| Bad)?;
-                tally.pqsee_logs |= row.key_oid.is_some();
-                // The OID when pqsee logged it, else what Zeek printed.
-                // Unlisted: an OID that OpenSSL cannot name either. Zeek prints such a key OID in dotted form.
-                let dotted = |text: &str| text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.');
-                let mut algorithm = |measure: Measure, oid: Option<&str>, text: Option<&str>, sizes: [u64; 2]| {
-                    let (found, unknown) = match (oid, text) {
-                        (Some(oid), _) => (resolve.oid(oid), (!openssl_knows(oid)).then_some(oid)),
-                        (None, Some(text)) => (resolve.certificate_algorithm(text), dotted(text).then_some(text)),
-                        (None, None) => (None, None),
-                    };
-                    match (found, unknown) {
-                        (Some(id), _) => ids.push(id),
-                        (None, Some(oid)) => tally.note(Ident::Oid(oid.to_string()), measure, sizes),
-                        (None, None) => {}
+            tally.count(catalog, Measure::TlsOcspSignature, ocsp.is_some(), ids);
+        }
+        Proto::Ssh => {
+            let row: SshRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs |= row.client_kex.is_some() || row.server_kex.is_some();
+            let size = |bytes: Option<u64>| bytes.unwrap_or(0);
+            let (key, signature) = (size(row.host_key_bytes), size(row.host_key_signature_bytes));
+            let mut name = |measure: Measure, protocol: Protocol, text: Option<&str>, sizes: [u64; 2]| {
+                match text.map(|t| (t, resolve.name(protocol, t))) {
+                    Some((_, Some(id))) => ids.push(id),
+                    Some((t, None)) if !unlisted::classical_ssh(protocol, t) => {
+                        tally.note(Ident::Name(protocol, t.to_string()), measure, sizes);
                     }
-                    tally.count(catalog, measure, oid.is_some() || text.is_some(), &mut ids);
-                };
-                algorithm(Measure::CertKey, set(&row.key_oid), set(&row.key_alg), [row.key_bytes.unwrap_or(0), 0]);
-                algorithm(Measure::CertSignature, set(&row.sig_oid), set(&row.sig_alg), [0, row.sig_bytes.unwrap_or(0)]);
-                algorithm(Measure::CertAltKey, set(&row.alt_key_oid), None, [0, 0]);
-                algorithm(Measure::CertAltSignature, set(&row.alt_sig_oid), None, [0, 0]);
-                algorithm(Measure::CertDeltaKey, set(&row.delta_key_oid), None, [0, 0]);
-                algorithm(Measure::CertDeltaSignature, set(&row.delta_sig_oid), None, [0, 0]);
-            }
-            Proto::Dnssec => {
-                let row: DnssecRow = serde_json::from_slice(line).map_err(|_| Bad)?;
-                tally.pqsee_logs = true;
-                let (Some(rrtype), Some(number)) = (set(&row.rrtype), row.algorithm) else { return Ok(()) };
-                let (measure, size) = match rrtype {
-                    "RRSIG" => (Measure::DnsSignature, row.signature_bytes),
-                    "DNSKEY" | "CDNSKEY" => (Measure::DnsKey, row.key_bytes),
-                    "DS" | "CDS" => (Measure::DnsDelegation, None),
-                    _ => return Ok(()),
-                };
-                // PRIVATEOID names its algorithm by OID; everything else by number.
-                let private = set(&row.private_algorithm);
-                ids.extend(match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
-                    Some(oid) => resolve.oid(oid),
-                    None => resolve.code(Protocol::DnssecAlg, number),
-                });
-                // A test deployment can reuse the number of a classical algorithm: its keys
-                // and signatures are then larger than any classical algorithm makes them.
-                let sizes = [row.key_bytes.unwrap_or(0), row.signature_bytes.unwrap_or(0)];
-                let reused = measure != Measure::DnsDelegation && sizes.iter().any(|bytes| *bytes > LARGE_DNSSEC_BYTES);
-                if ids.is_empty() && (dnssec_mnemonic(number).is_empty() || unlisted::private_use(Protocol::DnssecAlg, number) || reused) {
-                    tally.note(Ident::Dns(number, private.map(str::to_string)), measure, sizes);
+                    _ => {}
                 }
-                tally.count(catalog, measure, true, &mut ids);
-                let seen = tally.dnssec.entry((measure, number, private.map(str::to_string))).or_default();
-                seen.answers += 1;
-                seen.records += row.records.unwrap_or(1);
-                seen.largest = seen.largest.max(size.unwrap_or(0));
-                if let Some(zone) = set(&row.zone) {
-                    if !seen.zones.contains(zone) {
-                        seen.zones.insert(zone.to_string());
+                tally.count(catalog, measure, text.is_some(), ids);
+            };
+            name(Measure::SshKex, Protocol::SshKex, set(&row.kex_alg), [size(row.kex_client_bytes), size(row.kex_server_bytes)]);
+            name(Measure::SshHostKey, Protocol::SshHostkey, set(&row.host_key_alg), [key, signature]);
+            name(Measure::SshHostKeyType, Protocol::SshHostkey, set(&row.host_key_type), [key, 0]);
+            name(Measure::SshHostKeySignature, Protocol::SshHostkey, set(&row.host_key_signature), [0, signature]);
+            let mut names = |measure: Measure, protocol: Protocol, list: &Option<Vec<String>>| {
+                for text in list.iter().flatten() {
+                    match resolve.name(protocol, text) {
+                        Some(id) => ids.push(id),
+                        None if !unlisted::classical_ssh(protocol, text) => {
+                            tally.note(Ident::Name(protocol, text.clone()), measure, [0, 0]);
+                        }
+                        None => {}
                     }
+                }
+                tally.count(catalog, measure, list.is_some(), ids);
+            };
+            names(Measure::SshKexClientOffer, Protocol::SshKex, &row.client_kex);
+            names(Measure::SshKexServerOffer, Protocol::SshKex, &row.server_kex);
+            names(Measure::SshHostKeyClientOffer, Protocol::SshHostkey, &row.client_host_key);
+            names(Measure::SshHostKeyServerOffer, Protocol::SshHostkey, &row.server_host_key);
+        }
+        Proto::X509 => {
+            let row: CertRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs |= row.key_oid.is_some();
+            // The OID when pqsee logged it, else what Zeek printed.
+            // Unlisted: an OID that OpenSSL cannot name either. Zeek prints such a key OID in dotted form.
+            let dotted = |text: &str| text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.');
+            let mut algorithm = |measure: Measure, oid: Option<&str>, text: Option<&str>, sizes: [u64; 2]| {
+                let (found, unknown) = match (oid, text) {
+                    (Some(oid), _) => (resolve.oid(oid), (!openssl_knows(oid)).then_some(oid)),
+                    (None, Some(text)) => (resolve.certificate_algorithm(text), dotted(text).then_some(text)),
+                    (None, None) => (None, None),
+                };
+                match (found, unknown) {
+                    (Some(id), _) => ids.push(id),
+                    (None, Some(oid)) => tally.note(Ident::Oid(oid.to_string()), measure, sizes),
+                    (None, None) => {}
+                }
+                tally.count(catalog, measure, oid.is_some() || text.is_some(), ids);
+            };
+            algorithm(Measure::CertKey, set(&row.key_oid), set(&row.key_alg), [row.key_bytes.unwrap_or(0), 0]);
+            algorithm(Measure::CertSignature, set(&row.sig_oid), set(&row.sig_alg), [0, row.sig_bytes.unwrap_or(0)]);
+            algorithm(Measure::CertAltKey, set(&row.alt_key_oid), None, [0, 0]);
+            algorithm(Measure::CertAltSignature, set(&row.alt_sig_oid), None, [0, 0]);
+            algorithm(Measure::CertDeltaKey, set(&row.delta_key_oid), None, [0, 0]);
+            algorithm(Measure::CertDeltaSignature, set(&row.delta_sig_oid), None, [0, 0]);
+        }
+        Proto::Dnssec => {
+            let row: DnssecRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs = true;
+            let (Some(rrtype), Some(number)) = (set(&row.rrtype), row.algorithm) else { return Ok(()) };
+            let (measure, size) = match rrtype {
+                "RRSIG" => (Measure::DnsSignature, row.signature_bytes),
+                "DNSKEY" | "CDNSKEY" => (Measure::DnsKey, row.key_bytes),
+                "DS" | "CDS" => (Measure::DnsDelegation, None),
+                _ => return Ok(()),
+            };
+            // PRIVATEOID names its algorithm by OID; everything else by number.
+            let private = set(&row.private_algorithm);
+            ids.extend(match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+                Some(oid) => resolve.oid(oid),
+                None => resolve.code(Protocol::DnssecAlg, number),
+            });
+            // A test deployment can reuse the number of a classical algorithm: its keys
+            // and signatures are then larger than any classical algorithm makes them.
+            let sizes = [row.key_bytes.unwrap_or(0), row.signature_bytes.unwrap_or(0)];
+            let reused = measure != Measure::DnsDelegation && sizes.iter().any(|bytes| *bytes > LARGE_DNSSEC_BYTES);
+            if ids.is_empty() && (dnssec_mnemonic(number).is_empty() || unlisted::private_use(Protocol::DnssecAlg, number) || reused) {
+                tally.note(Ident::Dns(number, private.map(str::to_string)), measure, sizes);
+            }
+            tally.count(catalog, measure, true, ids);
+            let seen = tally.dnssec.entry((measure, number, private.map(str::to_string))).or_default();
+            seen.answers += 1;
+            seen.records += row.records.unwrap_or(1);
+            seen.largest = seen.largest.max(size.unwrap_or(0));
+            if let Some(zone) = set(&row.zone) {
+                if !seen.zones.contains(zone) {
+                    seen.zones.insert(zone.to_string());
                 }
             }
         }
-        Ok(())
-    })?;
-    Ok(tally)
+    }
+    Ok(())
+}
+
+/// The extended tally of a capture in progress, fed one record at a time (`--live`).
+/// It counts with the code of the report, so both give the same numbers.
+pub struct LiveTally {
+    catalog: &'static Catalog,
+    tally: Tally<'static>,
+    resolve: Resolver<'static>,
+    ids: Vec<usize>,
+}
+
+impl Default for LiveTally {
+    fn default() -> Self {
+        let catalog = Catalog::builtin();
+        LiveTally { catalog, tally: Tally { track: true, ..Tally::default() }, resolve: Resolver::new(catalog), ids: Vec::new() }
+    }
+}
+
+impl LiveTally {
+    /// Counts one record and returns the post-quantum algorithms it has in use.
+    /// A record that does not parse is skipped.
+    pub fn record(&mut self, proto: Proto, line: &[u8]) -> Vec<(Measure, &'static str)> {
+        self.ids.clear();
+        let _ = scan_line(&mut self.tally, &mut self.resolve, &mut self.ids, self.catalog, proto, line);
+        let catalog = self.catalog;
+        self.tally.recent.drain(..).map(|(measure, id)| (measure, catalog.get(id).name.as_str())).collect()
+    }
+
+    pub fn coverage(&self, measure: Measure) -> Coverage {
+        self.tally.coverage.get(&measure).copied().unwrap_or_default()
+    }
+
+    /// The post-quantum algorithms of a measure with their records, most frequent first.
+    pub fn algorithms(&self, measure: Measure) -> Vec<(&'static str, u64)> {
+        let mut found: Vec<(&'static str, u64)> = self
+            .tally
+            .identifiers
+            .iter()
+            .filter(|((m, id), _)| *m == measure && self.catalog.get(*id).is_post_quantum())
+            .map(|((_, id), records)| (self.catalog.get(*id).name.as_str(), *records))
+            .collect();
+        found.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        found
+    }
+
+    /// Identifiers in no catalog that may be post-quantum.
+    pub fn unlisted(&self) -> usize {
+        self.tally.unlisted.len()
+    }
+
+    pub fn catalog_entries(&self) -> usize {
+        self.catalog.len()
+    }
 }
 
 /// The result of an extended run.

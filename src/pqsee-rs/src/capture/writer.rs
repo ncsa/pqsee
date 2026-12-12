@@ -41,11 +41,14 @@ fn civil(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
+/// Zeek names an hourly file `ssl.10:00:00-11:00:00.log.gz`. Windows does not
+/// allow a colon in a file name, so there the name has `_` in its place.
 fn relative_path(kind: Kind, hour: i64) -> PathBuf {
     let (year, month, day) = civil(hour.div_euclid(24));
     let h = hour.rem_euclid(24);
+    let s = if cfg!(windows) { '_' } else { ':' };
     PathBuf::from(format!("{year:04}-{month:02}-{day:02}"))
-        .join(format!("{}.{h:02}:00:00-{:02}:00:00.log.gz", kind.name(), (h + 1) % 24))
+        .join(format!("{}.{h:02}{s}00{s}00-{:02}{s}00{s}00.log.gz", kind.name(), (h + 1) % 24))
 }
 
 impl HourlyWriter {

@@ -13,9 +13,27 @@ PQSee finds post-quantum cryptography (PQC) in network traffic with one program,
 
 We built every example in this repository from synthetic traffic or from traffic that we recorded on a loopback interface. The examples contain no real addresses.
 
-## Build `pqsee`
+## Install `pqsee` on Linux, macOS, or Windows
 
-`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain.
+`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it on all three systems. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain.
+
+| System | Capture files and Zeek logs | Live interface (`-i`) |
+|---|---|---|
+| Linux | yes | yes, as root or with the capability `cap_net_raw` |
+| macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
+| Windows | yes | no. Use WSL 2, or record a capture file first |
+
+We build and test `pqsee` on Linux and macOS. For Windows, we checked only that the source compiles. We have not run `pqsee` on a Windows machine yet, so treat the native Windows build as untested.
+
+### Linux
+
+Install Git, a C compiler, and rustup. Cargo uses the C compiler as its linker. The first command below is for Debian and Ubuntu. On Fedora and Red Hat systems, use `sudo dnf install git gcc curl`.
+
+```sh
+sudo apt install git build-essential curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
 
 The commands below clone this repository, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.0`.
 
@@ -27,11 +45,49 @@ export PATH="$PWD/src/pqsee-rs/target/release:$PATH"
 pqsee --version
 ```
 
+A live capture (step 2) needs the right to read packets. Run `pqsee` as root with `sudo`, or grant the capability once with the command below. `ip -br link` lists the interfaces. The loopback interface is `lo`, and the first Ethernet interface is often `eth0`.
+
+```sh
+sudo setcap cap_net_raw+ep src/pqsee-rs/target/release/pqsee
+```
+
+### macOS
+
+Install the Apple command line tools, which include Git and the linker, and then rustup.
+
+```sh
+xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
+```
+
+Then run the five commands of the Linux section, from `git clone` to `pqsee --version`. They are the same on macOS.
+
+A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account that can read `/dev/bpf*`. `ifconfig -l` lists the interfaces. The loopback interface is `lo0`, and the first network interface is usually `en0`.
+
+### Windows
+
+The simplest way on Windows is the Windows Subsystem for Linux (WSL 2). Run `wsl --install` in an administrator PowerShell, restart, open the Ubuntu terminal, and follow the Linux section. Every command of this guide then works as written. A live capture in WSL 2 reads the interface of the Linux environment, so it sees the traffic of programs that run in WSL.
+
+`pqsee` also builds as a native Windows program. Install [Git for Windows](https://git-scm.com/download/win) and rustup from [rustup.rs](https://rustup.rs). The rustup installer offers to install the Visual Studio C++ build tools that Cargo needs. Then build in PowerShell.
+
+```powershell
+git clone https://github.com/ncsa/pqsee
+cd pqsee
+cargo build --release --manifest-path src\pqsee-rs\Cargo.toml
+$env:Path = "$PWD\src\pqsee-rs\target\release;$env:Path"
+pqsee --version
+```
+
+The native program reads capture files and Zeek logs. It has no live capture, and `-i` prints an error. To measure the traffic of a Windows machine, record a capture file with a tool such as Wireshark, and give the file to `pqsee analyze` as in step 1. The examples of this guide use a POSIX shell. In PowerShell, write each command on one line and leave out the `$` prompt.
+
+### After the build
+
 The example captures and logs are in the same repository. Run every command of this guide from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
-![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](demo/live-en0.svg)
+![Recording of pqsee analyze -i en0 --live --extended --duration 20 on macOS: the live view of PQC in TLS, SSH, X.509 and DNSSEC updates every second](demo/live-en0.svg)
 
-*`pqsee` measures PQC on the interface `en0` of a Mac for 15 seconds, with live statistics. Step 2 explains the command and the numbers.*
+*`pqsee` measures PQC on the interface `en0` of a Mac for 20 seconds, with the live view. Step 2 explains the command and the numbers.*
 
 ## 1. PQC in a raw packet capture
 
@@ -74,7 +130,7 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 
 *A live capture on the interface `en0` of a Mac, stopped with Ctrl-C after 1,973 packets. The hybrid group `X25519MLKEM768` protected 88.1% (37/42) of the TLS connections.*
 
-`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also prints statistics for TLS, SSH, and X.509 during the capture. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
+`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view of the PQC in TLS, SSH, and X.509 during the capture. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 
@@ -83,7 +139,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -subj /C
 openssl s_server -accept 127.0.0.1:4433 -cert cert.pem -key key.pem -www
 ```
 
-In the second terminal, start a ten-second capture with live statistics on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the hybrid group and once with the classical group X25519.
+In the second terminal, start a ten-second capture with the live view on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the hybrid group and once with the classical group X25519.
 
 ```text
 $ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep group
@@ -92,43 +148,60 @@ $ openssl s_client -connect 127.0.0.1:4433 -groups X25519 </dev/null 2>/dev/null
 Peer Temp Key: X25519, 253 bits
 ```
 
-During the capture, the second terminal shows the live statistics. After ten seconds, it prints the report below them. We recorded this trace on macOS 26 with OpenSSL 4.1.1.
+During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view. We recorded this trace on macOS 26 with OpenSSL 4.1.1.
 
 ```text
 $ pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-Live PQC statistics on lo0, 00:00:10 elapsed, 169 packets
-  TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
-  SSH key exchange              0 of 0 sessions                 -
-  SSH server host key           0 of 0 sessions                 -
-  X.509 certificate key         0 of 0 certificates             -
-  X.509 certificate signature   0 of 0 certificates             -
-Captured 169 packets on lo0.
-Parsed the live capture: 169 packets (157 TCP, 12 UDP, 0 tunneled, 0 other), 7 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
-Published aggregate CSVs in live-results. Hourly archives analyzed: 1.
+PQSee 0.2.0 live · post-quantum cryptography on lo0                                00:00:10 elapsed
+Packets 270 (2/s)   TCP 263   UDP 7   other 0   Connections 9
+Records 4   ssl 2   ssh 2   x509 0   unlisted identifiers that may be PQC: 0
+────────────────────────────────────────────────────────────────────────────────────────────────────
+Key exchange in use                PQC / all    share
+  TLS key exchange                   1 / 2      50.0%  ███████░░░░░░░  X25519MLKEM768 1
+  SSH key exchange                   0 / 2       0.0%  ░░░░░░░░░░░░░░
+Signatures and keys in use
+  X.509 certificate signature        0 / 0          -  ░░░░░░░░░░░░░░
+  X.509 certificate key              0 / 0          -  ░░░░░░░░░░░░░░
+  SSH negotiated host key            0 / 2       0.0%  ░░░░░░░░░░░░░░
+────────────────────────────────────────────────────────────────────────────────────────────────────
+Latest PQC  00:00:02 TLS X25519MLKEM768
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+Settings    interface lo0 · promiscuous on · stop after 10 s · refresh 1 s · fields Zeek 9
+            output live-results · catalog of 336 identifiers
+Captured 270 packets on lo0.
+Parsed the live capture: 270 packets (263 TCP, 7 UDP, 0 tunneled, 0 other), 9 connections; wrote 2 ssl, 2 ssh and 0 x509 records to 2 hourly files
+Published aggregate CSVs in live-results. Hourly archives analyzed: 2.
 PQC adoption, 2026-12-12 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
     completed handshakes only   1 of 2 connections          50.0%
+  SSH key exchange              0 of 2 sessions              0.0%
+  SSH server host key           0 of 2 sessions              0.0%
 Counts include only records that name an algorithm; certificates count once per day.
 $ cat live-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 X25519MLKEM768,0,0,1,0,0
 ```
 
-`pqsee` read 169 packets in seven connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. Your packet counts will differ, because other programs also use the loopback interface.
+`pqsee` read 270 packets in nine connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. The machine of this trace also had two SSH sessions on the loopback interface, and both used a classical key exchange. Your counts will differ, because other programs also use the loopback interface.
 
-The live statistics have one line for each measure of the report. Each line gives the PQC records, all records that name an algorithm, the PQC share, and the three most frequent PQC algorithms. A connection enters the statistics when its handshake ends. `pqsee` rewrites the lines in place every second, and `--refresh` sets another interval in seconds. With `--extended`, the statistics add DNSSEC keys and DNSSEC signatures. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
+The live view has four parts. The top three lines give the interface, the elapsed time, the packets, the connections, and the records for each protocol. The middle part has one line for each measure of the report. Each line gives the PQC records, all records that name an algorithm, the PQC share as a number and as a bar, and the most frequent PQC algorithms. `Latest PQC` lists the PQC algorithms that `pqsee` saw last, each with its protocol and its time. `Settings` repeats the options of the run and the size of the catalog.
+
+A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The view fits the terminal: a wider terminal shows more algorithm names, and a short terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
+
+With `--extended`, the view adds what clients and servers offer, the TLS 1.2 server signatures, and the DNSSEC keys and signatures. The recording above step 1 shows this larger view.
 
 When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second run of this step with `2> live.log`.
 
 ```text
-[00:00:02] 32 packets
-[00:00:03] 70 packets; TLS key exchange 1 of 1
-[00:00:04] 84 packets; TLS key exchange 1 of 1
-[00:00:05] 126 packets; TLS key exchange 1 of 2
+[00:00:02] 22 packets
+[00:00:03] 60 packets; TLS key exchange 1 of 1
+[00:00:04] 96 packets; TLS key exchange 1 of 1
+[00:00:05] 146 packets; TLS key exchange 1 of 2
 ```
 
-A live capture needs the right to read packets. The account of this trace can read `/dev/bpf*`, so the command has no `sudo`. On macOS without that right, run `pqsee` with `sudo`. On Linux, run it as root, or grant the capability once with `sudo setcap cap_net_raw+ep pqsee`.
+A live capture needs the right to read packets, as the install section describes for each system. The account of this trace can read `/dev/bpf*`, so the command has no `sudo`.
 
 The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The picture at the top of this step shows such a run on `en0`. The second command below writes logs in place of counts, as in step 5.
 
@@ -137,9 +210,16 @@ sudo pqsee analyze -i eth0 --live --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --output live-logs
 ```
 
-The recording above step 1 shows 15 seconds on `en0` of a Mac with `--live`. The capture has the traffic of the Mac and six test connections that we opened during the recording: five TLS handshakes and one SSH session.
+The recording above step 1 shows 20 seconds on `en0` of a Mac with `--live --extended`. `pqsee` read 11,247 packets in 198 connections. The capture has the traffic of the Mac and test traffic that we sent to public servers during the recording:
 
-The last statistics line for TLS reads 71.7% (76/106), and the first report line reads 73.2% (82/112). The statistics count a connection when its handshake ends. The report also counts six connections whose handshakes were still open when the capture ended. The SSH session used the hybrid key exchange `mlkem768x25519-sha256`, the default of OpenSSH 10.
+- 17 TLS handshakes with OpenSSL. Twelve went to the [Open Quantum Safe test server](https://test.openquantumsafe.org), two for each of the groups `X25519MLKEM768`, `SecP256r1MLKEM768`, `SecP384r1MLKEM1024`, `MLKEM512`, `MLKEM768`, and `MLKEM1024`. Five went to public websites, three of them with TLS 1.2.
+- Three HTTP/3 requests with curl, which use QUIC.
+- Six SSH sessions to public Git servers. Five used a post-quantum key exchange (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`, or `sntrup761x25519-sha512@openssh.com`), and one used `curve25519-sha256`.
+- Seven DNS queries with the DNSSEC flag.
+
+The last frame of the view reads 74.4% (93/125) for the TLS key exchange, and the first report line reads 75.2% (97/129). The view counts a connection when its handshake ends. The report also counts four connections whose handshakes were still open when the capture ended. Post-quantum key exchange protected 83.3% (5/6) of the SSH sessions.
+
+Every signature line of the recording stays at zero: 19 certificates, 30 TLS 1.2 server signatures, six SSH host keys, seven DNSSEC signatures, and eight DNSSEC keys were all classical. We know of no public server that presents a PQC certificate, a PQC host key, or a PQC DNSSEC signature. Steps 3 and 4 use synthetic captures for these.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 
