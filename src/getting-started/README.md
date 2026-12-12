@@ -4,7 +4,12 @@ PQSee measures post-quantum cryptography (PQC) in Transport Layer Security (TLS)
 
 ## 1. Zeek logs: static parsing with the Python file
 
-Step 1 needs Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv runs the file with Python 3.8 or newer, and it downloads Python if the machine has none.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once with the command for your system. It downloads Python if needed.
+
+- **Windows CMD**  `winget install --id astral-sh.uv -e`
+- **WSL 2, macOS, or Linux**  `curl -LsSf https://astral.sh/uv/install.sh | sh`
+
+Open a new terminal. If you already have the repository, go to its root and run only the last command. Otherwise, use Git to download it first.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -48,26 +53,55 @@ The Python file is a demonstration, and it reads Zeek logs only. Step 2 reads li
 
 *`pqsee` measures PQC on the interface `en0` of a Mac for 20 seconds.*
 
-`pqsee` is a Rust program, and it is the main program of PQSee. It reads the packets of a network interface itself, so it needs no Zeek. Build it in the folder of step 1 with Cargo, which [rustup](https://rustup.rs) installs.
+If you already have `pqsee` (version 0.2.1 or later for Windows live capture), skip to [the live capture commands](#live-capture-commands). PQSee uses the Rust 2024 edition. To build from source, install the current stable [Rust toolchain and Cargo](https://rust-lang.org/tools/install/) once with the command for your system.
+
+- **Windows CMD**  `winget install --id Rustlang.Rustup -e`
+- **WSL 2, macOS, or Linux**  `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+
+On Windows, accept the Visual Studio C++ build tools if prompted. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for each system. Open a new terminal in the repository root from step 1 and build PQSee.
 
 ```sh
-cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
+cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 ```
 
-The next command captures for 20 seconds and shows the live view. Replace `en0` with your interface: `ifconfig -l` lists the interfaces on macOS, and `ip -br link` lists them on Linux. A capture needs the right to read packets, so the command starts with `sudo`. Each run needs a new output folder.
+### Live capture commands
 
-```sh
-sudo src/pqsee-rs/target/release/pqsee analyze -i en0 --live --extended --duration 20 live-results
-```
+Use a writable folder. On Windows, open Windows Terminal **as Administrator** and select **Command Prompt**. For WSL 2, build and run the Linux executable inside your distribution.
 
-`pqsee` updates the live view every second. The view needs a terminal of 110 columns and 40 rows.
+If you built from source, run the following command once in your current terminal from the repository root. Skip this step if `pqsee` is already on your PATH.
+
+| Terminal | Add the build to this terminal's PATH |
+|---|---|
+| Windows CMD | `set "PATH=%CD%\src\pqsee-rs\target\release;%PATH%"` |
+| WSL 2, macOS, Linux | `export PATH="$PWD/src/pqsee-rs/target/release:$PATH"` |
+
+Copy the capture command for your system. `-i auto` selects the interface with the default IPv4 route, falling back to IPv6. Check the name in the `Listening on` line.
+
+| System | Capture for 20 seconds | List interfaces if needed |
+|---|---|---|
+| Windows CMD | `pqsee analyze -i auto --live --extended --duration 20` | `netsh interface show interface` |
+| WSL 2 | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ip -br link` |
+| macOS | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ifconfig -l` |
+| Linux | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ip -br link` |
+
+If there is no default route or you want a different adapter, replace `-i auto` with the interface name, such as `-i "Wi-Fi"`, `-i en0`, or `-i eth0`. A VPN can change the default route. PQSee selects one interface at startup and stays on it until the capture ends.
+
+Open a new HTTPS site during capture to see a handshake. To keep watching until you press Ctrl+C, omit `--duration 20`.
+
+**WSL 2** uses a [virtual network adapter by default](https://learn.microsoft.com/en-us/windows/wsl/networking). To generate traffic, run `curl -I https://example.com` in a second WSL terminal. To measure a browser running on the Windows host, use the Windows CMD row.
+
+**Windows CMD** reads live events from [Windows Packet Monitor](DETAILS.md#windows) through Event Tracing for Windows (ETW). You need no PowerShell, WSL, Wireshark, or extra capture driver.
+
+### Read the live view
+
+`pqsee` updates the live view every second. For the full view, use a terminal at least 110 columns wide and 40 rows tall.
 
 - **Middle:** the seven network layers. Each line is one protocol field, with its PQC share and the count as `part/all`.
 - **Left:** the clients that offer a PQC algorithm.
 - **Right:** the algorithms that the servers select, each with the tag `[pqc]` or `[classical]`.
 - **`WIRE`:** the first bytes of the latest handshake fields. The view shows no address and no host name.
 
-After the 20 seconds, `pqsee` prints a report and writes six CSV tables to `live-results`. The recording ended with this report.
+When capture ends, `pqsee` prints a report and writes the CSV tables to `pqsee-results` in the current folder. It adds a number if the folder already exists. The recording ended with this report.
 
 ```text
 PQC adoption, 2026-12-12 (UTC):
@@ -81,8 +115,6 @@ Counts include only records that name an algorithm; certificates count once per 
 ```
 
 A post-quantum key exchange protected 80.0% (96/120) of the TLS connections and 83.3% (5/6) of the SSH sessions. All five certificates and all six SSH host keys were classical. The capture holds the traffic of one Mac and test handshakes that we sent during the recording, so these shares apply to the recording only.
-
-Live capture works on Linux and macOS. Cargo needs a C compiler on the machine, and [the install section](DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the commands for Linux, macOS, and Windows.
 
 ## More
 

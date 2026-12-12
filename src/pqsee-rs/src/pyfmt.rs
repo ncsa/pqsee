@@ -46,7 +46,7 @@ impl From<f64> for Cell {
 /// Builds a row of cells from heterogeneous values.
 #[macro_export]
 macro_rules! row {
-    ($($value:expr),* $(,)?) => { vec![$($crate::pyfmt::Cell::from($value)),*] };
+    ($($value:expr_2021),* $(,)?) => { vec![$($crate::pyfmt::Cell::from($value)),*] };
 }
 
 impl Cell {

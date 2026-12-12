@@ -24,9 +24,7 @@ We built every example in this repository from synthetic traffic or from traffic
 |---|---|---|
 | Linux | yes | yes, as root or with the capability `cap_net_raw` |
 | macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
-| Windows | yes | no. Use WSL 2, or record a capture file first |
-
-We build and test `pqsee` on Linux and macOS. For Windows, we checked only that the source compiles. We have not run `pqsee` on a Windows machine yet, so treat the native Windows build as untested.
+| Windows | yes | yes, in an Administrator Command Prompt with built-in Packet Monitor |
 
 ### Linux
 
@@ -38,7 +36,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-The commands below clone this repository, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.0`.
+The commands below clone this repository, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.1`.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -70,19 +68,25 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 
 ### Windows
 
-The simplest way on Windows is the Windows Subsystem for Linux (WSL 2). Run `wsl --install` in an administrator PowerShell, restart, open the Ubuntu terminal, and follow the Linux section. Every command of this page then works as written. A live capture in WSL 2 reads the interface of the Linux environment, so it sees the traffic of programs that run in WSL.
+The native executable runs in Command Prompt. If you already have a build with Windows live capture, skip to the capture command below. To build from source, install [Git for Windows](https://git-scm.com/download/win) and [rustup](https://rustup.rs). Accept the Visual Studio C++ build tools when rustup offers them. Run these commands in Command Prompt.
 
-`pqsee` also builds as a native Windows program. Install [Git for Windows](https://git-scm.com/download/win) and rustup from [rustup.rs](https://rustup.rs). The rustup installer offers to install the Visual Studio C++ build tools that Cargo needs. Then build in PowerShell.
-
-```powershell
+```cmd
 git clone https://github.com/ncsa/pqsee
 cd pqsee
-cargo build --release --manifest-path src\pqsee-rs\Cargo.toml
-$env:Path = "$PWD\src\pqsee-rs\target\release;$env:Path"
-pqsee --version
+cargo build --release --locked --manifest-path src\pqsee-rs\Cargo.toml
 ```
 
-The native program reads capture files and Zeek logs. It has no live capture, and `-i` prints an error. To measure the traffic of a Windows machine, record a capture file with a tool such as Wireshark, and give the file to `pqsee analyze` as in step 1. The examples of this page use a POSIX shell. In PowerShell, write each command on one line and leave out the `$` prompt.
+For a live capture, open **Command Prompt as Administrator**. If you built from source, change to the repository root and run `set "PATH=%CD%\src\pqsee-rs\target\release;%PATH%"` in this window. Start a capture on the default interface.
+
+```cmd
+pqsee analyze -i auto --live --extended --duration 20
+```
+
+Visit a new HTTPS site while the display updates. The timer or Ctrl+C ends the capture and PQSee writes the report in the current directory. Omit `--duration 20` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+
+PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
+
+If Packet Monitor is already running, PQSee leaves that session alone. Check `pktmon status` and wait for the session to end. Existing Packet Monitor filters can limit what you see. Some Windows builds create a temporary ETL file containing packet data. PQSee removes its temporary directory on normal exit. After a forced termination, check `pktmon status` and look for leftover `%TEMP%\pqsee-etw-*` folders.
 
 ### After the build
 
@@ -133,7 +137,7 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 
 *A live capture on the interface `en0` of a Mac, stopped with Ctrl-C after 1,973 packets. The hybrid group `X25519MLKEM768` protected 88.1% (37/42) of the TLS connections.*
 
-`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
+Both `pqsee analyze` and `pqsee capture` accept `-i auto` to select the default IPv4 interface or, if unavailable, the default IPv6 interface. To choose a specific interface, use `-i NAME`. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee` uses a packet socket on Linux, a BPF device on macOS, and [Packet Monitor on Windows](#windows).
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 

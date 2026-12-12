@@ -431,7 +431,20 @@ fn terminal_size() -> Option<(usize, usize)> {
     (size.ws_col > 0 && size.ws_row > 0).then(|| (usize::from(size.ws_col), usize::from(size.ws_row)))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn terminal_size() -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::Console::*;
+    let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
+    // SAFETY: the console API writes to a live buffer. Use the visible
+    // window dimensions, since scrollback can be much taller.
+    if unsafe { GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE), &mut info) } == 0 {
+        return None;
+    }
+    let rect = info.srWindow;
+    Some(((rect.Right - rect.Left + 1) as usize, (rect.Bottom - rect.Top + 1) as usize))
+}
+
+#[cfg(not(any(unix, windows)))]
 fn terminal_size() -> Option<(usize, usize)> {
     None
 }
@@ -1153,7 +1166,7 @@ mod tests {
         for client in [true, false] {
             stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client, algorithm: Named::TlsGroup(29), name: "x25519", bytes: &classical });
         }
-        let share: Vec<u8> = [0x11, 0xec, 0x04, 0x60].into_iter().chain((0..60).map(|i| i * 7)).collect();
+        let share: Vec<u8> = [0x11, 0xec, 0x04, 0x60].into_iter().chain((0u8..60).map(|i| i.wrapping_mul(7))).collect();
         stats.wire(Wire { source: Source::TlsKeyShare { quic: false }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "unknown-4588", bytes: &share });
         let kex = b"mlkem768x25519-sha256,curve25519-sha256,ext-info-c";
         stats.wire(Wire { source: Source::SshKexInit, client: true, algorithm: Named::SshKex("mlkem768x25519-sha256"), name: "mlkem768x25519-sha256", bytes: kex });

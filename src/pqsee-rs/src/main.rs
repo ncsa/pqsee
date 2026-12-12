@@ -55,7 +55,7 @@ enum Command {
         /// Optional offline ip2asn-v4.tsv(.gz) table for --enrich ASN lookup
         #[arg(long)]
         asn_tsv: Option<PathBuf>,
-        /// Capture live on this network interface, as `tcpdump -i` does, in place of INPUT
+        /// Capture on a named interface or use "auto" for the default route (IPv4 first)
         #[arg(short = 'i', long, value_name = "INTERFACE")]
         interface: Option<String>,
         /// With --interface: stop after this many seconds
@@ -97,7 +97,7 @@ enum Command {
         /// Capture files (.pcap, .pcapng, optionally gzip-compressed, or `-` for standard input), read in order
         #[arg(required_unless_present = "interface", conflicts_with = "interface")]
         inputs: Vec<PathBuf>,
-        /// Capture live on this network interface, as `tcpdump -i` does, in place of capture files
+        /// Capture on a named interface or use "auto" for the default route (IPv4 first)
         #[arg(short = 'i', long, value_name = "INTERFACE")]
         interface: Option<String>,
         /// With --interface: stop after this many seconds
@@ -204,7 +204,18 @@ fn warn_damaged(summary: &capture::Summary) {
 }
 
 fn main() -> ExitCode {
-    match Cli::parse().command {
+    let mut command = Cli::parse().command;
+    match &mut command {
+        Command::Analyze { interface: Some(name), .. } | Command::Capture { interface: Some(name), .. } if name == "auto" => {
+            let Some(selected) = capture::live::default_interface() else {
+                eprintln!("Could not find a default network interface. Specify one with -i NAME.");
+                return ExitCode::FAILURE;
+            };
+            *name = selected;
+        }
+        _ => {}
+    }
+    match command {
         Command::Analyze {
             input,
             output,

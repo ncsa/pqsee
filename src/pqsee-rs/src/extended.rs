@@ -1328,7 +1328,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let day = dir.path().join("2025-12-11");
         std::fs::create_dir(&day).unwrap();
-        let path = day.join(format!("{}.10:00:00-11:00:00.log.gz", proto.name()));
+        let hour = if cfg!(windows) { "10_00_00-11_00_00" } else { "10:00:00-11:00:00" };
+        let path = day.join(format!("{}.{hour}.log.gz", proto.name()));
         let mut encoder = flate2::write::GzEncoder::new(std::fs::File::create(&path).unwrap(), flate2::Compression::default());
         for line in lines {
             io::Write::write_all(&mut encoder, format!("{line}\n").as_bytes()).unwrap();

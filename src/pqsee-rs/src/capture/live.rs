@@ -1,15 +1,18 @@
 //! Live capture from a network interface, as `tcpdump -i` does it, without
-//! libpcap: a packet socket on Linux and a BPF device on macOS.
+//! libpcap: a packet socket on Linux, BPF on macOS, and Packet Monitor ETW on Windows.
 //!
 //! [`open`] returns a reader that yields a pcap stream (a file header, then
 //! one record per packet), so a live interface goes through the same code as
 //! a capture file. The stream ends when the packet or time limit is reached,
 //! or at the first SIGINT or SIGTERM; a second signal ends the program.
-#![cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+#![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 
 use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+mod auto;
+pub use auto::default_interface;
 
 /// What to capture and when to stop.
 #[derive(Clone, Debug)]
@@ -33,6 +36,7 @@ static STOP: AtomicBool = AtomicBool::new(false);
 /// pcap link types of the interfaces a live capture reads.
 const LINKTYPE_NULL: u32 = 0;
 const LINKTYPE_ETHERNET: u32 = 1;
+#[cfg(not(windows))]
 const LINKTYPE_RAW: u32 = 101;
 
 /// The longest frame kept. Segmentation offload hands over frames far longer than the MTU.
@@ -87,7 +91,7 @@ impl<S: Source> Stream<S> {
             self.finished = true;
             let dropped = match self.source.dropped() {
                 Some(0) | None => String::new(),
-                Some(n) => format!("; the kernel dropped {n} that arrived faster than they were read"),
+                Some(n) => format!("; capture dropped {n} packets that arrived faster than they were read"),
             };
             super::livestats::message(&format!("Captured {} packets on {}{dropped}.", self.packets, self.interface));
         }
@@ -122,12 +126,14 @@ impl<S: Source> Read for Stream<S> {
 
 /// Opens `config.interface` and returns its packets as a pcap stream.
 pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     {
         let source = platform::Capture::open(&config.interface, config.promiscuous).map_err(|error| explain(&config.interface, error))?;
+        #[cfg(unix)]
         platform::stop_on_signals();
         let linktype = source.linktype();
         let name = match linktype {
+            LINKTYPE_ETHERNET if cfg!(windows) => "Packet Monitor ETW",
             LINKTYPE_ETHERNET => "Ethernet",
             LINKTYPE_NULL => "loopback",
             _ => "raw IP",
@@ -144,19 +150,22 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             finished: false,
         }))
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = config;
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "live capture works on Linux and macOS; on this system, record a capture file with another tool and give it to pqsee analyze",
+            "live capture works on Windows, Linux and macOS; on this system, record a capture file with another tool and give it to pqsee analyze",
         ))
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn explain(interface: &str, error: io::Error) -> io::Error {
     let message = match error.kind() {
+        io::ErrorKind::PermissionDenied if cfg!(windows) => {
+            format!("no permission to capture on {interface}: run Command Prompt as Administrator")
+        }
         io::ErrorKind::PermissionDenied if cfg!(target_os = "linux") => {
             format!("no permission to capture on {interface}: run as root, or give pqsee the capability with `setcap cap_net_raw+ep`")
         }
@@ -165,6 +174,13 @@ fn explain(interface: &str, error: io::Error) -> io::Error {
     };
     io::Error::new(error.kind(), message)
 }
+
+#[cfg(any(windows, test))]
+mod pktmon;
+
+#[cfg(windows)]
+#[path = "live/windows.rs"]
+mod platform;
 
 #[cfg(target_os = "linux")]
 mod platform {

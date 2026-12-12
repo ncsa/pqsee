@@ -4,7 +4,7 @@
 
 ## Build
 
-`pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
+`pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. The crate uses the Rust 2024 edition. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -16,7 +16,7 @@ pqsee --version
 
 The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
 
-`pqsee` builds on Linux, macOS, and Windows. Live capture (`-i`) works on Linux and macOS. [PQSee in detail](../getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
+`pqsee` builds on Linux, macOS, and Windows. For live capture on Windows, run `pqsee analyze -i auto --live --extended --duration 20` in an Administrator Command Prompt. Both `analyze` and `capture` support `-i auto` on all three systems. This chooses the default IPv4 interface or falls back to IPv6. To select a Windows adapter manually, use `netsh interface show interface` and specify its name with `-i`. [PQSee in detail](../getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
 
 A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
 

@@ -537,7 +537,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             Input::Live(config) => config.stats.map(|seconds| {
                 let stats = livestats::LiveStats::new(livestats::Setup {
                     interface: config.interface.clone(),
-                    promiscuous: config.promiscuous,
+                    promiscuous: !cfg!(windows) && config.promiscuous,
                     seconds: config.seconds,
                     packets: config.packets,
                     refresh: seconds,
@@ -657,11 +657,15 @@ mod plain_log_tests {
         assert!(has_plain_logs(&logs));
         let out = dir.path().join("archive");
         assert_eq!(archive_plain_logs(&logs, &out).unwrap(), 3);
+        let path = |name: &str| {
+            let day = out.join("2025-01-01");
+            if cfg!(windows) { day.join(name.replace(':', "_")) } else { day.join(name) }
+        };
         for name in ["ssl.00:00:00-01:00:00.log.gz", "ssl.01:00:00-02:00:00.log.gz", "ssh.00:00:00-01:00:00.log.gz"] {
-            assert!(out.join("2025-01-01").join(name).is_file(), "{name}");
+            assert!(path(name).is_file(), "{name}");
         }
         let mut lines = Vec::new();
-        crate::gz::for_each_line(&out.join("2025-01-01/ssl.00:00:00-01:00:00.log.gz"), |line| {
+        crate::gz::for_each_line(&path("ssl.00:00:00-01:00:00.log.gz"), |line| {
             lines.push(String::from_utf8(line.to_vec()).unwrap());
             Ok::<(), io::Error>(())
         })

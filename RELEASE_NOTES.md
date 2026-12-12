@@ -1,3 +1,9 @@
+# PQSee 0.2.1 (unreleased)
+
+The crate now uses the Rust 2024 edition.
+
+The Windows build adds live capture through the built-in Packet Monitor. See the [Windows setup instructions](src/getting-started/DETAILS.md#windows).
+
 # PQSee 0.2.0
 
 PQSee measures post-quantum cryptography (PQC) in TLS and SSH traffic. This release adds a one-command start for Zeek logs, a live view of a network interface, and a full PQC catalog.

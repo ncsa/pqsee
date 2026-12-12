@@ -100,7 +100,10 @@ mod tests {
         assert_eq!(civil(19_723), (2024, 1, 1));
         assert_eq!(civil(11_016), (2000, 2, 29));
         let hour = 1_700_000_000 / 3600;
-        assert_eq!(relative_path(Kind::Ssl, hour), PathBuf::from("2023-11-14/ssl.22:00:00-23:00:00.log.gz"));
-        assert_eq!(relative_path(Kind::X509, hour + 1), PathBuf::from("2023-11-14/x509.23:00:00-00:00:00.log.gz"));
+        let day = PathBuf::from("2023-11-14");
+        let ssl = if cfg!(windows) { "ssl.22_00_00-23_00_00.log.gz" } else { "ssl.22:00:00-23:00:00.log.gz" };
+        let x509 = if cfg!(windows) { "x509.23_00_00-00_00_00.log.gz" } else { "x509.23:00:00-00:00:00.log.gz" };
+        assert_eq!(relative_path(Kind::Ssl, hour), day.join(ssl));
+        assert_eq!(relative_path(Kind::X509, hour + 1), day.join(x509));
     }
 }

@@ -1,7 +1,7 @@
 [package]
 name = "pqsee"
-version = "0.2.0"
-edition = "2021"
+version = "0.2.1"
+edition = "2024"
 description = "Measure post-quantum adoption in hourly Zeek TLS, SSH and X.509 archives"
 publish = false
 
@@ -25,6 +25,16 @@ tempfile = "3"
 # The terminal size and the capture sockets of Linux and macOS.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Time",
+] }
 
 [profile.release]
 lto = "thin"
