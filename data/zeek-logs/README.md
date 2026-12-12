@@ -20,7 +20,7 @@ pqsee analyze data/zeek-logs/zeek-8.0.6 zeek-8-results --summary
 pqsee analyze data/zeek-logs/zeek-9.0.2 zeek-9-results --summary
 ```
 
-PQSee accepts a folder of plain Zeek logs like these, as well as rotated hourly archives and packet captures. The [Getting Started guide](../../src/getting-started/README.md) shows the output.
+PQSee accepts a folder of plain Zeek logs like these, as well as rotated hourly archives and packet captures. [PQSee in detail](../../src/getting-started/DETAILS.md#6-logs-from-zeek-8-and-zeek-9) shows the output.
 
 ## What the two versions log
 

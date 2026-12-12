@@ -1,6 +1,6 @@
 # pqsee
 
-`pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](../getting-started/README.md) shows each command with the output that it prints.
+`pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](../getting-started/README.md) starts with the live view, and [PQSee in detail](../getting-started/DETAILS.md) shows each command with the output that it prints.
 
 ## Build
 
@@ -16,7 +16,7 @@ pqsee --version
 
 The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
 
-`pqsee` builds on Linux, macOS, and Windows. Live capture (`-i`) works on Linux and macOS. The [Getting Started guide](../getting-started/README.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
+`pqsee` builds on Linux, macOS, and Windows. Live capture (`-i`) works on Linux and macOS. [PQSee in detail](../getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
 
 A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
 
