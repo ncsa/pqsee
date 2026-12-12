@@ -508,10 +508,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut dns = dns::DnsUdp::default();
     let extended = options.features.extended;
     let mut decoder = decode::PacketDecoder::new(true);
-    let zeek_release = match options.zeek {
-        ZeekVersion::V8 => 8,
-        ZeekVersion::V9 => 9,
-    };
     // The live view of a replay covers every file and ends after the last one.
     let replay_name = replay_name(&inputs);
     let _replay_display = replay.map(|replay| {
@@ -522,7 +518,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             packets: None,
             refresh: replay.refresh,
             extended: options.features.extended,
-            zeek: zeek_release,
             output: replay.output.clone(),
             replay: Some(replay.speed),
         }, info);
@@ -554,7 +549,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     packets: config.packets,
                     refresh: seconds,
                     extended: options.features.extended,
-                    zeek: zeek_release,
                     output: config.output.clone(),
                     replay: None,
                 }, info);

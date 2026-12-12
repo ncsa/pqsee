@@ -474,7 +474,11 @@ fn main() -> ExitCode {
                 Ok(summary) => {
                     footer = info.as_ref().map(|host| host.report(&summary));
                     warn_damaged(&summary);
-                    println!("Zeek {zeek} logs: {summary}");
+                    if live {
+                        println!("Capture logs: {summary}");
+                    } else {
+                        println!("Zeek {zeek} logs: {summary}");
+                    }
                 }
                 Err(error) => {
                     eprintln!("Capture parsing failed: {error}");

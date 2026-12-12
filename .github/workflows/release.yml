@@ -72,7 +72,7 @@ jobs:
           if grep -q '^System ' plain.txt; then exit 1; fi
           "$exe" analyze "$sample" --live --speed 0 --system-info > system.txt
           grep -q '^System .*Kernel' system.txt
-          grep -q '^CPU ' system.txt
+          grep -q '^System .* | CPU ' system.txt
           grep -q '^Network .*file replay' system.txt
           mkdir -p ../../out
           cp "$exe" "../../out/pqsee-$version-$PLATFORM"

@@ -59,7 +59,7 @@ uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 
 ## 2. Live capture
 
-Choose your platform to download [PQSee 0.2.2](https://github.com/ncsa/pqsee/releases/tag/v0.2.2) and capture 20 seconds of traffic. If you already have the executable in your current folder, run only the last line.
+Choose your platform to download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and capture 30 seconds of traffic. If you already have the executable in your current folder, run only the last line.
 
 <details>
 <summary><strong>Windows CMD</strong></summary>
@@ -67,8 +67,8 @@ Choose your platform to download [PQSee 0.2.2](https://github.com/ncsa/pqsee/rel
 Open Command Prompt **as Administrator** in a writable folder.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-Windows-x86_64.exe -o pqsee.exe
-pqsee.exe analyze -i auto --live --extended --system-info --duration 20
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe
+pqsee.exe analyze -i auto --live --extended --system-info --duration 30
 ```
 
 </details>
@@ -79,9 +79,9 @@ pqsee.exe analyze -i auto --live --extended --system-info --duration 20
 Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
 
 ```sh
-curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.2/pqsee-0.2.2-$(uname -s)-$(uname -m)" -o pqsee
+curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-$(uname -s)-$(uname -m)" -o pqsee
 chmod +x ./pqsee
-sudo ./pqsee analyze -i auto --live --extended --system-info --duration 20
+sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 ```
 
 </details>
@@ -90,11 +90,19 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 ### Read the live view
 
-![PQSee displaying a 20-second capture on macOS](demo/live-en0.svg)
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
-With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
+The header counts each accumulated PQC record once, even if several fields match. **PQC unique records seen** counts distinct catalog identifiers in use and shows the total catalog size after the slash. Client offers alone do not count.
 
-For the full view with the footer, use a terminal at least 110 columns wide and 43 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
+The start time uses local time with a seasonal zone abbreviation such as CST or CDT. With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
+
+For the full view with the footer, use a terminal at least 110 columns wide and 42 rows tall. Each row summarizes the capture across many records. The left column counts offers that include PQC. The middle shows observed usage by layer. The **Server Accepted Algo** column shows server selections for handshakes, observed algorithms for certificates and DNSSEC, and traffic details for packet rows.
+
+The demo uses a local build on `lo0`. It combines local TLS and QUIC connections with SSH and DNSSEC samples sent over loopback. The Transport gauge shows 50% because seven of the 14 observed QUIC server key shares were hybrid.
+
+Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server signatures were classical. The two totals cover different sets of records.
+
+`WIRE` shows the first bytes of the latest handshake fields.
 
 ## Build from Source
 
@@ -144,7 +152,7 @@ From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build.
 - **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
 - **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Windows CMD as Administrator.
 - **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
-- **Want a longer capture?** Omit `--duration 20` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
+- **Want a longer capture?** Omit `--duration 30` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
 - **Windows cannot find uv?** Reopen Command Prompt in `pqsee-main` and run `uv run src/pqsee_zeek_demo.py data/sample`.
 
 See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).

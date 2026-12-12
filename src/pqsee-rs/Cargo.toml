@@ -1,6 +1,6 @@
 [package]
 name = "pqsee"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 license = "Apache-2.0"
 description = "Measure post-quantum cryptography adoption in packet captures, live network traffic, and Zeek logs"
@@ -21,6 +21,7 @@ aes-gcm = { version = "0.10", default-features = false, features = ["aes", "allo
 clap = { version = "4", features = ["derive"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 hkdf = "0.12"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform", "tzdb-concatenated"] }
 md5 = { package = "md-5", version = "0.10" }
 regex = "1"
 serde = { version = "1", features = ["derive"] }

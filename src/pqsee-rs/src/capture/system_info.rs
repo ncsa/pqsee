@@ -42,10 +42,9 @@ impl SystemInfo {
         }
     }
 
-    pub(super) fn rows(&self, tcp: u64, udp: u64) -> [(&'static str, String); 3] {
+    pub(super) fn rows(&self, tcp: u64, udp: u64) -> [(&'static str, String); 2] {
         [
-            ("System", format!("{} | Kernel {}", self.os, self.kernel)),
-            ("CPU", self.cpu.clone()),
+            ("System", format!("{} | Kernel {} | CPU {}", self.os, self.kernel, self.cpu)),
             (
                 "Network",
                 format!(

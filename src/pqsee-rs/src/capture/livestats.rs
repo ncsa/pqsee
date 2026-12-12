@@ -7,13 +7,9 @@
 //! as a view that is redrawn in place on a terminal, and as one line per
 //! interval when standard error is a file or a pipe.
 //!
-//! The view puts the seven layers of the OSI model in the middle, the clients
-//! on the left and the servers on the right. A layer has one line for each
-//! protocol field that pqsee reads there. The left of a line tells what the
-//! clients offer, the right tells what the servers select, and each algorithm
-//! has the tag `[pqc]` or `[classical]`. Layers 4 to 1 carry the handshakes and
-//! show the packets of each protocol. Below the layers, a hexdump shows the
-//! first bytes of the latest handshake fields as they were captured.
+//! The view compares aggregate client offers with independently counted
+//! observations by layer. The right column lists algorithms or traffic
+//! details. The hexdump below shows the latest handshake fields.
 //!
 //! The view shows counts, algorithm names and the bytes of fields that name
 //! no peer: never an address, a host name, a certificate key or a signature.
@@ -90,7 +86,7 @@ const SECTIONS: [(bool, &[Measure]); 4] = [
 /// Measures that need the extended logs although their section does not.
 const EXTENDED_ONLY: [Measure; 3] = [Measure::TlsServerSignature, Measure::DnsSignature, Measure::DnsKey];
 
-/// The width of the client column with its arrow, and of the layer box with its borders.
+/// The width of the client column and of the layer box with its borders.
 const LEFT: usize = 23;
 const CENTER: usize = 39;
 /// The cells of the bar of a layer.
@@ -114,8 +110,6 @@ pub struct Setup {
     pub packets: Option<u64>,
     pub refresh: f64,
     pub extended: bool,
-    /// The Zeek release whose fields the logs have.
-    pub zeek: u8,
     pub output: String,
     /// The view replays capture files: capture seconds for each second of the
     /// replay, and 0 for a replay without pauses. `interface` then names the files.
@@ -291,15 +285,13 @@ fn wrapped(title: &str, items: Vec<Runs>, joiner: &str, width: usize) -> Vec<Lin
     lines
 }
 
-/// The characters of the drawing: box lines and arrows, or plain ASCII.
+/// The characters of the drawing: box lines and bars, or plain ASCII.
 struct Glyphs {
     horizontal: char,
     vertical: char,
     top: (char, char),
     middle: (char, char),
     bottom: (char, char),
-    dash: char,
-    arrow: char,
     full: char,
     empty: char,
     edge: char,
@@ -313,8 +305,6 @@ const UTF8: Glyphs = Glyphs {
     top: ('┏', '┓'),
     middle: ('┣', '┫'),
     bottom: ('┗', '┛'),
-    dash: '─',
-    arrow: '▶',
     full: '█',
     empty: '░',
     edge: '│',
@@ -328,8 +318,6 @@ const ASCII: Glyphs = Glyphs {
     top: ('+', '+'),
     middle: ('+', '+'),
     bottom: ('+', '+'),
-    dash: '-',
-    arrow: '>',
     full: '#',
     empty: '.',
     edge: '|',
@@ -340,12 +328,11 @@ const ASCII: Glyphs = Glyphs {
 /// One line of a layer, before it is drawn.
 struct Lane {
     client: Runs,
-    client_flow: Style,
     title: String,
     share: String,
     count: String,
     server: Runs,
-    server_flow: Style,
+    share_style: Style,
 }
 
 /// The packet counters of the parser.
@@ -393,6 +380,7 @@ pub struct LiveStats {
     setup: Setup,
     system: Option<super::SystemInfo>,
     started: Instant,
+    local_start: String,
     /// The time in the capture files of a replay, in seconds, as the bits of an `f64`.
     capture_clock: AtomicU64,
     traffic: Mutex<Traffic>,
@@ -656,13 +644,13 @@ fn tagged(names: &[(String, u64, Tag)], room: usize) -> Runs {
     plans.iter().map(|plan| build(plan)).find(|runs| width_of(runs) <= room).unwrap_or_else(|| build(plans[plans.len() - 1]))
 }
 
-/// What the clients offer on one line: how many of them offer a post-quantum algorithm.
-fn offered(coverage: (u64, u64)) -> (Runs, Style) {
-    match coverage {
-        (_, 0) => (Runs::new(), Style::Dim),
-        (0, all) => (vec![(Style::Warn, "[classical]".to_string()), (Style::Plain, format!(" {0}/{0}", compact(all)))], Style::Warn),
-        (pqc, all) => (vec![(Style::Pqc, "[pqc]".to_string()), (Style::Good, format!(" {}/{}", compact(pqc), compact(all)))], Style::Good),
+/// Always count PQC offers in the numerator, including when there are none.
+fn offered((pqc, all): (u64, u64)) -> Runs {
+    if all == 0 {
+        return Runs::new();
     }
+    let count = format!("{}/{}", compact(pqc), compact(all));
+    vec![(Style::Plain, "PQC offered ".to_string()), (Style::Bold, count)]
 }
 
 /// The lines of a hexdump: the offset, the bytes and their ASCII text.
@@ -686,6 +674,10 @@ fn hexdump(bytes: &[u8], glyphs: &Glyphs) -> Vec<Line> {
         .collect()
 }
 
+fn local_time(start: &jiff::Zoned) -> String {
+    start.strftime("%Y-%m-%d %H:%M:%S %Z").to_string()
+}
+
 impl LiveStats {
     pub fn new(setup: Setup) -> Arc<Self> {
         Self::with_info(setup, None)
@@ -696,6 +688,7 @@ impl LiveStats {
             setup,
             system: info.cloned(),
             started: Instant::now(),
+            local_start: local_time(&jiff::Zoned::now()),
             capture_clock: AtomicU64::new(0f64.to_bits()),
             traffic: Mutex::new(Traffic::default()),
             counts: Mutex::new(Counts::default()),
@@ -832,25 +825,21 @@ impl LiveStats {
         };
         // A line of algorithms: the share of the records with a post-quantum one.
         let algorithms = |title: &str, used: (u64, u64), offer: Option<(u64, u64)>, names: Vec<(String, u64, Tag)>| {
-            let (client, client_flow) = offered(offer.filter(|_| self.setup.extended).unwrap_or((0, 0)));
+            let client = offered(offer.filter(|_| self.setup.extended).unwrap_or((0, 0)));
             let server = match tagged(&names, room) {
                 runs if runs.is_empty() => vec![(Style::Dim, "no record yet".to_string())],
                 runs => runs,
             };
-            let server_flow = match used {
-                (_, 0) => Style::Dim,
-                (0, _) => Style::Warn,
-                _ => Style::Good,
-            };
+            let share_style = if used.0 > 0 { Style::Good } else { Style::Plain };
             let count = format!("{}/{}", compact(used.0), compact(used.1));
-            Lane { client, client_flow, title: title.to_string(), share: share(used.0, used.1), count, server, server_flow }
+            Lane { client, title: title.to_string(), share: share(used.0, used.1), count, server, share_style }
         };
         // A line of traffic: the share of the packets that have the protocol.
         let packets = traffic.counters.packets;
         let carried = |title: String, part: u64, detail: String| {
-            let flow = if part > 0 { Style::Info } else { Style::Dim };
+            let share = if matches!(row, Row::Tcp | Row::Udp) { share(part, packets) } else { String::new() };
             let count = format!("{}/{}", compact(part), compact(packets));
-            Lane { client: Runs::new(), client_flow: flow, title, share: share(part, packets), count, server: vec![(Style::Plain, detail)], server_flow: flow }
+            Lane { client: Runs::new(), title, share, count, server: vec![(Style::Plain, detail)], share_style: Style::Plain }
         };
         match row {
             Row::Algorithm(title, used, offer) => algorithms(title, coverage(used), offer.map(coverage), names(Slot::Measure(used))),
@@ -887,7 +876,6 @@ impl LiveStats {
                 carried(format!("{} frames", link_name(traffic.linktype)), packets, detail)
             }
             Row::Interface => {
-                let flow = if packets > 0 { Style::Info } else { Style::Dim };
                 let mode = match self.setup.replay {
                     Some(speed) => Self::replay_text(speed),
                     None => format!("promiscuous {}", if self.setup.promiscuous { "on" } else { "off" }),
@@ -895,33 +883,28 @@ impl LiveStats {
                 let detail = format!("{}{dot}{mode}", rate_text(counts.bit_rate));
                 Lane {
                     client: Runs::new(),
-                    client_flow: flow,
                     title: if self.setup.replay.is_some() { "capture file".to_string() } else { self.setup.interface.clone() },
                     share: String::new(),
                     count: format!("{}/s", compact(counts.packet_rate.round() as u64)),
                     server: vec![(Style::Plain, detail)],
-                    server_flow: flow,
+                    share_style: Style::Plain,
                 }
             }
         }
     }
 
-    /// The share that the title of a layer shows: of the key exchanges that
-    /// are post-quantum (layers 7 to 5), of the packets that the layer carries (layers 4 to 2).
-    fn gauge(&self, layer: u8, counts: &Counts, traffic: &Traffic) -> Option<(&'static str, u64, u64, Style)> {
+    /// PQC share of observed key exchanges, using the same server totals as the rows.
+    fn gauge(&self, layer: u8, counts: &Counts) -> Option<(&'static str, u64, u64)> {
         let coverage = |measure: Measure| {
             let coverage = counts.tally.coverage(measure);
             (coverage.pqc, coverage.with_value)
         };
         let (tls, ssh) = (coverage(Measure::TlsGroup), coverage(Measure::SshKex));
-        let counters = &traffic.counters;
         match layer {
-            7 => Some(("kex", ssh.0, ssh.1, Style::Good)),
-            6 => Some(("kex", tls.0, tls.1, Style::Good)),
-            5 => Some(("kex", tls.0 + ssh.0, tls.1 + ssh.1, Style::Good)),
-            4 => Some(("pkt", counters.tcp + counters.udp, counters.packets, Style::Info)),
-            3 => Some(("pkt", counters.ipv4 + counters.ipv6, counters.packets, Style::Info)),
-            2 => Some(("pkt", counters.packets, counters.packets, Style::Info)),
+            7 => Some(("kex", ssh.0, ssh.1)),
+            6 => Some(("kex", tls.0, tls.1)),
+            5 => Some(("kex", tls.0 + ssh.0, tls.1 + ssh.1)),
+            4 if self.setup.extended => Some(("QUIC", counts.quic[0].0, counts.quic[0].1)),
             _ => None,
         }
     }
@@ -955,11 +938,19 @@ impl LiveStats {
         let right = format!("{} {}", clock(now as u64), if self.setup.replay.is_some() { "capture time" } else { "elapsed" });
         let gap = width.saturating_sub(left.len() + right.chars().count()).max(2);
         lines.push(left.add(Style::Plain, " ".repeat(gap)).add(Style::Bold, right));
-        lines.push(separator());
+        let (unique, accumulated) = counts.tally.pqc_totals();
         lines.push(
-            Line::of(Style::Bold, fit("CLIENT offers", LEFT))
+            Line::of(Style::Dim, format!("Started {}{}", self.local_start, glyphs.dot))
+                .add(Style::Bold, grouped(accumulated))
+                .add(Style::Plain, if accumulated == 1 { " accumulated PQC record" } else { " accumulated PQC records" })
+                .add(Style::Dim, glyphs.dot)
+                .add(Style::Bold, format!("{unique}/{}", counts.tally.catalog_entries()))
+                .add(Style::Plain, if unique == 1 { " PQC unique record seen" } else { " PQC unique records seen" }),
+        );
+        lines.push(
+            Line::of(Style::Bold, fit("Client offers", LEFT))
                 .add(Style::Dim, format!("  {} {:>6} {:>10}  ", fit("layer and measure", 17), "share", "part/all"))
-                .add(Style::Bold, "   SERVER selects"),
+                .add(Style::Bold, "   Server Accepted Algo"),
         );
 
         let horizontal = |n: usize| glyphs.horizontal.to_string().repeat(n);
@@ -968,37 +959,32 @@ impl LiveStats {
             let (open, close) = if index == 0 { glyphs.top } else { glyphs.middle };
             let label = format!("{number} {name}");
             let mut title = Line::of(Style::Plain, " ".repeat(LEFT)).add(Style::Info, format!("{open}{} ", glyphs.horizontal)).add(Style::Bold, label.clone());
-            match self.gauge(*number, counts, &traffic) {
-                Some((unit, part, all, style)) => {
+            match self.gauge(*number, counts) {
+                Some((unit, part, all)) => {
                     let filled = if all == 0 { 0 } else { ((part as f64 / all as f64) * BAR_WIDTH as f64).round() as usize };
-                    let fill = CENTER.saturating_sub(label.chars().count() + BAR_WIDTH + 18);
+                    let fill = CENTER.saturating_sub(label.chars().count() + BAR_WIDTH + unit.len() + 15);
                     title = title
                         .add(Style::Info, format!(" {} ", horizontal(fill)))
                         .add(Style::Dim, format!("{unit} "))
-                        .add(style, glyphs.full.to_string().repeat(filled))
+                        .add(Style::Good, glyphs.full.to_string().repeat(filled))
                         .add(Style::Dim, glyphs.empty.to_string().repeat(BAR_WIDTH - filled))
-                        .add(if part > 0 { style } else { Style::Plain }, format!(" {:>6} ", share(part, all)));
+                        .add(if part > 0 { Style::Good } else { Style::Plain }, format!(" {:>6} ", share(part, all)));
                 }
                 None => title = title.add(Style::Info, format!(" {}", horizontal(CENTER.saturating_sub(label.chars().count() + 5)))),
             }
             lines.push(title.add(Style::Info, close.to_string()));
             for row in rows.iter().copied().filter(|row| self.has(*row)) {
                 let lane = self.lane(row, counts, &traffic, room, glyphs.dot);
-                // The client, an arrow to the layer, the layer, an arrow to the server.
-                let mut line = Line(lane.client);
-                let used = line.len();
-                if used > 0 {
-                    line = line.add(Style::Plain, " ");
-                }
-                let dashes = LEFT.saturating_sub(line.len() + 1);
-                line = line
-                    .add(lane.client_flow, format!("{}{}", glyphs.dash.to_string().repeat(dashes), glyphs.arrow))
+                let client = Line(lane.client);
+                let gap = LEFT.saturating_sub(client.len());
+                let mut line = client
+                    .add(Style::Plain, " ".repeat(gap))
                     .add(Style::Info, glyphs.vertical.to_string())
                     .add(Style::Plain, format!(" {} ", fit(&lane.title, 17)))
-                    .add(if lane.server_flow == Style::Good { Style::Good } else { Style::Plain }, format!("{:>6}", lane.share))
+                    .add(lane.share_style, format!("{:>6}", lane.share))
                     .add(Style::Plain, format!(" {:>10} ", lane.count))
                     .add(Style::Info, glyphs.vertical.to_string())
-                    .add(lane.server_flow, format!("{}{} ", glyphs.dash, glyphs.arrow));
+                    .add(Style::Plain, "   ");
                 line.0.extend(lane.server);
                 lines.push(line);
             }
@@ -1041,19 +1027,21 @@ impl LiveStats {
             (None, Some(packets)) => format!("{} packets", grouped(packets)),
             (None, None) => "Ctrl-C".to_string(),
         };
-        let fields = if self.setup.extended { format!("Zeek {} and extended", self.setup.zeek) } else { format!("Zeek {}", self.setup.zeek) };
-        let settings = [
-            match self.setup.replay {
+        let dim = |value| vec![(Style::Dim, value)];
+        let mut settings = vec![
+            vec![(Style::Dim, "PQC catalog ".into()), (Style::Bold, counts.tally.catalog_entries().to_string()), (Style::Dim, " identifiers".into())],
+            dim(match self.setup.replay {
                 Some(speed) => Self::replay_text(speed),
                 None => format!("stop after {stop}"),
-            },
-            format!("refresh {} s", self.setup.refresh),
-            format!("fields {fields}"),
-            format!("output {}", self.setup.output),
-            format!("catalog of {} identifiers", counts.tally.catalog_entries()),
-            format!("unlisted identifiers that may be PQC {}", counts.tally.unlisted()),
+            }),
+            dim(format!("refresh {} s", self.setup.refresh)),
         ];
-        lines.extend(wrapped("Settings", settings.into_iter().map(|item| vec![(Style::Dim, item)]).collect(), glyphs.dot, width));
+        if self.setup.extended {
+            settings.push(dim("extended fields".into()));
+        }
+        settings.push(dim(format!("output {}", self.setup.output)));
+        settings.push(dim(format!("unlisted identifiers that may be PQC {}", counts.tally.unlisted())));
+        lines.extend(wrapped("Settings", settings, glyphs.dot, width));
 
         // Reserve space even when the terminal cannot show the full hexdump.
         if let Some(info) = &self.system {
@@ -1154,7 +1142,6 @@ mod tests {
             packets: None,
             refresh: 1.0,
             extended,
-            zeek: 9,
             output: "out".to_string(),
             replay: None,
         })
@@ -1168,13 +1155,13 @@ mod tests {
         assert!(!plain.iter().any(|line| line.starts_with("System ")));
         Arc::get_mut(&mut view).unwrap().system = Some(super::super::SystemInfo::collect(Some("test0")));
         let full = view.text(110);
-        assert_eq!(full.len(), plain.len() + 3);
-        let short = view.frame(80, 12, false);
+        assert_eq!(full.len(), plain.len() + 2);
+        let short = view.frame(110, 12, false);
         assert_eq!(short.len(), 12);
-        let footer: Vec<_> = short[9..].iter().map(|line| line.render(80, false)).collect();
+        let footer: Vec<_> = short[10..].iter().map(|line| line.render(110, false)).collect();
         assert!(footer[0].starts_with("System ") && footer[0].contains("Kernel"));
-        assert!(footer[1].starts_with("CPU ") && footer[1].contains(std::env::consts::ARCH));
-        assert!(footer[2].contains("test0 | TCP 4000 segments | UDP 150 datagrams"));
+        assert!(full[full.len() - 2].contains(&format!("| CPU {}", std::env::consts::ARCH)));
+        assert!(footer[1].contains("test0 | TCP 4000 segments | UDP 150 datagrams"));
     }
 
     fn counters(packets: u64, tcp: u64, udp: u64, ipv4: u64, ipv6: u64) -> Counters {
@@ -1207,41 +1194,96 @@ mod tests {
     }
 
     #[test]
+    fn local_start_uses_seasonal_zone_abbreviations() {
+        for (date, zone) in [("2026-01-12", "CST"), ("2026-07-12", "CDT")] {
+            let start = format!("{date}T10:11:12[America/Chicago]").parse().unwrap();
+            assert_eq!(local_time(&start), format!("{date} 10:11:12 {zone}"));
+        }
+    }
+
+    #[test]
     fn the_layers_show_clients_servers_and_shares() {
         let stats = stats(true);
         fill(&stats);
         let text = stats.text(110);
         let find = |start: &str| text.iter().find(|line| line.contains(start)).unwrap_or_else(|| panic!("{start}: {text:#?}")).clone();
         assert!(text[0].starts_with("PQSee ") && text[0].contains("on test0 · 4,200 packets · 10 records") && text[0].ends_with("00:00:00 elapsed"));
-        assert!(text[2].starts_with("CLIENT offers") && text[2].ends_with("SERVER selects"), "{}", text[2]);
+        assert!(text[2].starts_with("Client offers") && text[2].ends_with("Server Accepted Algo"), "{}", text[2]);
         // The seven layers, top first, each with its share.
         let titles: Vec<&String> = text.iter().filter(|line| line.trim_start().starts_with(['┏', '┣'])).collect();
         let names: Vec<&str> = ["7 APPLICATION", "6 PRESENTATION", "5 SESSION", "4 TRANSPORT", "3 NETWORK", "2 DATA LINK", "1 PHYSICAL"].to_vec();
         assert_eq!(titles.len(), 7);
         assert!(titles.iter().zip(&names).all(|(title, name)| title.contains(name)), "{titles:#?}");
         assert!(titles[0].ends_with("kex ██████ 100.0% ┓") && titles[1].ends_with("kex ███░░░  50.0% ┫") && titles[2].ends_with("kex ████░░  66.7% ┫"), "{titles:#?}");
-        assert!(titles[3].ends_with("pkt ██████  98.8% ┫") && titles[4].ends_with("pkt ██████  99.5% ┫") && titles[5].ends_with("pkt ██████ 100.0% ┫"), "{titles:#?}");
+        assert!(titles[3].ends_with("QUIC ░░░░░░   0.0% ┫") && titles[4..].iter().all(|line| !line.contains('%')), "{titles:#?}");
         // A line: what the clients offer, the layer, what the servers select.
-        assert_eq!(find("TLS key exchange"), "[pqc] 1/2 ────────────▶┃ TLS key exchange   50.0%        1/2 ┃─▶ [pqc] X25519MLKEM768 1 [classical] x25519 1");
-        assert!(find("SSH key exchange").ends_with("100.0%        1/1 ┃─▶ [pqc] mlkem768x25519-sha256 1"));
-        assert!(find("SSH host key").ends_with("0.0%        0/1 ┃─▶ [classical] ssh-ed25519 1"));
-        assert!(find("DNSSEC RRSIG ").ends_with("50.0%        1/2 ┃─▶ [pqc] MLDSA44 1 [classical] ECDSAP256SHA256 1"));
-        assert!(find("DNSSEC DNSKEY").ends_with("1/1 ┃─▶ [pqc] ML-DSA-65 1"));
-        assert!(find("X.509 signature").ends_with("1/2 ┃─▶ [pqc] ML-DSA-65 1 [classical] 1"), "{}", find("X.509 signature"));
-        assert!(find("TLS 1.2 signature").ends_with("0/0 ┃─▶ no record yet"));
-        assert!(find("session keys").ends_with("66.7%        2/3 ┃─▶ [pqc] TLS 1, SSH 1 [classical] TLS 1"));
+        assert_eq!(find("TLS key exchange"), "PQC offered 1/2        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1");
+        assert!(find("SSH key exchange").ends_with("100.0%        1/1 ┃   [pqc] mlkem768x25519-sha256 1"));
+        assert!(find("SSH host key").ends_with("0.0%        0/1 ┃   [classical] ssh-ed25519 1"));
+        assert!(find("DNSSEC RRSIG ").ends_with("50.0%        1/2 ┃   [pqc] MLDSA44 1 [classical] ECDSAP256SHA256 1"));
+        assert!(find("DNSSEC DNSKEY").ends_with("1/1 ┃   [pqc] ML-DSA-65 1"));
+        assert!(find("X.509 signature").ends_with("1/2 ┃   [pqc] ML-DSA-65 1 [classical] 1"), "{}", find("X.509 signature"));
+        assert!(find("TLS 1.2 signature").ends_with("0/0 ┃   no record yet"));
+        assert!(find("session keys").ends_with("66.7%        2/3 ┃   [pqc] TLS 1, SSH 1 [classical] TLS 1"));
         // The QUIC handshake of the capture has classical key shares only.
-        assert_eq!(find("QUIC key exchange"), "[classical] 1/1 ──────▶┃ QUIC key exchange   0.0%        0/1 ┃─▶ [classical] x25519 1");
-        assert!(find("TCP packets").ends_with("95.2%  4.0k/4.2k ┃─▶ 4,000 segments · 12 connections"));
-        assert!(find("UDP packets").ends_with("3.6%   150/4.2k ┃─▶ 150 datagrams · 2 QUIC connections"));
-        assert!(find("IPv4 packets").ends_with("71.4%  3.0k/4.2k ┃─▶ 3,000 packets") && find("IPv6 packets").contains("28.1%"));
-        assert!(find("Ethernet frames").ends_with("100.0%  4.2k/4.2k ┃─▶ 4,200 frames · 4.2 MB · 20 without IP"));
-        assert!(find("┃ test0 ").ends_with("0/s ┃─▶ 0.0 kbit/s · promiscuous on"));
+        assert_eq!(find("QUIC key exchange"), "PQC offered 0/1        ┃ QUIC key exchange   0.0%        0/1 ┃   [classical] x25519 1");
+        assert!(find("TCP packets").ends_with("95.2%  4.0k/4.2k ┃   4,000 segments · 12 connections"));
+        assert!(find("UDP packets").ends_with("3.6%   150/4.2k ┃   150 datagrams · 2 QUIC connections"));
+        assert!(find("IPv4 packets").ends_with("3.0k/4.2k ┃   3,000 packets") && ["IPv4 packets", "IPv6 packets", "Ethernet frames"].iter().all(|name| !find(name).contains('%')));
+        assert!(find("Ethernet frames").ends_with("4.2k/4.2k ┃   4,200 frames · 4.2 MB · 20 without IP"));
+        assert!(find("┃ test0 ").ends_with("0/s ┃   0.0 kbit/s · promiscuous on"));
         let settings = text[text.iter().position(|line| line.starts_with("Settings")).unwrap()..].join(" ");
-        assert!(settings.contains("stop after 20 s · refresh 1 s · fields Zeek 9 and extended · output out · catalog of 336 identifiers"), "{settings}");
+        assert!(settings.starts_with("Settings  PQC catalog 336 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
+    }
+
+    #[test]
+    fn header_counts_catalog_ids_and_records_independently() {
+        let view = stats(true);
+        view.record(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
+        assert!(view.text(110)[1].ends_with("0 accumulated PQC records · 0/336 PQC unique records seen"));
+        let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
+        view.record(Kind::X509, cert);
+        assert!(view.text(110)[1].ends_with("1 accumulated PQC record · 1/336 PQC unique record seen"));
+        view.record(Kind::X509, cert);
+        view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        assert!(view.text(110)[1].ends_with("3 accumulated PQC records · 2/336 PQC unique records seen"));
+    }
+
+    #[test]
+    fn transport_gauge_uses_quic_server_selections() {
+        let view = stats(true);
+        fill(&view);
+        view.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "X25519MLKEM768", bytes: &[] });
+        let text = view.text(110);
+        let title = text.iter().find(|line| line.contains("4 TRANSPORT")).unwrap();
+        let row = text.iter().find(|line| line.contains("QUIC key exchange")).unwrap();
+        assert!(title.ends_with("QUIC ███░░░  50.0% ┫"), "{title}");
+        assert!(row.starts_with("PQC offered 0/1") && row.contains("50.0%        1/2"), "{row}");
+        assert_eq!(title.chars().count(), LEFT + CENTER);
+        assert!(!stats(false).text(110).iter().any(|line| line.contains("QUIC key exchange") || (line.contains("4 TRANSPORT") && line.contains("QUIC"))));
+    }
+
+    #[test]
+    fn signature_offers_and_observed_signatures_have_independent_totals() {
+        let stats = stats(true);
+        for _ in 0..105 {
+            stats.record(Kind::Ssl, r#"{"sigalgs":[5],"hashalgs":[9]}"#);
+        }
+        for _ in 0..4 {
+            stats.record(Kind::Ssl, r#"{"sigalgs":[3],"hashalgs":[4]}"#);
+        }
+        for _ in 0..21 {
+            stats.record(Kind::Ssl, r#"{"pqsee.server_signature":2052}"#);
+        }
+        for utf8 in [true, false] {
+            let frame = stats.frame(110, 45, utf8);
+            let row = frame.iter().map(|l| l.render(110, false)).find(|l| l.contains("TLS 1.2 signature")).unwrap();
+            assert!(row.starts_with("PQC offered 105/109") && row.contains("0/21") && row.contains("[classical]"), "{row}");
+            assert!(!row.contains('▶') && !row.contains("->"));
+        }
     }
 
     #[test]
@@ -1278,7 +1320,7 @@ mod tests {
         fill(&plain);
         let text = plain.text(110);
         assert!(!text.iter().any(|line| line.contains("┃ DNSSEC") || line.contains("QUIC key") || line.contains("TLS 1.2")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("──────────────────────▶┃ TLS key exchange   50.0%")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("                       ┃ TLS key exchange   50.0%")), "{text:#?}");
         assert_eq!(text.len(), 3 + 7 + 12 + 1 + WIRE_ROWS + 1 + 2);
         assert_eq!(stats(true).text(110).len(), 3 + 7 + 16 + 1 + WIRE_ROWS + 1 + 2);
         // A short terminal keeps the top of the view.
@@ -1293,7 +1335,7 @@ mod tests {
         many.record(Kind::Ssl, r#"{"curve":"MLKEM512"}"#);
         many.record(Kind::Ssl, r#"{"curve":"unknown-60000"}"#);
         let row = many.text(110).into_iter().find(|line| line.contains("TLS key exchange")).unwrap();
-        assert!(row.ends_with("70.0%       7/10 ┃─▶ [pqc] MLKEM512 2 +5 [classical] 2") && row.chars().count() <= 110, "{row}");
+        assert!(row.ends_with("70.0%       7/10 ┃   [pqc] MLKEM512 2 +5 [classical] 2") && row.chars().count() <= 110, "{row}");
         let row = many.text(140).into_iter().find(|line| line.contains("TLS key exchange")).unwrap();
         assert!(row.ends_with("[pqc] MLKEM512 2, MLKEM1024 1 +4 [classical] secp256r1 1 +1 [unlisted] 1"), "{row}");
         // A replay of capture files names the files and shows the time in the capture.
@@ -1304,7 +1346,6 @@ mod tests {
             packets: None,
             refresh: 1.0,
             extended: false,
-            zeek: 9,
             output: "out".to_string(),
             replay: Some(4.0),
         });
@@ -1313,7 +1354,7 @@ mod tests {
         let text = replay.text(110);
         assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
         assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("Settings  replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 336 identifiers · replay at 4x")), "{text:#?}");
         assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);

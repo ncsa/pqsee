@@ -1,6 +1,6 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
-[![Release v0.2.2](https://img.shields.io/badge/release-v0.2.2-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.2)
+[![Release v0.2.3](https://img.shields.io/badge/release-v0.2.3-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.3)
 [![PQSee on crates.io](https://img.shields.io/crates/v/pqsee.svg)](https://crates.io/crates/pqsee)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
 
@@ -29,7 +29,9 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 
 The full lists are in the [PQC catalog](CATALOG.md).
 
-![Recording of pqsee on a live network interface: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](src/getting-started/demo/live-en0.svg)
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
+
+*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
 ## Get started
 
@@ -45,7 +47,7 @@ Replace `data/sample` with the folder containing your Zeek JSON logs. See [Getti
 
 ### Live capture
 
-Download [PQSee 0.2.2](https://github.com/ncsa/pqsee/releases/tag/v0.2.2) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
+Download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
 
 Install the Rust CLI from [crates.io](https://crates.io/crates/pqsee) with [Cargo](https://rustup.rs).
 

@@ -1,3 +1,43 @@
+# PQSee 0.2.3
+
+[Install PQSee 0.2.3 from crates.io](https://crates.io/crates/pqsee/0.2.3) or [watch the 30-second live demo](https://github.com/ncsa/pqsee/blob/v0.2.3/src/getting-started/demo/live-en0.gif).
+
+```sh
+cargo install pqsee --version 0.2.3 --locked
+```
+
+## Live capture and replay
+
+- The header shows the local start time, accumulated PQC records and distinct PQC identifiers seen across the catalog. Each record counts once even when several fields use PQC.
+- Client offers and observed algorithm use have separate totals. The arrows are gone, and offers alone do not increase the PQC record count.
+- With `--extended`, the Transport gauge shows the PQC share of observed QUIC server key exchanges. Network and Data Link show counts only.
+- Settings now leads with the PQC catalog size. With `--system-info`, the OS, kernel and CPU share one line.
+
+The updated demo uses local TLS and QUIC connections and replayed SSH and DNSSEC samples. Its percentages reflect the test traffic.
+
+## Download PQSee 0.2.3
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-sample.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
+Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a terminal in the download folder. For a 30-second live view, run the command for your system.
+
+| Terminal | Command |
+|---|---|
+| Windows CMD as Administrator | `pqsee.exe analyze -i auto --live --extended --system-info --duration 30` |
+| macOS, Linux, WSL 2 | `chmod +x ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30` |
+
+To try the sample without capture privileges, extract the sample ZIP and run `pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
+
 # PQSee 0.2.2
 
 Use `--system-info` with `pqsee analyze --live` or `pqsee capture --live` to show the OS, kernel version, CPU, interface, and TCP and UDP counts at the bottom of the live view and final report. During replay, the system details describe the computer running PQSee.

@@ -800,12 +800,21 @@ pub struct LiveTally {
     tally: Tally<'static>,
     resolve: Resolver<'static>,
     ids: Vec<usize>,
+    pqc_ids: HashSet<usize>,
+    pqc_records: u64,
 }
 
 impl Default for LiveTally {
     fn default() -> Self {
         let catalog = Catalog::builtin();
-        LiveTally { catalog, tally: Tally { track: true, ..Tally::default() }, resolve: Resolver::new(catalog), ids: Vec::new() }
+        LiveTally {
+            catalog,
+            tally: Tally { track: true, ..Tally::default() },
+            resolve: Resolver::new(catalog),
+            ids: Vec::new(),
+            pqc_ids: HashSet::new(),
+            pqc_records: 0,
+        }
     }
 }
 
@@ -815,6 +824,10 @@ impl LiveTally {
     pub fn record(&mut self, proto: Proto, line: &[u8]) -> Vec<(Measure, &'static str)> {
         self.ids.clear();
         let _ = scan_line(&mut self.tally, &mut self.resolve, &mut self.ids, self.catalog, proto, line);
+        if !self.tally.recent.is_empty() {
+            self.pqc_records += 1;
+            self.pqc_ids.extend(self.tally.recent.iter().map(|&(_, id)| id));
+        }
         let catalog = self.catalog;
         self.tally.recent.drain(..).map(|(measure, id)| (measure, catalog.get(id).name.as_str())).collect()
     }
@@ -851,6 +864,11 @@ impl LiveTally {
     /// Identifiers in no catalog that may be post-quantum.
     pub fn unlisted(&self) -> usize {
         self.tally.unlisted.len()
+    }
+
+    /// Distinct catalog entries in use and records using at least one of them.
+    pub(crate) fn pqc_totals(&self) -> (usize, u64) {
+        (self.pqc_ids.len(), self.pqc_records)
     }
 
     pub fn catalog_entries(&self) -> usize {
