@@ -1,26 +1,44 @@
 # Getting started with PQSee
 
-PQSee measures post-quantum cryptography (PQC) in Transport Layer Security (TLS) and Secure Shell (SSH) traffic. This page shows its two uses. Step 1 parses Zeek logs with one Python file, and step 2 parses a live network interface with the main program, `pqsee`. [PQSee in detail](DETAILS.md) covers the installation, packet captures, and the reports.
+## 1. Read raw Zeek logs
 
-## 1. Zeek logs: static parsing with the Python file
+Expand your platform to download PQSee, install uv, and analyze the [sample Zeek logs](../../data/sample).
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once with the command for your system. It downloads Python if needed.
+<details>
+<summary><strong>Windows CMD</strong></summary>
 
-- **Windows CMD**  `winget install --id astral-sh.uv -e`
-- **WSL 2, macOS, or Linux**  `curl -LsSf https://astral.sh/uv/install.sh | sh`
+Open Command Prompt in a writable folder. Windows includes both `curl` and `tar`.
 
-Open a new terminal. If you already have the repository, go to its root and run only the last command. Otherwise, use Git to download it first.
-
-```sh
-git clone https://github.com/ncsa/pqsee
-cd pqsee
-uv run pqsee_zeek_demo.py data/sample
+```cmd
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar -xf pqsee.zip
+cd pqsee-main
+winget install --id astral-sh.uv -e
+set "PATH=%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
+uv run src/pqsee_zeek_demo.py data/sample
 ```
 
-The last command prints the PQC statistics of the three small Zeek logs in [`data/sample`](../../data/sample). The logs hold three TLS records, four SSH records, and four certificates.
+</details>
 
-```console
-$ uv run pqsee_zeek_demo.py data/sample
+<details>
+<summary><strong>WSL 2 / macOS / Linux</strong></summary>
+
+Open a terminal in a writable folder. You need `curl` and `unzip`.
+
+```sh
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+unzip -q pqsee.zip
+cd pqsee-main
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv run src/pqsee_zeek_demo.py data/sample
+```
+
+</details>
+
+**Expected terminal output**
+
+```text
 PQC adoption, 2025-01-01 (UTC):
   TLS key exchange              2 of 3 connections          66.7%  X25519MLKEM768 2
     completed handshakes only   1 of 2 connections          50.0%
@@ -31,102 +49,63 @@ PQC adoption, 2025-01-01 (UTC):
 Counts include only records that name an algorithm; certificates count once per day.
 ```
 
-Each line gives four values: the records with a PQC algorithm, the records with any algorithm, the share, and the PQC algorithms.
+The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2 of 4 SSH sessions**.
 
-- **TLS key exchange.** The hybrid group `X25519MLKEM768` protected 66.7% (2/3) of the connections. One of the two connections did not complete its handshake, so the next line reads 50.0% (1/2).
-- **SSH key exchange.** A hybrid key exchange protected 50.0% (2/4) of the sessions, one with ML-KEM and one with sntrup761.
-- **SSH server host key.** The server presented an ML-DSA-44 host key in 25.0% (1/4) of the sessions.
-- **X.509 certificates.** The object identifier `2.16.840.1.101.3.4.3.17` is ML-DSA-44. It is the public key of two certificates and the signature of one certificate.
+## 2. Live capture
 
-For your own logs, give the folder that holds `ssl.log`, `ssh.log`, and `x509.log` in JSON (`LogAscii::use_json=T`). With a second, new folder on the command line, the file also writes the counts to six tables of comma-separated values (CSV). The output holds algorithm names, dates, and counts, and it holds no address.
+Choose your platform to capture 20 seconds of traffic on the default interface. If you’re already in `pqsee-main` from step 1, skip the first three commands. If PQSee is installed, run only the last command.
 
-```sh
-uv run pqsee_zeek_demo.py /path/to/zeek-logs
-uv run pqsee_zeek_demo.py /path/to/zeek-logs my-tables
+<details>
+<summary><strong>Windows CMD</strong></summary>
+
+Open Command Prompt **as Administrator** in a writable folder. Accept the Visual Studio C++ build tools if prompted.
+
+```cmd
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar -xf pqsee.zip
+cd pqsee-main
+winget install --id Rustlang.Rustup -e
+set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+cargo install --locked --path src/pqsee-rs
+pqsee analyze -i auto --live --extended --duration 20
 ```
 
-The Python file is a demonstration, and it reads Zeek logs only. Step 2 reads live traffic with the main program.
+</details>
 
-## 2. A live interface: live parsing with `pqsee`
+<details>
+<summary><strong>WSL 2 / macOS / Linux</strong></summary>
 
-![Recording of pqsee analyze -i en0 --live --extended --duration 20 on macOS: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](demo/live-en0.svg)
-
-*`pqsee` measures PQC on the interface `en0` of a Mac for 20 seconds.*
-
-If you already have `pqsee` (version 0.2.1 or later for Windows live capture), skip to [the live capture commands](#live-capture-commands). PQSee uses the Rust 2024 edition. To build from source, install the current stable [Rust toolchain and Cargo](https://rust-lang.org/tools/install/) once with the command for your system.
-
-- **Windows CMD**  `winget install --id Rustlang.Rustup -e`
-- **WSL 2, macOS, or Linux**  `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-
-On Windows, accept the Visual Studio C++ build tools if prompted. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for each system. Open a new terminal in the repository root from step 1 and build PQSee.
+Run these commands in your terminal. For WSL 2, use the terminal inside your Linux distribution.
 
 ```sh
-cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+unzip -q pqsee.zip
+cd pqsee-main
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+. "$HOME/.cargo/env"
+cargo install --locked --path src/pqsee-rs
+sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20
 ```
 
-### Live capture commands
+</details>
 
-Use a writable folder. On Windows, open Windows Terminal **as Administrator** and select **Command Prompt**. For WSL 2, build and run the Linux executable inside your distribution.
-
-If you built from source, run the following command once in your current terminal from the repository root. Skip this step if `pqsee` is already on your PATH.
-
-| Terminal | Add the build to this terminal's PATH |
-|---|---|
-| Windows CMD | `set "PATH=%CD%\src\pqsee-rs\target\release;%PATH%"` |
-| WSL 2, macOS, Linux | `export PATH="$PWD/src/pqsee-rs/target/release:$PATH"` |
-
-Copy the capture command for your system. `-i auto` selects the interface with the default IPv4 route, falling back to IPv6. Check the name in the `Listening on` line.
-
-| System | Capture for 20 seconds | List interfaces if needed |
-|---|---|---|
-| Windows CMD | `pqsee analyze -i auto --live --extended --duration 20` | `netsh interface show interface` |
-| WSL 2 | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ip -br link` |
-| macOS | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ifconfig -l` |
-| Linux | `sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20` | `ip -br link` |
-
-If there is no default route or you want a different adapter, replace `-i auto` with the interface name, such as `-i "Wi-Fi"`, `-i en0`, or `-i eth0`. A VPN can change the default route. PQSee selects one interface at startup and stays on it until the capture ends.
-
-Open a new HTTPS site during capture to see a handshake. To keep watching until you press Ctrl+C, omit `--duration 20`.
-
-**WSL 2** uses a [virtual network adapter by default](https://learn.microsoft.com/en-us/windows/wsl/networking). To generate traffic, run `curl -I https://example.com` in a second WSL terminal. To measure a browser running on the Windows host, use the Windows CMD row.
-
-**Windows CMD** reads live events from [Windows Packet Monitor](DETAILS.md#windows) through Event Tracing for Windows (ETW). You need no PowerShell, WSL, Wireshark, or extra capture driver.
+Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
 
 ### Read the live view
 
-`pqsee` updates the live view every second. For the full view, use a terminal at least 110 columns wide and 40 rows tall.
+![PQSee displaying a 20-second capture on macOS](demo/live-en0.svg)
 
-- **Middle:** the seven network layers. Each line is one protocol field, with its PQC share and the count as `part/all`.
-- **Left:** the clients that offer a PQC algorithm.
-- **Right:** the algorithms that the servers select, each with the tag `[pqc]` or `[classical]`.
-- **`WIRE`:** the first bytes of the latest handshake fields. The view shows no address and no host name.
+For the full view, use a terminal at least 110 columns wide and 40 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
 
-When capture ends, `pqsee` prints a report and writes the CSV tables to `pqsee-results` in the current folder. It adds a number if the folder already exists. The recording ended with this report.
+## Troubleshooting and details
 
-```text
-PQC adoption, 2026-12-12 (UTC):
-  TLS key exchange              96 of 120 connections       80.0%  X25519MLKEM768 86, MLKEM1024 2, MLKEM512 2, +3 more
-    completed handshakes only   94 of 117 connections       80.3%
-  SSH key exchange              5 of 6 sessions             83.3%  mlkem768x25519-sha256 3, sntrup761x25519-sha512 1, sntrup761x25519-sha512@openssh.com 1
-  SSH server host key           0 of 6 sessions              0.0%
-  X.509 certificate key         0 of 5 certificates          0.0%
-  X.509 certificate signature   0 of 5 certificates          0.0%
-Counts include only records that name an algorithm; certificates count once per day.
-```
+- **Missing `winget` on Windows?** Install [App Installer](https://apps.microsoft.com/detail/9nblggh4nns1) from the Microsoft Store.
+- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, reopen CMD in `pqsee-main` if it cannot find `uv` after installation.
+- **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
+- **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
+- **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Windows CMD as Administrator.
+- **Windows capture fails?** Use PQSee 0.2.1 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
+- **Want a longer capture?** Omit `--duration 20` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
+- **Using your own Zeek logs?** Replace `data/sample` with the folder containing JSON logs. Add a new output folder as the last argument to save the counts as CSV files.
 
-A post-quantum key exchange protected 80.0% (96/120) of the TLS connections and 83.3% (5/6) of the SSH sessions. All five certificates and all six SSH host keys were classical. The capture holds the traffic of one Mac and test handshakes that we sent during the recording, so these shares apply to the recording only.
-
-## More
-
-[PQSee in detail](DETAILS.md) continues with these topics.
-
-- [Installation on Linux, macOS, and Windows](DETAILS.md#install-pqsee-on-linux-macos-or-windows)
-- [A packet capture in place of a live interface](DETAILS.md#1-pqc-in-a-raw-packet-capture)
-- [The live view, line by line](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface)
-- [The extended report: algorithms and fields that Zeek does not log](DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log)
-- [PQC in DNSSEC](DETAILS.md#4-pqc-in-dnssec)
-- [Zeek-style logs from a capture](DETAILS.md#5-zeek-style-logs-from-a-capture) and [logs from Zeek 8 and Zeek 9](DETAILS.md#6-logs-from-zeek-8-and-zeek-9)
-- [The output files](DETAILS.md#7-output-files)
-- [Your own captures, logs, and archives](DETAILS.md#8-your-own-captures-and-logs)
-- [Published baselines for comparison](DETAILS.md#9-published-baselines-for-comparison)
-- [Error messages](DETAILS.md#error-messages)
+See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).

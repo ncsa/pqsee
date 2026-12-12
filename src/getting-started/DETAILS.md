@@ -26,21 +26,22 @@ We built every example in this repository from synthetic traffic or from traffic
 | macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
 | Windows | yes | yes, in an Administrator Command Prompt with built-in Packet Monitor |
 
-### Linux
+### Linux and WSL 2
 
-Install Git, a C compiler, and rustup. Cargo uses the C compiler as its linker. The first command below is for Debian and Ubuntu. On Fedora and Red Hat systems, use `sudo dnf install git gcc curl`.
+Install curl, unzip, a C compiler, and rustup. Cargo uses the C compiler as its linker. The first command below is for Debian and Ubuntu. On Fedora and Red Hat systems, use `sudo dnf install unzip gcc curl`.
 
 ```sh
-sudo apt install git build-essential curl
+sudo apt install unzip build-essential curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-The commands below clone this repository, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.1`.
+The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.1`.
 
 ```sh
-git clone https://github.com/ncsa/pqsee
-cd pqsee
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+unzip -q pqsee.zip
+cd pqsee-main
 cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
 export PATH="$PWD/src/pqsee-rs/target/release:$PATH"
 pqsee --version
@@ -62,17 +63,18 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Then run the five commands of the Linux section, from `git clone` to `pqsee --version`. They are the same on macOS.
+Then run the [Linux download and build commands](#linux-and-wsl-2), from `curl -fsSL` through `pqsee --version`.
 
 A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account that can read `/dev/bpf*`. `ifconfig -l` lists the interfaces. The loopback interface is `lo0`, and the first network interface is usually `en0`.
 
 ### Windows
 
-The native executable runs in Command Prompt. If you already have a build with Windows live capture, skip to the capture command below. To build from source, install [Git for Windows](https://git-scm.com/download/win) and [rustup](https://rustup.rs). Accept the Visual Studio C++ build tools when rustup offers them. Run these commands in Command Prompt.
+The native executable runs in Command Prompt. If you already have a build with Windows live capture, skip to the capture command below. To build from source, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt and download the source with the built-in Windows tools.
 
 ```cmd
-git clone https://github.com/ncsa/pqsee
-cd pqsee
+curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+tar -xf pqsee.zip
+cd pqsee-main
 cargo build --release --locked --manifest-path src\pqsee-rs\Cargo.toml
 ```
 
@@ -90,7 +92,7 @@ If Packet Monitor is already running, PQSee leaves that session alone. Check `pk
 
 ### After the build
 
-The example captures and logs are in the same repository. Run every command of this page from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
+The example captures and logs are in the same repository. Run every command of this page from the extracted `pqsee-main` folder. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
 ![Recording of pqsee analyze -i en0 --live --extended --duration 20 on macOS: the clients on the left, the seven network layers in the middle, the servers on the right, and a hexdump of handshake bytes below](demo/live-en0.svg)
 

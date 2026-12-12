@@ -10,10 +10,10 @@ PQSee measures post-quantum cryptography (PQC) in TLS and SSH traffic. This rele
 
 ## Zeek log parsing in one Python file
 
-[`pqsee_zeek_demo.py`](pqsee_zeek_demo.py) reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC share of TLS connections, SSH sessions, and certificates. It needs no installation beyond [uv](https://docs.astral.sh/uv/getting-started/installation/), and it is a demonstration for Zeek logs only.
+[`pqsee_zeek_demo.py`](src/pqsee_zeek_demo.py) reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC share of TLS connections, SSH sessions, and certificates. It needs no installation beyond [uv](https://docs.astral.sh/uv/getting-started/installation/), and it is a demonstration for Zeek logs only.
 
 ```sh
-uv run pqsee_zeek_demo.py data/sample
+uv run src/pqsee_zeek_demo.py data/sample
 ```
 
 ## Live view of PQC at each network layer

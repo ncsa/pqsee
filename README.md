@@ -37,7 +37,7 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 
 PQSee has two programs, one for each kind of input:
 
-- **PQC Zeek log parsing:** [`pqsee_zeek_demo.py`](pqsee_zeek_demo.py), one Python file for demonstration, reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC statistics (`uv run pqsee_zeek_demo.py data/sample`).
+- **PQC Zeek log parsing:** [`pqsee_zeek_demo.py`](src/pqsee_zeek_demo.py), one Python file for demonstration, reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC statistics (`uv run src/pqsee_zeek_demo.py data/sample`).
 - **PQC live network view:** `pqsee`, the main program, written in Rust, captures from a live network interface and shows the PQC statistics live. It also reads packet captures and Zeek logs.
 
 ## Sample data
