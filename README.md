@@ -29,7 +29,7 @@ PQSee checks these fields in Zeek logs against lists of known PQC algorithm name
 
 The full lists are in the [PQC catalog](CATALOG.md).
 
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.gif)
 
 *30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
