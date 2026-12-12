@@ -16,8 +16,8 @@ The logs are JSON, one record per line, as written by `zeek -C -r <capture> LogA
 From the repository root:
 
 ```sh
-uv run analyze.py data/zeek-logs/zeek-8.0.6 zeek-8-results
-uv run analyze.py data/zeek-logs/zeek-9.0.2 zeek-9-results
+pqsee analyze data/zeek-logs/zeek-8.0.6 zeek-8-results --summary
+pqsee analyze data/zeek-logs/zeek-9.0.2 zeek-9-results --summary
 ```
 
 PQSee accepts a folder of plain Zeek logs like these, as well as rotated hourly archives and packet captures. The [Getting Started guide](../../src/getting-started/README.md) shows the output.

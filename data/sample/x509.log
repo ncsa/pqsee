@@ -1,0 +1,4 @@
+{"ts":1735690800.0,"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption"}
+{"ts":1735690860.0,"certificate.key_alg":"2.16.840.1.101.3.4.3.17","certificate.sig_alg":"ecdsa-with-SHA256"}
+{"ts":1735690920.0,"certificate.key_alg":"2.16.840.1.101.3.4.3.17","certificate.sig_alg":"2.16.840.1.101.3.4.3.17"}
+{"ts":1735690980.0,"certificate.sig_alg":"ecdsa-with-SHA256"}

@@ -71,7 +71,7 @@ for f in tls13-key-exchange/*.pcap; do tshark -r "$f" -Y 'tls.handshake.type==2'
 
 Compare what your tool reports with `expected.csv`. A stock Zeek names the standard groups and OIDs it knows, prints unknown TLS groups as `unknown-<number>`, and leaves `certificate.sig_alg` empty for a signature OID that its OpenSSL does not know. Zeek does not look for TLS inside a tunnel type it does not decapsulate.
 
-PQSee's own analyzer reads these captures through Zeek. From the repository root, `uv run analyze.py data/pqc-pcaps/real/real-handshakes.pcap results` counts the post-quantum algorithms in a capture; the [Getting Started guide](../../src/getting-started/README.md) shows the output. The logs that Zeek 8 and Zeek 9 write for two of the captures are in [`data/zeek-logs`](../zeek-logs/README.md).
+`pqsee` reads these captures itself, without Zeek. From the repository root, `pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap results` counts the post-quantum algorithms in a capture; the [Getting Started guide](../../src/getting-started/README.md) shows the output. The logs that Zeek 8 and Zeek 9 write for two of the captures are in [`data/zeek-logs`](../zeek-logs/README.md).
 
 ## Not in the dataset
 

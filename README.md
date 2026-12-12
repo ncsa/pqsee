@@ -1,35 +1,48 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
-PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads Zeek logs or a raw packet capture and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and on the FABRIC testbed.
+PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads a raw packet capture, a live network interface, or Zeek logs, and it reports which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and on the FABRIC testbed.
 
-**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report. To see what you will end up with, look at the [example adoption report](src/getting-started/example-report.md).
+The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` command with the output that it prints, for a packet capture, a live interface, and Zeek logs. `pqsee` is one Rust program that parses packets itself, so it needs no Zeek. Its source is in a private repository today, and we will make that repository available in the week of December 14, 2026.
 
 ## Contents
 
 - **Use it:** [Get started](#get-started) · [PQC capture dataset](data/pqc-pcaps/README.md) · [Zeek 8 and Zeek 9 sample logs](data/zeek-logs/README.md)
 - **Understand it:** [PQC terms](#pqc-terms) · [What PQSee looks for](#what-pqsee-looks-for) · [Data pipeline](#project-background-and-data-pipeline) · [Known limitations](#known-limitations) · [Sample data](#sample-data)
 - **Reference:** [PQC signatures supported](#pqc-signatures-supported), by protocol: [TLS](#tls) · [X.509 certificates](#x509-certificates) · [SSH](#ssh) · [DNSSEC](#dnssec) · [Sovereign PQC signatures](#sovereign-pqc-signatures)
-- **More:** [Older shell scripts](#older-shell-scripts) · [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
+- **More:** [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
 
 ## Get started
 
-The [Getting Started guide](src/getting-started/README.md) walks you through:
+The [Getting Started guide](src/getting-started/README.md) has eight steps:
 
-1. Installing PQSee and the tools it needs
-2. Running it on a packet capture of real post-quantum handshakes, with one command
-3. Running it on logs written by Zeek 8 and Zeek 9
-4. Running it on a synthetic sample and reading the results
-5. Running it on your own Zeek logs or a packet capture
-6. Creating an adoption report and comparing it with published rates
+1. Count the PQC in a packet capture of real handshakes, with one command and no Zeek
+2. Capture a live PQC handshake on a network interface
+3. Report the algorithms and fields that Zeek does not log
+4. Write Zeek-style logs from a capture
+5. Read logs from Zeek 8 and Zeek 9
+6. Read the output files
+7. Run `pqsee` on your own captures and logs
+8. Compare a site measurement with published baselines
+
+The first step is one command on [`real-handshakes.pcap`](data/pqc-pcaps/real/README.md), a capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox, and other software.
 
 ```console
-$ uv run analyze.py data/pqc-pcaps/real/real-handshakes.pcap capture-results
+$ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
+Parsed 1 capture: 2294 packets (2278 TCP, 16 UDP, 0 tunneled, 0 other), 103 connections; wrote 76 ssl, 7 ssh and 7 x509 records to 3 hourly files
 Published aggregate CSVs in capture-results. Hourly archives analyzed: 3.
+PQC adoption, 2026-12-11 (UTC):
+  TLS key exchange              17 of 66 connections        25.8%  X25519MLKEM768 17
+    completed handshakes only   17 of 66 connections        25.8%
+  SSH key exchange              4 of 7 sessions             57.1%  mlkem768x25519-sha256 2, mlkem768nistp256-sha256 1, sntrup761x25519-sha512 1
+  SSH server host key           1 of 7 sessions             14.3%  ssh-mldsa44-ed25519@openssh.com 1
+  X.509 certificate key         3 of 7 certificates         42.9%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
+  X.509 certificate signature   6 of 7 certificates         85.7%  ML-DSA-87 4, SLH-DSA-SHA2-128s 2
+Counts include only records that name an algorithm; certificates count once per day.
 $ cat capture-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 ML-DSA-87,0,0,0,2,4
 SLH-DSA-SHA2-128s,0,0,0,1,2
-X25519MLKEM768,0,0,19,0,0
+X25519MLKEM768,0,0,17,0,0
 mlkem768nistp256-sha256,1,0,0,0,0
 mlkem768x25519-sha256,2,0,0,0,0
 sntrup761x25519-sha512,1,0,0,0,0
@@ -46,16 +59,14 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee checks these fields in Zeek logs against lists of known PQC algorithm names:
+`pqsee` matches the fields below against its catalog of PQC identifiers. The fields have Zeek's names: `pqsee` reads them from Zeek logs, and it writes the same fields when it parses a capture or a live interface.
 
 - **TLS key exchange:** the `curve` field in `ssl.log`. Examples: `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00`
 - **TLS certificate:** the `certificate.key_alg` and `certificate.sig_alg` fields in `x509.log`. Examples: `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512`
 - **SSH key exchange:** the `kex_alg` field in `ssh.log`. Examples: `mlkem768x25519-sha256`, `sntrup761x25519-sha512`
 - **SSH server host key:** the `host_key_alg` field in `ssh.log`. Examples: `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust`
 
-The full lists are in [`src/campus_analysis/algorithms.py`](src/campus_analysis/algorithms.py). To recognize a new algorithm, add it there.
-
-Every signature identifier that PQSee recognizes, including the algorithms of national programs outside NIST, is listed in [PQC signatures supported](#pqc-signatures-supported).
+The catalog has 336 identifiers. [PQC signatures supported](#pqc-signatures-supported) lists every signature identifier in it, including the algorithms of national programs outside NIST.
 
 ## Project Background and Data Pipeline
 
@@ -63,10 +74,10 @@ Every signature identifier that PQSee recognizes, including the algorithms of na
 ![PQSee Pipeline](pipeline_v2.png)
 
 ## Known Limitations
-- **`analyze.py` does not measure DNSSEC.** It covers TLS and SSH. The Rust parser, which is not in this repository yet, reads DNSKEY, DS and RRSIG records from a packet capture (see [DNSSEC](#dnssec)). Older DNS scripts (see [Older shell scripts](#older-shell-scripts)) match text patterns, so check their results against the DNSKEY or RRSIG records before you use them in an adoption estimate. See the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
-- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so Zeek cannot log it. `x509.log` mostly reflects TLS 1.2 and earlier traffic.
-- **Older Zeek versions log PQC incorrectly.** Versions before 8.2.0 label the ML-DSA TLS signature codes (`0x0904`, `0x0905` and `0x0906`) as RSA-PSS, and do not log the key type or length of PQC certificates. These issues were reported to Zeek and have since been fixed, so use Zeek 8.2.0 or newer. Write-ups and synthetic packet captures that reproduce them are in [`src/zeek-pqc-poc`](src/zeek-pqc-poc). The write-ups were drafted with help from Gemini.
-- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust` and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations, not standards, so a match usually points to a test system. The `1.3.9999` OIDs are matched only by the older `count_tls_pqc_signatures.sh` script, not by `analyze.py`.
+- **DNSSEC needs packets.** `pqsee` counts the algorithms of DNSKEY, DS, and RRSIG records with `--extended` on a packet capture or a live interface (see [DNSSEC](#dnssec)). It does not read Zeek's `dns.log`. The [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) lists the algorithm numbers.
+- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so a passive monitor such as `pqsee` or Zeek cannot log it. Certificate counts mostly reflect TLS 1.2 and earlier traffic.
+- **Zeek 8 logs fewer certificate fields than Zeek 9.** Zeek 8.0.6 logs the key type and key length for the RSA certificate only, and Zeek 9.0.2 also logs them for the ML-DSA and SLH-DSA certificates. `pqsee` counts certificates from `certificate.key_alg` and `certificate.sig_alg`, which both versions log, so its counts are the same for both (see [`data/zeek-logs`](data/zeek-logs/README.md)).
+- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust`, and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations that no standard defines, so a match usually indicates a test system. `pqsee` matches the `1.3.9999` OIDs with `--extended` only.
 
 ## Sample data
 
@@ -74,9 +85,7 @@ Every signature identifier that PQSee recognizes, including the algorithms of na
 
 **Zeek 8 and Zeek 9 logs.** [`data/zeek-logs`](data/zeek-logs/README.md) has the `ssl.log`, `ssh.log` and `x509.log` files that Zeek 8.0.6 and Zeek 9.0.2 write for two of the synthetic captures, with a comparison of what each version logs. PQSee reads these folders directly, so you can try it without installing Zeek.
 
-**Sample archive.** `data/sample` is a small hourly Zeek archive of hand-written records. PQSee writes it the first time you run `uv run analyze.py ./data/sample`.
-
-A sample of synthetic pcap data (containing PQC signatures) to test Zeek can be found in [src/zeek-pqc-poc](src/zeek-pqc-poc)
+**Sample logs.** [`data/sample`](data/sample) has three hand-written Zeek logs (`ssl.log`, `ssh.log`, and `x509.log`) with 11 records. Step 6 of the [Getting Started guide](src/getting-started/README.md) uses them to explain each output file.
 
 <!-- pqc-signatures:start -->
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
@@ -335,7 +344,7 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 
 ### DNSSEC
 
-DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments of unregistered algorithms appear. The older [DNS scripts](src/separated_scripts) search `dns.log` for text patterns; validate their matches against DNSKEY or RRSIG fields before you use them in an adoption estimate.
+DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments of unregistered algorithms appear.
 
 | Algorithm number | Mnemonic | Family | Type | Origin | Status | Rust parser |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -535,27 +544,6 @@ Sovereign algorithms that PQSee recognizes by size. *Identifier* says whether th
 
 Limits: TLS 1.3 encrypts the server's certificate and CertificateVerify, so in TLS 1.3 only the client's offers and the key shares are visible. A size match is evidence, not proof: two algorithms can share a size (ML-DSA-44 and Aigis-sig-2 both have 1312-byte keys).
 <!-- pqc-signatures:end -->
-
-## Older shell scripts
-
-The scripts in [`src/separated_scripts`](src/separated_scripts) predate `analyze.py`. They search log text with `zgrep` instead of reading fields, so their output counts matching lines, not adoption rates. Use `analyze.py` for adoption figures.
-
-### TLS / X.509
-* [count_tls_pqc_signatures.sh](src/separated_scripts/count_tls_pqc_signatures.sh): Counts occurrences of TLS/X.509 PQC signatures.
-
-### SSH
-* [extract_ssh_pqc_signatures.sh](src/separated_scripts/extract_ssh_pqc_signatures.sh): Extracts SSH log entries containing PQC signature algorithms to `~/ssh-pqc-signatures.tsv`.
-* [count_ssh_pqc_signatures.sh](src/separated_scripts/count_ssh_pqc_signatures.sh): Counts total SSH PQC signatures in the extracted TSV.
-* [count_unique_host_key_alg.sh](src/separated_scripts/count_unique_host_key_alg.sh): Counts occurrences of each unique host key algorithm in the TSV.
-* [count_unique_client_ip_prefix.sh](src/separated_scripts/count_unique_client_ip_prefix.sh): Summarizes client IP prefixes at the `/16` level.
-* [print_host_key_alg.sh](src/separated_scripts/print_host_key_alg.sh): Prints host key algorithms for the SSH PQC connections.
-
-### DNS
-* [extract_dns_pqc_signatures.sh](src/separated_scripts/extract_dns_pqc_signatures.sh): Extracts DNS log entries containing DNSSEC PQC signatures or algorithm codes to `~/dns-pqc-signatures.tsv`.
-* [count_dns_pqc_signatures.sh](src/separated_scripts/count_dns_pqc_signatures.sh): Counts total DNSSEC PQC signatures in the extracted TSV.
-
-### Utility
-* [count_non_comment.sh](src/separated_scripts/count_non_comment.sh): Counts the total number of non-comment records in any Zeek compressed logs.
 
 ## Publications
 
