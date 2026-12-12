@@ -27,7 +27,7 @@ PQSee checks the Zeek log fields below against its [catalog of 307 PQC identifie
 | SSH key exchange | `ssh.log` | `kex_alg` | `mlkem768x25519-sha256`, `sntrup761x25519-sha512` |
 | SSH server host key | `ssh.log` | `host_key_alg` | `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
 
-## Get started
+## Getting started
 
 The [Getting Started guide](src/getting-started/README.md) walks you through:
 
@@ -115,6 +115,24 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 *30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
+### Live capture in one command
+
+To run the live capture example above, run the command below to download verified [PQSee binaries](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS) built from its [source code](http://localhost/src/getting-started/README.md) on GitHub.
+
+**Windows CMD or PowerShell (needs to open a new terminal as an Administrator)**
+
+```cmd
+cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o uv.zip && tar.exe -xf uv.zip uv.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\uv.exe run --no-project -- .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30"
+```
+
+**macOS, Linux, and WSL 2 (x86-64 or ARM64)**
+
+```sh
+curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh && base=https://github.com/ncsa/pqsee/releases/download/v0.2.3 && file=pqsee-0.2.3-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
+```
+
+Open an HTTPS site during the capture (Note: In WSL 2, generate traffic, e.g., SSH, inside the Linux distribution because WSL can only see its local interface).
+
 ## Publications, Citations, and Acknowledgements
 
 **Known Limitations**
@@ -125,11 +143,9 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
 
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
-Iyer, and Phuong Cao. "Post-quantum cryptography (pqc) network instrument:
-Measuring pqc adoption rates and identifying migration pathways." In 2024 IEEE
-International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
-1835-1846. IEEE, 2024. DOI
-[10.1109/QCE60285.2024.00213](https://ieeexplore.ieee.org/abstract/document/10821264)
+Iyer, and Phuong Cao. "*Post-quantum cryptography (pqc) network instrument:
+Measuring pqc adoption rates and identifying migration pathways.*" In 2024 IEEE
+International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp. 1835-1846. IEEE, 2024. DOI [10.1109/QCE60285.2024.00213](https://ieeexplore.ieee.org/abstract/document/10821264)
 
 ```bibtex
 @inproceedings{sowa2024post,
