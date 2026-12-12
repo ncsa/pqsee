@@ -128,7 +128,7 @@ cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/do
 **macOS, Linux, and WSL 2 (x86-64 or ARM64)**
 
 ```sh
-curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh && base=https://github.com/ncsa/pqsee/releases/download/v0.2.3 && file=pqsee-0.2.3-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
+curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -- --quiet && base=https://github.com/ncsa/pqsee/releases/download/v0.2.3 && file=pqsee-0.2.3-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fqx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 ```
 
 Open an HTTPS site during the capture (Note: In WSL 2, generate traffic, e.g., SSH, inside the Linux distribution because WSL can only see its local interface).
