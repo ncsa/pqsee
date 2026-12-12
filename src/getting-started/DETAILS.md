@@ -94,7 +94,7 @@ If Packet Monitor is already running, PQSee leaves that session alone. Check `pk
 
 The example captures and logs are in the same repository. Run every command of this page from the extracted `pqsee-main` folder. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.gif)
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
 *`pqsee` measures PQC on the loopback interface `lo0` of a Mac for 30 seconds. The live view counts client offers and observed algorithms separately. Step 2 explains the command and the numbers.*
 

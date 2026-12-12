@@ -90,7 +90,7 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 ### Read the live view
 
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.gif)
+![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
 The header counts each accumulated PQC record once, even if several fields match. **PQC unique records seen** counts distinct catalog identifiers in use and shows the total catalog size after the slash. Client offers alone do not count.
 
