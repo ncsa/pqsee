@@ -1,0 +1,345 @@
+# PQC identifiers for `pqsee --extended`. Verified 2026-12-11 against the sources given per row.
+# protocol: tls-group, tls-sigscheme, tls-cipher, tls-version, ssh-kex, ssh-hostkey, x509-oid, hpke-kem, dnssec-alg.
+# value: a hex code point or code range (0xFE00-0xFE0F), an SSH name (`*` matches any text), or a dotted OID (a trailing `.*` matches the arc).
+# kind `classical` marks national non-PQC algorithms, listed so they are named rather than counted as unknown.
+# endorsed_by names the programs that list the post-quantum component: NIST (FIPS or SP 800-208), NIST-selected,
+# NIST-round3 (additional signatures), CRYPTREC (Japan's PQC list), CRYPTREC-draft, KCMVP (Korea's validation targets).
+# KpqC marks the algorithms that Korea's KpqC competition selected. Rows named "fork" come from research forks that use
+# private-use code points: other software can use the same value for something else, so check the sizes too.
+protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source
+tls-group,0x0200,MLKEM512,,ML-KEM,kem,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/
+tls-group,0x0201,MLKEM768,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/
+tls-group,0x0202,MLKEM1024,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mlkem/
+tls-group,0x11EB,SecP256r1MLKEM768,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10024
+tls-group,0x11EC,X25519MLKEM768,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10024
+tls-group,0x11ED,SecP384r1MLKEM1024,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10024
+tls-group,0x11E9,SecP256r1MLKEM512,,ML-KEM,hybrid-kem,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-rosomakho-tls-ecdhe-mlkem512/
+tls-group,0x11EA,MLKEM512X25519,,ML-KEM,hybrid-kem,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-rosomakho-tls-ecdhe-mlkem512/
+tls-group,0x11EE,curveSM2MLKEM768,,ML-KEM,hybrid-kem,China,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-yang-tls-hybrid-sm2-mlkem/
+tls-group,0x11EF,MLKEM1024X448,,ML-KEM,hybrid-kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-preussmattsson-tls-mlkem1024-x448/
+tls-group,0xFEFE,curveSM2MLKEM768 (draft test value),,ML-KEM,hybrid-kem,China,experimental,NIST;CRYPTREC;KCMVP,https://www.ietf.org/archive/id/draft-yang-tls-hybrid-sm2-mlkem-02.txt
+tls-group,0x647A,X-Wing,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/
+tls-group,0x6399,X25519Kyber768Draft00,,Kyber,hybrid-kem,NIST,obsolete,,https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml
+tls-group,0x639A,SecP256r1Kyber768Draft00,,Kyber,hybrid-kem,NIST,obsolete,,https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml
+tls-group,0x4138,CECPQ2,,NTRU-HRSS,hybrid-kem,Google,obsolete,,https://github.com/zeek/zeek/blob/v9.0.2/scripts/base/protocols/ssl/consts.zeek
+tls-group,0xFE30,X25519Kyber512Draft00 (Cloudflare) / p521_frodo1344aes (OQS),,Kyber,hybrid-kem,Cloudflare,experimental,,https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go
+tls-group,0xFE31,X25519Kyber768Draft00Old (Cloudflare) / frodo1344shake (OQS),,Kyber,hybrid-kem,Cloudflare,experimental,,https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go
+tls-group,0xFE32,P256Kyber768Draft00 (Cloudflare) / p521_frodo1344shake (OQS),,Kyber,hybrid-kem,Cloudflare,experimental,,https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go
+tls-group,0x2F4C,p384_mlkem768 (OQS 0.12),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md
+tls-group,0x2FB7,x448_mlkem768 (OQS 0.12),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md
+tls-group,0x2F4D,p521_mlkem1024 (OQS 0.12),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md
+tls-group,0xFE3B,p384_mlkem768 (OQS),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE3C,x448_mlkem768 (OQS),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE3D,p521_mlkem1024 (OQS),,ML-KEM,hybrid-kem,OQS,experimental,NIST;CRYPTREC;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),,ML-KEM,hybrid-kem,OQS,experimental,NIST;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE10-0xFE17,BIKE and hybrids (OQS),,BIKE,kem,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),,HQC,kem,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md
+tls-group,0xFE3E-0xFE45,HQC and hybrids (OQS),,HQC,kem,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-group,0x0203-0x0205,FrodoKEM (OQS <= 0.6),,FrodoKEM,kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x023A,kyber512 (OQS <= 0.6),,Kyber,kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),,Kyber,kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),,ML-KEM,kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),,Kyber,hybrid-kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),,Kyber,hybrid-kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x2F90,x25519_kyber768 (OQS <= 0.6),,Kyber,hybrid-kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),,ML-KEM,hybrid-kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x2FB3-0x2FB5,ML-KEM ipd hybrids (OQS <= 0.6),,ML-KEM,hybrid-kem,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml
+tls-group,0x0029,curveSM2,,SM2,classical,China,standard,,https://www.rfc-editor.org/rfc/rfc8998
+tls-sigscheme,0x0904,mldsa44,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/
+tls-sigscheme,0x0905,mldsa65,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/
+tls-sigscheme,0x0906,mldsa87,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-mldsa/
+tls-sigscheme,0x0911,slhdsa_sha2_128s,,SLH-DSA,signature,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0912,slhdsa_sha2_128f,,SLH-DSA,signature,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0913,slhdsa_sha2_192s,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0914,slhdsa_sha2_192f,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0915,slhdsa_sha2_256s,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0916,slhdsa_sha2_256f,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0917,slhdsa_shake_128s,,SLH-DSA,signature,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0918,slhdsa_shake_128f,,SLH-DSA,signature,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x0919,slhdsa_shake_192s,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x091A,slhdsa_shake_192f,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x091B,slhdsa_shake_256s,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0x091C,slhdsa_shake_256f,,SLH-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/
+tls-sigscheme,0xFF06-0xFF09,ML-DSA hybrids (OQS),,ML-DSA,hybrid-signature,OQS,experimental,NIST;CRYPTREC-draft;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFED7-0xFEE0,Falcon and hybrids (OQS),,FN-DSA,signature,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF7B-0xFF82,MAYO and hybrids (OQS),,MAYO,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF83-0xFF94,SNOVA and hybrids (OQS),,SNOVA,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE00-0xFE03,UOV (OQS),,UOV,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE04-0xFE09,FAEST (OQS),,FAEST,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE0A,SDitH (OQS),,SDitH,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE10-0xFE14,SDitH (OQS),,SDitH,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE15-0xFE1A,SQIsign (OQS),,SQIsign,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFE1B-0xFE20,QR-UOV (OQS),,QR-UOV,signature,Japan,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF53,CROSS (OQS),,CROSS,signature,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF99,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF9A,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFFA5,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFFA6,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFFB1,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFFB2,MQOM (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+tls-sigscheme,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),,NIST on-ramp,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md
+tls-sigscheme,0x0708,sm2sig_sm3,,SM2,classical,China,standard,,https://www.rfc-editor.org/rfc/rfc8998
+tls-cipher,0x16B7-0x16BA,TLS_CECPQ1_*,TLS_CECPQ1_RSA_WITH_CHACHA20_POLY1305_SHA256;TLS_CECPQ1_ECDSA_WITH_CHACHA20_POLY1305_SHA256;TLS_CECPQ1_RSA_WITH_AES_256_GCM_SHA384;TLS_CECPQ1_ECDSA_WITH_AES_256_GCM_SHA384,NewHope,hybrid-kem,Google,obsolete,,https://github.com/zeek/zeek/blob/v9.0.2/scripts/base/protocols/ssl/consts.zeek
+tls-cipher,0x00C6,TLS_SM4_GCM_SM3,,SM4,classical,China,standard,,https://www.rfc-editor.org/rfc/rfc8998
+tls-cipher,0x00C7,TLS_SM4_CCM_SM3,,SM4,classical,China,standard,,https://www.rfc-editor.org/rfc/rfc8998
+tls-cipher,0xE011,ECDHE_SM4_CBC_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE051,ECDHE_SM4_GCM_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE013,ECC_SM4_CBC_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE053,ECC_SM4_GCM_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE015,IBSDH_SM4_CBC_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE055,IBSDH_SM4_GCM_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE017,IBC_SM4_CBC_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE057,IBC_SM4_GCM_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE019,RSA_SM4_CBC_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE059,RSA_SM4_GCM_SM3,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE01C,RSA_SM4_CBC_SHA256,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-cipher,0xE05A,RSA_SM4_GCM_SHA256,,SM4,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+tls-version,0x0101,TLCP,,SM2,classical,China,standard,,https://github.com/Tongsuo-Project/Tongsuo/blob/master/include/openssl/ntls.h
+ssh-kex,mlkem768x25519-sha256,mlkem768x25519-sha256,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10042
+ssh-kex,mlkem768nistp256-sha256,mlkem768nistp256-sha256,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10042
+ssh-kex,mlkem1024nistp384-sha384,mlkem1024nistp384-sha384,,ML-KEM,hybrid-kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc10042
+ssh-kex,mlkem512-sha256,mlkem512-sha256,,ML-KEM,kem,NIST,draft,NIST;KCMVP,https://datatracker.ietf.org/doc/draft-harrison-sshm-mlkem/
+ssh-kex,mlkem768-sha256,mlkem768-sha256,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-harrison-sshm-mlkem/
+ssh-kex,mlkem1024-sha384,mlkem1024-sha384,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-harrison-sshm-mlkem/
+ssh-kex,sntrup761x25519-sha512,sntrup761x25519-sha512,,NTRU Prime,hybrid-kem,IETF,standard,,https://www.rfc-editor.org/rfc/rfc9941
+ssh-kex,sntrup761x25519-sha512@openssh.com,sntrup761x25519-sha512@openssh.com,,NTRU Prime,hybrid-kem,OpenSSH,vendor,,https://www.openssh.com/releasenotes.html
+ssh-kex,sntrup4591761x25519-sha512@tinyssh.org,sntrup4591761x25519-sha512@tinyssh.org,,NTRU Prime,hybrid-kem,OpenSSH,obsolete,,https://www.openssh.com/releasenotes.html
+ssh-kex,sntrup761-sha512,sntrup761-sha512 (OQS),,NTRU Prime,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,x25519-kyber-512r3-sha256-d00@amazon.com,x25519-kyber-512r3-sha256-d00@amazon.com,,Kyber,hybrid-kem,Amazon,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/kex.h
+ssh-kex,kyber-512-sha256,kyber-512-sha256 (OQS),,Kyber,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,kyber-768-sha384,kyber-768-sha384 (OQS),,Kyber,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,kyber-1024-sha512,kyber-1024-sha512 (OQS),,Kyber,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-640-aes-sha256,frodokem-640-aes-sha256 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-640-shake-sha256,frodokem-640-shake-sha256 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-976-aes-sha384,frodokem-976-aes-sha384 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-976-shake-sha384,frodokem-976-shake-sha384 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-1344-aes-sha512,frodokem-1344-aes-sha512 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,frodokem-1344-shake-sha512,frodokem-1344-shake-sha512 (OQS),,FrodoKEM,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,bike-l1-sha512,bike-l1-sha512 (OQS),,BIKE,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,bike-l3-sha512,bike-l3-sha512 (OQS),,BIKE,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,bike-l5-sha512,bike-l5-sha512 (OQS),,BIKE,kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,*@openquantumsafe.org,OQS-OpenSSH hybrid,,OQS hybrid,hybrid-kem,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md
+ssh-kex,sm2-sm3,sm2-sm3,,SM2,classical,China,vendor,,https://docs.openeuler.org/en/docs/24.09/docs/ShangMi/ssh-stack.html
+ssh-hostkey,ssh-mldsa-44,ssh-mldsa-44,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/
+ssh-hostkey,ssh-ml-dsa-44,ssh-ml-dsa-44,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,ssh-mldsa44,ssh-mldsa44,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,mldsa-44,mldsa-44 (PKIX-SSH),,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/
+ssh-hostkey,x509v3-mldsa-44,x509v3-mldsa-44,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/
+ssh-hostkey,ssh-mldsa-65,ssh-mldsa-65,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/
+ssh-hostkey,ssh-ml-dsa-65,ssh-ml-dsa-65,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,ssh-mldsa65,ssh-mldsa65,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,mldsa-65,mldsa-65 (PKIX-SSH),,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/
+ssh-hostkey,x509v3-mldsa-65,x509v3-mldsa-65,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/
+ssh-hostkey,ssh-mldsa-87,ssh-mldsa-87,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/
+ssh-hostkey,ssh-ml-dsa-87,ssh-ml-dsa-87,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,ssh-mldsa87,ssh-mldsa87,,ML-DSA,signature,NIST,obsolete,NIST;CRYPTREC-draft;KCMVP,https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt
+ssh-hostkey,mldsa-87,mldsa-87 (PKIX-SSH),,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/
+ssh-hostkey,x509v3-mldsa-87,x509v3-mldsa-87,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/
+ssh-hostkey,ssh-mldsa44-ed25519,ssh-mldsa44-ed25519,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
+ssh-hostkey,ssh-mldsa87-p384,ssh-mldsa87-p384,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
+ssh-hostkey,ssh-mldsa44-ed25519-cert,ssh-mldsa44-ed25519-cert,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
+ssh-hostkey,ssh-mldsa87-p384-cert,ssh-mldsa87-p384-cert,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/
+ssh-hostkey,ssh-mldsa44-ed25519@openssh.com,ssh-mldsa44-ed25519@openssh.com,,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c
+ssh-hostkey,ssh-mldsa44-ed25519-cert-v01@openssh.com,ssh-mldsa44-ed25519-cert-v01@openssh.com,,ML-DSA,composite-signature,OpenSSH,obsolete,NIST;CRYPTREC-draft;KCMVP,https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c
+ssh-hostkey,ssh-mldsa65-ed25519@openssh.com,ssh-mldsa65-ed25519@openssh.com,,ML-DSA,composite-signature,OpenSSH,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-miller-sshm-mldsa65-ed25519-composite-sigs/
+ssh-hostkey,ssh-mldsa44-es256,ssh-mldsa44-es256,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/
+ssh-hostkey,ssh-mldsa65-es256,ssh-mldsa65-es256,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/
+ssh-hostkey,ssh-mldsa65-ed25519,ssh-mldsa65-ed25519,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/
+ssh-hostkey,ssh-mldsa87-es384,ssh-mldsa87-es384,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/
+ssh-hostkey,ssh-mldsa87-ed448,ssh-mldsa87-ed448,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/
+ssh-hostkey,ssh-ed25519-ml-dsa-65,ssh-ed25519-ml-dsa-65,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-josefsson-ssh-ed25519mldsa65/
+ssh-hostkey,ssh-xmss@openssh.com,ssh-xmss@openssh.com,,XMSS,stateful-signature,OpenSSH,obsolete,NIST,https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c
+ssh-hostkey,ssh-xmss-cert-v01@openssh.com,ssh-xmss-cert-v01@openssh.com,,XMSS,stateful-signature,OpenSSH,obsolete,NIST,https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c
+ssh-hostkey,ssh-falcon512,ssh-falcon512 (OQS),,FN-DSA,signature,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-falcon1024,ssh-falcon1024 (OQS),,FN-DSA,signature,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-mayo2,ssh-mayo2 (OQS),,MAYO,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-mayo3,ssh-mayo3 (OQS),,MAYO,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-mayo5,ssh-mayo5 (OQS),,MAYO,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-slhdsapuresha2128f,ssh-slhdsapuresha2128f (OQS),,SLH-DSA,signature,OQS,experimental,NIST;KCMVP,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-slhdsapuresha2256f,ssh-slhdsapuresha2256f (OQS),,SLH-DSA,signature,OQS,experimental,NIST;CRYPTREC-draft;KCMVP,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-rsa3072-*,ssh-rsa3072-<pq> hybrid (OQS),,OQS hybrid,hybrid-signature,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-ecdsa-nistp256-*,ssh-ecdsa-nistp256-<pq> hybrid (OQS),,OQS hybrid,hybrid-signature,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-ecdsa-nistp384-*,ssh-ecdsa-nistp384-<pq> hybrid (OQS),,OQS hybrid,hybrid-signature,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-ecdsa-nistp521-*,ssh-ecdsa-nistp521-<pq> hybrid (OQS),,OQS hybrid,hybrid-signature,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-p256-*,ssh-p256-<pq> hybrid (OQS),,OQS hybrid,hybrid-signature,OQS,experimental,,https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c
+ssh-hostkey,ssh-sphincssha2128fsimple,ssh-sphincssha2128fsimple (OQS),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c
+ssh-hostkey,ssh-sphincssha2256fsimple,ssh-sphincssha2256fsimple (OQS),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c
+ssh-hostkey,ssh-sphincssha256128frobust,ssh-sphincssha256128frobust (OQS),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c
+ssh-hostkey,ssh-sphincsshake256128frobust,ssh-sphincsshake256128frobust (OQS),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c
+ssh-hostkey,ssh-sphincsharaka128frobust,ssh-sphincsharaka128frobust (OQS),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c
+ssh-hostkey,ssh-dilithium2,ssh-dilithium2 (OQS),,Dilithium,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c
+ssh-hostkey,ssh-dilithium3,ssh-dilithium3 (OQS),,Dilithium,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c
+ssh-hostkey,ssh-dilithium5,ssh-dilithium5 (OQS),,Dilithium,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c
+ssh-hostkey,ssh-picnic*,ssh-picnic (OQS),,Picnic,signature,OQS,obsolete,,https://github.com/open-quantum-safe/openssh/blob/OQS-v7.9/ssh-oqs.c
+ssh-hostkey,sm2,sm2,,SM2,classical,China,vendor,,https://docs.openeuler.org/en/docs/24.09/docs/ShangMi/ssh-stack.html
+x509-oid,2.16.840.1.101.3.4.3.17,ML-DSA-44,id-ml-dsa-44,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9881
+x509-oid,2.16.840.1.101.3.4.3.18,ML-DSA-65,id-ml-dsa-65,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9881
+x509-oid,2.16.840.1.101.3.4.3.19,ML-DSA-87,id-ml-dsa-87,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9881
+x509-oid,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,id-slh-dsa-sha2-128s,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.21,SLH-DSA-SHA2-128f,id-slh-dsa-sha2-128f,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.22,SLH-DSA-SHA2-192s,id-slh-dsa-sha2-192s,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.23,SLH-DSA-SHA2-192f,id-slh-dsa-sha2-192f,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.24,SLH-DSA-SHA2-256s,id-slh-dsa-sha2-256s,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.25,SLH-DSA-SHA2-256f,id-slh-dsa-sha2-256f,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.26,SLH-DSA-SHAKE-128s,id-slh-dsa-shake-128s,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.27,SLH-DSA-SHAKE-128f,id-slh-dsa-shake-128f,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.28,SLH-DSA-SHAKE-192s,id-slh-dsa-shake-192s,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.29,SLH-DSA-SHAKE-192f,id-slh-dsa-shake-192f,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.30,SLH-DSA-SHAKE-256s,id-slh-dsa-shake-256s,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.31,SLH-DSA-SHAKE-256f,id-slh-dsa-shake-256f,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.32,HASH-ML-DSA-44-WITH-SHA512,id-hash-ml-dsa-44-with-sha512,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration
+x509-oid,2.16.840.1.101.3.4.3.33,HASH-ML-DSA-65-WITH-SHA512,id-hash-ml-dsa-65-with-sha512,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration
+x509-oid,2.16.840.1.101.3.4.3.34,HASH-ML-DSA-87-WITH-SHA512,id-hash-ml-dsa-87-with-sha512,ML-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://csrc.nist.gov/projects/computer-security-objects-register/algorithm-registration
+x509-oid,2.16.840.1.101.3.4.3.35,SLH-DSA-SHA2-128s-WITH-SHA256,id-hash-slh-dsa-sha2-128s-with-sha256,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.36,SLH-DSA-SHA2-128f-WITH-SHA256,id-hash-slh-dsa-sha2-128f-with-sha256,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.37,SLH-DSA-SHA2-192s-WITH-SHA512,id-hash-slh-dsa-sha2-192s-with-sha512,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.38,SLH-DSA-SHA2-192f-WITH-SHA512,id-hash-slh-dsa-sha2-192f-with-sha512,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.39,SLH-DSA-SHA2-256s-WITH-SHA512,id-hash-slh-dsa-sha2-256s-with-sha512,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.40,SLH-DSA-SHA2-256f-WITH-SHA512,id-hash-slh-dsa-sha2-256f-with-sha512,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.41,SLH-DSA-SHAKE-128s-WITH-SHAKE128,id-hash-slh-dsa-shake-128s-with-shake128,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.42,SLH-DSA-SHAKE-128f-WITH-SHAKE128,id-hash-slh-dsa-shake-128f-with-shake128,SLH-DSA,signature,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.43,SLH-DSA-SHAKE-192s-WITH-SHAKE256,id-hash-slh-dsa-shake-192s-with-shake256,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.44,SLH-DSA-SHAKE-192f-WITH-SHAKE256,id-hash-slh-dsa-shake-192f-with-shake256,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.45,SLH-DSA-SHAKE-256s-WITH-SHAKE256,id-hash-slh-dsa-shake-256s-with-shake256,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.3.46,SLH-DSA-SHAKE-256f-WITH-SHAKE256,id-hash-slh-dsa-shake-256f-with-shake256,SLH-DSA,signature,NIST,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc9909
+x509-oid,2.16.840.1.101.3.4.4.1,ML-KEM-512,id-alg-ml-kem-512,ML-KEM,kem,NIST,standard,NIST;KCMVP,https://www.rfc-editor.org/rfc/rfc9935
+x509-oid,2.16.840.1.101.3.4.4.2,ML-KEM-768,id-alg-ml-kem-768,ML-KEM,kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc9935
+x509-oid,2.16.840.1.101.3.4.4.3,ML-KEM-1024,id-alg-ml-kem-1024,ML-KEM,kem,NIST,standard,NIST;CRYPTREC;KCMVP,https://www.rfc-editor.org/rfc/rfc9935
+x509-oid,1.3.6.1.5.5.7.6.37,id-MLDSA44-RSA2048-PSS-SHA256,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.38,id-MLDSA44-RSA2048-PKCS15-SHA256,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.39,id-MLDSA44-Ed25519-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.40,id-MLDSA44-ECDSA-P256-SHA256,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.41,id-MLDSA65-RSA3072-PSS-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.42,id-MLDSA65-RSA3072-PKCS15-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.43,id-MLDSA65-RSA4096-PSS-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.44,id-MLDSA65-RSA4096-PKCS15-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.45,id-MLDSA65-ECDSA-P256-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.46,id-MLDSA65-ECDSA-P384-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.47,id-MLDSA65-ECDSA-brainpoolP256r1-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.48,id-MLDSA65-Ed25519-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.49,id-MLDSA87-ECDSA-P384-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.50,id-MLDSA87-ECDSA-brainpoolP384r1-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.51,id-MLDSA87-Ed448-SHAKE256,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.52,id-MLDSA87-RSA3072-PSS-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.53,id-MLDSA87-RSA4096-PSS-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.54,id-MLDSA87-ECDSA-P521-SHA512,,ML-DSA,composite-signature,IETF,standard,NIST;CRYPTREC-draft;KCMVP,https://www.rfc-editor.org/rfc/rfc10073
+x509-oid,1.3.6.1.5.5.7.6.55,id-MLKEM768-RSA2048-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.56,id-MLKEM768-RSA3072-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.57,id-MLKEM768-RSA4096-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.58,id-MLKEM768-X25519-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.59,id-MLKEM768-ECDH-P256-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.60,id-MLKEM768-ECDH-P384-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.61,id-MLKEM768-ECDH-brainpoolP256r1-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.62,id-MLKEM1024-RSA3072-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.63,id-MLKEM1024-ECDH-P384-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.64,id-MLKEM1024-ECDH-brainpoolP384r1-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.65,id-MLKEM1024-X448-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.5.5.7.6.66,id-MLKEM1024-ECDH-P521-SHA3-256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,2.16.840.1.114027.80.8.1.*,Composite ML-DSA prototype,,ML-DSA,composite-signature,IETF,obsolete,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/
+x509-oid,2.16.840.1.114027.80.9.1.*,Composite ML-DSA prototype,,ML-DSA,composite-signature,IETF,obsolete,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/
+x509-oid,2.16.840.1.114027.80.5.2.*,Composite ML-KEM prototype,,ML-KEM,hybrid-kem,IETF,obsolete,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/
+x509-oid,1.3.6.1.4.1.62253.25722,X-Wing,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/
+x509-oid,1.3.6.1.5.5.7.6.34,XMSS,,XMSS,stateful-signature,NIST,standard,NIST,https://www.rfc-editor.org/rfc/rfc9802
+x509-oid,1.3.6.1.5.5.7.6.35,XMSS^MT,,XMSS,stateful-signature,NIST,standard,NIST,https://www.rfc-editor.org/rfc/rfc9802
+x509-oid,1.2.840.113549.1.9.16.3.17,id-alg-hss-lms-hashsig,,LMS,stateful-signature,NIST,standard,NIST,https://www.rfc-editor.org/rfc/rfc9708
+x509-oid,1.2.840.113549.1.9.16.3.17.1,LMS (GmSSL),,LMS,stateful-signature,China,experimental,,https://github.com/guanzhi/GmSSL/blob/master/src/x509_alg.c
+x509-oid,2.16.840.1.101.3.4.22.4,Kyber KEM (GmSSL),,Kyber,kem,China,experimental,,https://github.com/guanzhi/GmSSL/blob/master/src/x509_alg.c
+x509-oid,1.3.9999.3.*,Falcon and hybrids (OQS),,FN-DSA,signature,OQS,experimental,NIST-selected,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.7.*,ML-DSA hybrids (OQS),,ML-DSA,hybrid-signature,OQS,experimental,NIST;CRYPTREC-draft;KCMVP,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.8.*,MAYO and hybrids (OQS),,MAYO,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.10.*,SNOVA and hybrids (OQS),,SNOVA,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.11.*,MQOM and hybrids (OQS),,MQOM,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.9.*,UOV hybrids (OQS),,UOV,hybrid-signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.12.*,FAEST hybrids (OQS),,FAEST,hybrid-signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.13.*,SDitH hybrids (OQS),,SDitH,hybrid-signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.14.*,SQIsign hybrids (OQS),,SQIsign,hybrid-signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.15.*,QR-UOV hybrids (OQS),,QR-UOV,hybrid-signature,Japan,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.9999.6.*,SPHINCS+ (OQS legacy),,SPHINCS+,signature,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml
+x509-oid,1.3.9999.*,Other OQS experimental,,OQS,signature,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.2.14.*,UOV (OQS),,UOV,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.2.12.*,FAEST (OQS),,FAEST,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.2.16.*,SDitH (OQS),,SDitH,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.2.19.*,SQIsign (OQS),,SQIsign,signature,OQS,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.2.17.*,QR-UOV (OQS),,QR-UOV,signature,Japan,experimental,NIST-round3,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.22554.5.12.*,Composite FrodoKEM prototype,,FrodoKEM,hybrid-kem,IETF,draft,,https://datatracker.ietf.org/doc/draft-song-lamps-pq-composite-frodokem/
+x509-oid,1.3.6.1.4.1.62245.2.1.*,CROSS (OQS),,CROSS,signature,OQS,experimental,,https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md
+x509-oid,1.3.6.1.4.1.2.267.*,Dilithium/Kyber round 3 (legacy),,Dilithium,signature,OQS,obsolete,,https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml
+x509-oid,1.2.156.10197.1.301,sm2,SM2,SM2,classical,China,standard,,http://oid-base.com/get/1.2.156.10197.1
+x509-oid,1.2.156.10197.1.501,SM2-with-SM3,SM2-SM3,SM2,classical,China,standard,,http://oid-base.com/get/1.2.156.10197.1
+x509-oid,1.2.156.10197.1.504,sm3WithRSAEncryption,RSA-SM3,SM3,classical,China,standard,,http://oid-base.com/get/1.2.156.10197.1
+hpke-kem,0x0030,X25519Kyber768Draft00,,Kyber,hybrid-kem,Cloudflare,obsolete,,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x0040,ML-KEM-512,,ML-KEM,kem,NIST,draft,NIST;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x0041,ML-KEM-768,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x0042,ML-KEM-1024,,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x0050,MLKEM768-P256,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x0051,MLKEM1024-P384,,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+hpke-kem,0x647A,MLKEM768-X25519 (X-Wing),,ML-KEM,hybrid-kem,IETF,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/hpke/hpke.xhtml
+dnssec-alg,18,MLDSA44,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://www.iana.org/assignments/dns-sec-alg-numbers/dns-sec-alg-numbers.xhtml
+dnssec-alg,19,MTLMLDSA44,,ML-DSA,signature,NIST,draft,NIST;CRYPTREC-draft;KCMVP,https://www.iana.org/assignments/dns-sec-alg-numbers/dns-sec-alg-numbers.xhtml
+x509-oid,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java
+x509-oid,1.3.6.1.4.1.22554.2.20.*,AIMer (Bouncy Castle),,AIMer,signature,Korea,experimental,KpqC,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java
+x509-oid,1.3.6.1.4.1.22554.5.10.*,NTRU+ (Bouncy Castle),,NTRU+,kem,Korea,experimental,KpqC,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java
+x509-oid,1.3.6.1.4.1.22554.5.11.*,SMAUG-T (Bouncy Castle),,SMAUG-T,kem,Korea,experimental,KpqC,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java
+tls-sigscheme,0xFE4D,haetae2 (KpqC oqs-provider fork),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE50,haetae3 (KpqC oqs-provider fork),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE53,haetae5 (KpqC oqs-provider fork),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE4F,p256_haetae2 (KpqC oqs-provider fork),,HAETAE,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE52,p384_haetae3 (KpqC oqs-provider fork),,HAETAE,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE55,p521_haetae5 (KpqC oqs-provider fork),,HAETAE,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE31,aimer128s (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE56,aimer128f (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE34,aimer192s (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE58,aimer192f (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE37,aimer256s (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE5A,aimer256f (KpqC oqs-provider fork),,AIMer,signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE33,p256_aimer128s (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE57,p256_aimer128f (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE36,p384_aimer192s (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE59,p384_aimer192f (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE39,p521_aimer256s (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-sigscheme,0xFE5B,p521_aimer256f (KpqC oqs-provider fork),,AIMer,hybrid-signature,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-group,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),,SMAUG-T,hybrid-kem,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-group,0xFE48,smaug_t3 (KpqC oqs-provider fork),,SMAUG-T,kem,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-group,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),,SMAUG-T,hybrid-kem,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-group,0xFE4B,smaug_t5 (KpqC oqs-provider fork),,SMAUG-T,kem,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+tls-group,0xFE4C,p521_smaug_t5 (KpqC oqs-provider fork),,SMAUG-T,hybrid-kem,Korea,experimental,KpqC,https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md
+x509-oid,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.2,haetae3 (oqs-provider-with-kpqc),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.3,haetae5 (oqs-provider-with-kpqc),,HAETAE,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.4,aimer128f (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.5,aimer128s (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.6,aimer192f (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.7,aimer192s (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.8,aimer256f (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+x509-oid,1.3.9999.100.9,aimer256s (oqs-provider-with-kpqc),,AIMer,signature,Korea,experimental,KpqC,https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c
+ssh-kex,scloudp192aesnistp384-sha384,scloudp192aesnistp384-sha384,,SCloud+,hybrid-kem,China,draft,,https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt
+ssh-kex,scloudp192shakenistp384-sha384,scloudp192shakenistp384-sha384,,SCloud+,hybrid-kem,China,draft,,https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt
+ssh-kex,scloudp256aesnistp521-sha512,scloudp256aesnistp521-sha512,,SCloud+,hybrid-kem,China,draft,,https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt
+ssh-kex,scloudp256shakenistp521-sha512,scloudp256shakenistp521-sha512,,SCloud+,hybrid-kem,China,draft,,https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt
+x509-oid,1.2.156.10197.1.1001,SM2DH-MLKEM768-HYBRID (Tongsuo),,ML-KEM,hybrid-kem,China,experimental,NIST;CRYPTREC;KCMVP,https://github.com/Tongsuo-Project/Tongsuo/blob/OSPP2025/crypto/objects/objects.txt
+x509-oid,1.2.156.10197.1.304.1,ML-DSA-44 (tlcp-pqc fork),,ML-DSA,signature,China,experimental,NIST,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),,Aigis-sig,signature,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.505.*,ML-DSA with SM3 (tlcp-pqc fork),,ML-DSA,signature,China,experimental,NIST,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.506.*,ML-DSA + SM2 with SM3 (tlcp-pqc fork),,ML-DSA,composite-signature,China,experimental,NIST,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),,ML-DSA,composite-signature,China,experimental,NIST,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.509.1,Aigis-sig1 with SM3 (tlcp-pqc fork),,Aigis-sig,signature,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.510.1,Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork),,Aigis-sig,composite-signature,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.512.1,Aigis-sig1 + SM2 key (tlcp-pqc fork),,Aigis-sig,composite-signature,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.303.1,ML-KEM-512 (tlcp-pqc fork),,ML-KEM,kem,China,experimental,NIST;KCMVP,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.305.1,Aigis-enc1 (tlcp-pqc fork),,Aigis-enc,kem,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.507.*,ML-KEM + SM2 (tlcp-pqc fork),,ML-KEM,hybrid-kem,China,experimental,NIST,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.2.156.10197.1.511.1,Aigis-enc1 + SM2 (tlcp-pqc fork),,Aigis-enc,hybrid-kem,China,experimental,,https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37
+x509-oid,1.0.18033.2.2.7.*,FrodoKEM (ISO arc),,FrodoKEM,kem,IETF,draft,,https://www.ietf.org/archive/id/draft-ietf-lamps-frodokem-certificates-00.txt
+ssh-kex,frodokem976x25519-sha512,frodokem976x25519-sha512,,FrodoKEM,hybrid-kem,IETF,draft,,https://www.ietf.org/archive/id/draft-josefsson-ssh-frodokem-00.txt
+ssh-kex,mceliece6688128x25519-sha512,mceliece6688128x25519-sha512,,Classic McEliece,hybrid-kem,IETF,draft,,https://www.ietf.org/archive/id/draft-josefsson-ssh-mceliece-02.txt
+tls-group,0x0022-0x0028,GOST R 34.10-2012 curves,GC256A;GC256B;GC256C;GC256D;GC512A;GC512B;GC512C,GOST,classical,Russia,standard,,https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml
+tls-sigscheme,0x0709-0x070F,gostr34102012,,GOST,classical,Russia,standard,,https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml
+tls-cipher,0xC100-0xC106,TLS_GOSTR341112_256 suites,TLS_GOSTR341112_256_WITH_KUZNYECHIK_CTR_OMAC;TLS_GOSTR341112_256_WITH_MAGMA_CTR_OMAC;TLS_GOSTR341112_256_WITH_28147_CNT_IMIT;TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_L;TLS_GOSTR341112_256_WITH_MAGMA_MGM_L;TLS_GOSTR341112_256_WITH_KUZNYECHIK_MGM_S;TLS_GOSTR341112_256_WITH_MAGMA_MGM_S,GOST,classical,Russia,standard,,https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml
+x509-oid,1.2.643.7.1.1.1.1,gost2012_256,GOST R 34.10-2012 with 256 bit modulus,GOST,classical,Russia,standard,,https://www.rfc-editor.org/rfc/rfc9215
+x509-oid,1.2.643.7.1.1.1.2,gost2012_512,GOST R 34.10-2012 with 512 bit modulus,GOST,classical,Russia,standard,,https://www.rfc-editor.org/rfc/rfc9215
+x509-oid,1.2.643.7.1.1.3.2,id-tc26-signwithdigest-gost3410-2012-256,GOST R 34.10-2012 with GOST R 34.11-2012 (256 bit),GOST,classical,Russia,standard,,https://www.rfc-editor.org/rfc/rfc9215
+x509-oid,1.2.643.7.1.1.3.3,id-tc26-signwithdigest-gost3410-2012-512,GOST R 34.10-2012 with GOST R 34.11-2012 (512 bit),GOST,classical,Russia,standard,,https://www.rfc-editor.org/rfc/rfc9215
+x509-oid,1.3.6.1.4.1.22554.5.1.*,Classic McEliece (Bouncy Castle),,Classic McEliece,kem,Bouncy Castle,experimental,,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java
+x509-oid,1.3.6.1.4.1.22554.5.2.*,FrodoKEM (Bouncy Castle),,FrodoKEM,kem,Bouncy Castle,experimental,,https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java

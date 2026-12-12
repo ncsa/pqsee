@@ -1,0 +1,1401 @@
+//! `pqsee analyze --extended`: what the identifier catalog finds in the logs.
+//!
+//! The default analysis counts the algorithm a server selected, by the labels
+//! of `catalog.rs`. This pass reads every field that names an algorithm, also
+//! the ones only `pqsee capture --extended` and Zeek's ssl-log-ext write, and
+//! names each value with the identifier catalog (`identifiers.rs`):
+//!
+//! * TLS: the selected group, cipher suite and TLS 1.2 signatures, and what
+//!   the client offers (groups, key shares, signature schemes).
+//! * SSH: the negotiated key exchange and host key algorithms, the offers of
+//!   both sides, and the host key and signature the server actually sent.
+//! * X.509: key and signature OIDs, also of alternative and delta keys.
+//! * DNSSEC: DNSKEY, DS and RRSIG algorithm numbers (the `dnssec` log).
+//!
+//! An algorithm counts as *in use* only where a peer selected or sent it;
+//! what a client merely offers is reported separately. So group 4590
+//! (curveSM2MLKEM768), which some clients offer everywhere, counts toward
+//! use only in connections whose server selected it.
+//!
+//! Every measure reports how many records carried the field at all, so the
+//! same report works on Zeek logs without ssl-log-ext: the measures such
+//! logs cannot feed show no data instead of 0%.
+//!
+//! Identifiers that neither the catalog nor the list of classical algorithms
+//! names are kept with the sizes seen, and judged by them (see
+//! [`crate::unlisted`]): this is how algorithms of national programs that
+//! have no registered identifier still show up.
+//!
+//! Output: `extended-adoption.csv`, `extended-algorithms.csv`,
+//! `extended-origins.csv`, `extended-dnssec.csv`, `extended-unlisted.csv`,
+//! and a printed summary.
+//! Like the default CSVs they hold dates, catalog entries and counts only.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io;
+use std::path::Path;
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
+
+use crate::analyze::{Archive, Failure, Proto};
+use crate::identifiers::{Catalog, Protocol};
+use crate::capture::x509::openssl_knows;
+use crate::pyfmt::write_table;
+use crate::unlisted::{self, Sized, Sizes};
+use crate::{gz, pool, row};
+
+/// Whether a peer used the algorithm or only listed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Role {
+    InUse,
+    Offered,
+}
+
+impl Role {
+    fn name(self) -> &'static str {
+        match self {
+            Role::InUse => "in_use",
+            Role::Offered => "offered",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Class {
+    Signature,
+    KeyExchange,
+    Cipher,
+}
+
+/// One field, or group of fields, that names algorithms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Measure {
+    TlsServerSignature,
+    TlsClientSignature,
+    TlsOcspSignature,
+    CertSignature,
+    CertKey,
+    CertAltSignature,
+    CertAltKey,
+    CertDeltaSignature,
+    CertDeltaKey,
+    SshHostKey,
+    SshHostKeyType,
+    SshHostKeySignature,
+    DnsSignature,
+    DnsKey,
+    DnsDelegation,
+    TlsSignatureOffer,
+    TlsSignatureCertOffer,
+    TlsDelegatedCredentialOffer,
+    TlsCertificateRequest,
+    SshHostKeyClientOffer,
+    SshHostKeyServerOffer,
+    TlsGroup,
+    SshKex,
+    TlsGroupOffer,
+    TlsKeyShare,
+    SshKexClientOffer,
+    SshKexServerOffer,
+    TlsCipher,
+    TlsCipherOffer,
+}
+
+struct Spec {
+    protocol: &'static str,
+    name: &'static str,
+    label: &'static str,
+    unit: &'static str,
+    role: Role,
+    class: Class,
+    /// Fields that only `pqsee capture --extended` writes.
+    pqsee_only: bool,
+}
+
+impl Measure {
+    pub const ALL: [Measure; 29] = [
+        Measure::TlsServerSignature,
+        Measure::TlsClientSignature,
+        Measure::TlsOcspSignature,
+        Measure::CertSignature,
+        Measure::CertKey,
+        Measure::CertAltSignature,
+        Measure::CertAltKey,
+        Measure::CertDeltaSignature,
+        Measure::CertDeltaKey,
+        Measure::SshHostKey,
+        Measure::SshHostKeyType,
+        Measure::SshHostKeySignature,
+        Measure::DnsSignature,
+        Measure::DnsKey,
+        Measure::DnsDelegation,
+        Measure::TlsSignatureOffer,
+        Measure::TlsSignatureCertOffer,
+        Measure::TlsDelegatedCredentialOffer,
+        Measure::TlsCertificateRequest,
+        Measure::SshHostKeyClientOffer,
+        Measure::SshHostKeyServerOffer,
+        Measure::TlsGroup,
+        Measure::SshKex,
+        Measure::TlsGroupOffer,
+        Measure::TlsKeyShare,
+        Measure::SshKexClientOffer,
+        Measure::SshKexServerOffer,
+        Measure::TlsCipher,
+        Measure::TlsCipherOffer,
+    ];
+
+    fn spec(self) -> Spec {
+        use Class::{Cipher, KeyExchange, Signature};
+        use Role::{InUse, Offered};
+        let spec = |protocol, name, label, unit, role, class, pqsee_only| Spec { protocol, name, label, unit, role, class, pqsee_only };
+        match self {
+            Measure::TlsServerSignature => spec("TLS", "server_signature", "TLS 1.2 server signature", "handshakes", InUse, Signature, true),
+            Measure::TlsClientSignature => spec("TLS", "client_signature", "TLS 1.2 client signature", "handshakes", InUse, Signature, true),
+            Measure::TlsOcspSignature => spec("TLS", "ocsp_signature", "Stapled OCSP response signature", "handshakes", InUse, Signature, true),
+            Measure::CertSignature => spec("X.509", "certificate_signature", "X.509 certificate signature", "certificates", InUse, Signature, false),
+            Measure::CertKey => spec("X.509", "certificate_public_key", "X.509 certificate key", "certificates", InUse, Signature, false),
+            Measure::CertAltSignature => spec("X.509", "alternative_signature", "X.509 alternative signature", "certificates", InUse, Signature, true),
+            Measure::CertAltKey => spec("X.509", "alternative_public_key", "X.509 alternative key", "certificates", InUse, Signature, true),
+            Measure::CertDeltaSignature => spec("X.509", "delta_certificate_signature", "X.509 delta certificate signature", "certificates", InUse, Signature, true),
+            Measure::CertDeltaKey => spec("X.509", "delta_certificate_public_key", "X.509 delta certificate key", "certificates", InUse, Signature, true),
+            Measure::SshHostKey => spec("SSH", "host_key", "SSH negotiated host key", "sessions", InUse, Signature, false),
+            Measure::SshHostKeyType => spec("SSH", "host_key_type", "SSH host key sent", "sessions", InUse, Signature, true),
+            Measure::SshHostKeySignature => spec("SSH", "host_key_signature", "SSH host key signature", "sessions", InUse, Signature, true),
+            Measure::DnsSignature => spec("DNSSEC", "rrsig", "DNSSEC signature (RRSIG)", "answers", InUse, Signature, true),
+            Measure::DnsKey => spec("DNSSEC", "dnskey", "DNSSEC key (DNSKEY)", "answers", InUse, Signature, true),
+            Measure::DnsDelegation => spec("DNSSEC", "ds", "DNSSEC delegation (DS)", "answers", InUse, Signature, true),
+            Measure::TlsSignatureOffer => spec("TLS", "client_signature_algorithms", "TLS client signature schemes", "handshakes", Offered, Signature, false),
+            Measure::TlsSignatureCertOffer => {
+                spec("TLS", "client_signature_algorithms_cert", "TLS client certificate schemes", "handshakes", Offered, Signature, true)
+            }
+            Measure::TlsDelegatedCredentialOffer => {
+                spec("TLS", "client_delegated_credential_algorithms", "TLS delegated credential schemes", "handshakes", Offered, Signature, true)
+            }
+            Measure::TlsCertificateRequest => {
+                spec("TLS", "certificate_request_signature_algorithms", "TLS 1.2 certificate request schemes", "handshakes", Offered, Signature, true)
+            }
+            Measure::SshHostKeyClientOffer => spec("SSH", "client_host_key_algorithms", "SSH client host key offers", "sessions", Offered, Signature, true),
+            Measure::SshHostKeyServerOffer => spec("SSH", "server_host_key_algorithms", "SSH server host key offers", "sessions", Offered, Signature, true),
+            Measure::TlsGroup => spec("TLS", "key_exchange", "TLS key exchange", "handshakes", InUse, KeyExchange, false),
+            Measure::SshKex => spec("SSH", "key_exchange", "SSH key exchange", "sessions", InUse, KeyExchange, false),
+            Measure::TlsGroupOffer => spec("TLS", "client_groups", "TLS client groups", "handshakes", Offered, KeyExchange, false),
+            Measure::TlsKeyShare => spec("TLS", "client_key_shares", "TLS client key shares", "handshakes", Offered, KeyExchange, false),
+            Measure::SshKexClientOffer => spec("SSH", "client_kex_algorithms", "SSH client key exchange offers", "sessions", Offered, KeyExchange, true),
+            Measure::SshKexServerOffer => spec("SSH", "server_kex_algorithms", "SSH server key exchange offers", "sessions", Offered, KeyExchange, true),
+            Measure::TlsCipher => spec("TLS", "cipher_suite", "TLS cipher suite", "handshakes", InUse, Cipher, false),
+            Measure::TlsCipherOffer => spec("TLS", "client_cipher_suites", "TLS client cipher suites", "handshakes", Offered, Cipher, false),
+        }
+    }
+}
+
+/// How many records a measure saw.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Coverage {
+    /// Records of the measure's log.
+    pub records: u64,
+    /// Records in which the field was present.
+    pub with_value: u64,
+    /// Records naming at least one post-quantum or hybrid identifier.
+    pub pqc: u64,
+    /// Records naming at least one catalog identifier, national classical ones included.
+    pub listed: u64,
+}
+
+impl Coverage {
+    fn merge(&mut self, other: &Coverage) {
+        self.records += other.records;
+        self.with_value += other.with_value;
+        self.pqc += other.pqc;
+        self.listed += other.listed;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum Grouping {
+    Origin,
+    EndorsedBy,
+    Status,
+    Kind,
+}
+
+impl Grouping {
+    fn name(self) -> &'static str {
+        match self {
+            Grouping::Origin => "origin",
+            Grouping::EndorsedBy => "endorsed_by",
+            Grouping::Status => "status",
+            Grouping::Kind => "kind",
+        }
+    }
+}
+
+/// One DNSSEC algorithm number as the `dnssec` log shows it.
+#[derive(Debug, Default)]
+struct DnsAlgorithm {
+    answers: u64,
+    records: u64,
+    /// The largest key or signature, in bytes.
+    largest: u64,
+    zones: HashSet<String>,
+}
+
+/// An identifier that no catalog row and no classical list names.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Ident {
+    Code(Protocol, u32),
+    Oid(String),
+    Name(Protocol, String),
+    /// A DNSSEC algorithm number and, for 253 and 254, its private name.
+    Dns(u32, Option<String>),
+}
+
+impl std::fmt::Display for Ident {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Ident::Code(_, code) => write!(f, "0x{code:04X}"),
+            Ident::Oid(text) | Ident::Name(_, text) => f.write_str(text),
+            Ident::Dns(number, None) => write!(f, "{number}"),
+            Ident::Dns(number, Some(private)) => write!(f, "{number} [{private}]"),
+        }
+    }
+}
+
+/// Sightings of an unlisted identifier.
+#[derive(Clone, Copy, Debug, Default)]
+struct Unlisted {
+    records: u64,
+    /// The largest sizes seen, 0 when the logs had none. For a signature
+    /// measure: public key, signature. For key exchange: the client's value
+    /// (a KEM public key), the server's value (a KEM ciphertext).
+    sizes: [u64; 2],
+}
+
+/// The verdict on an unlisted identifier whose sizes are those of RSA.
+const RSA_SIZED: &str = "RSA sized";
+
+/// Peers choose SSH names freely; keep the table of unlisted ones bounded.
+const MAX_UNLISTED: usize = 20_000;
+
+/// Counts for one archive, one day or the whole run.
+#[derive(Default)]
+pub struct Tally<'a> {
+    /// True when a record carried a `pqsee.*` field: the logs come from
+    /// `pqsee capture --extended`, so a field that is absent was not in the traffic.
+    pqsee_logs: bool,
+    unlisted: HashMap<(Measure, Ident), Unlisted>,
+    coverage: HashMap<Measure, Coverage>,
+    /// (measure, catalog entry) → records.
+    identifiers: HashMap<(Measure, usize), u64>,
+    /// (measure, grouping, value, post-quantum) → records.
+    groups: HashMap<(Measure, Grouping, &'a str, bool), u64>,
+    /// (measure, algorithm number, private algorithm) → sightings.
+    dnssec: HashMap<(Measure, u32, Option<String>), DnsAlgorithm>,
+}
+
+impl<'a> Tally<'a> {
+    fn merge(&mut self, other: Tally<'a>) {
+        for (measure, coverage) in &other.coverage {
+            self.coverage.entry(*measure).or_default().merge(coverage);
+        }
+        for (key, n) in other.identifiers {
+            *self.identifiers.entry(key).or_default() += n;
+        }
+        for (key, n) in other.groups {
+            *self.groups.entry(key).or_default() += n;
+        }
+        self.pqsee_logs |= other.pqsee_logs;
+        for ((measure, ident), seen) in other.unlisted {
+            self.note_many(ident, measure, seen);
+        }
+        for (key, seen) in other.dnssec {
+            let entry = self.dnssec.entry(key).or_default();
+            entry.answers += seen.answers;
+            entry.records += seen.records;
+            entry.largest = entry.largest.max(seen.largest);
+            entry.zones.extend(seen.zones);
+        }
+    }
+
+    /// Records an identifier that nothing names, with the sizes seen.
+    fn note(&mut self, ident: Ident, measure: Measure, sizes: [u64; 2]) {
+        self.note_many(ident, measure, Unlisted { records: 1, sizes });
+    }
+
+    fn note_many(&mut self, ident: Ident, measure: Measure, seen: Unlisted) {
+        let key = (measure, ident);
+        if self.unlisted.len() >= MAX_UNLISTED && !self.unlisted.contains_key(&key) {
+            return;
+        }
+        let entry = self.unlisted.entry(key).or_default();
+        entry.records += seen.records;
+        entry.sizes = [entry.sizes[0].max(seen.sizes[0]), entry.sizes[1].max(seen.sizes[1])];
+    }
+
+    /// Counts one record for `measure`. `present` says whether the record
+    /// carried the field; `ids` are the catalog entries its values matched.
+    fn count(&mut self, catalog: &'a Catalog, measure: Measure, present: bool, ids: &mut Vec<usize>) {
+        let coverage = self.coverage.entry(measure).or_default();
+        coverage.records += 1;
+        if !present {
+            ids.clear();
+            return;
+        }
+        coverage.with_value += 1;
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.is_empty() {
+            return;
+        }
+        coverage.listed += 1;
+        // A record counts once per group value, however many identifiers match.
+        let mut groups: Vec<(Grouping, &'a str, bool)> = Vec::new();
+        let mut pqc = false;
+        for &id in ids.iter() {
+            *self.identifiers.entry((measure, id)).or_default() += 1;
+            let entry = catalog.get(id);
+            let post_quantum = entry.is_post_quantum();
+            pqc |= post_quantum;
+            groups.push((Grouping::Origin, entry.origin.as_str(), post_quantum));
+            groups.push((Grouping::Status, entry.status.as_str(), post_quantum));
+            groups.push((Grouping::Kind, entry.kind.as_str(), post_quantum));
+            groups.extend(entry.endorsed_by.iter().map(|e| (Grouping::EndorsedBy, e.as_str(), post_quantum)));
+        }
+        coverage.pqc += u64::from(pqc);
+        groups.sort_unstable();
+        groups.dedup();
+        for (grouping, value, post_quantum) in groups {
+            *self.groups.entry((measure, grouping, value, post_quantum)).or_default() += 1;
+        }
+        ids.clear();
+    }
+}
+
+/// Catalog lookups with a cache, since a log repeats few distinct values.
+struct Resolver<'a> {
+    catalog: &'a Catalog,
+    codes: HashMap<(Protocol, u32), Option<usize>>,
+    names: HashMap<Protocol, HashMap<String, Option<usize>>>,
+    oids: HashMap<String, Option<usize>>,
+}
+
+/// Peers choose SSH names freely; do not let them grow the cache without bound.
+const MAX_CACHED_NAMES: usize = 50_000;
+
+impl<'a> Resolver<'a> {
+    fn new(catalog: &'a Catalog) -> Self {
+        Resolver { catalog, codes: HashMap::new(), names: HashMap::new(), oids: HashMap::new() }
+    }
+
+    fn code(&mut self, protocol: Protocol, code: u32) -> Option<usize> {
+        let catalog = self.catalog;
+        *self.codes.entry((protocol, code)).or_insert_with(|| catalog.code_index(protocol, code))
+    }
+
+    fn name(&mut self, protocol: Protocol, text: &str) -> Option<usize> {
+        let cache = self.names.entry(protocol).or_default();
+        if let Some(hit) = cache.get(text) {
+            return *hit;
+        }
+        let found = self.catalog.name_index(protocol, text);
+        if cache.len() < MAX_CACHED_NAMES {
+            cache.insert(text.to_string(), found);
+        }
+        found
+    }
+
+    fn oid(&mut self, oid: &str) -> Option<usize> {
+        if let Some(hit) = self.oids.get(oid) {
+            return *hit;
+        }
+        let found = self.catalog.oid_index(oid);
+        if self.oids.len() < MAX_CACHED_NAMES {
+            self.oids.insert(oid.to_string(), found);
+        }
+        found
+    }
+
+    /// Zeek's text for a code point: a name, or `unknown-<code>`.
+    fn zeek_code(&mut self, protocol: Protocol, text: &str) -> Option<usize> {
+        match text.strip_prefix("unknown-").and_then(|digits| digits.parse::<u32>().ok()) {
+            Some(code) => self.code(protocol, code),
+            None => self.name(protocol, text),
+        }
+    }
+
+    /// Zeek's text for a certificate algorithm: OpenSSL's name, or the dotted OID.
+    fn certificate_algorithm(&mut self, text: &str) -> Option<usize> {
+        if text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.') {
+            self.oid(text)
+        } else {
+            self.name(Protocol::X509Oid, text)
+        }
+    }
+}
+
+/// Reads a field that may hold another type than expected as absent, so a
+/// log from a site with its own Zeek scripts does not stop the run.
+fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned>(deserializer: D) -> Result<Option<T>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).ok())
+}
+
+#[derive(Deserialize)]
+struct SslRow {
+    #[serde(default, deserialize_with = "lenient")]
+    curve: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    cipher: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    client_curves: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    client_key_share_groups: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    server_key_share_group: Option<u32>,
+    #[serde(default, deserialize_with = "lenient")]
+    client_ciphers: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    sigalgs: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    hashalgs: Option<Vec<u32>>,
+    #[serde(default, rename = "pqsee.transport", deserialize_with = "lenient")]
+    transport: Option<String>,
+    #[serde(default, rename = "pqsee.group", deserialize_with = "lenient")]
+    group: Option<u32>,
+    #[serde(default, rename = "pqsee.server_signature", deserialize_with = "lenient")]
+    server_signature: Option<u32>,
+    #[serde(default, rename = "pqsee.client_signature", deserialize_with = "lenient")]
+    client_signature: Option<u32>,
+    #[serde(default, rename = "pqsee.ocsp_sig_alg_oid", deserialize_with = "lenient")]
+    ocsp_signature: Option<String>,
+    #[serde(default, rename = "pqsee.client_signature_algorithms_cert", deserialize_with = "lenient")]
+    signature_algorithms_cert: Option<Vec<u32>>,
+    #[serde(default, rename = "pqsee.client_delegated_credential_algorithms", deserialize_with = "lenient")]
+    delegated_credential_algorithms: Option<Vec<u32>>,
+    #[serde(default, rename = "pqsee.certificate_request_signature_algorithms", deserialize_with = "lenient")]
+    certificate_request_algorithms: Option<Vec<u32>>,
+    #[serde(default, rename = "pqsee.client_key_share_bytes", deserialize_with = "lenient")]
+    client_key_share_bytes: Option<Vec<u64>>,
+    #[serde(default, rename = "pqsee.server_key_share_bytes", deserialize_with = "lenient")]
+    server_key_share_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.server_signature_bytes", deserialize_with = "lenient")]
+    server_signature_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.client_signature_bytes", deserialize_with = "lenient")]
+    client_signature_bytes: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct SshRow {
+    #[serde(default, deserialize_with = "lenient")]
+    kex_alg: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    host_key_alg: Option<String>,
+    #[serde(default, rename = "pqsee.client_kex_algorithms", deserialize_with = "lenient")]
+    client_kex: Option<Vec<String>>,
+    #[serde(default, rename = "pqsee.server_kex_algorithms", deserialize_with = "lenient")]
+    server_kex: Option<Vec<String>>,
+    #[serde(default, rename = "pqsee.client_host_key_algorithms", deserialize_with = "lenient")]
+    client_host_key: Option<Vec<String>>,
+    #[serde(default, rename = "pqsee.server_host_key_algorithms", deserialize_with = "lenient")]
+    server_host_key: Option<Vec<String>>,
+    #[serde(default, rename = "pqsee.host_key_type", deserialize_with = "lenient")]
+    host_key_type: Option<String>,
+    #[serde(default, rename = "pqsee.host_key_signature", deserialize_with = "lenient")]
+    host_key_signature: Option<String>,
+    #[serde(default, rename = "pqsee.host_key_bytes", deserialize_with = "lenient")]
+    host_key_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.host_key_signature_bytes", deserialize_with = "lenient")]
+    host_key_signature_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.kex_client_bytes", deserialize_with = "lenient")]
+    kex_client_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.kex_server_bytes", deserialize_with = "lenient")]
+    kex_server_bytes: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct CertRow {
+    #[serde(default, rename = "certificate.key_alg", deserialize_with = "lenient")]
+    key_alg: Option<String>,
+    #[serde(default, rename = "certificate.sig_alg", deserialize_with = "lenient")]
+    sig_alg: Option<String>,
+    #[serde(default, rename = "pqsee.key_alg_oid", deserialize_with = "lenient")]
+    key_oid: Option<String>,
+    #[serde(default, rename = "pqsee.sig_alg_oid", deserialize_with = "lenient")]
+    sig_oid: Option<String>,
+    #[serde(default, rename = "pqsee.alt_key_alg_oid", deserialize_with = "lenient")]
+    alt_key_oid: Option<String>,
+    #[serde(default, rename = "pqsee.alt_sig_alg_oid", deserialize_with = "lenient")]
+    alt_sig_oid: Option<String>,
+    #[serde(default, rename = "pqsee.delta_key_alg_oid", deserialize_with = "lenient")]
+    delta_key_oid: Option<String>,
+    #[serde(default, rename = "pqsee.delta_sig_alg_oid", deserialize_with = "lenient")]
+    delta_sig_oid: Option<String>,
+    #[serde(default, rename = "pqsee.key_bytes", deserialize_with = "lenient")]
+    key_bytes: Option<u64>,
+    #[serde(default, rename = "pqsee.sig_bytes", deserialize_with = "lenient")]
+    sig_bytes: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct DnssecRow {
+    #[serde(default, deserialize_with = "lenient")]
+    rrtype: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    zone: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    algorithm: Option<u32>,
+    #[serde(default, deserialize_with = "lenient")]
+    private_algorithm: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    records: Option<u64>,
+    #[serde(default, deserialize_with = "lenient")]
+    key_bytes: Option<u64>,
+    #[serde(default, deserialize_with = "lenient")]
+    signature_bytes: Option<u64>,
+}
+
+/// A value Zeek writes for "not set".
+fn set(text: &Option<String>) -> Option<&str> {
+    text.as_deref().filter(|t| !t.is_empty() && *t != "-")
+}
+
+struct Bad;
+
+impl From<io::Error> for Bad {
+    fn from(_: io::Error) -> Self {
+        Bad
+    }
+}
+
+fn scan<'a>(archive: &Archive, catalog: &'a Catalog) -> Result<Tally<'a>, Failure> {
+    scan_archive(archive, catalog).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
+}
+
+fn scan_archive<'a>(archive: &Archive, catalog: &'a Catalog) -> Result<Tally<'a>, Bad> {
+    let mut tally = Tally::default();
+    let mut resolve = Resolver::new(catalog);
+    let mut ids: Vec<usize> = Vec::new();
+    gz::for_each_line(&archive.path, |line| -> Result<(), Bad> {
+        match archive.proto {
+            Proto::Ssl => {
+                let row: SslRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+                tally.pqsee_logs |= row.transport.is_some();
+                // The server's choice: the code point when a log has it, else Zeek's name.
+                let group = row.group.or(row.server_key_share_group);
+                let curve = set(&row.curve);
+                ids.extend(match (group, curve) {
+                    (Some(code), _) => resolve.code(Protocol::TlsGroup, code),
+                    (None, Some(text)) => resolve.zeek_code(Protocol::TlsGroup, text),
+                    (None, None) => None,
+                });
+                tally.count(catalog, Measure::TlsGroup, group.is_some() || curve.is_some(), &mut ids);
+                let selected = group.or_else(|| curve.and_then(|t| t.strip_prefix("unknown-")).and_then(|d| d.parse().ok()));
+                if let Some(code) = selected {
+                    if resolve.code(Protocol::TlsGroup, code).is_none() && !unlisted::classical_code(Protocol::TlsGroup, code) {
+                        let sizes = [0, row.server_key_share_bytes.unwrap_or(0)];
+                        tally.note(Ident::Code(Protocol::TlsGroup, code), Measure::TlsGroup, sizes);
+                    }
+                }
+
+                let cipher = set(&row.cipher);
+                ids.extend(cipher.and_then(|text| resolve.zeek_code(Protocol::TlsCipher, text)));
+                tally.count(catalog, Measure::TlsCipher, cipher.is_some(), &mut ids);
+
+                // `sizes` runs parallel to `list` and fills size slot `slot`.
+                let mut sized_codes =
+                    |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>, sizes: Option<&Vec<u64>>, slot: usize| {
+                        for (i, code) in list.iter().flatten().enumerate() {
+                            match resolve.code(protocol, *code) {
+                                Some(id) => ids.push(id),
+                                None if !unlisted::classical_code(protocol, *code) => {
+                                    let mut seen = [0u64; 2];
+                                    seen[slot] = sizes.and_then(|s| s.get(i)).copied().unwrap_or(0);
+                                    tally.note(Ident::Code(protocol, *code), measure, seen);
+                                }
+                                None => {}
+                            }
+                        }
+                        tally.count(catalog, measure, list.is_some(), &mut ids);
+                    };
+                sized_codes(Measure::TlsKeyShare, Protocol::TlsGroup, &row.client_key_share_groups, row.client_key_share_bytes.as_ref(), 0);
+                let one = |value: Option<u64>| value.map(|v| vec![v]);
+                let signature = |scheme: Option<u32>| scheme.map(|s| vec![s]);
+                let (server, client) = (one(row.server_signature_bytes), one(row.client_signature_bytes));
+                sized_codes(Measure::TlsServerSignature, Protocol::TlsSigscheme, &signature(row.server_signature), server.as_ref(), 1);
+                sized_codes(Measure::TlsClientSignature, Protocol::TlsSigscheme, &signature(row.client_signature), client.as_ref(), 1);
+                let mut codes = |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>| sized_codes(measure, protocol, list, None, 0);
+                codes(Measure::TlsGroupOffer, Protocol::TlsGroup, &row.client_curves);
+                codes(Measure::TlsCipherOffer, Protocol::TlsCipher, &row.client_ciphers);
+                // ssl-log-ext splits each scheme into its hash (high) and signature (low) byte.
+                let schemes: Option<Vec<u32>> = match (&row.sigalgs, &row.hashalgs) {
+                    (Some(low), Some(high)) => Some(low.iter().zip(high).map(|(l, h)| (h & 0xFF) << 8 | (l & 0xFF)).collect()),
+                    _ => None,
+                };
+                codes(Measure::TlsSignatureOffer, Protocol::TlsSigscheme, &schemes);
+                codes(Measure::TlsSignatureCertOffer, Protocol::TlsSigscheme, &row.signature_algorithms_cert);
+                codes(Measure::TlsDelegatedCredentialOffer, Protocol::TlsSigscheme, &row.delegated_credential_algorithms);
+                codes(Measure::TlsCertificateRequest, Protocol::TlsSigscheme, &row.certificate_request_algorithms);
+
+                let ocsp = set(&row.ocsp_signature);
+                match ocsp.map(|oid| (oid, resolve.oid(oid))) {
+                    Some((_, Some(id))) => ids.push(id),
+                    Some((oid, None)) if !openssl_knows(oid) => tally.note(Ident::Oid(oid.to_string()), Measure::TlsOcspSignature, [0, 0]),
+                    _ => {}
+                }
+                tally.count(catalog, Measure::TlsOcspSignature, ocsp.is_some(), &mut ids);
+            }
+            Proto::Ssh => {
+                let row: SshRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+                tally.pqsee_logs |= row.client_kex.is_some() || row.server_kex.is_some();
+                let size = |bytes: Option<u64>| bytes.unwrap_or(0);
+                let (key, signature) = (size(row.host_key_bytes), size(row.host_key_signature_bytes));
+                let mut name = |measure: Measure, protocol: Protocol, text: Option<&str>, sizes: [u64; 2]| {
+                    match text.map(|t| (t, resolve.name(protocol, t))) {
+                        Some((_, Some(id))) => ids.push(id),
+                        Some((t, None)) if !unlisted::classical_ssh(protocol, t) => {
+                            tally.note(Ident::Name(protocol, t.to_string()), measure, sizes);
+                        }
+                        _ => {}
+                    }
+                    tally.count(catalog, measure, text.is_some(), &mut ids);
+                };
+                name(Measure::SshKex, Protocol::SshKex, set(&row.kex_alg), [size(row.kex_client_bytes), size(row.kex_server_bytes)]);
+                name(Measure::SshHostKey, Protocol::SshHostkey, set(&row.host_key_alg), [key, signature]);
+                name(Measure::SshHostKeyType, Protocol::SshHostkey, set(&row.host_key_type), [key, 0]);
+                name(Measure::SshHostKeySignature, Protocol::SshHostkey, set(&row.host_key_signature), [0, signature]);
+                let mut names = |measure: Measure, protocol: Protocol, list: &Option<Vec<String>>| {
+                    for text in list.iter().flatten() {
+                        match resolve.name(protocol, text) {
+                            Some(id) => ids.push(id),
+                            None if !unlisted::classical_ssh(protocol, text) => {
+                                tally.note(Ident::Name(protocol, text.clone()), measure, [0, 0]);
+                            }
+                            None => {}
+                        }
+                    }
+                    tally.count(catalog, measure, list.is_some(), &mut ids);
+                };
+                names(Measure::SshKexClientOffer, Protocol::SshKex, &row.client_kex);
+                names(Measure::SshKexServerOffer, Protocol::SshKex, &row.server_kex);
+                names(Measure::SshHostKeyClientOffer, Protocol::SshHostkey, &row.client_host_key);
+                names(Measure::SshHostKeyServerOffer, Protocol::SshHostkey, &row.server_host_key);
+            }
+            Proto::X509 => {
+                let row: CertRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+                tally.pqsee_logs |= row.key_oid.is_some();
+                // The OID when pqsee logged it, else what Zeek printed.
+                // Unlisted: an OID that OpenSSL cannot name either. Zeek prints such a key OID in dotted form.
+                let dotted = |text: &str| text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.');
+                let mut algorithm = |measure: Measure, oid: Option<&str>, text: Option<&str>, sizes: [u64; 2]| {
+                    let (found, unknown) = match (oid, text) {
+                        (Some(oid), _) => (resolve.oid(oid), (!openssl_knows(oid)).then_some(oid)),
+                        (None, Some(text)) => (resolve.certificate_algorithm(text), dotted(text).then_some(text)),
+                        (None, None) => (None, None),
+                    };
+                    match (found, unknown) {
+                        (Some(id), _) => ids.push(id),
+                        (None, Some(oid)) => tally.note(Ident::Oid(oid.to_string()), measure, sizes),
+                        (None, None) => {}
+                    }
+                    tally.count(catalog, measure, oid.is_some() || text.is_some(), &mut ids);
+                };
+                algorithm(Measure::CertKey, set(&row.key_oid), set(&row.key_alg), [row.key_bytes.unwrap_or(0), 0]);
+                algorithm(Measure::CertSignature, set(&row.sig_oid), set(&row.sig_alg), [0, row.sig_bytes.unwrap_or(0)]);
+                algorithm(Measure::CertAltKey, set(&row.alt_key_oid), None, [0, 0]);
+                algorithm(Measure::CertAltSignature, set(&row.alt_sig_oid), None, [0, 0]);
+                algorithm(Measure::CertDeltaKey, set(&row.delta_key_oid), None, [0, 0]);
+                algorithm(Measure::CertDeltaSignature, set(&row.delta_sig_oid), None, [0, 0]);
+            }
+            Proto::Dnssec => {
+                let row: DnssecRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+                tally.pqsee_logs = true;
+                let (Some(rrtype), Some(number)) = (set(&row.rrtype), row.algorithm) else { return Ok(()) };
+                let (measure, size) = match rrtype {
+                    "RRSIG" => (Measure::DnsSignature, row.signature_bytes),
+                    "DNSKEY" | "CDNSKEY" => (Measure::DnsKey, row.key_bytes),
+                    "DS" | "CDS" => (Measure::DnsDelegation, None),
+                    _ => return Ok(()),
+                };
+                // PRIVATEOID names its algorithm by OID; everything else by number.
+                let private = set(&row.private_algorithm);
+                ids.extend(match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+                    Some(oid) => resolve.oid(oid),
+                    None => resolve.code(Protocol::DnssecAlg, number),
+                });
+                if ids.is_empty() && (dnssec_mnemonic(number).is_empty() || unlisted::private_use(Protocol::DnssecAlg, number)) {
+                    let sizes = [row.key_bytes.unwrap_or(0), row.signature_bytes.unwrap_or(0)];
+                    tally.note(Ident::Dns(number, private.map(str::to_string)), measure, sizes);
+                }
+                tally.count(catalog, measure, true, &mut ids);
+                let seen = tally.dnssec.entry((measure, number, private.map(str::to_string))).or_default();
+                seen.answers += 1;
+                seen.records += row.records.unwrap_or(1);
+                seen.largest = seen.largest.max(size.unwrap_or(0));
+                if let Some(zone) = set(&row.zone) {
+                    if !seen.zones.contains(zone) {
+                        seen.zones.insert(zone.to_string());
+                    }
+                }
+            }
+        }
+        Ok(())
+    })?;
+    Ok(tally)
+}
+
+/// The result of an extended run.
+pub struct Report<'a> {
+    catalog: &'a Catalog,
+    days: BTreeMap<String, HashMap<Measure, Coverage>>,
+    total: Tally<'a>,
+}
+
+/// Scans the archives with up to `jobs` workers.
+pub fn run<'a>(archives: &[&Archive], catalog: &'a Catalog, jobs: usize) -> Result<Report<'a>, Failure> {
+    let mut days: BTreeMap<String, HashMap<Measure, Coverage>> = BTreeMap::new();
+    let mut total = Tally::default();
+    pool::run(archives, jobs, |a| scan(a, catalog).map(|t| (a.day.clone(), t)), |(day, tally)| {
+        let daily = days.entry(day).or_default();
+        for (measure, coverage) in &tally.coverage {
+            daily.entry(*measure).or_default().merge(coverage);
+        }
+        total.merge(tally);
+    })?;
+    Ok(Report { catalog, days, total })
+}
+
+/// IANA mnemonics of the classical DNSSEC algorithms, to label the numbers.
+fn dnssec_mnemonic(number: u32) -> &'static str {
+    match number {
+        1 => "RSAMD5",
+        3 => "DSA",
+        5 => "RSASHA1",
+        6 => "DSA-NSEC3-SHA1",
+        7 => "RSASHA1-NSEC3-SHA1",
+        8 => "RSASHA256",
+        10 => "RSASHA512",
+        12 => "ECC-GOST",
+        13 => "ECDSAP256SHA256",
+        14 => "ECDSAP384SHA384",
+        15 => "ED25519",
+        16 => "ED448",
+        17 => "SM2SM3",
+        23 => "ECC-GOST12",
+        252 => "INDIRECT",
+        253 => "PRIVATEDNS",
+        254 => "PRIVATEOID",
+        _ => "",
+    }
+}
+
+/// A classical DNSSEC signature is at most 512 bytes (RSA-4096) and a key at
+/// most about 520; the smallest post-quantum ones (Falcon-512) are 666 and 897.
+const LARGE_DNSSEC_BYTES: u64 = 600;
+
+fn percent(part: u64, whole: u64) -> String {
+    if whole > 0 { format!("{:.6}", (100 * part) as f64 / whole as f64) } else { String::new() }
+}
+
+impl Report<'_> {
+    fn coverage(&self, measure: Measure) -> Coverage {
+        self.total.coverage.get(&measure).copied().unwrap_or_default()
+    }
+
+    /// Catalog entries seen for a measure, most frequent first.
+    fn seen(&self, measure: Measure) -> Vec<(usize, u64)> {
+        let mut seen: Vec<(usize, u64)> =
+            self.total.identifiers.iter().filter(|((m, _), _)| *m == measure).map(|((_, id), n)| (*id, *n)).collect();
+        seen.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        seen
+    }
+
+    /// The DNSSEC algorithm label: the catalog name, else the IANA mnemonic.
+    fn dnssec_label(&self, number: u32, private: Option<&str>) -> String {
+        let entry = match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+            Some(oid) => self.catalog.oid(oid),
+            None => self.catalog.code(Protocol::DnssecAlg, number),
+        };
+        match entry {
+            Some(entry) => entry.name.clone(),
+            None => dnssec_mnemonic(number).to_string(),
+        }
+    }
+
+    /// Writes the four extended CSVs into `directory`.
+    pub fn publish(&self, directory: &Path) -> io::Result<()> {
+        let scopes = self
+            .days
+            .iter()
+            .map(|(day, coverage)| (day.as_str(), coverage))
+            .chain(std::iter::once(("TOTAL", &self.total.coverage)));
+        let mut rows = Vec::new();
+        for (day, coverage) in scopes {
+            for measure in Measure::ALL {
+                let Some(c) = coverage.get(&measure) else { continue };
+                let spec = measure.spec();
+                rows.push(row![
+                    day,
+                    spec.protocol,
+                    spec.name,
+                    spec.role.name(),
+                    c.records,
+                    c.with_value,
+                    c.pqc,
+                    percent(c.pqc, c.with_value),
+                    c.listed,
+                ]);
+            }
+        }
+        write_table(
+            &directory.join("extended-adoption.csv"),
+            &[
+                "archive_date",
+                "protocol",
+                "measure",
+                "role",
+                "log_records",
+                "records_with_value",
+                "pqc_records",
+                "pqc_pct_of_records_with_value",
+                "catalog_records",
+            ],
+            rows,
+        )?;
+
+        let mut rows = Vec::new();
+        for measure in Measure::ALL {
+            let spec = measure.spec();
+            for (id, records) in self.seen(measure) {
+                let entry = self.catalog.get(id);
+                rows.push(row![
+                    spec.protocol,
+                    spec.name,
+                    spec.role.name(),
+                    entry.protocol.name(),
+                    entry.value.as_str(),
+                    entry.name.as_str(),
+                    entry.family.as_str(),
+                    entry.kind.as_str(),
+                    entry.origin.as_str(),
+                    entry.status.as_str(),
+                    entry.endorsed_by.join(";"),
+                    records,
+                ]);
+            }
+        }
+        write_table(
+            &directory.join("extended-algorithms.csv"),
+            &[
+                "protocol",
+                "measure",
+                "role",
+                "identifier_type",
+                "identifier",
+                "name",
+                "family",
+                "kind",
+                "origin",
+                "status",
+                "endorsed_by",
+                "records",
+            ],
+            rows,
+        )?;
+
+        // (grouping, value, measure) → [classical, post-quantum] records.
+        let mut groups: BTreeMap<(Grouping, &str, Measure), [u64; 2]> = BTreeMap::new();
+        for ((measure, grouping, value, post_quantum), n) in &self.total.groups {
+            groups.entry((*grouping, value, *measure)).or_default()[usize::from(*post_quantum)] += n;
+        }
+        write_table(
+            &directory.join("extended-origins.csv"),
+            &["grouping", "value", "protocol", "measure", "role", "pqc_records", "classical_records"],
+            groups.iter().map(|((grouping, value, measure), [classical, pqc])| {
+                let spec = measure.spec();
+                row![grouping.name(), *value, spec.protocol, spec.name, spec.role.name(), *pqc, *classical]
+            }),
+        )?;
+
+        write_table(
+            &directory.join("extended-unlisted.csv"),
+            &[
+                "protocol",
+                "measure",
+                "role",
+                "identifier",
+                "records",
+                "largest_key_or_client_share_bytes",
+                "largest_signature_or_server_share_bytes",
+                "verdict",
+                "size_candidates",
+            ],
+            self.unlisted().into_iter().map(|(measure, ident, seen, verdict, candidates)| {
+                let spec = measure.spec();
+                row![
+                    spec.protocol,
+                    spec.name,
+                    spec.role.name(),
+                    ident.to_string(),
+                    seen.records,
+                    seen.sizes[0],
+                    seen.sizes[1],
+                    verdict,
+                    candidates.join(";"),
+                ]
+            }),
+        )?;
+
+        let mut dnssec: Vec<(&(Measure, u32, Option<String>), &DnsAlgorithm)> = self.total.dnssec.iter().collect();
+        dnssec.sort_by(|a, b| a.0.cmp(b.0));
+        write_table(
+            &directory.join("extended-dnssec.csv"),
+            &["measure", "algorithm", "private_algorithm", "name", "answers", "records", "zones", "largest_key_or_signature_bytes", "note"],
+            dnssec.into_iter().map(|((measure, number, private), seen)| {
+                row![
+                    measure.spec().name,
+                    u64::from(*number),
+                    private.as_deref().unwrap_or(""),
+                    self.dnssec_label(*number, private.as_deref()),
+                    seen.answers,
+                    seen.records,
+                    seen.zones.len(),
+                    seen.largest,
+                    self.dnssec_note(*measure, *number, private.as_deref(), seen),
+                ]
+            }),
+        )
+    }
+
+    /// Unlisted identifiers with their verdict and size-matched candidates.
+    fn unlisted(&self) -> Vec<(Measure, &Ident, Unlisted, String, Vec<String>)> {
+        let mut rows: Vec<_> = self
+            .total
+            .unlisted
+            .iter()
+            .map(|((measure, ident), seen)| {
+                let signature = measure.spec().class == Class::Signature;
+                let mut verdict: Vec<String> = Vec::new();
+                match ident {
+                    Ident::Code(protocol, code) if unlisted::private_use(*protocol, *code) => verdict.push("private-use code point".into()),
+                    Ident::Dns(number, _) if unlisted::private_use(Protocol::DnssecAlg, *number) => {
+                        verdict.push("private-use algorithm number".into());
+                    }
+                    _ => {}
+                }
+                let oid = match ident {
+                    Ident::Oid(oid) => Some(oid.as_str()),
+                    Ident::Dns(_, Some(private)) => Some(private.as_str()),
+                    _ => None,
+                };
+                if let Some(nation) = oid.and_then(unlisted::national_arc) {
+                    verdict.push(format!("OID under the {nation} arc"));
+                }
+                let kinds = if signature { [Sized::Key, Sized::Signature] } else { [Sized::Share, Sized::Share] };
+                let sized: Vec<(Sized, u64)> =
+                    kinds.into_iter().zip(seen.sizes).filter(|(kind, bytes)| unlisted::post_quantum_sized(*kind, *bytes)).collect();
+                if !sized.is_empty() && sized.iter().all(|(kind, bytes)| unlisted::rsa_sized(*kind, *bytes)) {
+                    verdict.push(RSA_SIZED.into());
+                } else if !sized.is_empty() {
+                    verdict.push("post-quantum sized".into());
+                }
+                let candidates = Sizes::builtin().candidates(signature, seen.sizes[0], seen.sizes[1]);
+                (*measure, ident, *seen, verdict.join("; "), candidates)
+            })
+            .collect();
+        // Strongest evidence first: a size match, then a post-quantum size, then a code or arc.
+        let rank = |row: &(Measure, &Ident, Unlisted, String, Vec<String>)| {
+            let evidence = if !row.4.is_empty() {
+                0
+            } else if row.3.contains("post-quantum sized") {
+                1
+            } else if !row.3.is_empty() && row.3 != RSA_SIZED {
+                2
+            } else {
+                3
+            };
+            (evidence, std::cmp::Reverse(row.2.records), row.0, row.1.to_string())
+        };
+        rows.sort_by_cached_key(rank);
+        rows
+    }
+
+    fn dnssec_note(&self, measure: Measure, number: u32, private: Option<&str>, seen: &DnsAlgorithm) -> &'static str {
+        let entry = match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+            Some(oid) => self.catalog.oid(oid),
+            None => self.catalog.code(Protocol::DnssecAlg, number),
+        };
+        if entry.is_some_and(|e| e.is_post_quantum()) {
+            "post-quantum"
+        } else if measure != Measure::DnsDelegation && seen.largest > LARGE_DNSSEC_BYTES {
+            "larger than any classical algorithm: possibly post-quantum"
+        } else {
+            ""
+        }
+    }
+
+    /// A plain-text summary: signatures first, then key exchange, origins
+    /// and endorsements, and what the logs could not show.
+    pub fn summary(&self) -> String {
+        let span = match (self.days.keys().next(), self.days.keys().next_back()) {
+            (Some(first), Some(last)) if first == last => format!(", {first}"),
+            (Some(first), Some(last)) => format!(", {first} to {last}"),
+            _ => String::new(),
+        };
+        let mut text = format!("Extended PQC report{span} (identifier catalog: {} entries):\n", self.catalog.len());
+        let sections = [
+            ("Signatures in use", Class::Signature, Role::InUse),
+            ("Signatures offered", Class::Signature, Role::Offered),
+            ("Key exchange in use", Class::KeyExchange, Role::InUse),
+            ("Key exchange offered", Class::KeyExchange, Role::Offered),
+        ];
+        let mut missing: Vec<(&'static str, bool)> = Vec::new();
+        for (title, class, role) in sections {
+            let mut lines = String::new();
+            for measure in Measure::ALL {
+                let spec = measure.spec();
+                if spec.class != class || spec.role != role {
+                    continue;
+                }
+                let c = self.coverage(measure);
+                if c.with_value == 0 {
+                    if c.records > 0 || spec.protocol == "DNSSEC" {
+                        missing.push((spec.label, spec.pqsee_only));
+                    }
+                    continue;
+                }
+                let post_quantum: Vec<(usize, u64)> =
+                    self.seen(measure).into_iter().filter(|(id, _)| self.catalog.get(*id).is_post_quantum()).collect();
+                let mut names: Vec<String> =
+                    post_quantum.iter().take(3).map(|(id, n)| format!("{} {n}", self.catalog.get(*id).name)).collect();
+                if post_quantum.len() > 3 {
+                    names.push(format!("+{} more", post_quantum.len() - 3));
+                }
+                let counts = format!("{} of {} {}", c.pqc, c.with_value, spec.unit);
+                let share = format!("{:5.1}%", 100.0 * c.pqc as f64 / c.with_value as f64);
+                lines += format!("  {:<36} {counts:<28} {share}  {}", spec.label, names.join(", ")).trim_end();
+                lines.push('\n');
+            }
+            if !lines.is_empty() {
+                text += &format!("{title}:\n{lines}");
+            }
+        }
+
+        // National algorithms that are not post-quantum, such as SM2.
+        let mut national: Vec<(u64, String)> = Vec::new();
+        for measure in Measure::ALL {
+            for (id, n) in self.seen(measure) {
+                let entry = self.catalog.get(id);
+                if !entry.is_post_quantum() {
+                    national.push((n, format!("{} {n} ({})", entry.name, measure.spec().label)));
+                }
+            }
+        }
+        if !national.is_empty() {
+            national.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+            let shown: Vec<&str> = national.iter().take(6).map(|(_, line)| line.as_str()).collect();
+            let more = if national.len() > 6 { format!(", +{} more", national.len() - 6) } else { String::new() };
+            text += &format!("National algorithms that are not post-quantum:\n  {}{more}\n", shown.join(", "));
+        }
+
+        for (title, grouping) in [("By origin", Grouping::Origin), ("By endorsement", Grouping::EndorsedBy)] {
+            // value → [records in use, records offered], post-quantum only.
+            let mut totals: BTreeMap<&str, [u64; 2]> = BTreeMap::new();
+            for ((measure, g, value, post_quantum), n) in &self.total.groups {
+                if *g == grouping && *post_quantum && measure.spec().class != Class::Cipher {
+                    totals.entry(value).or_default()[usize::from(measure.spec().role == Role::Offered)] += n;
+                }
+            }
+            if totals.is_empty() {
+                continue;
+            }
+            let mut order: Vec<(&str, [u64; 2])> = totals.into_iter().collect();
+            order.sort_by(|a, b| (b.1[0], b.1[1]).cmp(&(a.1[0], a.1[1])).then(a.0.cmp(b.0)));
+            text += &format!("{title} (post-quantum records; a record counts once in each measure):\n");
+            for (value, [in_use, offered]) in order {
+                text += &format!("  {value:<16} in use {in_use:<12} offered {offered}\n");
+            }
+        }
+
+        let mut dnssec: Vec<(&(Measure, u32, Option<String>), &DnsAlgorithm)> =
+            self.total.dnssec.iter().filter(|((m, ..), _)| *m == Measure::DnsSignature).collect();
+        if !dnssec.is_empty() {
+            dnssec.sort_by(|a, b| b.1.answers.cmp(&a.1.answers).then(a.0.cmp(b.0)));
+            text += "DNSSEC signature algorithms (RRSIG):\n";
+            for ((measure, number, private), seen) in dnssec.iter().take(8) {
+                let label = self.dnssec_label(*number, private.as_deref());
+                let note = self.dnssec_note(*measure, *number, private.as_deref(), seen);
+                let private = private.as_deref().map(|p| format!(" [{p}]")).unwrap_or_default();
+                let note = if note.is_empty() { String::new() } else { format!("  <- {note}") };
+                text += &format!(
+                    "  {number:>3} {:<20} {} answers, {} zones, signatures up to {} bytes{note}\n",
+                    format!("{label}{private}"),
+                    seen.answers,
+                    seen.zones.len(),
+                    seen.largest
+                );
+            }
+            if dnssec.len() > 8 {
+                text += &format!("  +{} more in extended-dnssec.csv\n", dnssec.len() - 8);
+            }
+        }
+
+        // Identifiers nothing names: where unregistered national and test algorithms show.
+        let unlisted = self.unlisted();
+        let suspects: Vec<_> = unlisted.iter().filter(|row| (!row.3.is_empty() && row.3 != RSA_SIZED) || !row.4.is_empty()).collect();
+        if !suspects.is_empty() {
+            text += "Unlisted identifiers that may be post-quantum (in no catalog, not a known classical algorithm):\n";
+            for (measure, ident, seen, verdict, candidates) in suspects.iter().take(8) {
+                let mut notes: Vec<String> = Vec::new();
+                if !verdict.is_empty() {
+                    notes.push(verdict.clone());
+                }
+                let sizes: Vec<String> = seen.sizes.iter().filter(|bytes| **bytes > 0).map(u64::to_string).collect();
+                if !sizes.is_empty() {
+                    notes.push(format!("sizes up to {} bytes", sizes.join(" and ")));
+                }
+                if !candidates.is_empty() {
+                    let shown: Vec<&str> = candidates.iter().take(3).map(String::as_str).collect();
+                    notes.push(format!("sizes match {}", shown.join(", ")));
+                }
+                text += &format!("  {:<36} {:<24} {} records  {}\n", measure.spec().label, ident.to_string(), seen.records, notes.join("; "));
+            }
+            if suspects.len() > 8 {
+                text += &format!("  +{} more in extended-unlisted.csv\n", suspects.len() - 8);
+            }
+        }
+        if unlisted.len() > suspects.len() {
+            text += &format!(
+                "{} other unlisted identifiers show no sign of being post-quantum: see extended-unlisted.csv.\n",
+                unlisted.len() - suspects.len()
+            );
+        }
+
+        // Certificates whose signature algorithm the log does not name.
+        let signatures = self.coverage(Measure::CertSignature);
+        if signatures.records > signatures.with_value {
+            text += &format!(
+                "{} of {} certificates name no signature algorithm: Zeek leaves it empty when OpenSSL does not know the OID. \
+                 `pqsee capture --extended` logs the OID.\n",
+                signatures.records - signatures.with_value,
+                signatures.records
+            );
+        }
+        if !missing.is_empty() {
+            let zeek: Vec<&str> = missing.iter().filter(|(_, pqsee_only)| !pqsee_only).map(|(label, _)| *label).collect();
+            let ours: Vec<&str> = missing.iter().filter(|(_, pqsee_only)| *pqsee_only).map(|(label, _)| *label).collect();
+            if !zeek.is_empty() {
+                text += &format!("Not in these logs (Zeek needs policy/protocols/ssl/ssl-log-ext): {}.\n", zeek.join(", "));
+            }
+            if !ours.is_empty() && self.total.pqsee_logs {
+                text += &format!("None in this traffic: {}.\n", ours.join(", "));
+            } else if !ours.is_empty() {
+                text += &format!("Not in these logs (only `pqsee capture --extended` records them): {}.\n", ours.join(", "));
+            }
+        }
+        text += "In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.\n";
+        text
+    }
+
+    /// Distinct catalog entries seen, for tests and callers that want totals.
+    pub fn identifiers_seen(&self) -> BTreeSet<usize> {
+        self.total.identifiers.keys().map(|(_, id)| *id).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tally<'a>(catalog: &'a Catalog, proto: Proto, lines: &[&str]) -> Tally<'a> {
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("2025-12-11");
+        std::fs::create_dir(&day).unwrap();
+        let path = day.join(format!("{}.10:00:00-11:00:00.log.gz", proto.name()));
+        let mut encoder = flate2::write::GzEncoder::new(std::fs::File::create(&path).unwrap(), flate2::Compression::default());
+        for line in lines {
+            io::Write::write_all(&mut encoder, format!("{line}\n").as_bytes()).unwrap();
+        }
+        encoder.finish().unwrap();
+        let archives = crate::analyze::discover_logs(dir.path(), None, None, true).unwrap_or_else(|_| panic!("archive"));
+        scan_archive(&archives[0], catalog).unwrap_or_else(|_| panic!("scan"))
+    }
+
+    #[test]
+    fn group_4590_counts_as_in_use_only_when_selected() {
+        let catalog = Catalog::builtin();
+        // One client offers 4590 and the server picks x25519; one server picks 4590.
+        let t = tally(
+            catalog,
+            Proto::Ssl,
+            &[
+                r#"{"curve":"x25519","client_curves":[4590,29],"client_key_share_groups":[29]}"#,
+                r#"{"curve":"unknown-4590","client_curves":[4590,29],"client_key_share_groups":[4590]}"#,
+                r#"{"curve":"curveSM2MLKEM768"}"#,
+                r#"{"established":false}"#,
+            ],
+        );
+        let used = t.coverage[&Measure::TlsGroup];
+        assert_eq!((used.records, used.with_value, used.pqc), (4, 3, 2));
+        let offered = t.coverage[&Measure::TlsGroupOffer];
+        assert_eq!((offered.records, offered.with_value, offered.pqc), (4, 2, 2));
+        assert_eq!(t.coverage[&Measure::TlsKeyShare].pqc, 1);
+        let id = catalog.code_index(Protocol::TlsGroup, 4590).unwrap();
+        assert_eq!(t.identifiers[&(Measure::TlsGroup, id)], 2);
+        assert_eq!(t.groups[&(Measure::TlsGroup, Grouping::Origin, "China", true)], 2);
+    }
+
+    #[test]
+    fn signature_schemes_join_the_ssl_log_ext_bytes() {
+        let catalog = Catalog::builtin();
+        // 0x0905 mldsa65 and 0x0403: sigalgs holds the low bytes, hashalgs the high ones.
+        let t = tally(
+            catalog,
+            Proto::Ssl,
+            &[
+                r#"{"sigalgs":[5,3],"hashalgs":[9,4],"pqsee.server_signature":2052}"#,
+                r#"{"sigalgs":[3],"hashalgs":[4],"pqsee.server_signature":2309,"pqsee.client_signature_algorithms_cert":[2308,2309]}"#,
+                r#"{"sigalgs":"-","pqsee.ocsp_sig_alg_oid":"2.16.840.1.101.3.4.3.17"}"#,
+            ],
+        );
+        let offers = t.coverage[&Measure::TlsSignatureOffer];
+        assert_eq!((offers.with_value, offers.pqc), (2, 1));
+        let server = t.coverage[&Measure::TlsServerSignature];
+        assert_eq!((server.with_value, server.pqc), (2, 1));
+        assert_eq!(t.coverage[&Measure::TlsSignatureCertOffer].pqc, 1);
+        assert_eq!(t.coverage[&Measure::TlsOcspSignature].pqc, 1);
+        // Both ML-DSA schemes in one record count the family's origin once.
+        assert_eq!(t.groups[&(Measure::TlsSignatureCertOffer, Grouping::Origin, "NIST", true)], 1);
+    }
+
+    #[test]
+    fn certificates_ssh_and_dnssec() {
+        let catalog = Catalog::builtin();
+        let certs = tally(
+            catalog,
+            Proto::X509,
+            &[
+                // Zeek alone: a name, a dotted key OID with an empty signature.
+                r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#,
+                r#"{"certificate.key_alg":"1.3.6.1.5.5.7.6.37","certificate.sig_alg":""}"#,
+                // pqsee: the OIDs win, and an alternative signature is found.
+                r#"{"certificate.key_alg":"id-ecPublicKey","certificate.sig_alg":"","pqsee.key_alg_oid":"1.2.840.10045.2.1","pqsee.sig_alg_oid":"1.3.6.1.5.5.7.6.45","pqsee.alt_sig_alg_oid":"2.16.840.1.101.3.4.3.18"}"#,
+            ],
+        );
+        let key = certs.coverage[&Measure::CertKey];
+        assert_eq!((key.with_value, key.pqc), (3, 2));
+        let signature = certs.coverage[&Measure::CertSignature];
+        assert_eq!((signature.records, signature.with_value, signature.pqc), (3, 2, 2));
+        assert_eq!(certs.coverage[&Measure::CertAltSignature].pqc, 1);
+
+        let ssh = tally(
+            catalog,
+            Proto::Ssh,
+            &[r#"{"kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-ed25519","pqsee.server_host_key_algorithms":["ssh-ed25519","ssh-mldsa-65"],"pqsee.host_key_type":"ssh-ed25519"}"#],
+        );
+        assert_eq!(ssh.coverage[&Measure::SshKex].pqc, 1);
+        assert_eq!(ssh.coverage[&Measure::SshHostKey].pqc, 0);
+        assert_eq!(ssh.coverage[&Measure::SshHostKeyServerOffer].pqc, 1);
+        assert_eq!(ssh.coverage[&Measure::SshHostKeyClientOffer].with_value, 0);
+
+        let dns = tally(
+            catalog,
+            Proto::Dnssec,
+            &[
+                r#"{"rrtype":"RRSIG","zone":"example.edu","algorithm":13,"records":2,"signature_bytes":64}"#,
+                r#"{"rrtype":"RRSIG","zone":"pq.example.edu","algorithm":18,"records":1,"signature_bytes":2420}"#,
+                r#"{"rrtype":"RRSIG","zone":"test.example.org","algorithm":254,"private_algorithm":"1.3.9999.3.6","records":1,"signature_bytes":666}"#,
+                r#"{"rrtype":"DNSKEY","zone":"lab.example.org","algorithm":200,"records":1,"key_bytes":897}"#,
+            ],
+        );
+        let signatures = dns.coverage[&Measure::DnsSignature];
+        assert_eq!((signatures.with_value, signatures.pqc), (3, 2));
+        assert_eq!(dns.dnssec[&(Measure::DnsSignature, 13, None)].records, 2);
+        let report = Report { catalog, days: BTreeMap::new(), total: dns };
+        let unknown = &report.total.dnssec[&(Measure::DnsKey, 200, None)];
+        assert!(report.dnssec_note(Measure::DnsKey, 200, None, unknown).contains("possibly post-quantum"));
+        assert!(report.summary().contains("MLDSA44"));
+    }
+
+    #[test]
+    fn unlisted_identifiers_are_judged_by_code_arc_and_size() {
+        let catalog = Catalog::builtin();
+        let mut total = tally(
+            catalog,
+            Proto::Ssl,
+            &[
+                // An unregistered group with ML-KEM-768 + X25519 sized shares, a GREASE value, and x25519.
+                r#"{"curve":"unknown-65180","pqsee.group":65180,"client_curves":[2570,65180,29],"client_key_share_groups":[65180,29],"pqsee.client_key_share_bytes":[1216,32],"pqsee.server_key_share_bytes":1120}"#,
+                // A private-use signature scheme in a TLS 1.2 ServerKeyExchange.
+                r#"{"curve":"x25519","sigalgs":[160,3],"hashalgs":[254,4],"pqsee.server_signature":65184,"pqsee.server_signature_bytes":2420}"#,
+            ],
+        );
+        total.merge(tally(
+            catalog,
+            Proto::X509,
+            &[
+                r#"{"certificate.key_alg":"1.2.410.200004.99.1","certificate.sig_alg":"","pqsee.key_alg_oid":"1.2.410.200004.99.1","pqsee.sig_alg_oid":"1.2.410.200004.99.1","pqsee.key_bytes":1312,"pqsee.sig_bytes":2420}"#,
+                r#"{"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption","pqsee.key_alg_oid":"1.2.840.113549.1.1.1","pqsee.sig_alg_oid":"1.2.840.113549.1.1.11","pqsee.key_bytes":270,"pqsee.sig_bytes":256}"#,
+            ],
+        ));
+        total.merge(tally(
+            catalog,
+            Proto::Ssh,
+            &[r#"{"kex_alg":"newkem768x25519-sha256@example.kr","host_key_alg":"ssh-ed25519","pqsee.kex_client_bytes":1216,"pqsee.kex_server_bytes":1120,"pqsee.client_kex_algorithms":["newkem768x25519-sha256@example.kr","curve25519-sha256","ext-info-c"]}"#],
+        ));
+        let report = Report { catalog, days: BTreeMap::new(), total };
+        let rows = report.unlisted();
+        let find = |measure: Measure, id: &str| {
+            rows.iter().find(|r| r.0 == measure && r.1.to_string() == id).unwrap_or_else(|| panic!("{measure:?} {id} in {rows:?}"))
+        };
+        let group = find(Measure::TlsGroup, "0xFE9C");
+        assert_eq!((group.2.sizes, group.3.as_str()), ([0, 1120], "private-use code point; post-quantum sized"));
+        assert_eq!(group.4, ["ML-KEM-768 + X25519"]);
+        assert_eq!(find(Measure::TlsKeyShare, "0xFE9C").4, ["ML-KEM-768 + X25519"]);
+        let scheme = find(Measure::TlsServerSignature, "0xFEA0");
+        assert_eq!((scheme.3.as_str(), scheme.4.as_slice()), ("private-use code point; post-quantum sized", &["ML-DSA-44".to_string()][..]));
+        assert_eq!(find(Measure::TlsSignatureOffer, "0xFEA0").2.records, 1);
+        let key = find(Measure::CertKey, "1.2.410.200004.99.1");
+        assert_eq!(key.3, "OID under the Korea arc; post-quantum sized");
+        assert_eq!(find(Measure::CertSignature, "1.2.410.200004.99.1").4, ["ML-DSA-44"]);
+        let kex = find(Measure::SshKex, "newkem768x25519-sha256@example.kr");
+        assert_eq!((kex.3.as_str(), kex.4.as_slice()), ("post-quantum sized", &["ML-KEM-768 + X25519".to_string()][..]));
+        // Nine rows: each unlisted identifier once per measure that saw it. GREASE, x25519, RSA and the
+        // classical SSH names are not unlisted.
+        assert_eq!(rows.len(), 9, "{rows:?}");
+        let summary = report.summary();
+        assert!(summary.contains("Unlisted identifiers that may be post-quantum"), "{summary}");
+        assert!(summary.contains("OID under the Korea arc"), "{summary}");
+        let dir = tempfile::tempdir().unwrap();
+        report.publish(dir.path()).unwrap();
+        let csv = std::fs::read_to_string(dir.path().join("extended-unlisted.csv")).unwrap();
+        assert!(csv.contains("TLS,key_exchange,in_use,0xFE9C,1,0,1120,private-use code point; post-quantum sized,ML-KEM-768 + X25519\r\n"), "{csv}");
+    }
+
+    #[test]
+    fn publishes_tables_and_a_summary() {
+        let catalog = Catalog::builtin();
+        let total = tally(
+            catalog,
+            Proto::Ssl,
+            &[r#"{"curve":"X25519MLKEM768","cipher":"TLS_AES_128_GCM_SHA256","client_curves":[4588,29],"sigalgs":[5],"hashalgs":[9]}"#],
+        );
+        let mut days = BTreeMap::new();
+        days.insert("2025-12-11".to_string(), total.coverage.clone());
+        let report = Report { catalog, days, total };
+        let dir = tempfile::tempdir().unwrap();
+        report.publish(dir.path()).unwrap();
+        let adoption = std::fs::read_to_string(dir.path().join("extended-adoption.csv")).unwrap();
+        assert!(adoption.contains("TOTAL,TLS,key_exchange,in_use,1,1,1,100.000000,1\r\n"), "{adoption}");
+        assert!(adoption.contains("2025-12-11,TLS,server_signature,in_use,1,0,0,,0\r\n"), "{adoption}");
+        let algorithms = std::fs::read_to_string(dir.path().join("extended-algorithms.csv")).unwrap();
+        assert!(algorithms.contains("TLS,client_signature_algorithms,offered,tls-sigscheme,0x0905,mldsa65,ML-DSA,signature,NIST,draft,"), "{algorithms}");
+        let origins = std::fs::read_to_string(dir.path().join("extended-origins.csv")).unwrap();
+        assert!(origins.contains("origin,NIST,TLS,key_exchange,in_use,1,0\r\n"), "{origins}");
+        let summary = report.summary();
+        assert!(summary.starts_with("Extended PQC report, 2025-12-11 (identifier catalog:"), "{summary}");
+        assert!(summary.contains("TLS client signature schemes"), "{summary}");
+        assert!(summary.contains("mldsa65 1"), "{summary}");
+        assert!(summary.contains("only `pqsee capture --extended` records them"), "{summary}");
+    }
+}

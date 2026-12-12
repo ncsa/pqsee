@@ -1,0 +1,492 @@
+//! Analyze rotated Zeek JSON logs and publish aggregate CSVs.
+//!
+//! This module reproduces the reports of the first PQSee analyzer. Every archive is
+//! decompressed once; the full-line screen and the JSON fields are read in the
+//! same pass.
+
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs;
+use std::io;
+use std::net::IpAddr;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Component, Path, PathBuf};
+use std::sync::LazyLock;
+
+use regex::bytes::Regex as BytesRegex;
+use regex::Regex;
+
+use crate::catalog::{Labels, CATALOG, FAILED, MISSING, SSH_SCREEN, TLS_SCREEN, UNLISTED};
+use crate::json::{parse_row, Val};
+use crate::identifiers::Catalog;
+use crate::{enrich, extended, gz, net, pool, report};
+
+/// An archive hour on the archive clock: (year, month, day, hour).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Stamp(pub i32, pub u32, pub u32, pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Proto {
+    Ssh,
+    Ssl,
+    X509,
+    /// The `dnssec` log of `pqsee capture --extended`. Only the extended
+    /// analysis reads it.
+    Dnssec,
+}
+
+impl Proto {
+    pub fn name(self) -> &'static str {
+        match self {
+            Proto::Ssh => "ssh",
+            Proto::Ssl => "ssl",
+            Proto::X509 => "x509",
+            Proto::Dnssec => "dnssec",
+        }
+    }
+}
+
+/// Why a run stopped. Only the archive date and protocol are ever printed,
+/// never paths or record values.
+#[derive(Debug)]
+pub enum Failure {
+    Archive { day: String, proto: Proto },
+    General,
+}
+
+impl From<io::Error> for Failure {
+    fn from(_: io::Error) -> Self {
+        Failure::General
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Failure::Archive { day, proto } => write!(f, "Could not analyze {day} {} archive", proto.name()),
+            Failure::General => f.write_str(
+                "Analysis failed. Check the archive layout, time range and output permissions.",
+            ),
+        }
+    }
+}
+
+pub struct Archive {
+    pub path: PathBuf,
+    pub day: String,
+    pub proto: Proto,
+    size: u64,
+    mtime_ns: i128,
+}
+
+fn file_state(path: &Path) -> io::Result<(u64, i128)> {
+    let meta = fs::metadata(path)?;
+    Ok((meta.len(), i128::from(meta.mtime()) * 1_000_000_000 + i128::from(meta.mtime_nsec())))
+}
+
+impl Archive {
+    fn check(&self) -> Result<(), ScanError> {
+        match file_state(&self.path) {
+            Ok(state) if state == (self.size, self.mtime_ns) => Ok(()),
+            _ => Err(ScanError),
+        }
+    }
+}
+
+/// True when the proleptic Gregorian date exists in years 1..=9999.
+fn valid_date(year: i32, month: u32, day: u32) -> bool {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=9999).contains(&year) && (1..=days).contains(&day)
+}
+
+/// `datetime.date.fromisoformat` for a `YYYY-MM-DD` directory name.
+fn iso_day(name: &str) -> Option<(i32, u32, u32)> {
+    let b = name.as_bytes();
+    let digits = |r: std::ops::Range<usize>| b[r.clone()].iter().all(u8::is_ascii_digit).then(|| name[r].parse::<u32>().ok()).flatten();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let (year, month, day) = (digits(0..4)? as i32, digits(5..7)?, digits(8..10)?);
+    valid_date(year, month, day).then_some((year, month, day))
+}
+
+/// Parses `--start`/`--end` as `strptime` does with `%Y-%m-%dT%H`, then `%Y-%m-%d`.
+pub fn parse_boundary(text: &str) -> Result<Stamp, String> {
+    static WITH_HOUR: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^([0-9]{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12][0-9]|0[1-9]|[1-9]| [1-9])T(2[0-3]|[01][0-9]|[0-9])$").unwrap()
+    });
+    static DAY: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^([0-9]{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12][0-9]|0[1-9]|[1-9]| [1-9])$").unwrap()
+    });
+    for format in [&*WITH_HOUR, &*DAY] {
+        if let Some(c) = format.captures(text) {
+            let field = |i: usize| c.get(i).map_or(0, |m| m.as_str().trim().parse::<u32>().unwrap_or(0));
+            let (year, month, day, hour) = (field(1) as i32, field(2), field(3), field(4));
+            if valid_date(year, month, day) {
+                return Ok(Stamp(year, month, day, hour));
+            }
+        }
+    }
+    Err("Use YYYY-MM-DD or YYYY-MM-DDTHH in archive time".into())
+}
+
+/// Finds hourly ssl, ssh and x509 archives under `root/YYYY-MM-DD/`, sorted by path.
+pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result<Vec<Archive>, Failure> {
+    discover_logs(root, start, end, false)
+}
+
+/// As [`discover`]; `dnssec` adds the dnssec archives of `pqsee capture --extended`.
+pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnssec: bool) -> Result<Vec<Archive>, Failure> {
+    static ARCHIVE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2}):00:00-([0-9]{2}):00:00\.log\.gz$").unwrap());
+    let mut candidates = Vec::new();
+    for day_dir in fs::read_dir(root)?.flatten() {
+        let day_name = day_dir.file_name().to_string_lossy().into_owned();
+        let chars: Vec<char> = day_name.chars().collect();
+        if chars.len() != 10 || chars[4] != '-' || chars[7] != '-' {
+            continue;
+        }
+        let Ok(files) = fs::read_dir(day_dir.path()) else { continue };
+        for file in files.flatten() {
+            let name = file.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".log.gz") {
+                candidates.push((day_name.clone(), name, file.path()));
+            }
+        }
+    }
+    candidates.sort();
+
+    let mut archives = Vec::new();
+    for (day_name, name, path) in candidates {
+        let Some(c) = ARCHIVE.captures(&name) else { continue };
+        if &c[1] == "dnssec" && !dnssec {
+            continue;
+        }
+        let (year, month, day) = iso_day(&day_name).ok_or(Failure::General)?;
+        let hour: u32 = c[2].parse().map_err(|_| Failure::General)?;
+        let finish: u32 = c[3].parse().map_err(|_| Failure::General)?;
+        if hour > 23 || finish != (hour + 1) % 24 {
+            return Err(Failure::General);
+        }
+        let stamp = Stamp(year, month, day, hour);
+        if start.is_some_and(|s| stamp < s) || end.is_some_and(|e| stamp >= e) {
+            continue;
+        }
+        let proto = match &c[1] {
+            "ssl" => Proto::Ssl,
+            "ssh" => Proto::Ssh,
+            "dnssec" => Proto::Dnssec,
+            _ => Proto::X509,
+        };
+        let (size, mtime_ns) = file_state(&path)?;
+        archives.push(Archive { path, day: format!("{year:04}-{month:02}-{day:02}"), proto, size, mtime_ns });
+    }
+    if archives.is_empty() {
+        return Err(Failure::General);
+    }
+    Ok(archives)
+}
+
+/// Aggregate counts for one archive, one day, or the whole run.
+#[derive(Default)]
+pub struct Counts {
+    pub hours: u64,
+    pub screen: u64,
+    /// TLS keys are (version, cipher, group, "false"|"true"); SSH and X.509 keys are field pairs.
+    pub algorithms: HashMap<Vec<String>, u64>,
+    pub responders: HashSet<IpAddr>,
+    pub pq_host_with_hybrid: u64,
+    pub pq_host_with_address: u64,
+}
+
+impl Counts {
+    pub fn merge(&mut self, other: &Counts) {
+        self.hours += other.hours;
+        self.screen += other.screen;
+        for (key, n) in &other.algorithms {
+            *self.algorithms.entry(key.clone()).or_default() += n;
+        }
+        self.responders.extend(other.responders.iter().copied());
+        self.pq_host_with_hybrid += other.pq_host_with_hybrid;
+        self.pq_host_with_address += other.pq_host_with_address;
+    }
+}
+
+#[derive(Debug)]
+struct ScanError;
+
+impl From<io::Error> for ScanError {
+    fn from(_: io::Error) -> Self {
+        ScanError
+    }
+}
+
+/// The label rule of the C++ counter in the first analyzer.
+fn tls_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, str>, ScanError> {
+    let text = match value {
+        None | Some(Val::Null) => return Ok(Cow::Borrowed(MISSING)),
+        Some(Val::Str(text)) => text,
+        Some(_) => return Err(ScanError),
+    };
+    if text.is_empty() || text == "-" {
+        return Ok(Cow::Borrowed(MISSING));
+    }
+    if let Some((label, _)) = allowed.get_key_value(text.as_ref()) {
+        return Ok(Cow::Borrowed(label));
+    }
+    // Zeek represents unrecognized TLS code points as unknown-<uint16>.
+    if let Some(digits) = text.strip_prefix("unknown-") {
+        if (9..=13).contains(&text.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
+            let code: u32 = digits.parse().map_err(|_| ScanError)?;
+            if code <= 65535 {
+                return Ok(Cow::Owned(format!("unknown-{code}")));
+            }
+        }
+    }
+    Ok(Cow::Borrowed(UNLISTED))
+}
+
+/// The label rule of the Python code in the first analyzer, used for SSH and X.509 fields.
+fn public_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, str>, ScanError> {
+    let text = match value {
+        None | Some(Val::Null) => return Ok(Cow::Borrowed(MISSING)),
+        Some(Val::Str(text)) => text,
+        Some(_) => return Err(ScanError),
+    };
+    if text.is_empty() || text == "-" {
+        return Ok(Cow::Borrowed(MISSING));
+    }
+    if text == FAILED {
+        return Ok(Cow::Borrowed(FAILED));
+    }
+    match allowed.get_key_value(text.as_ref()) {
+        Some((label, _)) => Ok(Cow::Borrowed(label)),
+        None => Ok(Cow::Borrowed(UNLISTED)),
+    }
+}
+
+static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TLS_SCREEN).unwrap());
+static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
+
+fn scan(archive: &Archive) -> Result<Counts, Failure> {
+    scan_archive(archive).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
+}
+
+fn scan_archive(archive: &Archive) -> Result<Counts, ScanError> {
+    archive.check()?;
+    let mut n = Counts { hours: 1, ..Counts::default() };
+    let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
+    let catalog = &*CATALOG;
+    let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
+
+    gz::for_each_line(&archive.path, |line| {
+        if screen.is_match(line) {
+            n.screen += 1;
+        }
+        std::str::from_utf8(line).map_err(|_| ScanError)?;
+        match archive.proto {
+            Proto::Ssl => {
+                let [version, cipher, curve, established] =
+                    parse_row(line, &["version", "cipher", "curve", "established"]).map_err(|_| ScanError)?;
+                let Some(Val::Bool(established)) = established else { return Err(ScanError) };
+                let key = vec![
+                    tls_label(&version, &catalog.version)?,
+                    tls_label(&cipher, &catalog.cipher)?,
+                    tls_label(&curve, &catalog.curve)?,
+                    Cow::Borrowed(if established { "true" } else { "false" }),
+                ];
+                *hist.entry(key).or_default() += 1;
+            }
+            Proto::Ssh => {
+                let [kex, host_key, responder] =
+                    parse_row(line, &["kex_alg", "host_key_alg", "id.resp_h"]).map_err(|_| ScanError)?;
+                let kex = public_label(&kex, &catalog.kex_alg)?;
+                let host_key = public_label(&host_key, &catalog.host_key_alg)?;
+                if catalog.host_key_alg.get(host_key.as_ref()) == Some(&true) {
+                    n.pq_host_with_hybrid += u64::from(catalog.kex_alg.get(kex.as_ref()) == Some(&true));
+                    match responder {
+                        None | Some(Val::Null) => {}
+                        Some(Val::Str(text)) if text.is_empty() || text == "-" => {}
+                        Some(Val::Str(text)) => {
+                            n.responders.insert(net::py_ip_address(&text).ok_or(ScanError)?);
+                            n.pq_host_with_address += 1;
+                        }
+                        Some(_) => return Err(ScanError),
+                    }
+                }
+                *hist.entry(vec![kex, host_key]).or_default() += 1;
+            }
+            Proto::Dnssec => {}
+            Proto::X509 => {
+                let [key_alg, sig_alg] =
+                    parse_row(line, &["certificate.key_alg", "certificate.sig_alg"]).map_err(|_| ScanError)?;
+                let key = vec![
+                    public_label(&key_alg, &catalog.cert_key_alg)?,
+                    public_label(&sig_alg, &catalog.cert_sig_alg)?,
+                ];
+                *hist.entry(key).or_default() += 1;
+            }
+        }
+        Ok(())
+    })?;
+
+    archive.check()?;
+    n.algorithms = hist
+        .into_iter()
+        .map(|(key, count)| (key.into_iter().map(Cow::into_owned).collect(), count))
+        .collect();
+    Ok(n)
+}
+
+pub struct Options<'a> {
+    pub input: PathBuf,
+    pub output: Option<PathBuf>,
+    pub start: Option<Stamp>,
+    pub end: Option<Stamp>,
+    pub jobs: usize,
+    pub enrich: bool,
+    pub min_count: i64,
+    pub asn_tsv: Option<PathBuf>,
+    /// The identifier catalog of the extended analysis; `None` skips it.
+    pub extended: Option<&'a Catalog>,
+}
+
+/// What a run published.
+pub struct Published {
+    /// The directory of the CSVs.
+    pub directory: PathBuf,
+    /// The extended report, when `Options::extended` asked for it.
+    pub extended_summary: Option<String>,
+}
+
+/// `str(pathlib.Path(p))`: drops `.` components and trailing slashes.
+fn py_path_str(path: &Path) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut absolute = false;
+    for component in path.components() {
+        match component {
+            Component::RootDir => absolute = true,
+            Component::CurDir => {}
+            other => parts.push(other.as_os_str().to_string_lossy().into_owned()),
+        }
+    }
+    match (absolute, parts.is_empty()) {
+        (true, _) => format!("/{}", parts.join("/")),
+        (false, true) => ".".into(),
+        (false, false) => parts.join("/"),
+    }
+}
+
+fn publish_directory(tables: &Path, output: Option<&Path>) -> io::Result<PathBuf> {
+    if let Some(output) = output {
+        fs::rename(tables, output)?;
+        return Ok(output.to_path_buf());
+    }
+    for number in 1.. {
+        let candidate = PathBuf::from(if number == 1 { "pqsee-results".to_string() } else { format!("pqsee-results-{number}") });
+        if candidate.symlink_metadata().is_ok() {
+            continue;
+        }
+        match fs::rename(tables, &candidate) {
+            Ok(()) => return Ok(candidate),
+            // Two runs can finish between the existence check and the rename.
+            Err(e) if matches!(e.kind(), io::ErrorKind::AlreadyExists | io::ErrorKind::DirectoryNotEmpty) => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("candidate numbers are unbounded")
+}
+
+/// Publishes the aggregate CSVs in a new directory.
+pub fn run(options: &Options) -> Result<Published, Failure> {
+    let parent = match &options.output {
+        Some(output) => {
+            let parent = output.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            std::path::absolute(parent)?
+        }
+        None => std::env::current_dir()?,
+    };
+    let (dnssec, archives): (Vec<Archive>, Vec<Archive>) =
+        discover_logs(&options.input, options.start, options.end, options.extended.is_some())?
+            .into_iter()
+            .partition(|a| a.proto == Proto::Dnssec);
+    fs::create_dir_all(&parent)?;
+    let scratch = tempfile::Builder::new().prefix("tmp").tempdir_in(&parent)?;
+
+    let mut daily: BTreeMap<(String, String), Counts> = BTreeMap::new();
+    let mut totals: BTreeMap<String, Counts> = BTreeMap::new();
+    pool::run(&archives, options.jobs, |a| scan(a).map(|n| (a.day.clone(), a.proto, n)), |(day, proto, n)| {
+        daily.entry((day, proto.name().to_string())).or_default().merge(&n);
+        totals.entry(proto.name().to_string()).or_default().merge(&n);
+    })?;
+
+    let product = scratch.path().join("tables");
+    fs::create_dir(&product)?;
+    report::publish(&product, &daily, &totals)?;
+    if options.enrich {
+        let enrich_options = enrich::Options {
+            min_count: options.min_count,
+            asn_tsv: options.asn_tsv.clone(),
+            jobs: options.jobs,
+            ..enrich::Options::default()
+        };
+        enrich::enrich_archives(&options.input, &product, &enrich_options).map_err(|_| Failure::General)?;
+    }
+    let mut extended_summary = None;
+    if let Some(catalog) = options.extended {
+        let mut all: Vec<&Archive> = archives.iter().chain(&dnssec).collect();
+        all.sort_by(|a, b| a.path.cmp(&b.path));
+        let report = extended::run(&all, catalog, options.jobs)?;
+        report.publish(&product)?;
+        extended_summary = Some(report.summary());
+    }
+    let output = publish_directory(&product, options.output.as_deref())?;
+    println!(
+        "Published aggregate CSVs in {}. Hourly archives analyzed: {}.",
+        py_path_str(&output),
+        archives.len() + dnssec.len()
+    );
+    Ok(Published { directory: output, extended_summary })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn boundaries_follow_strptime() {
+        assert_eq!(parse_boundary("2025-01-02T03"), Ok(Stamp(2025, 1, 2, 3)));
+        assert_eq!(parse_boundary("2025-1-2t3"), Ok(Stamp(2025, 1, 2, 3)));
+        assert_eq!(parse_boundary("2025-01-02"), Ok(Stamp(2025, 1, 2, 0)));
+        assert!(parse_boundary("2025-02-30").is_err());
+        assert!(parse_boundary("2025-01-02T24").is_err());
+        assert!(parse_boundary("0000-01-02").is_err());
+    }
+
+    #[test]
+    fn tls_labels_normalize_code_points() {
+        let allowed = &CATALOG.curve;
+        let label = |s: &str| tls_label(&Some(Val::Str(s.to_string().into())), allowed).unwrap().into_owned();
+        assert_eq!(label("x25519"), "x25519");
+        assert_eq!(label("unknown-04588"), "unknown-4588");
+        assert_eq!(label("unknown-65536"), UNLISTED);
+        assert_eq!(label("unknown-025497"), UNLISTED);
+        assert_eq!(label("-"), MISSING);
+        assert_eq!(label("Algorithm negotiation failed"), UNLISTED);
+        assert!(tls_label(&Some(Val::Int(5)), allowed).is_err());
+    }
+
+    #[test]
+    fn python_path_strings() {
+        assert_eq!(py_path_str(Path::new("./out/")), "out");
+        assert_eq!(py_path_str(Path::new("/tmp/./x")), "/tmp/x");
+        assert_eq!(py_path_str(Path::new("pqsee-results-2")), "pqsee-results-2");
+    }
+}

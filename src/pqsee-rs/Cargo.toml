@@ -1,0 +1,28 @@
+[package]
+name = "pqsee"
+version = "0.2.0"
+edition = "2021"
+description = "Measure post-quantum adoption in hourly Zeek TLS, SSH and X.509 archives"
+publish = false
+
+[[bin]]
+name = "pqsee"
+path = "src/main.rs"
+
+[dependencies]
+aes = "0.8"
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+clap = { version = "4", features = ["derive"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+hkdf = "0.12"
+libc = "0.2"
+md5 = { package = "md-5", version = "0.10" }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

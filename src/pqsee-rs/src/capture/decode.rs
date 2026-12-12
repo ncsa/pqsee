@@ -1,0 +1,640 @@
+//! Link-layer, IP and tunnel decoding down to the innermost TCP segment.
+//!
+//! Handled encapsulations: Ethernet with 802.1Q/QinQ VLAN tags, MPLS label
+//! stacks and PPPoE; Linux cooked capture (SLL, SLL2); BSD loopback; raw IP;
+//! IPv4 and IPv6 (with extension headers); IP-in-IP and 6in4; GRE (including
+//! transparent Ethernet bridging, ERSPAN types I–III and PPTP's enhanced GRE);
+//! VXLAN, Geneve, GTP-U and Teredo over UDP. Zeek logs the inner connection of
+//! a tunnel, and so does this decoder. Fragmented IPv4 and IPv6 datagrams are
+//! reassembled, as Zeek does, at any tunnel depth. Other UDP datagrams are
+//! returned only when asked for (extended mode's QUIC).
+
+use std::collections::{HashMap, VecDeque};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
+/// The deepest encapsulation followed before a packet is dropped.
+const MAX_DEPTH: usize = 12;
+/// Datagrams waiting for fragments, and how long they wait.
+const MAX_PARTIAL_DATAGRAMS: usize = 4096;
+const FRAGMENT_TIMEOUT: f64 = 60.0;
+/// The largest reassembled payload: an IPv4 datagram's or a non-jumbo IPv6 payload's.
+const MAX_DATAGRAM: usize = 65535;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Counters {
+    pub packets: u64,
+    pub tcp: u64,
+    pub udp: u64,
+    pub tunneled: u64,
+    /// Packets that were IP fragments.
+    pub fragments: u64,
+    /// Datagrams completed from fragments.
+    pub reassembled: u64,
+    pub undecoded: u64,
+}
+
+pub struct Segment<'a> {
+    pub src: IpAddr,
+    pub dst: IpAddr,
+    pub sport: u16,
+    pub dport: u16,
+    pub seq: u32,
+    pub flags: u8,
+    pub payload: &'a [u8],
+    /// Number of tunnel layers removed to reach this segment.
+    pub tunnel_depth: usize,
+    /// A UDP datagram (`seq` and `flags` are 0), not a TCP segment.
+    pub udp: bool,
+}
+
+pub const FIN: u8 = 0x01;
+pub const SYN: u8 = 0x02;
+pub const RST: u8 = 0x04;
+pub const ACK: u8 = 0x10;
+
+fn be16(b: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes([*b.get(at)?, *b.get(at + 1)?]))
+}
+
+fn be32(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes([*b.get(at)?, *b.get(at + 1)?, *b.get(at + 2)?, *b.get(at + 3)?]))
+}
+
+/// One IP fragment, copied out of its packet.
+struct Fragment {
+    key: FragmentKey,
+    offset: usize,
+    more: bool,
+    data: Vec<u8>,
+    depth: usize,
+    tunnels: usize,
+}
+
+/// (source, destination, protocol, identification); IPv6 fragments carry
+/// their upper-layer protocol in the fragment header.
+type FragmentKey = (IpAddr, IpAddr, u8, u32);
+
+struct Partial {
+    first_seen: f64,
+    /// Pieces in arrival order. Earlier data wins where pieces overlap.
+    pieces: Vec<(usize, Vec<u8>)>,
+    total: Option<usize>,
+}
+
+impl Partial {
+    /// The payload, once the pieces cover it without holes.
+    fn complete(&self) -> Option<Vec<u8>> {
+        let total = self.total?;
+        let mut spans: Vec<(usize, usize)> = self.pieces.iter().map(|(at, d)| (*at, at + d.len())).collect();
+        spans.sort_unstable();
+        let mut covered = 0;
+        for (start, end) in spans {
+            if start > covered {
+                return None;
+            }
+            covered = covered.max(end);
+        }
+        if covered < total {
+            return None;
+        }
+        let mut payload = vec![0u8; total];
+        for (at, data) in self.pieces.iter().rev() {
+            let end = (at + data.len()).min(total);
+            if *at < end {
+                payload[*at..end].copy_from_slice(&data[..end - at]);
+            }
+        }
+        Some(payload)
+    }
+}
+
+/// Fragment reassembly state, bounded in datagrams and age.
+#[derive(Default)]
+struct Reassembler {
+    partial: HashMap<FragmentKey, Partial>,
+    order: VecDeque<(f64, FragmentKey)>,
+}
+
+impl Reassembler {
+    fn add(&mut self, now: f64, fragment: Fragment) -> Option<Vec<u8>> {
+        while let Some((seen, key)) = self.order.front().copied() {
+            if now - seen < FRAGMENT_TIMEOUT && self.partial.len() < MAX_PARTIAL_DATAGRAMS {
+                break;
+            }
+            self.order.pop_front();
+            if self.partial.get(&key).is_some_and(|p| p.first_seen == seen) {
+                self.partial.remove(&key);
+            }
+        }
+        let end = fragment.offset + fragment.data.len();
+        if end > MAX_DATAGRAM {
+            return None;
+        }
+        let partial = self.partial.entry(fragment.key).or_insert_with(|| {
+            self.order.push_back((now, fragment.key));
+            Partial { first_seen: now, pieces: Vec::new(), total: None }
+        });
+        if !fragment.more {
+            partial.total.get_or_insert(end);
+        }
+        partial.pieces.push((fragment.offset, fragment.data));
+        let payload = partial.complete()?;
+        self.partial.remove(&fragment.key);
+        Some(payload)
+    }
+}
+
+struct Decoder<'c> {
+    counters: &'c mut Counters,
+    tunnels: usize,
+    udp: bool,
+    /// Set when the packet turned out to be an IP fragment.
+    fragment: Option<Fragment>,
+}
+
+/// Turns captured frames into TCP segments (and UDP datagrams when asked),
+/// reassembling IP fragments on the way.
+pub struct PacketDecoder {
+    pub counters: Counters,
+    udp: bool,
+    reassembler: Reassembler,
+    datagram: Vec<u8>,
+}
+
+impl PacketDecoder {
+    /// `udp`: also return UDP datagrams that are not tunnels.
+    pub fn new(udp: bool) -> Self {
+        PacketDecoder { counters: Counters::default(), udp, reassembler: Reassembler::default(), datagram: Vec::new() }
+    }
+
+    /// Decodes one captured frame. Returns `None` for anything that is not a
+    /// complete TCP segment (or UDP datagram), including a fragment that
+    /// does not yet complete its datagram.
+    pub fn decode<'a>(&'a mut self, now: f64, linktype: u32, frame: &'a [u8]) -> Option<Segment<'a>> {
+        self.counters.packets += 1;
+        let mut decoder = Decoder { counters: &mut self.counters, tunnels: 0, udp: self.udp, fragment: None };
+        let segment = decoder.link(linktype, frame, 0);
+        let fragment = decoder.fragment.take();
+        if let Some(segment) = segment {
+            Self::count(&mut self.counters, &segment);
+            return Some(segment);
+        }
+        let Some(fragment) = fragment else {
+            self.counters.undecoded += 1;
+            return None;
+        };
+        let (depth, tunnels, key) = (fragment.depth, fragment.tunnels, fragment.key);
+        let payload = self.reassembler.add(now, fragment)?;
+        self.counters.reassembled += 1;
+        let PacketDecoder { counters, udp, datagram, .. } = self;
+        *datagram = payload;
+        let datagram: &'a Vec<u8> = datagram;
+        let (src, dst, protocol, _) = key;
+        let mut decoder = Decoder { counters: &mut *counters, tunnels, udp: *udp, fragment: None };
+        let segment = decoder.transport(protocol, src, dst, datagram, depth)?;
+        Self::count(counters, &segment);
+        Some(segment)
+    }
+
+    fn count(counters: &mut Counters, segment: &Segment) {
+        if segment.udp {
+            counters.udp += 1;
+        } else {
+            counters.tcp += 1;
+        }
+        if segment.tunnel_depth > 0 {
+            counters.tunneled += 1;
+        }
+    }
+}
+
+impl Decoder<'_> {
+    fn link<'a>(&mut self, linktype: u32, frame: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        match linktype {
+            1 => self.ethernet(frame, depth),
+            // BSD loopback: a 4-byte address family in host or network order.
+            0 | 108 => self.ip(frame.get(4..)?, depth),
+            // Raw IP.
+            12 | 14 | 101 | 228 | 229 => self.ip(frame, depth),
+            // Linux cooked capture v1 and v2.
+            113 => self.ethertype(be16(frame, 14)?, frame.get(16..)?, depth),
+            276 => self.ethertype(be16(frame, 0)?, frame.get(20..)?, depth),
+            _ => None,
+        }
+    }
+
+    fn ethernet<'a>(&mut self, frame: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        self.ethertype(be16(frame, 12)?, frame.get(14..)?, depth)
+    }
+
+    fn ethertype<'a>(&mut self, mut kind: u16, mut rest: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        // VLAN tags (802.1Q, 802.1ad and the pre-standard 0x9100).
+        while matches!(kind, 0x8100 | 0x88a8 | 0x9100) {
+            kind = be16(rest, 2)?;
+            rest = rest.get(4..)?;
+        }
+        match kind {
+            0x0800 | 0x86dd => self.ip(rest, depth),
+            // MPLS unicast/multicast: skip labels to the bottom of the stack.
+            0x8847 | 0x8848 => {
+                let mut at = 0;
+                loop {
+                    let label = be32(rest, at)?;
+                    at += 4;
+                    if label & 0x100 != 0 {
+                        break;
+                    }
+                }
+                self.ip(rest.get(at..)?, depth)
+            }
+            // PPPoE session stage.
+            0x8864 => self.ppp(rest.get(6..)?, depth),
+            _ => None,
+        }
+    }
+
+    fn ppp<'a>(&mut self, rest: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        // Optional HDLC address/control bytes, then a 1- or 2-byte protocol field.
+        let rest = if rest.starts_with(&[0xff, 0x03]) { &rest[2..] } else { rest };
+        let (protocol, body) = if rest.first()? & 1 == 1 {
+            (u16::from(rest[0]), &rest[1..])
+        } else {
+            (be16(rest, 0)?, rest.get(2..)?)
+        };
+        match protocol {
+            0x0021 | 0x0057 => self.ip(body, depth),
+            _ => None,
+        }
+    }
+
+    fn ip<'a>(&mut self, packet: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        match packet.first()? >> 4 {
+            4 => self.ipv4(packet, depth),
+            6 => self.ipv6(packet, depth),
+            _ => None,
+        }
+    }
+
+    fn ipv4<'a>(&mut self, packet: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        let header_len = usize::from(packet.first()? & 0x0f) * 4;
+        let total = usize::from(be16(packet, 2)?);
+        if header_len < 20 || total < header_len {
+            return None;
+        }
+        // Trailing link-layer padding is not part of the datagram.
+        let packet = packet.get(..total.min(packet.len()))?;
+        let fragment = be16(packet, 6)?;
+        let src = IpAddr::V4(Ipv4Addr::new(packet[12], packet[13], packet[14], packet[15]));
+        let dst = IpAddr::V4(Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]));
+        let body = packet.get(header_len..)?;
+        if fragment & 0x3fff != 0 {
+            let key = (src, dst, packet[9], u32::from(be16(packet, 4)?));
+            return self.fragment(key, usize::from(fragment & 0x1fff) * 8, fragment & 0x2000 != 0, body, depth);
+        }
+        self.transport(packet[9], src, dst, body, depth)
+    }
+
+    fn ipv6<'a>(&mut self, packet: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        let payload_len = usize::from(be16(packet, 4)?);
+        let src = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(packet.get(8..24)?).ok()?));
+        let dst = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(packet.get(24..40)?).ok()?));
+        let mut body = packet.get(40..)?;
+        body = &body[..payload_len.min(body.len())];
+        let mut next = packet[6];
+        loop {
+            match next {
+                // Hop-by-hop, routing, destination options.
+                0 | 43 | 60 => {
+                    let len = (usize::from(*body.get(1)?) + 1) * 8;
+                    next = body[0];
+                    body = body.get(len..)?;
+                }
+                // Fragment header; an "atomic" fragment is a whole datagram.
+                44 => {
+                    let field = be16(body, 2)?;
+                    if field & 0xfff9 != 0 {
+                        let key = (src, dst, body[0], be32(body, 4)?);
+                        return self.fragment(key, usize::from(field & 0xfff8), field & 1 != 0, body.get(8..)?, depth);
+                    }
+                    next = body[0];
+                    body = body.get(8..)?;
+                }
+                // Authentication header.
+                51 => {
+                    let len = (usize::from(*body.get(1)?) + 2) * 4;
+                    next = body[0];
+                    body = body.get(len..)?;
+                }
+                _ => break,
+            }
+        }
+        self.transport(next, src, dst, body, depth)
+    }
+
+    /// Records a fragment for reassembly; the packet itself yields nothing.
+    fn fragment<'a>(&mut self, key: FragmentKey, offset: usize, more: bool, data: &[u8], depth: usize) -> Option<Segment<'a>> {
+        self.counters.fragments += 1;
+        self.fragment = Some(Fragment { key, offset, more, data: data.to_vec(), depth, tunnels: self.tunnels });
+        None
+    }
+
+    fn transport<'a>(&mut self, protocol: u8, src: IpAddr, dst: IpAddr, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        match protocol {
+            6 => {
+                let offset = usize::from(body.get(12)? >> 4) * 4;
+                if offset < 20 {
+                    return None;
+                }
+                Some(Segment {
+                    src,
+                    dst,
+                    sport: be16(body, 0)?,
+                    dport: be16(body, 2)?,
+                    seq: be32(body, 4)?,
+                    flags: body[13],
+                    payload: body.get(offset..)?,
+                    tunnel_depth: self.tunnels,
+                    udp: false,
+                })
+            }
+            17 => self.udp(src, dst, body, depth),
+            // IP-in-IP and 6in4.
+            4 | 41 => self.tunnel(|d, depth| d.ip(body, depth), depth),
+            47 => self.gre(body, depth),
+            _ => None,
+        }
+    }
+
+    fn tunnel<'a>(&mut self, inner: impl FnOnce(&mut Self, usize) -> Option<Segment<'a>>, depth: usize) -> Option<Segment<'a>> {
+        self.tunnels += 1;
+        inner(self, depth + 1)
+    }
+
+    fn udp<'a>(&mut self, src: IpAddr, dst: IpAddr, datagram: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        let sport = be16(datagram, 0)?;
+        let dport = be16(datagram, 2)?;
+        let length = usize::from(be16(datagram, 4)?);
+        let body = datagram.get(8..length.max(8).min(datagram.len()))?;
+        let port = |p: u16| sport == p || dport == p;
+        if port(4789) {
+            // VXLAN: 8-byte header with the I flag, then Ethernet.
+            if body.first()? & 0x08 == 0 {
+                return None;
+            }
+            self.tunnel(|d, depth| d.ethernet(body.get(8..)?, depth), depth)
+        } else if port(6081) {
+            // Geneve: variable-length options, then the protocol named in the header.
+            let options = usize::from(body.first()? & 0x3f) * 4;
+            let kind = be16(body, 2)?;
+            let inner = body.get(8 + options..)?;
+            self.tunnel(|d, depth| if kind == 0x6558 { d.ethernet(inner, depth) } else { d.ethertype(kind, inner, depth) }, depth)
+        } else if port(2152) {
+            self.gtp(body, depth)
+        } else if port(3544) {
+            self.teredo(body, depth)
+        } else if self.udp {
+            Some(Segment { src, dst, sport, dport, seq: 0, flags: 0, payload: body, tunnel_depth: self.tunnels, udp: true })
+        } else {
+            None
+        }
+    }
+
+    fn gtp<'a>(&mut self, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        let flags = *body.first()?;
+        // GTPv1-U G-PDU only.
+        if flags >> 5 != 1 || flags & 0x10 == 0 || *body.get(1)? != 0xff {
+            return None;
+        }
+        let mut at = 8;
+        if flags & 0x07 != 0 {
+            let mut next_extension = *body.get(11)?;
+            at = 12;
+            while next_extension != 0 {
+                let len = usize::from(*body.get(at)?) * 4;
+                if len == 0 {
+                    return None;
+                }
+                next_extension = *body.get(at + len - 1)?;
+                at += len;
+            }
+        }
+        self.tunnel(|d, depth| d.ip(body.get(at..)?, depth), depth)
+    }
+
+    fn teredo<'a>(&mut self, mut body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        // Optional authentication and origin indication headers precede IPv6.
+        if be16(body, 0)? == 0x0001 {
+            let id_len = usize::from(*body.get(2)?);
+            let auth_len = usize::from(*body.get(3)?);
+            body = body.get(4 + id_len + auth_len + 9..)?;
+        }
+        if be16(body, 0)? == 0x0000 {
+            body = body.get(8..)?;
+        }
+        if body.first()? >> 4 != 6 {
+            return None;
+        }
+        self.tunnel(|d, depth| d.ipv6(body, depth), depth)
+    }
+
+    fn gre<'a>(&mut self, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        let flags = be16(body, 0)?;
+        let kind = be16(body, 2)?;
+        let version = flags & 0x7;
+        let mut at = 4;
+        match version {
+            0 => {
+                if flags & 0x4000 != 0 {
+                    return None; // Source routing (RFC 1701) is obsolete.
+                }
+                if flags & 0x8000 != 0 {
+                    at += 4;
+                }
+                if flags & 0x2000 != 0 {
+                    at += 4;
+                }
+                if flags & 0x1000 != 0 {
+                    at += 4;
+                }
+            }
+            // Enhanced GRE (PPTP): key always present, optional sequence and ack.
+            1 => {
+                at += 4;
+                if flags & 0x1000 != 0 {
+                    at += 4;
+                }
+                if flags & 0x0080 != 0 {
+                    at += 4;
+                }
+            }
+            _ => return None,
+        }
+        let inner = body.get(at..)?;
+        let has_sequence = flags & 0x1000 != 0;
+        self.tunnel(
+            |d, depth| match kind {
+                0x6558 => d.ethernet(inner, depth),
+                // ERSPAN type II (8-byte header) or type I (no header, no sequence number).
+                0x88be => d.ethernet(if has_sequence { inner.get(8..)? } else { inner }, depth),
+                // ERSPAN type III: 12-byte header plus an optional 8-byte platform subheader.
+                0x22eb => {
+                    let optional = if inner.get(11)? & 0x01 != 0 { 8 } else { 0 };
+                    d.ethernet(inner.get(12 + optional..)?, depth)
+                }
+                0x880b => d.ppp(inner, depth),
+                other => d.ethertype(other, inner, depth),
+            },
+            depth,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ipv4_tcp(src: [u8; 4], dst: [u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut tcp = vec![0u8; 20];
+        tcp[0..2].copy_from_slice(&5555u16.to_be_bytes());
+        tcp[2..4].copy_from_slice(&443u16.to_be_bytes());
+        tcp[4..8].copy_from_slice(&1000u32.to_be_bytes());
+        tcp[12] = 5 << 4;
+        tcp[13] = ACK;
+        tcp.extend_from_slice(payload);
+        let mut ip = vec![0x45, 0, 0, 0, 0, 0, 0x40, 0, 64, 6, 0, 0];
+        ip.extend_from_slice(&src);
+        ip.extend_from_slice(&dst);
+        let total = (ip.len() + tcp.len()) as u16;
+        ip[2..4].copy_from_slice(&total.to_be_bytes());
+        ip.extend_from_slice(&tcp);
+        ip
+    }
+
+    fn ethernet(kind: u16, body: &[u8]) -> Vec<u8> {
+        let mut frame = vec![0u8; 12];
+        frame.extend_from_slice(&kind.to_be_bytes());
+        frame.extend_from_slice(body);
+        frame
+    }
+
+    #[test]
+    fn vxlan_inside_vlan() {
+        let inner = ethernet(0x0800, &ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"hello"));
+        let mut vxlan = vec![0x08, 0, 0, 0, 0, 0, 1, 0];
+        vxlan.extend_from_slice(&inner);
+        let mut udp = vec![0u8; 8];
+        udp[2..4].copy_from_slice(&4789u16.to_be_bytes());
+        udp[4..6].copy_from_slice(&((8 + vxlan.len()) as u16).to_be_bytes());
+        udp.extend_from_slice(&vxlan);
+        let mut outer = vec![0x45, 0, 0, 0, 0, 0, 0, 0, 64, 17, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2];
+        let total = (outer.len() + udp.len()) as u16;
+        outer[2..4].copy_from_slice(&total.to_be_bytes());
+        outer.extend_from_slice(&udp);
+        let mut tagged = vec![0, 100, 0x08, 0x00];
+        tagged.extend_from_slice(&outer);
+        let frame = ethernet(0x8100, &tagged);
+
+        let mut decoder = PacketDecoder::new(false);
+        let segment = decoder.decode(0.0, 1, &frame).unwrap();
+        assert_eq!(segment.src, "10.0.0.1".parse::<IpAddr>().unwrap());
+        assert_eq!(segment.dport, 443);
+        assert_eq!(segment.payload, b"hello");
+        assert_eq!(segment.tunnel_depth, 1);
+    }
+
+    #[test]
+    fn gre_and_fragments() {
+        let inner = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"x");
+        let mut gre = vec![0x20, 0x00, 0x08, 0x00, 0, 0, 0, 7];
+        gre.extend_from_slice(&inner);
+        let mut outer = vec![0x45, 0, 0, 0, 0, 0, 0, 0, 64, 47, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2];
+        let total = (outer.len() + gre.len()) as u16;
+        outer[2..4].copy_from_slice(&total.to_be_bytes());
+        outer.extend_from_slice(&gre);
+        let mut decoder = PacketDecoder::new(false);
+        assert_eq!(decoder.decode(0.0, 101, &outer).unwrap().payload, b"x");
+
+        let mut fragment = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"x");
+        fragment[6] = 0x20; // more fragments
+        assert!(decoder.decode(0.0, 101, &fragment).is_none());
+        assert_eq!(decoder.counters.fragments, 1);
+        assert_eq!(decoder.counters.undecoded, 0);
+    }
+
+    /// Splits an IPv4 packet into fragments of `size` payload bytes.
+    fn fragments_v4(packet: &[u8], size: usize) -> Vec<Vec<u8>> {
+        let body = &packet[20..];
+        body.chunks(size)
+            .enumerate()
+            .map(|(i, chunk)| {
+                let mut ip = packet[..20].to_vec();
+                let more = (i + 1) * size < body.len();
+                let field = ((i * size / 8) as u16) | if more { 0x2000 } else { 0 };
+                ip[2..4].copy_from_slice(&((20 + chunk.len()) as u16).to_be_bytes());
+                ip[4..6].copy_from_slice(&0x1234u16.to_be_bytes());
+                ip[6..8].copy_from_slice(&field.to_be_bytes());
+                ip.extend_from_slice(chunk);
+                ip
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reassembles_ipv4_fragments_in_any_order() {
+        let payload: Vec<u8> = (0..100u8).collect();
+        let packet = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], &payload);
+        let mut pieces = fragments_v4(&packet, 48);
+        assert_eq!(pieces.len(), 3);
+        pieces.swap(0, 2);
+        let mut decoder = PacketDecoder::new(false);
+        assert!(decoder.decode(0.0, 101, &pieces[0]).is_none());
+        assert!(decoder.decode(0.1, 101, &pieces[1]).is_none());
+        let segment = decoder.decode(0.2, 101, &pieces[2]).unwrap();
+        assert_eq!(segment.payload, &payload[..]);
+        assert_eq!(segment.dport, 443);
+        assert_eq!((decoder.counters.fragments, decoder.counters.reassembled, decoder.counters.tcp), (3, 1, 1));
+        // A duplicate of an old fragment starts a new, incomplete datagram.
+        assert!(decoder.decode(0.3, 101, &pieces[0]).is_none());
+        // Stale partial datagrams expire.
+        assert!(decoder.decode(100.0, 101, &pieces[1]).is_none());
+        assert!(decoder.decode(100.0, 101, &pieces[2]).is_none());
+    }
+
+    #[test]
+    fn reassembles_ipv6_fragments_and_returns_udp_when_asked() {
+        let mut udp = vec![0u8; 8];
+        udp[0..2].copy_from_slice(&50000u16.to_be_bytes());
+        udp[2..4].copy_from_slice(&443u16.to_be_bytes());
+        udp.extend(std::iter::repeat_n(7u8, 1500));
+        let length = udp.len() as u16;
+        udp[4..6].copy_from_slice(&length.to_be_bytes());
+        let ipv6 = |fragment: &[u8], offset: usize, more: bool| {
+            let mut packet = vec![0x60, 0, 0, 0, 0, 0, 44, 64];
+            packet[4..6].copy_from_slice(&((8 + fragment.len()) as u16).to_be_bytes());
+            packet.extend_from_slice(&[0x20, 0x01, 0x0d, 0xb8].repeat(4));
+            packet.extend_from_slice(&[0x20, 0x01, 0x0d, 0xb9].repeat(4));
+            let field = (offset as u16) | u16::from(more);
+            packet.extend_from_slice(&[17, 0]);
+            packet.extend_from_slice(&field.to_be_bytes());
+            packet.extend_from_slice(&77u32.to_be_bytes());
+            packet.extend_from_slice(fragment);
+            packet
+        };
+        let first = ipv6(&udp[..1000], 0, true);
+        let second = ipv6(&udp[1000..], 1000, false);
+        let mut decoder = PacketDecoder::new(false);
+        assert!(decoder.decode(0.0, 101, &first).is_none());
+        assert!(decoder.decode(0.0, 101, &second).is_none());
+        let mut decoder = PacketDecoder::new(true);
+        assert!(decoder.decode(0.0, 101, &second).is_none());
+        let datagram = decoder.decode(0.0, 101, &first).unwrap();
+        assert!(datagram.udp);
+        assert_eq!((datagram.sport, datagram.dport, datagram.payload.len()), (50000, 443, 1500));
+    }
+}

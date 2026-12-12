@@ -1,0 +1,62 @@
+# pqsee
+
+`pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](../getting-started/README.md) shows each command with the output that it prints.
+
+## Build
+
+`pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
+
+```sh
+git clone https://github.com/ncsa/pqsee
+cd pqsee/src/pqsee-rs
+cargo build --release
+export PATH="$PWD/target/release:$PATH"
+pqsee --version
+```
+
+The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
+
+A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
+```
+
+## Run
+
+Run the examples from the top folder of the repository.
+
+```sh
+cd ../..
+pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
+```
+
+| Command | Purpose |
+|---|---|
+| `pqsee analyze INPUT [OUTPUT]` | Count the PQC in a capture, a folder of captures, standard input (`-`), a folder of Zeek JSON logs, or a Zeek archive, and write CSV reports |
+| `pqsee analyze -i INTERFACE [OUTPUT]` | Capture on a live interface until `--duration`, `--packets`, or Ctrl-C, then report |
+| `pqsee capture INPUT... --output DIR` | Write hourly Zeek-style `ssl`, `ssh`, and `x509` logs from captures or from a live interface (`-i`) |
+| `pqsee enrich INPUT OUTPUT` | Write k-anonymized tables of network prefixes, domains, and AS numbers from a Zeek archive |
+
+The option `--extended` adds the fields that Zeek does not log, the DNSSEC records, and the report by origin and endorsement. Each command prints its options with `--help`.
+
+## Test
+
+```sh
+cargo test --release
+```
+
+## Source layout
+
+| Path | Content |
+|---|---|
+| `src/main.rs` | Command line |
+| `src/capture/` | Packet parser: capture files and live interfaces, TCP reassembly, tunnels, TLS, QUIC, X.509, SSH, and DNSSEC |
+| `src/analyze.rs`, `src/report.rs` | Counts from Zeek-style logs and the CSV reports |
+| `src/extended.rs`, `src/identifiers.rs`, `src/unlisted.rs` | Extended report, identifier catalog, and size matching for identifiers that no catalog lists |
+| `src/enrich.rs`, `src/asn.rs`, `src/net.rs` | k-anonymized tables by network prefix, domain, and AS number |
+| `data/pqc-identifiers.csv` | Catalog of PQC identifiers, each with its source |
+| `data/pqc-sizes.csv` | Key, signature, and ciphertext sizes, each with its source |
+
+The enricher labels a short list of research and education networks. In this repository the site-specific entries of that list hold reserved example values: shared address space (RFC 6598), documentation AS numbers (RFC 5398), and `example.edu` names.

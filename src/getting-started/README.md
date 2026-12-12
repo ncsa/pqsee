@@ -13,16 +13,21 @@ PQSee finds post-quantum cryptography (PQC) in network traffic with one program,
 
 We built every example in this repository from synthetic traffic or from traffic that we recorded on a loopback interface. The examples contain no real addresses.
 
-## Requirements
+## Build `pqsee`
 
-`pqsee` is one Rust program in a single executable file. It needs no Zeek and no other software. The source of `pqsee` is in a private repository today, and we will make that repository available in the week of December 14, 2026. Until then, read this guide for the commands and for the output that each command prints.
+`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain.
 
-The example captures and logs are in this repository. Clone it and run every command of this guide from its top folder.
+The commands below clone this repository, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.0`.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
 cd pqsee
+cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
+export PATH="$PWD/src/pqsee-rs/target/release:$PATH"
+pqsee --version
 ```
+
+The example captures and logs are in the same repository. Run every command of this guide from its top folder, `pqsee`. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
 ## 1. PQC in a raw packet capture
 

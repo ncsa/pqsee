@@ -1,0 +1,101 @@
+# Key, signature and ciphertext sizes in bytes, for naming identifiers that no catalog lists (`src/unlisted.rs`).
+# kind: signature (public key, signature) or kem (public key, ciphertext).
+# size: `fixed`, or `max` when signatures vary in length and the value is the largest one.
+# Every row names the document or source file the numbers come from. Do not add a row without one.
+# Signature sizes read from a reference implementation (CRYPTO_BYTES in api.h) are marked `max`.
+# The Korea, China and Japan rows were read from their sources on 2026-12-11. SCloud+ has two incompatible
+# versions in use: the current reference implementation and the older sizes of the TLS draft.
+# FrodoKEM and Classic McEliece sizes hold for the AES and SHAKE variants and for the f variants.
+# The Shipovnik sizes are computed from the macros of the reference code: 181 is (n-k)/8, and 1072662 is the
+# signature buffer; a Shipovnik signature varies from about 200 KB up to that size.
+algorithm,parameter_set,origin,kind,public_key_bytes,signature_or_ciphertext_bytes,size,source
+ML-KEM,ML-KEM-512,NIST,kem,800,768,fixed,https://csrc.nist.gov/pubs/fips/203/final
+ML-KEM,ML-KEM-768,NIST,kem,1184,1088,fixed,https://csrc.nist.gov/pubs/fips/203/final
+ML-KEM,ML-KEM-1024,NIST,kem,1568,1568,fixed,https://csrc.nist.gov/pubs/fips/203/final
+ML-DSA,ML-DSA-44,NIST,signature,1312,2420,fixed,https://csrc.nist.gov/pubs/fips/204/final
+ML-DSA,ML-DSA-65,NIST,signature,1952,3309,fixed,https://csrc.nist.gov/pubs/fips/204/final
+ML-DSA,ML-DSA-87,NIST,signature,2592,4627,fixed,https://csrc.nist.gov/pubs/fips/204/final
+SLH-DSA,SLH-DSA-128s,NIST,signature,32,7856,fixed,https://csrc.nist.gov/pubs/fips/205/final
+SLH-DSA,SLH-DSA-128f,NIST,signature,32,17088,fixed,https://csrc.nist.gov/pubs/fips/205/final
+SLH-DSA,SLH-DSA-192s,NIST,signature,48,16224,fixed,https://csrc.nist.gov/pubs/fips/205/final
+SLH-DSA,SLH-DSA-192f,NIST,signature,48,35664,fixed,https://csrc.nist.gov/pubs/fips/205/final
+SLH-DSA,SLH-DSA-256s,NIST,signature,64,29792,fixed,https://csrc.nist.gov/pubs/fips/205/final
+SLH-DSA,SLH-DSA-256f,NIST,signature,64,49856,fixed,https://csrc.nist.gov/pubs/fips/205/final
+HAETAE,HAETAE-2,Korea,signature,992,1474,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+HAETAE,HAETAE-3,Korea,signature,1472,2349,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+HAETAE,HAETAE-5,Korea,signature,2080,2948,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-128f,Korea,signature,32,5888,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-128s,Korea,signature,32,4160,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-192f,Korea,signature,48,13056,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-192s,Korea,signature,48,9120,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-256f,Korea,signature,64,25120,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+AIMer,AIMer-256s,Korea,signature,64,17056,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+SMAUG-T,SMAUG-T1,Korea,kem,672,672,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+SMAUG-T,SMAUG-T3,Korea,kem,1088,992,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+SMAUG-T,SMAUG-T5,Korea,kem,1440,1376,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+NTRU+,NTRU+KEM768,Korea,kem,1152,1152,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+NTRU+,NTRU+KEM864,Korea,kem,1296,1296,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+NTRU+,NTRU+KEM1152,Korea,kem,1728,1728,fixed,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
+Aigis-sig,Aigis-sig-1,China,signature,1056,1852,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-sig,Aigis-sig-2,China,signature,1312,2445,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-sig,Aigis-sig-3,China,signature,1568,3046,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-sig+,Aigis-sig+-1,China,signature,928,2015,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-sig+,Aigis-sig+-2,China,signature,1824,4533,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-sig+,Aigis-sig+-3,China,signature,4672,9134,max,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+HuFu,HuFu-1,China,signature,1083424,2495,max,https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/submission-pkg/HuFu-submission-noKATs.zip
+HuFu,HuFu-3,China,signature,2228256,3580,max,https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/submission-pkg/HuFu-submission-noKATs.zip
+HuFu,HuFu-5,China,signature,3657888,4560,max,https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/submission-pkg/HuFu-submission-noKATs.zip
+Aigis-enc,Aigis-enc-1,China,kem,672,736,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc,Aigis-enc-2,China,kem,896,992,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc,Aigis-enc-3,China,kem,992,1056,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc,Aigis-enc-4,China,kem,1440,1568,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc+,Aigis-enc+-1,China,kem,656,896,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc+,Aigis-enc+-2,China,kem,1312,1664,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+Aigis-enc+,Aigis-enc+-3,China,kem,2624,3584,fixed,https://github.com/pqcrypto-cn/PQMagic/blob/826e7bb71e4a6a5a64c69615324241cc5f3366fa/include/pqmagic_api.h
+LAC,LAC-128,China,kem,544,712,fixed,https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/round-2/submissions/LAC-Round2.zip
+LAC,LAC-192,China,kem,1056,1188,fixed,https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/round-2/submissions/LAC-Round2.zip
+LAC,LAC-256,China,kem,1056,1424,fixed,https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/round-2/submissions/LAC-Round2.zip
+PolarLAC,PolarLAC-Light,China,kem,544,576,fixed,https://github.com/openHiTLS/PQCP/blob/168d5a940350b77bdd906591c1f276a842c1a406/src/polarlac/src/polarlac.c
+PolarLAC,PolarLAC-128,China,kem,544,640,fixed,https://github.com/openHiTLS/PQCP/blob/168d5a940350b77bdd906591c1f276a842c1a406/src/polarlac/src/polarlac.c
+PolarLAC,PolarLAC-256,China,kem,1056,1280,fixed,https://github.com/openHiTLS/PQCP/blob/168d5a940350b77bdd906591c1f276a842c1a406/src/polarlac/src/polarlac.c
+SCloud+,SCloud+-128,China,kem,6096,6160,fixed,https://github.com/scloudplus/scloudplus/tree/088920a10bb5bb8e8270c6fc26ca2ea28cb5d609/Implementations/Reference_Implementation
+SCloud+,SCloud+-192,China,kem,11456,12645,fixed,https://github.com/scloudplus/scloudplus/tree/088920a10bb5bb8e8270c6fc26ca2ea28cb5d609/Implementations/Reference_Implementation
+SCloud+,SCloud+-256,China,kem,16296,17925,fixed,https://github.com/scloudplus/scloudplus/tree/088920a10bb5bb8e8270c6fc26ca2ea28cb5d609/Implementations/Reference_Implementation
+SCloud+,SCloud+-384,China,kem,33296,33600,fixed,https://github.com/scloudplus/scloudplus/tree/088920a10bb5bb8e8270c6fc26ca2ea28cb5d609/Implementations/Reference_Implementation
+SCloud+,SCloud+-512,China,kem,48016,48320,fixed,https://github.com/scloudplus/scloudplus/tree/088920a10bb5bb8e8270c6fc26ca2ea28cb5d609/Implementations/Reference_Implementation
+SCloud+,SCloud+-128 (TLS draft 02),China,kem,7200,5456,fixed,https://www.ietf.org/archive/id/draft-wang-tls-hybrid-ecdh-scloud-02.txt
+SCloud+,SCloud+-192 (TLS draft 02),China,kem,11136,10832,fixed,https://www.ietf.org/archive/id/draft-wang-tls-hybrid-ecdh-scloud-02.txt
+SCloud+,SCloud+-256 (TLS draft 02),China,kem,18744,16916,fixed,https://www.ietf.org/archive/id/draft-wang-tls-hybrid-ecdh-scloud-02.txt
+QR-UOV,QR-UOV-1q7L10,Japan,signature,20641,331,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-1q31L3,Japan,signature,23641,157,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-1q31L10,Japan,signature,12266,435,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-1q127L3,Japan,signature,24256,200,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-1q127L10,Japan,signature,11041,541,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-3q7L10,Japan,signature,55141,489,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-3q31L3,Japan,signature,70976,233,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-3q31L10,Japan,signature,34391,643,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-3q127L3,Japan,signature,71884,292,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-3q127L10,Japan,signature,35454,821,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-5q7L10,Japan,signature,135391,662,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-5q31L3,Japan,signature,158405,306,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-5q31L10,Japan,signature,58516,807,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-5q127L3,Japan,signature,173660,392,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+QR-UOV,QR-UOV-5q127L10,Japan,signature,63541,1039,max,https://github.com/open-quantum-safe/liboqs/blob/b1cbbb105ca2e1822ccbf8e981cd7a966ec23244/src/sig/qruov/sig_qruov.h
+FrodoKEM,FrodoKEM-640,International,kem,9616,9752,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+FrodoKEM,FrodoKEM-976,International,kem,15632,15792,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+FrodoKEM,FrodoKEM-1344,International,kem,21520,21696,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+FrodoKEM,eFrodoKEM-640,International,kem,9616,9720,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+FrodoKEM,eFrodoKEM-976,International,kem,15632,15744,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+FrodoKEM,eFrodoKEM-1344,International,kem,21520,21632,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/frodokem.md
+Classic McEliece,mceliece348864,International,kem,261120,96,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/classic_mceliece.md
+Classic McEliece,mceliece460896,International,kem,524160,156,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/classic_mceliece.md
+Classic McEliece,mceliece6688128,International,kem,1044992,208,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/classic_mceliece.md
+Classic McEliece,mceliece6960119,International,kem,1047319,194,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/classic_mceliece.md
+Classic McEliece,mceliece8192128,International,kem,1357824,208,fixed,https://raw.githubusercontent.com/open-quantum-safe/liboqs/main/docs/algorithms/kem/classic_mceliece.md
+Hypericum,Hypericum_b_128_20,Russia,signature,64,16376,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Hypericum,Hypericum_m_128_20,Russia,signature,64,9772,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Hypericum,Hypericum_b_256_20,Russia,signature,64,27392,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Hypericum,Hypericum_m_256_20,Russia,signature,64,13484,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Hypericum,Hypericum_b_256_64,Russia,signature,64,59132,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Hypericum,Hypericum_m_256_64,Russia,signature,64,18932,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
+Shipovnik,Shipovnik,Russia,signature,181,1072662,max,https://github.com/QAPP-tech/shipovnik_tc26/blob/master/include/shipovnik/params.h

@@ -1,0 +1,318 @@
+//! Write public counts. Only catalog labels, protocol fields, dates and counts reach CSVs.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io;
+use std::path::Path;
+
+use crate::analyze::Counts;
+use crate::catalog::{Labels, CATALOG, FAILED, MISSING};
+use crate::pyfmt::{write_table, Cell};
+use crate::row;
+
+const DAILY_HEADER: [&str; 9] = [
+    "archive_date",
+    "hours",
+    "protocol",
+    "measure",
+    "log_records_in_scope",
+    "records_with_algorithm",
+    "pqc_records",
+    "pqc_pct_of_records_with_algorithm",
+    "pqsee_full_log_matches",
+];
+const TLS_HEADER: [&str; 9] = [
+    "dimension",
+    "value",
+    "records",
+    "established_false",
+    "established_true",
+    "with_recorded_group",
+    "hybrid_group",
+    "established_with_recorded_group",
+    "established_with_hybrid_group",
+];
+const PQ_FIELDS: [&str; 5] = ["kex_alg", "host_key_alg", "curve", "certificate.key_alg", "certificate.sig_alg"];
+
+fn unavailable(value: &str) -> bool {
+    value == MISSING || value == FAILED
+}
+
+type Hist = HashMap<Vec<String>, u64>;
+
+/// Returns the daily-adoption row and its PQC record count.
+#[allow(clippy::too_many_arguments)]
+fn daily_row<'a>(
+    day: &str,
+    n: &Counts,
+    protocol: &str,
+    measure: &str,
+    hist: impl Iterator<Item = (&'a Vec<String>, &'a u64)>,
+    index: usize,
+    labels: &Labels,
+    screen: Option<u64>,
+) -> (Vec<Cell>, u64) {
+    let (mut population, mut known, mut hybrid) = (0u64, 0u64, 0u64);
+    for (key, count) in hist {
+        population += count;
+        if !unavailable(&key[index]) {
+            known += count;
+        }
+        if labels.get(key[index].as_str()) == Some(&true) {
+            hybrid += count;
+        }
+    }
+    let percent = if known > 0 { format!("{:.6}", (100 * hybrid) as f64 / known as f64) } else { String::new() };
+    let screen = screen.map_or(String::new(), |s| s.to_string());
+    (row![day, n.hours, protocol, measure, population, known, hybrid, percent, screen], hybrid)
+}
+
+#[derive(Default)]
+struct Outcome {
+    records: u64,
+    established_false: u64,
+    established_true: u64,
+    with_recorded_group: u64,
+    hybrid_group: u64,
+    established_with_recorded_group: u64,
+    established_with_hybrid_group: u64,
+}
+
+pub fn publish(directory: &Path, daily: &BTreeMap<(String, String), Counts>, totals: &BTreeMap<String, Counts>) -> io::Result<()> {
+    let catalog = &*CATALOG;
+    let (mut daily_rows, mut host_rows) = (Vec::new(), Vec::new());
+    let scopes = daily
+        .iter()
+        .map(|((day, proto), n)| (day.as_str(), proto.as_str(), n))
+        .chain(totals.iter().map(|(proto, n)| ("TOTAL", proto.as_str(), n)));
+    for (day, proto, n) in scopes {
+        let hist = &n.algorithms;
+        match proto {
+            "ssl" => {
+                let established = hist.iter().filter(|(key, _)| key[3] == "true");
+                daily_rows.push(daily_row(day, n, "TLS", "hybrid_key_exchange", hist.iter(), 2, &catalog.curve, Some(n.screen)).0);
+                daily_rows.push(
+                    daily_row(day, n, "TLS", "hybrid_key_exchange_established_only", established, 2, &catalog.curve, None).0,
+                );
+            }
+            "ssh" => {
+                daily_rows.push(daily_row(day, n, "SSH", "hybrid_key_exchange", hist.iter(), 0, &catalog.kex_alg, Some(n.screen)).0);
+                let (host, pq_host_records) = daily_row(day, n, "SSH", "host_key", hist.iter(), 1, &catalog.host_key_alg, None);
+                daily_rows.push(host);
+                host_rows.push(row![day, pq_host_records, n.pq_host_with_hybrid, n.pq_host_with_address, n.responders.len()]);
+            }
+            _ => {
+                daily_rows.push(daily_row(day, n, "X.509", "certificate_public_key", hist.iter(), 0, &catalog.cert_key_alg, None).0);
+                daily_rows.push(
+                    daily_row(day, n, "X.509", "certificate_signature", hist.iter(), 1, &catalog.cert_sig_alg, Some(n.screen)).0,
+                );
+            }
+        }
+    }
+    write_table(&directory.join("daily-adoption.csv"), &DAILY_HEADER, daily_rows)?;
+    write_table(
+        &directory.join("ssh-host-key-summary.csv"),
+        &["archive_date", "pqc_host_key_records", "with_hybrid_kex", "with_responder_address", "distinct_responder_addresses"],
+        host_rows,
+    )?;
+
+    let fields: [(&str, &[(usize, &str)]); 3] = [
+        ("ssl", &[(2, "curve"), (3, "established")]),
+        ("ssh", &[(0, "kex_alg"), (1, "host_key_alg")]),
+        ("x509", &[(0, "certificate.key_alg"), (1, "certificate.sig_alg")]),
+    ];
+    let mut alg_rows: Vec<(&str, &str, String, u64)> = Vec::new();
+    for (proto, columns) in fields {
+        let Some(total) = totals.get(proto) else { continue };
+        for &(index, field) in columns {
+            let mut counts: HashMap<&str, u64> = HashMap::new();
+            for (key, n) in &total.algorithms {
+                *counts.entry(key[index].as_str()).or_default() += n;
+            }
+            let mut counts: Vec<(&str, u64)> = counts.into_iter().collect();
+            counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+            alg_rows.extend(counts.into_iter().map(|(value, n)| (proto, field, value.to_string(), n)));
+        }
+    }
+    write_table(
+        &directory.join("algorithm-totals.csv"),
+        &["protocol_log", "field", "value", "records"],
+        alg_rows.iter().map(|(proto, field, value, n)| row![*proto, *field, value.as_str(), *n]),
+    )?;
+
+    let mut pq_counts: BTreeMap<&str, HashMap<&str, u64>> = BTreeMap::new();
+    for (_, field, value, count) in &alg_rows {
+        if PQ_FIELDS.contains(field) && catalog.is_pq(field, value) {
+            *pq_counts.entry(value.as_str()).or_default().entry(field).or_default() += count;
+        }
+    }
+    let mut header = vec!["algorithm"];
+    header.extend(PQ_FIELDS);
+    write_table(
+        &directory.join("pqc-algorithms.csv"),
+        &header,
+        pq_counts.iter().map(|(value, counts)| {
+            let mut cells = row![*value];
+            cells.extend(PQ_FIELDS.iter().map(|f| Cell::from(counts.get(f).copied().unwrap_or(0))));
+            cells
+        }),
+    )?;
+
+    let mut pairs: BTreeMap<(&str, &str, &str), [u64; 2]> = BTreeMap::new();
+    let mut outcomes: HashMap<(&str, &str), Outcome> = HashMap::new();
+    if let Some(ssl) = totals.get("ssl") {
+        for (key, &count) in &ssl.algorithms {
+            let (version, cipher, group, status) = (key[0].as_str(), key[1].as_str(), key[2].as_str(), key[3].as_str());
+            let established = status == "true";
+            pairs.entry((version, cipher, group)).or_default()[usize::from(established)] += count;
+            let mut keys = vec![("cipher", cipher), ("curve", group), ("population", "all_tls_records")];
+            if !unavailable(cipher) {
+                keys.push(("population", "recorded_cipher"));
+            }
+            if !unavailable(group) {
+                keys.push(("population", "recorded_group"));
+            }
+            for key in keys {
+                let row = outcomes.entry(key).or_default();
+                row.records += count;
+                if established {
+                    row.established_true += count;
+                } else {
+                    row.established_false += count;
+                }
+                if !unavailable(group) {
+                    row.with_recorded_group += count;
+                    if established {
+                        row.established_with_recorded_group += count;
+                    }
+                }
+                if catalog.curve.get(group) == Some(&true) {
+                    row.hybrid_group += count;
+                    if established {
+                        row.established_with_hybrid_group += count;
+                    }
+                }
+            }
+        }
+    }
+    write_table(
+        &directory.join("tls-cipher-group-pairs.csv"),
+        &["zeek_version", "cipher_suite", "key_exchange_group", "records", "established_false", "established_true"],
+        pairs.iter().map(|((v, c, g), [no, yes])| row![*v, *c, *g, no + yes, *no, *yes]),
+    )?;
+    let mut order: Vec<(&(&str, &str), &Outcome)> = outcomes.iter().collect();
+    order.sort_by(|(a, ra), (b, rb)| a.0.cmp(b.0).then(rb.records.cmp(&ra.records)).then(a.1.cmp(b.1)));
+    write_table(
+        &directory.join("tls-handshake-outcomes.csv"),
+        &TLS_HEADER,
+        order.into_iter().map(|((dimension, value), r)| {
+            row![
+                *dimension,
+                *value,
+                r.records,
+                r.established_false,
+                r.established_true,
+                r.with_recorded_group,
+                r.hybrid_group,
+                r.established_with_recorded_group,
+                r.established_with_hybrid_group,
+            ]
+        }),
+    )
+}
+
+/// Splits one CSV line as Python's `csv` module writes it.
+pub(crate) fn csv_fields(line: &str) -> Vec<String> {
+    let mut fields = vec![String::new()];
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, quoted) {
+            ('"', true) if chars.peek() == Some(&'"') => {
+                chars.next();
+                fields.last_mut().expect("field").push('"');
+            }
+            ('"', _) => quoted = !quoted,
+            (',', false) => fields.push(String::new()),
+            (c, _) => fields.last_mut().expect("field").push(c),
+        }
+    }
+    fields
+}
+
+fn read_csv(path: &Path) -> io::Result<Vec<Vec<String>>> {
+    let text = std::fs::read_to_string(path)?;
+    Ok(text.lines().skip(1).filter(|l| !l.is_empty()).map(csv_fields).collect())
+}
+
+/// A plain-text PQC adoption summary of a published CSV directory, from the
+/// TOTAL rows of daily-adoption.csv and the PQC labels in algorithm-totals.csv.
+pub fn adoption_summary(directory: &Path) -> io::Result<String> {
+    // (protocol, measure) -> (label, protocol log, field, unit)
+    const MEASURES: [(&str, &str, &str, &str, &str, &str); 6] = [
+        ("TLS", "hybrid_key_exchange", "TLS key exchange", "ssl", "curve", "connections"),
+        ("TLS", "hybrid_key_exchange_established_only", "  completed handshakes only", "", "", "connections"),
+        ("SSH", "hybrid_key_exchange", "SSH key exchange", "ssh", "kex_alg", "sessions"),
+        ("SSH", "host_key", "SSH server host key", "ssh", "host_key_alg", "sessions"),
+        ("X.509", "certificate_public_key", "X.509 certificate key", "x509", "certificate.key_alg", "certificates"),
+        ("X.509", "certificate_signature", "X.509 certificate signature", "x509", "certificate.sig_alg", "certificates"),
+    ];
+    let daily = read_csv(&directory.join("daily-adoption.csv"))?;
+    let algorithms = read_csv(&directory.join("algorithm-totals.csv"))?;
+    let days: Vec<&str> = daily.iter().map(|r| r[0].as_str()).filter(|d| *d != "TOTAL").collect();
+    let (Some(first), Some(last)) = (days.iter().min(), days.iter().max()) else {
+        return Ok("No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.\n".into());
+    };
+    let span = if first == last { (*first).to_string() } else { format!("{first} to {last}") };
+    let mut text = format!("PQC adoption, {span} (UTC):\n");
+    for (protocol, measure, label, log, field, unit) in MEASURES {
+        let Some(row) = daily.iter().find(|r| r[0] == "TOTAL" && r[2] == protocol && r[3] == measure) else {
+            continue;
+        };
+        let (known, pqc): (u64, u64) = (row[5].parse().unwrap_or(0), row[6].parse().unwrap_or(0));
+        let share = if known == 0 { "    -".to_string() } else { format!("{:5.1}%", 100.0 * pqc as f64 / known as f64) };
+        let mut seen: Vec<(u64, &str)> = algorithms
+            .iter()
+            .filter(|r| r.len() == 4 && r[0] == log && r[1] == field && CATALOG.is_pq(field, &r[2]))
+            .map(|r| (r[3].parse().unwrap_or(0), r[2].as_str()))
+            .collect();
+        seen.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+        let mut names: Vec<String> = seen.iter().take(3).map(|(n, name)| format!("{name} {n}")).collect();
+        if seen.len() > 3 {
+            names.push(format!("+{} more", seen.len() - 3));
+        }
+        let counts = format!("{pqc} of {known} {unit}");
+        text += format!("  {label:<29} {counts:<26} {share}  {}", names.join(", ")).trim_end();
+        text.push('\n');
+    }
+    text += "Counts include only records that name an algorithm; certificates count once per day.\n";
+    Ok(text)
+}
+
+#[cfg(test)]
+mod summary_tests {
+    use super::*;
+
+    #[test]
+    fn csv_fields_follow_python_quoting() {
+        assert_eq!(csv_fields("a,\"b,c\",\"d\"\"e\","), vec!["a", "b,c", "d\"e", ""]);
+    }
+
+    #[test]
+    fn summary_reads_published_tables() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("daily-adoption.csv"),
+            "h\n2025-01-02,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("algorithm-totals.csv"),
+            "h\nssl,curve,x25519,6\nssl,curve,X25519MLKEM768,2\n",
+        )
+        .unwrap();
+        let text = adoption_summary(dir.path()).unwrap();
+        assert!(text.starts_with("PQC adoption, 2025-01-02 (UTC):\n"), "{text}");
+        assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
+        assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
+    }
+}

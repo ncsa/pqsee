@@ -2,18 +2,18 @@
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads a raw packet capture, a live network interface, or Zeek logs, and it reports which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and on the FABRIC testbed.
 
-The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` command with the output that it prints, for a packet capture, a live interface, and Zeek logs. `pqsee` is one Rust program that parses packets itself, so it needs no Zeek. Its source is in a private repository today, and we will make that repository available in the week of December 14, 2026.
+The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` command with the output that it prints, for a packet capture, a live interface, and Zeek logs. `pqsee` is one Rust program that parses packets itself, so it needs no Zeek. Its source is in [`src/pqsee-rs`](src/pqsee-rs/README.md), and the guide starts with the build commands.
 
 ## Contents
 
-- **Use it:** [Get started](#get-started) · [PQC capture dataset](data/pqc-pcaps/README.md) · [Zeek 8 and Zeek 9 sample logs](data/zeek-logs/README.md)
+- **Use it:** [Get started](#get-started) · [Rust source](src/pqsee-rs/README.md) · [PQC capture dataset](data/pqc-pcaps/README.md) · [Zeek 8 and Zeek 9 sample logs](data/zeek-logs/README.md)
 - **Understand it:** [PQC terms](#pqc-terms) · [What PQSee looks for](#what-pqsee-looks-for) · [Data pipeline](#project-background-and-data-pipeline) · [Known limitations](#known-limitations) · [Sample data](#sample-data)
 - **Reference:** [PQC signatures supported](#pqc-signatures-supported), by protocol: [TLS](#tls) · [X.509 certificates](#x509-certificates) · [SSH](#ssh) · [DNSSEC](#dnssec) · [Sovereign PQC signatures](#sovereign-pqc-signatures)
 - **More:** [Publications](#publications) · [BibTeX and citations](#bibtex-and-citations) · [Acknowledgements](#acknowledgements)
 
 ## Get started
 
-The [Getting Started guide](src/getting-started/README.md) has eight steps:
+The [Getting Started guide](src/getting-started/README.md) starts with the build of `pqsee` from [`src/pqsee-rs`](src/pqsee-rs/README.md). It then has eight steps:
 
 1. Count the PQC in a packet capture of real handshakes, with one command and no Zeek
 2. Capture a live PQC handshake on a network interface

@@ -1,0 +1,496 @@
+//! Reads pcap and pcapng captures without Zeek and writes the ssl, ssh and
+//! x509 logs Zeek would write, as hourly JSON archives that `pqsee analyze`
+//! and `pqsee enrich` read.
+//!
+//! The pipeline mirrors Zeek: [`decode`] strips link layers and tunnels,
+//! [`tcp`] tracks and reassembles connections and attaches analyzers by port
+//! or by Zeek's dynamic protocol detection signatures, and [`tls`] and
+//! [`ssh`] port Zeek's binpac grammars and base scripts. `--zeek 8` and
+//! `--zeek 9` select the log schema and the analyzer behavior of each
+//! release; see [`ZeekVersion`].
+
+pub mod decode;
+mod dns;
+pub mod dtoa;
+pub mod live;
+pub mod json;
+mod oid_names;
+pub mod pcap;
+mod quic;
+mod ssh;
+mod tcp;
+mod tls;
+mod udp;
+mod writer;
+pub mod x509;
+mod zeek_names;
+
+use std::collections::HashMap;
+use std::fmt;
+use std::io;
+use std::net::IpAddr;
+use std::path::{Path, PathBuf};
+
+use json::JsonLine;
+
+/// The Zeek release whose logs the capture parser reproduces.
+///
+/// Zeek 8 differs from Zeek 9 in what reaches the logs:
+/// * ssh.log names the host key `host_key` (an MD5 colon-hex digest) instead
+///   of `host_key_fingerprint` (`SHA256:` and base64, which Zeek 9 cuts
+///   to 32 characters).
+/// * Zeek 8 does not know the `mlkem*` SSH key exchanges, so those
+///   connections log no host key and no authentication outcome.
+/// * x509.log names and measures only RSA, DSA and ECDSA keys.
+/// * TLS group 4590 (curveSM2MLKEM768) and alert 117 (general_error) log as
+///   `unknown-4590` and `unknown-117`.
+/// * Port 465 is not a TLS port, the TLS detection signatures only match in
+///   the expected direction, hello extensions run to the end of the message,
+///   and there is no limit of 100 certificates per message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZeekVersion {
+    V8,
+    V9,
+}
+
+impl ZeekVersion {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        match text.trim_start_matches(['v', 'V']).split('.').next() {
+            Some("8") => Ok(ZeekVersion::V8),
+            Some("9") => Ok(ZeekVersion::V9),
+            _ => Err(format!("unsupported Zeek version {text:?}; use 8 or 9")),
+        }
+    }
+}
+
+impl fmt::Display for ZeekVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ZeekVersion::V8 => "8",
+            ZeekVersion::V9 => "9",
+        })
+    }
+}
+
+/// An IP network in CIDR form.
+#[derive(Clone, Copy, Debug)]
+pub struct Network {
+    address: IpAddr,
+    prefix: u8,
+}
+
+impl Network {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let (address, prefix) = text.split_once('/').unwrap_or((text, ""));
+        let address: IpAddr = address.parse().map_err(|_| format!("invalid network {text:?}"))?;
+        let max = if address.is_ipv4() { 32 } else { 128 };
+        let prefix = if prefix.is_empty() { max } else { prefix.parse().map_err(|_| format!("invalid network {text:?}"))? };
+        if prefix > max {
+            return Err(format!("invalid network {text:?}"));
+        }
+        Ok(Network { address, prefix })
+    }
+
+    fn contains(&self, address: IpAddr) -> bool {
+        let (a, b, max) = match (self.address, address) {
+            (IpAddr::V4(n), IpAddr::V4(a)) => (u128::from(u32::from(n)), u128::from(u32::from(a)), 32),
+            (IpAddr::V6(n), IpAddr::V6(a)) => (u128::from(n), u128::from(a), 128),
+            _ => return false,
+        };
+        let shift = max - u32::from(self.prefix);
+        shift >= max || (a >> shift) == (b >> shift)
+    }
+}
+
+/// Site::private_address_space, which Zeek treats as local by default.
+const PRIVATE_NETWORKS: &[&str] = &[
+    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+    "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24",
+    "224.0.0.0/24", "239.0.0.0/8", "240.0.0.0/4", "255.255.255.255/32",
+    "2002:0000::/24", "2002:0a00::/24", "2002:6440::/26", "2002:7f00::/24", "2002:a9fe::/32", "2002:ac10::/28",
+    "2002:c000::/40", "2002:c000:0200::/40", "2002:c0a8::/32", "2002:c612::/31", "2002:c633:6400::/40",
+    "2002:cb00:7100::/40", "2002:e000::/40", "2002:ef00::/24", "2002:f000::/20", "2002:ffff:ffff::/48",
+    "::/128", "::1/128", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:2::/48", "2001:db8::/32", "fc00::/7",
+    "fe80::/10", "fec0::/10",
+];
+
+pub struct Options {
+    pub zeek: ZeekVersion,
+    /// Networks that count as local for ssh.log's `direction`, in addition
+    /// to the private address space.
+    pub local_networks: Vec<Network>,
+    pub features: Features,
+}
+
+/// Output beyond Zeek's default logs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Features {
+    /// The ssl.log fields of Zeek's optional `policy/protocols/ssl/ssl-log-ext`.
+    pub ssl_log_ext: bool,
+    /// What pqsee parses beyond Zeek: `pqsee.*` fields, QUIC, STARTTLS, TLCP,
+    /// IP fragments, connections seen without their SYN, and SSH offers.
+    /// Implies `ssl_log_ext`.
+    pub extended: bool,
+}
+
+impl Features {
+    pub fn extended() -> Self {
+        Features { ssl_log_ext: true, extended: true }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Summary {
+    pub packets: u64,
+    pub tcp_segments: u64,
+    pub udp_datagrams: u64,
+    pub tunneled: u64,
+    /// IP fragments read, and the datagrams rebuilt from them.
+    pub fragments: u64,
+    pub reassembled: u64,
+    pub undecoded: u64,
+    pub connections: u64,
+    pub ssl: u64,
+    pub ssh: u64,
+    pub x509: u64,
+    /// Extended mode: DNSSEC records (`dnssec` log).
+    pub dnssec: u64,
+    pub files: u64,
+    /// Captures that ended in a damaged or cut-off packet, with the reason.
+    /// Their packets up to that point are kept, as Zeek does.
+    pub damaged: Vec<String>,
+}
+
+impl fmt::Display for Summary {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let udp = if self.udp_datagrams > 0 { format!(", {} UDP", self.udp_datagrams) } else { String::new() };
+        let fragments = if self.fragments > 0 {
+            format!(", {} IP fragments into {} datagrams", self.fragments, self.reassembled)
+        } else {
+            String::new()
+        };
+        let dnssec = if self.dnssec > 0 { format!(", {} dnssec", self.dnssec) } else { String::new() };
+        write!(
+            f,
+            "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other), {} connections; \
+             wrote {} ssl, {} ssh{dnssec} and {} x509 records to {} hourly files",
+            self.packets,
+            self.tcp_segments,
+            self.tunneled,
+            self.undecoded,
+            self.connections,
+            self.ssl,
+            self.ssh,
+            self.x509,
+            self.files
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Kind {
+    Ssl,
+    Ssh,
+    X509,
+    Dnssec,
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Ssl => "ssl",
+            Kind::Ssh => "ssh",
+            Kind::X509 => "x509",
+            Kind::Dnssec => "dnssec",
+        }
+    }
+}
+
+/// A connection's uid and 4-tuple as Zeek logs them.
+pub(crate) struct ConnInfo {
+    pub uid: String,
+    pub orig_h: IpAddr,
+    pub orig_p: u16,
+    pub resp_h: IpAddr,
+    pub resp_p: u16,
+}
+
+impl ConnInfo {
+    /// Writes `ts`, `uid` and the `id.*` fields.
+    pub fn header(&self, line: &mut JsonLine, ts: f64) {
+        line.time("ts", ts);
+        line.str("uid", &self.uid);
+        line.addr("id.orig_h", self.orig_h);
+        line.int("id.orig_p", i128::from(self.orig_p));
+        line.addr("id.resp_h", self.resp_h);
+        line.int("id.resp_p", i128::from(self.resp_p));
+    }
+}
+
+/// State shared by all connections: log output and X.509 deduplication.
+pub(crate) struct Sink {
+    pub zeek: ZeekVersion,
+    local: Vec<Network>,
+    writer: writer::HourlyWriter,
+    /// X509::known_log_certs: (fingerprint, host_cert, client_cert) → first log time.
+    known_certs: HashMap<(String, bool, bool), f64>,
+    pub summary: Summary,
+}
+
+impl Sink {
+    pub fn write(&mut self, kind: Kind, time: f64, line: &JsonLine) -> io::Result<()> {
+        match kind {
+            Kind::Ssl => self.summary.ssl += 1,
+            Kind::Ssh => self.summary.ssh += 1,
+            Kind::X509 => self.summary.x509 += 1,
+            Kind::Dnssec => self.summary.dnssec += 1,
+        }
+        self.writer.write(kind, time, &line.finish())
+    }
+
+    /// Site::is_local_addr with the private address space counted as local.
+    pub fn is_local(&self, address: IpAddr) -> bool {
+        let address = match address {
+            IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(address, IpAddr::V4),
+            v4 => v4,
+        };
+        self.local.iter().any(|n| n.contains(address))
+    }
+
+    /// X.509 deduplication: log each (certificate, role) once per day.
+    pub fn first_sighting(&mut self, fingerprint: &str, host_cert: bool, client_cert: bool, now: f64) -> bool {
+        let key = (fingerprint.to_string(), host_cert, client_cert);
+        match self.known_certs.get(&key) {
+            Some(seen) if now - seen < 86400.0 => false,
+            _ => {
+                self.known_certs.insert(key, now);
+                true
+            }
+        }
+    }
+}
+
+/// What an analyzer sees of its connection while it handles data.
+pub(crate) struct Ctx<'a> {
+    pub now: f64,
+    pub conn: &'a ConnInfo,
+    pub sink: &'a mut Sink,
+    /// Bytes both endpoints sent so far, for DPD::ignore_violations_after.
+    pub size: u64,
+}
+
+/// The captures directly inside `dir`, in the order of their first packet,
+/// so rotated tcpdump files (`-G` or `-C`) are read in sequence whatever
+/// their names. Files that are not pcap or pcapng are skipped.
+pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let hidden = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
+        if hidden || !path.is_file() {
+            continue;
+        }
+        if let Some(first) = pcap::Reader::probe(&path) {
+            found.push((first, path));
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    Ok(found.into_iter().map(|(_, path)| path).collect())
+}
+
+/// What a directory of unrotated Zeek logs must hold to be read.
+pub const NOT_JSON_LOGS: &str = "Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).";
+
+/// Zeek's unrotated logs directly inside `dir`: `ssl.log`, `ssh.log` and `x509.log` (and the
+/// `dnssec.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
+fn plain_logs(dir: &Path) -> Vec<(Kind, PathBuf)> {
+    let mut found = Vec::new();
+    for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec] {
+        for suffix in ["log", "log.gz"] {
+            let path = dir.join(format!("{}.{suffix}", kind.name()));
+            if path.is_file() {
+                found.push((kind, path));
+            }
+        }
+    }
+    found
+}
+
+/// Whether `dir` holds logs as a running Zeek, or `zeek -r`, writes them, before rotation.
+pub fn has_plain_logs(dir: &Path) -> bool {
+    !plain_logs(dir).is_empty()
+}
+
+/// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
+/// in the UTC hour of its `ts`, and returns how many records it wrote.
+pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
+    use std::io::BufRead;
+    let not_json = || io::Error::new(io::ErrorKind::InvalidData, NOT_JSON_LOGS);
+    let mut writer = writer::HourlyWriter::new(output);
+    let mut records = 0;
+    for (kind, path) in plain_logs(dir) {
+        let mut visit = |line: &[u8]| -> io::Result<()> {
+            if line.iter().all(u8::is_ascii_whitespace) {
+                return Ok(());
+            }
+            let [ts] = crate::json::parse_row(line, &["ts"]).map_err(|_| not_json())?;
+            let time = match ts {
+                Some(crate::json::Val::Float(seconds)) => seconds,
+                Some(crate::json::Val::Int(seconds)) => seconds as f64,
+                Some(crate::json::Val::UInt(seconds)) => seconds as f64,
+                _ => return Err(not_json()),
+            };
+            writer.write(kind, time, std::str::from_utf8(line).map_err(|_| not_json())?)?;
+            records += 1;
+            Ok(())
+        };
+        if path.extension().is_some_and(|extension| extension == "gz") {
+            crate::gz::for_each_line(&path, &mut visit)?;
+        } else {
+            for line in io::BufReader::new(std::fs::File::open(&path)?).split(b'\n') {
+                visit(&line?)?;
+            }
+        }
+    }
+    writer.finish()?;
+    Ok(records)
+}
+
+/// Where packets come from: a capture file (or `-`), or a live interface.
+enum Input<'a> {
+    File(&'a Path),
+    Live(&'a live::Config),
+}
+
+impl Input<'_> {
+    fn name(&self) -> String {
+        match self {
+            Input::File(path) => path.display().to_string(),
+            Input::Live(config) => config.interface.clone(),
+        }
+    }
+
+    fn open(&self) -> io::Result<pcap::Reader> {
+        match self {
+            Input::File(path) => pcap::Reader::open(path),
+            Input::Live(config) => pcap::Reader::from_read(live::open(config)?),
+        }
+    }
+}
+
+/// Parses every capture in order and writes hourly ssl, ssh and x509 archives below `output`.
+pub fn run(inputs: &[PathBuf], output: &Path, options: &Options) -> io::Result<Summary> {
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options)
+}
+
+/// Captures on a live interface until its limits or a signal, and writes the same archives.
+pub fn run_live(config: &live::Config, output: &Path, options: &Options) -> io::Result<Summary> {
+    run_inputs(vec![Input::Live(config)], output, options)
+}
+
+fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Result<Summary> {
+    let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
+    local.extend(options.local_networks.iter().copied());
+    let mut sink = Sink {
+        zeek: options.zeek,
+        local,
+        writer: writer::HourlyWriter::new(output),
+        known_certs: HashMap::new(),
+        summary: Summary::default(),
+    };
+    let mut table = tcp::Table::new(options.zeek, options.features);
+    let mut quic = udp::QuicTable::new(options.zeek, options.features);
+    let mut dns = dns::DnsUdp::default();
+    let extended = options.features.extended;
+    let mut decoder = decode::PacketDecoder::new(true);
+    for input in &inputs {
+        let mut reader = match input {
+            Input::File(_) => input.open().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", input.name())))?,
+            // The live source's own message already names the interface.
+            Input::Live(_) => input.open()?,
+        };
+        loop {
+            let packet = match reader.next_packet() {
+                Ok(Some(packet)) => packet,
+                Ok(None) => break,
+                // A capture cut off mid-write (for example, tcpdump stopped
+                // by a signal) still yields its earlier packets.
+                Err(e) => {
+                    sink.summary.damaged.push(format!("{}: {e}", input.name()));
+                    break;
+                }
+            };
+            let ts = packet.ts;
+            match decoder.decode(ts, packet.linktype, packet.data) {
+                Some(segment) if segment.udp => {
+                    table.advance(ts, &mut sink)?;
+                    if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
+                        quic.advance(ts, &mut sink)?;
+                        dns.datagram(ts, &segment, &mut sink)?;
+                    } else {
+                        quic.packet(ts, &segment, &mut sink)?;
+                    }
+                }
+                Some(segment) => {
+                    table.packet(ts, &segment, &mut sink)?;
+                    quic.advance(ts, &mut sink)?;
+                }
+                None => {
+                    table.advance(ts, &mut sink)?;
+                    quic.advance(ts, &mut sink)?;
+                }
+            }
+        }
+    }
+    table.finish(&mut sink)?;
+    quic.finish(&mut sink)?;
+    sink.summary.files = sink.writer.finish()?;
+    let mut summary = sink.summary;
+    let counters = decoder.counters;
+    summary.packets = counters.packets;
+    summary.tcp_segments = counters.tcp;
+    summary.udp_datagrams = counters.udp;
+    summary.tunneled = counters.tunneled;
+    summary.fragments = counters.fragments;
+    summary.reassembled = counters.reassembled;
+    summary.undecoded = counters.undecoded;
+    summary.connections = table.connections() + quic.connections();
+    Ok(summary)
+}
+
+#[cfg(test)]
+mod plain_log_tests {
+    use super::*;
+
+    #[test]
+    fn unrotated_logs_are_regrouped_by_hour() {
+        let dir = tempfile::tempdir().unwrap();
+        let logs = dir.path().join("logs");
+        std::fs::create_dir(&logs).unwrap();
+        assert!(!has_plain_logs(&logs));
+        // 1735689600 is 2025-01-01T00:00:00Z; the second record is in the next hour.
+        std::fs::write(logs.join("ssl.log"), "{\"ts\":1735689600.5,\"curve\":\"X25519MLKEM768\"}\n\n{\"ts\":1735693200,\"curve\":\"x25519\"}\n").unwrap();
+        std::fs::write(logs.join("ssh.log"), "{\"ts\":1735689601.25,\"kex_alg\":\"mlkem768x25519-sha256\"}").unwrap();
+        assert!(has_plain_logs(&logs));
+        let out = dir.path().join("archive");
+        assert_eq!(archive_plain_logs(&logs, &out).unwrap(), 3);
+        for name in ["ssl.00:00:00-01:00:00.log.gz", "ssl.01:00:00-02:00:00.log.gz", "ssh.00:00:00-01:00:00.log.gz"] {
+            assert!(out.join("2025-01-01").join(name).is_file(), "{name}");
+        }
+        let mut lines = Vec::new();
+        crate::gz::for_each_line(&out.join("2025-01-01/ssl.00:00:00-01:00:00.log.gz"), |line| {
+            lines.push(String::from_utf8(line.to_vec()).unwrap());
+            Ok::<(), io::Error>(())
+        })
+        .unwrap();
+        assert_eq!(lines, ["{\"ts\":1735689600.5,\"curve\":\"X25519MLKEM768\"}"]);
+    }
+
+    #[test]
+    fn tab_separated_logs_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("x509.log"), "#separator \\x09\n#fields\tts\tfingerprint\n").unwrap();
+        let error = archive_plain_logs(dir.path(), &dir.path().join("archive")).unwrap_err();
+        assert_eq!(error.to_string(), NOT_JSON_LOGS);
+    }
+}
