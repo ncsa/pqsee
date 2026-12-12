@@ -31,10 +31,9 @@ The full lists are in the [PQC catalog](CATALOG.md).
 
 The [Getting Started guide](src/getting-started/README.md) walks you through:
 
-1. Installing PQSee on Linux, macOS, or Windows
-2. Running it on a synthetic sample and reading the results
-3. Running it on your own Zeek logs, a packet capture, or a live network interface
-4. Reading the adoption report and comparing it with published rates
+1. Running it on a synthetic sample and reading the results
+2. Running it on your own Zeek logs, a packet capture, or a live network interface
+3. Reading the adoption report and comparing it with published rates
 
 PQSee has two programs, one for each kind of input:
 
