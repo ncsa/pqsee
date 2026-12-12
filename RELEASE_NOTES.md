@@ -1,4 +1,4 @@
-# PQSee 0.2.1 (unreleased)
+# PQSee 0.2.1
 
 PQSee can now capture traffic directly in Windows Command Prompt using built-in Packet Monitor and ETW. On Windows, macOS, Linux, and WSL 2, use `-i auto` to select the default interface. You can still specify a name such as `-i "Wi-Fi"`.
 

@@ -31,16 +31,19 @@ The full lists are in the [PQC catalog](CATALOG.md).
 
 ## Get started
 
-The [Getting Started guide](src/getting-started/README.md) walks you through:
+### Read raw Zeek logs with Python
 
-1. Running it on a synthetic sample and reading the results
-2. Running it on your own Zeek logs, a packet capture, or a live network interface
-3. Reading the adoption report and comparing it with published rates
+From the repository root, run the [Python demo](src/pqsee_zeek_demo.py) with [uv](https://docs.astral.sh/uv/).
 
-PQSee has two programs, one for each kind of input:
+```sh
+uv run src/pqsee_zeek_demo.py data/sample
+```
 
-- **PQC Zeek log parsing:** [`pqsee_zeek_demo.py`](src/pqsee_zeek_demo.py), one Python file for demonstration, reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC statistics (`uv run src/pqsee_zeek_demo.py data/sample`).
-- **PQC live network view:** `pqsee`, the main program, written in Rust, captures from a live network interface and shows the PQC statistics live. It also reads packet captures and Zeek logs.
+Replace `data/sample` with the folder containing your Zeek JSON logs. See [Getting Started](src/getting-started/README.md#1-read-raw-zeek-logs) for installation commands and expected output.
+
+### Live capture
+
+Download [PQSee 0.2.1](https://github.com/ncsa/pqsee/releases/tag/v0.2.1) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
 
 ## Sample data
 
