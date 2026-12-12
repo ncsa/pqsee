@@ -2,20 +2,18 @@
 
 ## 1. Read raw Zeek logs
 
-Expand your platform to download PQSee, install uv, and analyze the [sample Zeek logs](../../data/sample).
+Choose your platform to download PQSee 0.2.1 and analyze three sample logs. No compiler or capture privileges are needed. The download links work once [0.2.1 is published](https://github.com/ncsa/pqsee/releases). Until then, [build from source](#build-from-source).
 
 <details>
 <summary><strong>Windows CMD</strong></summary>
 
-Open Command Prompt in a writable folder. Windows includes both `curl` and `tar`.
+Open Command Prompt in an empty folder.
 
 ```cmd
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
-tar -xf pqsee.zip
-cd pqsee-main
-winget install --id astral-sh.uv -e
-set "PATH=%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"
-uv run src/pqsee_zeek_demo.py data/sample
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-Windows-x86_64.exe -o pqsee.exe
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-sample.zip -o sample.zip
+tar -xf sample.zip
+pqsee.exe analyze sample --summary
 ```
 
 </details>
@@ -23,15 +21,14 @@ uv run src/pqsee_zeek_demo.py data/sample
 <details>
 <summary><strong>WSL 2 / macOS / Linux</strong></summary>
 
-Open a terminal in a writable folder. You need `curl` and `unzip`.
+Open a terminal in an empty folder. The command selects the binary for your operating system and processor.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
-unzip -q pqsee.zip
-cd pqsee-main
-curl -LsSf https://astral.sh/uv/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
-uv run src/pqsee_zeek_demo.py data/sample
+curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-$(uname -s)-$(uname -m)" -o pqsee
+chmod +x ./pqsee
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-sample.zip -o sample.zip
+unzip -q sample.zip
+./pqsee analyze sample --summary
 ```
 
 </details>
@@ -39,6 +36,7 @@ uv run src/pqsee_zeek_demo.py data/sample
 **Expected terminal output**
 
 ```text
+Published aggregate CSVs in pqsee-results. Hourly archives analyzed: 3.
 PQC adoption, 2025-01-01 (UTC):
   TLS key exchange              2 of 3 connections          66.7%  X25519MLKEM768 2
     completed handshakes only   1 of 2 connections          50.0%
@@ -53,12 +51,49 @@ The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2
 
 ## 2. Live capture
 
-Choose your platform to capture 20 seconds of traffic on the default interface. If you’re already in `pqsee-main` from step 1, skip the first three commands. If PQSee is installed, run only the last command.
+Choose your platform for a 20-second capture. If you downloaded PQSee in step 1, stay in that folder and run only the last line.
 
 <details>
 <summary><strong>Windows CMD</strong></summary>
 
-Open Command Prompt **as Administrator** in a writable folder. Accept the Visual Studio C++ build tools if prompted.
+Open Command Prompt **as Administrator** in a writable folder.
+
+```cmd
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-Windows-x86_64.exe -o pqsee.exe
+pqsee.exe analyze -i auto --live --extended --duration 20
+```
+
+</details>
+
+<details>
+<summary><strong>WSL 2 / macOS / Linux</strong></summary>
+
+Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
+
+```sh
+curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.1/pqsee-0.2.1-$(uname -s)-$(uname -m)" -o pqsee
+chmod +x ./pqsee
+sudo ./pqsee analyze -i auto --live --extended --duration 20
+```
+
+</details>
+
+Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
+
+### Read the live view
+
+![PQSee displaying a 20-second capture on macOS](demo/live-en0.svg)
+
+For the full view, use a terminal at least 110 columns wide and 40 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
+
+## Build from Source
+
+Use this option to build the latest code from the main branch with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
+
+<details>
+<summary><strong>Windows CMD</strong></summary>
+
+Open Command Prompt. Accept the Visual Studio C++ build tools if prompted.
 
 ```cmd
 curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
@@ -67,7 +102,7 @@ cd pqsee-main
 winget install --id Rustlang.Rustup -e
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
 cargo install --locked --path src/pqsee-rs
-pqsee analyze -i auto --live --extended --duration 20
+pqsee --version
 ```
 
 </details>
@@ -84,28 +119,22 @@ cd pqsee-main
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 . "$HOME/.cargo/env"
 cargo install --locked --path src/pqsee-rs
-sudo "$(command -v pqsee)" analyze -i auto --live --extended --duration 20
+pqsee --version
 ```
 
 </details>
 
-Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
-
-### Read the live view
-
-![PQSee displaying a 20-second capture on macOS](demo/live-en0.svg)
-
-For the full view, use a terminal at least 110 columns wide and 40 rows tall. The left side shows client offers, the middle shows counts by network layer, and the right side shows server selections. `WIRE` shows the first bytes of the latest handshake fields.
+From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build. To try the optional Python demo with [uv](https://docs.astral.sh/uv/getting-started/installation/), run `uv run src/pqsee_zeek_demo.py data/sample`.
 
 ## Troubleshooting and details
 
 - **Missing `winget` on Windows?** Install [App Installer](https://apps.microsoft.com/detail/9nblggh4nns1) from the Microsoft Store.
-- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, reopen CMD in `pqsee-main` if it cannot find `uv` after installation.
+- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, use the built-in `curl` and `tar` commands.
 - **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
 - **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
 - **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Windows CMD as Administrator.
 - **Windows capture fails?** Use PQSee 0.2.1 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
 - **Want a longer capture?** Omit `--duration 20` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
-- **Using your own Zeek logs?** Replace `data/sample` with the folder containing JSON logs. Add a new output folder as the last argument to save the counts as CSV files.
+- **Using your own Zeek logs?** Replace `sample` with the folder containing JSON logs. PQSee creates a numbered output folder if `pqsee-results` already exists.
 
 See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).

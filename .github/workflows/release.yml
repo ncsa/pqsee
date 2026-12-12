@@ -1,0 +1,115 @@
+name: Release builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pqsee-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    name: Test and build ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+            platform: Windows-x86_64.exe
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            platform: Darwin-arm64
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+            platform: Darwin-x86_64
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            platform: Linux-x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            platform: Linux-aarch64
+    env:
+      TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ matrix.platform }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: src/pqsee-rs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust target
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y musl-tools
+          fi
+      - name: Test and build
+        run: |
+          cargo test --locked --target "$TARGET"
+          cargo build --release --locked --target "$TARGET"
+      - name: Check executable and sample report
+        run: |
+          exe="target/$TARGET/release/pqsee"
+          if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          test "$("$exe" --version)" = "pqsee $version"
+          "$exe" analyze ../../data/sample --summary > report.txt
+          grep -Eq 'TLS key exchange +2 of 3' report.txt
+          grep -Eq 'SSH key exchange +2 of 4' report.txt
+          mkdir -p ../../out
+          cp "$exe" "../../out/pqsee-$version-$PLATFORM"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-${{ matrix.platform }}
+          path: out/pqsee-*
+          if-no-files-found: error
+
+  draft:
+    name: Prepare unpublished release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: binary-*
+          path: assets
+          merge-multiple: true
+      - name: Assemble assets and release notes
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          for platform in Windows-x86_64.exe Darwin-arm64 Darwin-x86_64 Linux-aarch64 Linux-x86_64; do
+            test -s "assets/pqsee-$version-$platform"
+          done
+          (cd data && zip -X ../assets/pqsee-"$version"-sample.zip sample/*.log)
+          (cd assets && sha256sum pqsee-* > SHA256SUMS && sha256sum -c SHA256SUMS)
+          awk -v v="$version" '/^# PQSee / { if (found) exit; found=($3 == v); next } found' RELEASE_NOTES.md > notes.md
+          grep -q '[^[:space:]]' notes.md
+      - name: Create draft without publishing or replacing a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::A draft or release already exists for v$VERSION. Review it before retrying."
+            exit 1
+          fi
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "PQSee $VERSION" --notes-file notes.md assets/*
