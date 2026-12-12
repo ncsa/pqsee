@@ -1,6 +1,7 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
 [![Release v0.2.2](https://img.shields.io/badge/release-v0.2.2-blue)](https://github.com/ncsa/pqsee/releases/tag/v0.2.2)
+[![PQSee on crates.io](https://img.shields.io/crates/v/pqsee.svg)](https://crates.io/crates/pqsee)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana Champaign, and on the FABRIC testbed.
