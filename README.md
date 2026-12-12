@@ -46,6 +46,13 @@ Replace `data/sample` with the folder containing your Zeek JSON logs. See [Getti
 
 Download [PQSee 0.2.1](https://github.com/ncsa/pqsee/releases/tag/v0.2.1) and follow the [live capture instructions](src/getting-started/README.md#2-live-capture) to watch live traffic with the Rust CLI. It also reads packet captures and Zeek archives.
 
+Install the Rust CLI from [crates.io](https://crates.io/crates/pqsee) with [Cargo](https://rustup.rs).
+
+```sh
+cargo install pqsee --locked
+pqsee --version
+```
+
 ## Sample data
 
 PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md). It holds packet captures (pcap) that cover 300 PQC identifiers of 36 algorithm families from NIST, IETF, and [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC.
