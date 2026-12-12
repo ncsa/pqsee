@@ -21,6 +21,8 @@ SLH-DSA,SLH-DSA-192s,NIST,signature,48,16224,fixed,https://csrc.nist.gov/pubs/fi
 SLH-DSA,SLH-DSA-192f,NIST,signature,48,35664,fixed,https://csrc.nist.gov/pubs/fips/205/final
 SLH-DSA,SLH-DSA-256s,NIST,signature,64,29792,fixed,https://csrc.nist.gov/pubs/fips/205/final
 SLH-DSA,SLH-DSA-256f,NIST,signature,64,49856,fixed,https://csrc.nist.gov/pubs/fips/205/final
+FN-DSA,Falcon-512,NIST,signature,897,752,max,https://github.com/open-quantum-safe/liboqs/blob/main/docs/algorithms/sig/falcon.md
+FN-DSA,Falcon-1024,NIST,signature,1793,1462,max,https://github.com/open-quantum-safe/liboqs/blob/main/docs/algorithms/sig/falcon.md
 HAETAE,HAETAE-2,Korea,signature,992,1474,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
 HAETAE,HAETAE-3,Korea,signature,1472,2349,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9
 HAETAE,HAETAE-5,Korea,signature,2080,2948,max,https://github.com/kpqc-cryptocraft/KpqClean_ver2/tree/c20b422b715c6e12edb04cfe0ceb659d8ac7b7a9

@@ -103,15 +103,24 @@ fn name(message: &[u8], mut at: usize) -> Option<(String, usize)> {
     Some((text, after.unwrap_or(at)))
 }
 
-/// The algorithm a PRIVATEDNS or PRIVATEOID key or signature names.
-fn private_algorithm(algorithm: u8, data: &[u8]) -> Option<String> {
+/// The algorithm a PRIVATEDNS or PRIVATEOID key or signature names, and the
+/// length of that name: the key or the signature itself follows it.
+fn private_algorithm(algorithm: u8, data: &[u8]) -> Option<(String, usize)> {
     match algorithm {
-        PRIVATEDNS => name(data, 0).map(|(text, _)| text).filter(|t| t != "."),
+        PRIVATEDNS => name(data, 0).filter(|(text, _)| text != "."),
         PRIVATEOID => {
             let length = usize::from(*data.first()?);
-            oid_text(data.get(1..1 + length)?)
+            Some((oid_text(data.get(1..1 + length)?)?, 1 + length))
         }
         _ => None,
+    }
+}
+
+/// Splits a private algorithm's name from the key or signature that follows it.
+fn without_name(algorithm: u8, data: &[u8]) -> (Option<String>, usize) {
+    match private_algorithm(algorithm, data) {
+        Some((text, used)) => (Some(text), data.len().saturating_sub(used)),
+        None => (None, data.len()),
     }
 }
 
@@ -197,15 +206,16 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
         at = start + usize::from(length);
         let (group, bytes): (Group, usize) = match rrtype {
             TYPE_DNSKEY | TYPE_CDNSKEY if rdata.len() >= 4 => {
-                let key = &rdata[4..];
-                ((rrtype, owner, rdata[3], be16(rdata, 0), private_algorithm(rdata[3], key)), key.len())
+                let (private, bytes) = without_name(rdata[3], &rdata[4..]);
+                ((rrtype, owner, rdata[3], be16(rdata, 0), private), bytes)
             }
             TYPE_DS | TYPE_CDS if rdata.len() >= 4 => ((rrtype, owner, rdata[2], Some(u16::from(rdata[3])), None), 0),
             TYPE_RRSIG if rdata.len() >= 18 => {
                 // The signer's name is not compressed, but resolve pointers anyway.
                 let Some((signer, end)) = name(message, start + 18) else { continue };
                 let Some(signature) = message.get(end..at) else { continue };
-                ((rrtype, signer, rdata[2], None, private_algorithm(rdata[2], signature)), signature.len())
+                let (private, bytes) = without_name(rdata[2], signature);
+                ((rrtype, signer, rdata[2], None, private), bytes)
             }
             _ => continue,
         };
@@ -436,6 +446,8 @@ mod tests {
         let parsed = parse(&message).unwrap();
         assert_eq!(parsed.groups[0].0 .4.as_deref(), Some("falcon512.example.org"));
         assert_eq!(parsed.groups[1].0 .4.as_deref(), Some("1.3.9999.3.6"));
+        // The sizes are those of the signature and of the key, without the name before them.
+        assert_eq!((parsed.groups[0].2, parsed.groups[1].2), (666, 897));
     }
 
     #[test]

@@ -13,16 +13,17 @@ The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` co
 
 ## Get started
 
-The [Getting Started guide](src/getting-started/README.md) starts with the build of `pqsee` from [`src/pqsee-rs`](src/pqsee-rs/README.md). It then has eight steps:
+The [Getting Started guide](src/getting-started/README.md) starts with the build of `pqsee` from [`src/pqsee-rs`](src/pqsee-rs/README.md). It then has nine steps:
 
 1. Count the PQC in a packet capture of real handshakes, with one command and no Zeek
 2. Capture a live PQC handshake on a network interface
 3. Report the algorithms and fields that Zeek does not log
-4. Write Zeek-style logs from a capture
-5. Read logs from Zeek 8 and Zeek 9
-6. Read the output files
-7. Run `pqsee` on your own captures and logs
-8. Compare a site measurement with published baselines
+4. Measure PQC in DNSSEC with simulated zones
+5. Write Zeek-style logs from a capture
+6. Read logs from Zeek 8 and Zeek 9
+7. Read the output files
+8. Run `pqsee` on your own captures and logs
+9. Compare a site measurement with published baselines
 
 The first step is one command on [`real-handshakes.pcap`](data/pqc-pcaps/real/README.md), a capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox, and other software.
 
@@ -81,11 +82,11 @@ The catalog has 336 identifiers. [PQC signatures supported](#pqc-signatures-supp
 
 ## Sample data
 
-**PQC capture dataset.** [`data/pqc-pcaps`](data/pqc-pcaps/README.md) has 384 packet captures with post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC, for testing a monitor or a parser: one capture for each of 300 post-quantum identifiers (NIST and IETF standards, experimental code points, and the algorithms of national programs), in varied combinations and tunnel types, plus one capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox and other software. Every flow uses loopback addresses. `index.csv` and `expected.csv` say what each capture holds.
+**PQC capture dataset.** [`data/pqc-pcaps`](data/pqc-pcaps/README.md) has 391 packet captures with post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC, for testing a monitor or a parser: one capture for each of 300 post-quantum identifiers (NIST and IETF standards, experimental code points, and the algorithms of national programs), in varied combinations and tunnel types, plus one capture of real handshakes from OpenSSL, OpenSSH, Chrome, Firefox and other software. Every flow uses loopback addresses. `index.csv` and `expected.csv` say what each capture holds.
 
 **Zeek 8 and Zeek 9 logs.** [`data/zeek-logs`](data/zeek-logs/README.md) has the `ssl.log`, `ssh.log` and `x509.log` files that Zeek 8.0.6 and Zeek 9.0.2 write for two of the synthetic captures, with a comparison of what each version logs. PQSee reads these folders directly, so you can try it without installing Zeek.
 
-**Sample logs.** [`data/sample`](data/sample) has three hand-written Zeek logs (`ssl.log`, `ssh.log`, and `x509.log`) with 11 records. Step 6 of the [Getting Started guide](src/getting-started/README.md) uses them to explain each output file.
+**Sample logs.** [`data/sample`](data/sample) has three hand-written Zeek logs (`ssl.log`, `ssh.log`, and `x509.log`) with 11 records. Step 7 of the [Getting Started guide](src/getting-started/README.md) uses them to explain each output file.
 
 <!-- pqc-signatures:start -->
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
@@ -344,7 +345,7 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 
 ### DNSSEC
 
-DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments of unregistered algorithms appear.
+DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments of unregistered algorithms appear. A test deployment can also reuse the number of a classical algorithm: the [deSEC proof of concept](https://github.com/desec-io/pqc-dnssec) signs with Falcon-512 under number 17, which the registry assigns to SM2SM3. `pqsee analyze --extended` reports such records as unlisted and names the algorithms whose key and signature sizes match. The [`dnssec/`](data/pqc-pcaps/dnssec) folder of the capture dataset simulates the resolution of zones signed with each of these.
 
 | Algorithm number | Mnemonic | Family | Type | Origin | Status | Rust parser |
 | --- | --- | --- | --- | --- | --- | --- |

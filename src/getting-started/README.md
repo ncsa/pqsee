@@ -6,7 +6,7 @@ PQSee finds post-quantum cryptography (PQC) in network traffic with one program,
 
 | Input | Example in this repository |
 |---|---|
-| A packet capture (`.pcap` or `.pcapng`, also gzip-compressed), a folder of captures, or packets on standard input | [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md), 384 captures |
+| A packet capture (`.pcap` or `.pcapng`, also gzip-compressed), a folder of captures, or packets on standard input | [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md), 391 captures |
 | A live network interface, as `tcpdump -i` reads it | your own machine |
 | A folder of Zeek logs as Zeek writes them (`ssl.log`, `ssh.log`, and `x509.log` in JSON) | [`data/zeek-logs`](../../data/zeek-logs/README.md) from Zeek 8.0.6 and Zeek 9.0.2, and [`data/sample`](../../data/sample) |
 | A Zeek archive with one folder per day and hourly `*.log.gz` files | your own archive |
@@ -62,7 +62,7 @@ The hybrid group `X25519MLKEM768` protects 25.8% (17/66) of the TLS connections 
 
 Three of the seven certificates carry a post-quantum key, and six carry an ML-DSA-87 or SLH-DSA signature. The capture shows these certificates because the handshakes used TLS 1.2 (see [Known limitations](../../README.md#known-limitations)). We gave the test servers post-quantum certificates on purpose, so the certificate share describes the test setup and says nothing about adoption.
 
-The folder `capture-results` holds six files of comma-separated values (CSV). The file `pqc-algorithms.csv` has one row for each PQC algorithm in the capture, and step 6 explains every file. Each capture in [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md) runs the same way.
+The folder `capture-results` holds six files of comma-separated values (CSV). The file `pqc-algorithms.csv` has one row for each PQC algorithm in the capture, and step 7 explains every file. Each capture in [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md) runs the same way.
 
 ## 2. A live PQC handshake on a network interface
 
@@ -105,7 +105,7 @@ X25519MLKEM768,0,0,1,0,0
 
 A live capture needs the right to read packets. The account of this trace can read `/dev/bpf*`, so the command has no `sudo`. On macOS without that right, run `pqsee` with `sudo`. On Linux, run it as root, or grant the capability once with `sudo setcap cap_net_raw+ep pqsee`.
 
-The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The second command below writes logs in place of counts, as in step 4.
+The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The second command below writes logs in place of counts, as in step 5.
 
 ```sh
 sudo pqsee analyze -i eth0 --duration 600 live-results
@@ -173,9 +173,77 @@ The `By origin` lines count the post-quantum records by the program that defined
 
 The `Unlisted identifiers` lines report code points that no catalog entry covers. For each one, `pqsee` reports the sizes of its keys and signatures and the known algorithms with the same sizes. A size match is evidence only, because two algorithms can share a size.
 
-The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. DNSSEC runs the same way: `pqsee analyze --extended data/pqc-pcaps/profiles/04-dnssec.pcap dnssec-results` reports the algorithms of the DNSKEY and RRSIG records in that capture. [PQC signatures supported](../../README.md#pqc-signatures-supported) lists every signature identifier in the catalog.
+The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../README.md#pqc-signatures-supported) lists every signature identifier in the catalog.
 
-## 4. Zeek-style logs from a capture
+## 4. PQC in DNSSEC
+
+DNSSEC signs DNS records. A zone states its signature algorithm with a number in its DNSKEY, DS, and RRSIG records. The [IANA registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) has two post-quantum numbers: 18 for ML-DSA-44 and 19 for ML-DSA-44 in MTL mode. With `--extended`, `pqsee` reads these records from the DNS answers on port 53. Zeek's `dns.log` gives the number of a DNSKEY or DS record only as text, and it omits the algorithm of an RRSIG record.
+
+The folder [`data/pqc-pcaps/dnssec`](../../data/pqc-pcaps/README.md#simulated-dnssec-zones) simulates a validating resolver that looks up names in zones signed with PQC. The capture below simulates an algorithm rollover: the zone signs every record set with ECDSA P-256 (algorithm 13) and with ML-DSA-44 (algorithm 18). The resolver asks for the DS records, the DNSKEY set, an address, and a missing name.
+
+```console
+$ pqsee analyze --extended data/pqc-pcaps/dnssec/zone-rollover-ecdsa-to-mldsa44.pcap rollover-results
+Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections; wrote 0 ssl, 0 ssh, 13 dnssec and 0 x509 records to 1 hourly files
+Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
+No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+
+Extended PQC report, 2025-12-11 (identifier catalog: 336 entries):
+Signatures in use:
+  DNSSEC signature (RRSIG)             3 of 7 answers                42.9%  MLDSA44 3
+  DNSSEC key (DNSKEY)                  2 of 4 answers                50.0%  MLDSA44 2
+  DNSSEC delegation (DS)               1 of 2 answers                50.0%  MLDSA44 1
+By origin (post-quantum records; a record counts once in each measure):
+  NIST             in use 6            offered 0
+By endorsement (post-quantum records; a record counts once in each measure):
+  CRYPTREC-draft   in use 6            offered 0
+  KCMVP            in use 6            offered 0
+  NIST             in use 6            offered 0
+DNSSEC signature algorithms (RRSIG):
+   13 ECDSAP256SHA256      4 answers, 2 zones, signatures up to 64 bytes
+   18 MLDSA44              3 answers, 1 zones, signatures up to 2420 bytes  <- post-quantum
+In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
+```
+
+ML-DSA-44 signs 42.9% (3/7) of the signed answers. The DNSKEY answer, the address, and the denial each carry both algorithms, and the DS answer carries only the ECDSA signature of the parent zone. The DNSKEY line counts the key-signing key and the zone-signing key of each algorithm.
+
+The capture has three TCP connections for four lookups. An ML-DSA-44 signature has 2,420 bytes, and the resolver accepts 1,232 bytes over UDP. The server therefore truncates three of the four answers, and the resolver repeats those queries over TCP.
+
+Test deployments sign with algorithms that have no number yet. The next capture has two such zones with Falcon-512. One zone uses number 17, as the [deSEC proof of concept](https://github.com/desec-io/pqc-dnssec) does; the registry assigns 17 to the classical algorithm SM2SM3. The other zone uses the private algorithm 253, which puts a domain name before the key. The capture also has a real SM2SM3 zone and an ML-DSA-44 zone.
+
+```console
+$ pqsee analyze --extended data/pqc-pcaps/dnssec/zone-testbed-code-points.pcap testbed-results
+Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connections; wrote 0 ssl, 0 ssh, 28 dnssec and 0 x509 records to 1 hourly files
+Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
+No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+
+Extended PQC report, 2025-12-11 (identifier catalog: 336 entries):
+Signatures in use:
+  DNSSEC signature (RRSIG)             3 of 16 answers               18.8%  MLDSA44 3
+  DNSSEC key (DNSKEY)                  2 of 8 answers                25.0%  MLDSA44 2
+  DNSSEC delegation (DS)               1 of 4 answers                25.0%  MLDSA44 1
+By origin (post-quantum records; a record counts once in each measure):
+  NIST             in use 6            offered 0
+By endorsement (post-quantum records; a record counts once in each measure):
+  CRYPTREC-draft   in use 6            offered 0
+  KCMVP            in use 6            offered 0
+  NIST             in use 6            offered 0
+DNSSEC signature algorithms (RRSIG):
+   17 SM2SM3               6 answers, 2 zones, signatures up to 666 bytes  <- larger than any classical algorithm: possibly post-quantum
+   13 ECDSAP256SHA256      4 answers, 1 zones, signatures up to 64 bytes
+   18 MLDSA44              3 answers, 1 zones, signatures up to 2420 bytes  <- post-quantum
+  253 PRIVATEDNS [falcon512.alg.zone.test] 3 answers, 1 zones, signatures up to 666 bytes  <- larger than any classical algorithm: possibly post-quantum
+Unlisted identifiers that may be post-quantum (in no catalog, not a known classical algorithm):
+  DNSSEC signature (RRSIG)             17                       3 records  number of SM2SM3, but larger than it allows; post-quantum sized; sizes up to 666 bytes; sizes match Falcon-512, QR-UOV-3q127L10, QR-UOV-5q31L10
+  DNSSEC signature (RRSIG)             253 [falcon512.alg.zone.test] 3 records  private-use algorithm number; post-quantum sized; sizes up to 666 bytes; sizes match Falcon-512, QR-UOV-3q127L10, QR-UOV-5q31L10
+  DNSSEC key (DNSKEY)                  17                       2 records  number of SM2SM3, but larger than it allows; post-quantum sized; sizes up to 897 bytes; sizes match Falcon-512
+  DNSSEC key (DNSKEY)                  253 [falcon512.alg.zone.test] 2 records  private-use algorithm number; post-quantum sized; sizes up to 897 bytes; sizes match Falcon-512
+  DNSSEC delegation (DS)               253                      1 records  private-use algorithm number
+In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
+```
+
+The `Unlisted identifiers` lines report both Falcon-512 zones. A key of 897 bytes exceeds the 64 bytes of an SM2SM3 key, and the key and signature sizes match Falcon-512. The report keeps these two zones outside the PQC share, because a size match is evidence only. The file `extended-dnssec.csv` in the output folder has one row for each algorithm number and record type.
+
+## 5. Zeek-style logs from a capture
 
 `pqsee capture` writes the logs and skips the counts. It writes hourly archives with the file names of Zeek's log rotation, so a tool that reads a Zeek archive can read them.
 
@@ -189,7 +257,7 @@ x509.23:00:00-00:00:00.log.gz
 
 Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended`, a record has the fields of Zeek 9, and `--zeek 8` selects the fields of Zeek 8.
 
-## 5. Logs from Zeek 8 and Zeek 9
+## 6. Logs from Zeek 8 and Zeek 9
 
 A site that runs Zeek can give its logs to `pqsee`. The folder [`data/zeek-logs`](../../data/zeek-logs/README.md) holds the logs that Zeek 8.0.6 and Zeek 9.0.2 wrote for the same two synthetic captures: TLS 1.3, TLS 1.2 with post-quantum certificates, and SSH. Give `pqsee` a folder with `ssl.log`, `ssh.log`, and `x509.log`. The option `--summary` prints the report, which `pqsee` prints for a capture by default.
 
@@ -220,7 +288,7 @@ $ diff -r zeek-8-results zeek-9-results
 
 Zeek logs hold less than a capture holds. `--extended` runs on Zeek logs too, and its report lists the measures that the logs cannot supply.
 
-## 6. Output files
+## 7. Output files
 
 The sample in [`data/sample`](../../data/sample) is the smallest input and shows each output file in a few lines. We wrote its three Zeek logs by hand: three TLS records, four SSH records, and four certificates.
 
@@ -290,7 +358,7 @@ SSH uses a hybrid key exchange in 50% (2/4) of the records, and 25% (1/4) of the
 
 The files hold dates, algorithm names, and counts. They hold no addresses and no host names.
 
-## 7. Your own captures and logs
+## 8. Your own captures and logs
 
 Each run needs a new output folder. Without an output folder on the command line, `pqsee` writes to `pqsee-results`, or to a numbered folder if `pqsee-results` exists.
 
@@ -301,7 +369,7 @@ pqsee analyze /path/to/traffic.pcap my-capture-results
 tcpdump -r /path/to/traffic.pcap -w - 'port 443 or port 22' | pqsee analyze - filtered-results
 ```
 
-For Zeek logs before rotation, pass the folder that holds `ssl.log`, `ssh.log`, and `x509.log`, as in step 5. The logs must be JSON (`LogAscii::use_json=T`) with Zeek's default epoch timestamps. `pqsee` groups the records by UTC hour.
+For Zeek logs before rotation, pass the folder that holds `ssl.log`, `ssh.log`, and `x509.log`, as in step 6. The logs must be JSON (`LogAscii::use_json=T`) with Zeek's default epoch timestamps. `pqsee` groups the records by UTC hour.
 
 ```sh
 pqsee analyze /path/to/zeek-logs logs-results --summary
@@ -315,7 +383,7 @@ pqsee analyze /path/to/zeek-archive day-results --start 2025-01-01 --end 2025-01
 
 A site report needs the observation scope next to every rate: the network or sensor, the hours of coverage, the numerator, and the denominator. For a rate over several days, add the daily counts and divide the sums.
 
-## 8. Published baselines for comparison
+## 9. Published baselines for comparison
 
 Two published figures give reference points for a site measurement. The two figures count different things, so keep the dates and the units with every rate.
 
@@ -324,7 +392,7 @@ Two published figures give reference points for a site measurement. The two figu
 | Research and education, NCSA | Sowa et al. measured 0.029% hybrid adoption (6,044 of 20,556,816 OpenSSH connections) in 2023 and 2024. The exchange was sntrup761 with X25519. [NCSA study, Fig. 2](https://arxiv.org/pdf/2408.00054) | Compare SSH connections with SSH connections. The baseline divides by all OpenSSH connections, which `log_records_in_scope` in `daily-adoption.csv` matches. The `SSH key exchange` line of the report divides by the sessions that list a key exchange. |
 | Industry, Cloudflare | On September 29, 2026, Cloudflare reported that about 70% of the HTTPS requests from browsers to its edge used hybrid ML-KEM. [Cloudflare measurement](https://blog.cloudflare.com/post-quantum-visibility/) | The `completed handshakes only` line is the closest local value. One TLS session can carry several requests, and local traffic includes clients that are not browsers. |
 
-Figure 2 of the NCSA study compared its SSH baseline with about 1.78% TLS adoption at Cloudflare in the same period. For a later site measurement, select the same dates and the browser traffic filter in [Cloudflare Radar](https://radar.cloudflare.com/post-quantum), and record the period with the result. The sample of step 6 shows the arithmetic only; a site needs its own traffic to assess deployment.
+Figure 2 of the NCSA study compared its SSH baseline with about 1.78% TLS adoption at Cloudflare in the same period. For a later site measurement, select the same dates and the browser traffic filter in [Cloudflare Radar](https://radar.cloudflare.com/post-quantum), and record the period with the result. The sample of step 7 shows the arithmetic only; a site needs its own traffic to assess deployment.
 
 ## Error messages
 
@@ -336,4 +404,4 @@ Figure 2 of the NCSA study compared its SSH baseline with about 1.78% TLS adopti
 | `Warning: stopped reading at a damaged or cut-off packet` | The capture ends inside a packet, for example because someone copied the file during the capture. `pqsee` keeps the packets before that point. |
 | `Live capture failed: no permission to capture on eth0` | The account cannot read packets. Run `pqsee` as root or grant the capability, as in step 2. |
 | `Could not read the Zeek logs: Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).` | The folder holds Zeek's tab-separated logs, or JSON logs with ISO 8601 timestamps. Add `LogAscii::use_json=T` to the Zeek command, or `redef LogAscii::use_json = T;` to the site configuration. |
-| `Analysis failed. Check the archive layout, time range and output permissions.` | Check that each day folder has the name `YYYY-MM-DD`, that the hourly files have the names of step 7, and that `--start` and `--end` fall inside the archive. |
+| `Analysis failed. Check the archive layout, time range and output permissions.` | Check that each day folder has the name `YYYY-MM-DD`, that the hourly files have the names of step 8, and that `--start` and `--end` fall inside the archive. |

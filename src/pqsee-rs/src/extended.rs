@@ -723,8 +723,11 @@ fn scan_archive<'a>(archive: &Archive, catalog: &'a Catalog) -> Result<Tally<'a>
                     Some(oid) => resolve.oid(oid),
                     None => resolve.code(Protocol::DnssecAlg, number),
                 });
-                if ids.is_empty() && (dnssec_mnemonic(number).is_empty() || unlisted::private_use(Protocol::DnssecAlg, number)) {
-                    let sizes = [row.key_bytes.unwrap_or(0), row.signature_bytes.unwrap_or(0)];
+                // A test deployment can reuse the number of a classical algorithm: its keys
+                // and signatures are then larger than any classical algorithm makes them.
+                let sizes = [row.key_bytes.unwrap_or(0), row.signature_bytes.unwrap_or(0)];
+                let reused = measure != Measure::DnsDelegation && sizes.iter().any(|bytes| *bytes > LARGE_DNSSEC_BYTES);
+                if ids.is_empty() && (dnssec_mnemonic(number).is_empty() || unlisted::private_use(Protocol::DnssecAlg, number) || reused) {
                     tally.note(Ident::Dns(number, private.map(str::to_string)), measure, sizes);
                 }
                 tally.count(catalog, measure, true, &mut ids);
@@ -980,6 +983,9 @@ impl Report<'_> {
                     Ident::Code(protocol, code) if unlisted::private_use(*protocol, *code) => verdict.push("private-use code point".into()),
                     Ident::Dns(number, _) if unlisted::private_use(Protocol::DnssecAlg, *number) => {
                         verdict.push("private-use algorithm number".into());
+                    }
+                    Ident::Dns(number, _) if !dnssec_mnemonic(*number).is_empty() => {
+                        verdict.push(format!("number of {}, but larger than it allows", dnssec_mnemonic(*number)));
                     }
                     _ => {}
                 }
@@ -1306,8 +1312,12 @@ mod tests {
                 r#"{"rrtype":"RRSIG","zone":"pq.example.edu","algorithm":18,"records":1,"signature_bytes":2420}"#,
                 r#"{"rrtype":"RRSIG","zone":"test.example.org","algorithm":254,"private_algorithm":"1.3.9999.3.6","records":1,"signature_bytes":666}"#,
                 r#"{"rrtype":"DNSKEY","zone":"lab.example.org","algorithm":200,"records":1,"key_bytes":897}"#,
+                // A test deployment that reuses number 17 (SM2SM3) for Falcon-512, and a real SM2 key.
+                r#"{"rrtype":"DNSKEY","zone":"falcon.example.org","algorithm":17,"records":1,"key_bytes":897}"#,
+                r#"{"rrtype":"DNSKEY","zone":"sm2.example.org","algorithm":17,"records":1,"key_bytes":64}"#,
             ],
         );
+        assert_eq!(dns.unlisted[&(Measure::DnsKey, Ident::Dns(17, None))].records, 1);
         let signatures = dns.coverage[&Measure::DnsSignature];
         assert_eq!((signatures.with_value, signatures.pqc), (3, 2));
         assert_eq!(dns.dnssec[&(Measure::DnsSignature, 13, None)].records, 2);
@@ -1315,6 +1325,8 @@ mod tests {
         let unknown = &report.total.dnssec[&(Measure::DnsKey, 200, None)];
         assert!(report.dnssec_note(Measure::DnsKey, 200, None, unknown).contains("possibly post-quantum"));
         assert!(report.summary().contains("MLDSA44"));
+        let reused = report.unlisted().into_iter().find(|row| *row.1 == Ident::Dns(17, None)).expect("number 17 is reported");
+        assert!(reused.3.contains("number of SM2SM3") && reused.4.iter().any(|name| name.contains("Falcon-512")));
     }
 
     #[test]

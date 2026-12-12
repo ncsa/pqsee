@@ -2,9 +2,9 @@
 
 <!-- Written by the PQSee dataset generator. Do not edit by hand. -->
 
-384 packet captures (7.1 MB) that carry post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC. Use them to test a network monitor, a parser, an intrusion detection rule or a dashboard against algorithms that are still rare on real networks: the NIST standards (ML-KEM, ML-DSA, SLH-DSA), IETF hybrids and composites, pre-standard and experimental code points, and the algorithms of national programs (China, South Korea, Japan, Russia, and the FrodoKEM and Classic McEliece profiles of European agencies).
+391 packet captures (7.3 MB) that carry post-quantum cryptography in TLS, QUIC, X.509 certificates, SSH and DNSSEC. Use them to test a network monitor, a parser, an intrusion detection rule or a dashboard against algorithms that are still rare on real networks: the NIST standards (ML-KEM, ML-DSA, SLH-DSA), IETF hybrids and composites, pre-standard and experimental code points, and the algorithms of national programs (China, South Korea, Japan, Russia, and the FrodoKEM and Classic McEliece profiles of European agencies).
 
-The captures cover 300 post-quantum identifiers (code points, OIDs and names) of 36 algorithm families. Every capture was read with `pqsee 0.2.0`: it found 1686 of 1686 planted items.
+The captures cover 300 post-quantum identifiers (code points, OIDs and names) of 36 algorithm families. Every capture was read with `pqsee 0.2.0`: it found 1704 of 1704 planted items.
 
 ## What is in it
 
@@ -17,7 +17,7 @@ The captures cover 300 post-quantum identifiers (code points, OIDs and names) of
 | [`tls-cipher-suite/`](tls-cipher-suite) | 18 | One TLS 1.2 handshake for each cipher suite of the catalog |
 | [`ssh-key-exchange/`](ssh-key-exchange) | 31 | One SSH session for each key exchange name |
 | [`ssh-host-key/`](ssh-host-key) | 52 | One SSH session for each host key algorithm |
-| [`dnssec/`](dnssec) | 4 | DNSKEY answers with their RRSIG, over UDP and TCP |
+| [`dnssec/`](dnssec) | 11 | DNSKEY answers with their RRSIG over UDP and TCP, and simulated resolutions of zones signed with PQC |
 | [`encapsulation/`](encapsulation) | 20 | The same TLS 1.3 handshake with X25519MLKEM768 inside each tunnel and link type |
 | [`real/`](real) | 1 | Handshakes of real software, captured on the loopback interface |
 
@@ -52,9 +52,27 @@ A file name starts with the identifier on the wire: `tls13-key-exchange/0x11EC-x
 - Certificates and signatures of algorithms that are defined for TLS 1.3 only (ML-DSA, SLH-DSA and others) are shown in TLS 1.2 handshakes, because TLS 1.3 encrypts the server's certificate and its signature. Real deployments of these algorithms use TLS 1.3, where a passive monitor sees only the client's offers and the key shares.
 - Experimental code points are private-use values. Two projects can use the same value for different algorithms; the catalog entry in `expected.csv` says which reading PQSee takes.
 
+## Simulated DNSSEC zones
+
+The `zone-*` captures in [`dnssec/`](dnssec) simulate a validating resolver that looks up a name in a zone signed with PQC. Each zone has four exchanges: the DS records from the parent zone, the DNSKEY set, a signed address, and a signed denial of a missing name. The resolver sends EDNS0 with the DO bit and a 1232-byte UDP buffer. A larger response comes back truncated over UDP, and the resolver repeats the query over TCP, so the captures show what large signatures do to the transport.
+
+| Capture | Zone | Sizes |
+| --- | --- | --- |
+| [`zone-mldsa44.pcap`](dnssec/zone-mldsa44.pcap) | Signed with ML-DSA-44 (algorithm 18) | ML-DSA-44 |
+| [`zone-mtl-mldsa44.pcap`](dnssec/zone-mtl-mldsa44.pcap) | Signed with ML-DSA-44 in MTL mode (algorithm 19) | ML-DSA-44; the full signature is sized as a plain ML-DSA-44 signature |
+| [`zone-rollover-ecdsa-to-mldsa44.pcap`](dnssec/zone-rollover-ecdsa-to-mldsa44.pcap) | In an algorithm rollover, signed with ECDSA P-256 (13) and ML-DSA-44 (18) | ECDSA P-256 and ML-DSA-44 |
+| [`zone-private-oid-mldsa65.pcap`](dnssec/zone-private-oid-mldsa65.pcap) | Signed with ML-DSA-65 as a private algorithm (254, named by OID) | ML-DSA-65 |
+| [`zone-private-oid-mldsa87.pcap`](dnssec/zone-private-oid-mldsa87.pcap) | Signed with ML-DSA-87 as a private algorithm (254, named by OID) | ML-DSA-87 |
+| [`zone-private-oid-slhdsa-sha2-128s.pcap`](dnssec/zone-private-oid-slhdsa-sha2-128s.pcap) | Signed with SLH-DSA-SHA2-128s as a private algorithm (254, named by OID) | SLH-DSA-128s |
+| [`zone-testbed-code-points.pcap`](dnssec/zone-testbed-code-points.pcap) | From test deployments: Falcon-512 under the number of SM2SM3 (17) and under a private name (253), next to a real SM2SM3 zone and an ML-DSA-44 zone | Falcon-512 (padded signature), SM2, ML-DSA-44 |
+
+- Algorithms 18 (ML-DSA-44) and 19 (ML-DSA-44 in MTL mode) are in the [IANA registry](https://www.iana.org/assignments/dns-sec-alg-numbers/).
+- Private algorithm 254 puts the OID of the algorithm before the key and before the signature, and private algorithm 253 puts a domain name there (RFC 4034, appendix A.1.1). `pqsee` names an OID that its catalog lists.
+- `zone-testbed-code-points.pcap` shows what test deployments do before a number exists. It has Falcon-512 under number 17, as in the [deSEC proof of concept](https://github.com/desec-io/pqc-dnssec); the registry assigns 17 to SM2SM3. It also has Falcon-512 under private algorithm 253. `pqsee analyze --extended` reports both as unlisted identifiers whose sizes match Falcon-512. The real-sized SM2SM3 zone in the same capture counts as classical.
+
 ## Privacy
 
-The dataset has no traffic of real users and no real addresses. Every flow goes from `127.0.0.1` to `127.0.0.1`. The outer headers of the tunnels in `encapsulation/` use `198.18.0.0/15` and `2001:db8::/32`, which are reserved for benchmarks and documentation. Host names end in `.dataset.test`, `.demo.test` or `.example.*`. The real capture was checked before it was kept: every packet is loopback, and the file does not contain the user name, the host name or the home directory of the machine. Its DNSSEC answers are public zone data.
+The dataset has no traffic of real users and no real addresses. Every flow goes from `127.0.0.1` to `127.0.0.1`. The outer headers of the tunnels in `encapsulation/` use `198.18.0.0/15` and `2001:db8::/32`, which are reserved for benchmarks and documentation. Host names end in `.dataset.test`, `.demo.test`, `.zone.test` or `.example.*`. The real capture was checked before it was kept: every packet is loopback, and the file does not contain the user name, the host name or the home directory of the machine. Its DNSSEC answers are public zone data.
 
 ## Use it
 

@@ -1515,6 +1515,24 @@ dnssec/19-mtlmldsa44-udp.pcap,DNSSEC key,dnskey,19,19,MTLMLDSA44,ML-DSA,signatur
 dnssec/19-mtlmldsa44-udp.pcap,DNSSEC signature,rrsig,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,1,1
 dnssec/19-mtlmldsa44-tcp.pcap,DNSSEC key,dnskey,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,1,1
 dnssec/19-mtlmldsa44-tcp.pcap,DNSSEC signature,rrsig,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,1,1
+dnssec/zone-mldsa44.pcap,DNSSEC delegation,ds,18,18,MLDSA44,ML-DSA,signature,NIST,draft,1,1
+dnssec/zone-mldsa44.pcap,DNSSEC key,dnskey,18,18,MLDSA44,ML-DSA,signature,NIST,draft,2,2
+dnssec/zone-mldsa44.pcap,DNSSEC signature,rrsig,18,18,MLDSA44,ML-DSA,signature,NIST,draft,3,3
+dnssec/zone-mtl-mldsa44.pcap,DNSSEC delegation,ds,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,1,1
+dnssec/zone-mtl-mldsa44.pcap,DNSSEC key,dnskey,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,2,2
+dnssec/zone-mtl-mldsa44.pcap,DNSSEC signature,rrsig,19,19,MTLMLDSA44,ML-DSA,signature,NIST,draft,3,3
+dnssec/zone-rollover-ecdsa-to-mldsa44.pcap,DNSSEC delegation,ds,18,18,MLDSA44,ML-DSA,signature,NIST,draft,1,1
+dnssec/zone-rollover-ecdsa-to-mldsa44.pcap,DNSSEC key,dnskey,18,18,MLDSA44,ML-DSA,signature,NIST,draft,2,2
+dnssec/zone-rollover-ecdsa-to-mldsa44.pcap,DNSSEC signature,rrsig,18,18,MLDSA44,ML-DSA,signature,NIST,draft,3,3
+dnssec/zone-private-oid-mldsa65.pcap,DNSSEC key,dnskey,2.16.840.1.101.3.4.3.18,2.16.840.1.101.3.4.3.18,ML-DSA-65,ML-DSA,signature,NIST,standard,2,2
+dnssec/zone-private-oid-mldsa65.pcap,DNSSEC signature,rrsig,2.16.840.1.101.3.4.3.18,2.16.840.1.101.3.4.3.18,ML-DSA-65,ML-DSA,signature,NIST,standard,3,3
+dnssec/zone-private-oid-mldsa87.pcap,DNSSEC key,dnskey,2.16.840.1.101.3.4.3.19,2.16.840.1.101.3.4.3.19,ML-DSA-87,ML-DSA,signature,NIST,standard,2,2
+dnssec/zone-private-oid-mldsa87.pcap,DNSSEC signature,rrsig,2.16.840.1.101.3.4.3.19,2.16.840.1.101.3.4.3.19,ML-DSA-87,ML-DSA,signature,NIST,standard,3,3
+dnssec/zone-private-oid-slhdsa-sha2-128s.pcap,DNSSEC key,dnskey,2.16.840.1.101.3.4.3.20,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,2,2
+dnssec/zone-private-oid-slhdsa-sha2-128s.pcap,DNSSEC signature,rrsig,2.16.840.1.101.3.4.3.20,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,3,3
+dnssec/zone-testbed-code-points.pcap,DNSSEC delegation,ds,18,18,MLDSA44,ML-DSA,signature,NIST,draft,1,1
+dnssec/zone-testbed-code-points.pcap,DNSSEC key,dnskey,18,18,MLDSA44,ML-DSA,signature,NIST,draft,2,2
+dnssec/zone-testbed-code-points.pcap,DNSSEC signature,rrsig,18,18,MLDSA44,ML-DSA,signature,NIST,draft,3,3
 encapsulation/x25519mlkem768-in-eth.pcap,key exchange in use,key_exchange,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 encapsulation/x25519mlkem768-in-eth.pcap,TLS groups offered,client_groups,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 encapsulation/x25519mlkem768-in-eth.pcap,TLS key shares sent,client_key_shares,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
