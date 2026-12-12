@@ -27,6 +27,21 @@ Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a termi
 
 To try the sample without capture privileges, extract the sample ZIP and run `pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
 
+<!-- checksums:start -->
+## SHA-256 checksums
+
+Built by [GitHub Actions run 48988796644](https://github.com/ncsa/pqsee/actions/runs/48988796644) at commit c9f81d2cb0e47abe3bc9b26bd442f443b126da6f.
+
+```text
+ef34649e13b49d41bde3681fbf4e53d6f2a040584a5ace79601ef44ac092f2ba  pqsee-0.2.2-Darwin-arm64
+1fb3f0f17c6c9d0e5e53ab49d0cb0ca6b7679bcfaf2ec8d572d8fe5dcc9229d0  pqsee-0.2.2-Darwin-x86_64
+c2e2999042789fdc094546e82cfc57992f3dd524b66ca8f3506f14f234053438  pqsee-0.2.2-Linux-aarch64
+63458a58be4cd9e22ec604ba3212c7259779f2eea0398b055660fb5afe9cadb5  pqsee-0.2.2-Linux-x86_64
+934f7dc694d3427b52fc6c09f02e7860db8e92bb30bb2b76085aae0368fd9b3d  pqsee-0.2.2-Windows-x86_64.exe
+82d25088ea56e3e69ca17e59d0afc464608daa6c198e6934509605a36bb8a0de  pqsee-0.2.2-sample.zip
+```
+<!-- checksums:end -->
+
 # PQSee 0.2.1
 
 PQSee can now capture traffic directly in Windows Command Prompt using built-in Packet Monitor and ETW. On Windows, macOS, Linux, and WSL 2, use `-i auto` to select the default interface. You can still specify a name such as `-i "Wi-Fi"`.
