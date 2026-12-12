@@ -2,6 +2,10 @@
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads a raw packet capture, a live network interface, or Zeek logs, and it reports which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois, and on the FABRIC testbed.
 
+![Recording of pqsee analyze -i en0 --live --duration 15 on macOS: the live statistics update every second, and the report follows](src/getting-started/demo/live-en0.gif)
+
+*`pqsee` measures PQC on a live interface with statistics that update every second: 15 seconds on `en0` of a Mac. The [Getting Started guide](src/getting-started/README.md) explains the command and the numbers.*
+
 The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` command with the output that it prints, for a packet capture, a live interface, and Zeek logs. `pqsee` is one Rust program that parses packets itself, so it needs no Zeek. Its source is in [`src/pqsee-rs`](src/pqsee-rs/README.md), and the guide starts with the build commands.
 
 ## Contents
