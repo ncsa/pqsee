@@ -13,6 +13,7 @@ pub mod decode;
 mod dns;
 pub mod dtoa;
 pub mod live;
+pub mod livestats;
 pub mod json;
 mod oid_names;
 pub mod pcap;
@@ -235,6 +236,8 @@ pub(crate) struct Sink {
     /// X509::known_log_certs: (fingerprint, host_cert, client_cert) → first log time.
     known_certs: HashMap<(String, bool, bool), f64>,
     pub summary: Summary,
+    /// The live view of a capture on an interface, when it was asked for.
+    live: Option<std::sync::Arc<livestats::LiveStats>>,
 }
 
 impl Sink {
@@ -245,7 +248,11 @@ impl Sink {
             Kind::X509 => self.summary.x509 += 1,
             Kind::Dnssec => self.summary.dnssec += 1,
         }
-        self.writer.write(kind, time, &line.finish())
+        let line = line.finish();
+        if let Some(live) = &self.live {
+            live.record(kind, &line);
+        }
+        self.writer.write(kind, time, &line)
     }
 
     /// Site::is_local_addr with the private address space counted as local.
@@ -397,6 +404,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
         writer: writer::HourlyWriter::new(output),
         known_certs: HashMap::new(),
         summary: Summary::default(),
+        live: None,
     };
     let mut table = tcp::Table::new(options.zeek, options.features);
     let mut quic = udp::QuicTable::new(options.zeek, options.features);
@@ -408,6 +416,15 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
             Input::File(_) => input.open().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", input.name())))?,
             // The live source's own message already names the interface.
             Input::Live(_) => input.open()?,
+        };
+        // The live view starts after the interface is open and ends with this capture.
+        let _display = match input {
+            Input::Live(config) => config.stats.map(|seconds| {
+                let stats = livestats::LiveStats::new(&config.interface, options.features.extended);
+                sink.live = Some(std::sync::Arc::clone(&stats));
+                livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
+            }),
+            Input::File(_) => None,
         };
         loop {
             let packet = match reader.next_packet() {
@@ -421,6 +438,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                 }
             };
             let ts = packet.ts;
+            if let Some(live) = &sink.live {
+                live.packets.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             match decoder.decode(ts, packet.linktype, packet.data) {
                 Some(segment) if segment.udp => {
                     table.advance(ts, &mut sink)?;

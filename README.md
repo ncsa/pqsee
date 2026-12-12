@@ -16,7 +16,7 @@ The [Getting Started guide](src/getting-started/README.md) gives each `pqsee` co
 The [Getting Started guide](src/getting-started/README.md) starts with the build of `pqsee` from [`src/pqsee-rs`](src/pqsee-rs/README.md). It then has nine steps:
 
 1. Count the PQC in a packet capture of real handshakes, with one command and no Zeek
-2. Capture a live PQC handshake on a network interface
+2. Capture a live PQC handshake on a network interface, with statistics that update during the capture
 3. Report the algorithms and fields that Zeek does not log
 4. Measure PQC in DNSSEC with simulated zones
 5. Write Zeek-style logs from a capture

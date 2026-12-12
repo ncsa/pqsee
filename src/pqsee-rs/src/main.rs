@@ -65,6 +65,12 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
+        /// With --interface: print live PQC statistics for TLS, SSH and X.509 (and DNSSEC with --extended) while capturing
+        #[arg(long, requires = "interface")]
+        live: bool,
+        /// With --live: seconds between two updates of the statistics
+        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
+        refresh: f64,
         /// Zeek release whose logs a capture input reproduces (8 or 9)
         #[arg(long, default_value = "9", value_parser = ZeekVersion::parse)]
         zeek: ZeekVersion,
@@ -98,6 +104,12 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
+        /// With --interface: print live PQC statistics for TLS, SSH and X.509 (and DNSSEC with --extended) while capturing
+        #[arg(long, requires = "interface")]
+        live: bool,
+        /// With --live: seconds between two updates of the statistics
+        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
+        refresh: f64,
         /// New directory for the YYYY-MM-DD archives
         #[arg(short, long)]
         output: PathBuf,
@@ -198,13 +210,16 @@ fn main() -> ExitCode {
             duration,
             packets,
             no_promiscuous,
+            live: live_stats,
+            refresh,
             zeek,
             summary,
             extended,
             catalog,
         } => {
             // With --interface there is no input, so a single path is the output directory.
-            let live = interface.map(|interface| capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous });
+            let stats = live_stats.then_some(refresh);
+            let live = interface.map(|interface| capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous, stats });
             let (input, output) = match (&live, input, output) {
                 (Some(_), Some(_), Some(_)) => usage_error("With --interface, give only the output directory."),
                 (Some(_), only, None) => (PathBuf::new(), only),
@@ -365,7 +380,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, refresh, output, zeek, local_nets, extended, ssl_log_ext } => {
             if output.exists() && output.read_dir().map_or(true, |mut d| d.next().is_some()) {
                 usage_error("Output already exists. Choose a new directory.");
             }
@@ -373,7 +388,7 @@ fn main() -> ExitCode {
             let options = capture::Options { zeek, local_networks: local_nets, features };
             let result = match interface {
                 Some(interface) => {
-                    let config = capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous };
+                    let config = capture::live::Config { interface, seconds: duration, packets, promiscuous: !no_promiscuous, stats: live.then_some(refresh) };
                     capture::run_live(&config, &output, &options)
                 }
                 None => capture::run(&inputs, &output, &options),

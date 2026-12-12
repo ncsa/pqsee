@@ -20,6 +20,8 @@ pub struct Config {
     pub packets: Option<u64>,
     /// Ask the interface for frames addressed to other hosts too.
     pub promiscuous: bool,
+    /// Print live statistics at this interval, in seconds.
+    pub stats: Option<f64>,
 }
 
 /// Set by the first SIGINT or SIGTERM.
@@ -84,7 +86,7 @@ impl<S: Source> Stream<S> {
                 Some(0) | None => String::new(),
                 Some(n) => format!("; the kernel dropped {n} that arrived faster than they were read"),
             };
-            eprintln!("Captured {} packets on {}{dropped}.", self.packets, self.interface);
+            super::livestats::message(&format!("Captured {} packets on {}{dropped}.", self.packets, self.interface));
         }
     }
 }

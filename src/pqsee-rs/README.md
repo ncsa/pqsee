@@ -36,6 +36,7 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
 |---|---|
 | `pqsee analyze INPUT [OUTPUT]` | Count the PQC in a capture, a folder of captures, standard input (`-`), a folder of Zeek JSON logs, or a Zeek archive, and write CSV reports |
 | `pqsee analyze -i INTERFACE [OUTPUT]` | Capture on a live interface until `--duration`, `--packets`, or Ctrl-C, then report |
+| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with live statistics for TLS, SSH, and X.509 during the capture (`--refresh` sets the interval; `--extended` adds DNSSEC) |
 | `pqsee capture INPUT... --output DIR` | Write hourly Zeek-style `ssl`, `ssh`, and `x509` logs from captures or from a live interface (`-i`) |
 | `pqsee enrich INPUT OUTPUT` | Write k-anonymized tables of network prefixes, domains, and AS numbers from a Zeek archive |
 

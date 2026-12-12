@@ -66,7 +66,11 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 
 ## 2. A live PQC handshake on a network interface
 
-`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
+![Terminal with a run of sudo pqsee analyze -i en0 on macOS: 37 of 42 TLS connections (88.1%) used X25519MLKEM768](demo/sample-run.png)
+
+*A live capture on the interface `en0` of a Mac, stopped with Ctrl-C after 1,973 packets. The hybrid group `X25519MLKEM768` protected 88.1% (37/42) of the TLS connections.*
+
+`pqsee` reads packets from a live interface with `-i`, as `tcpdump -i` does. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also prints statistics for TLS, SSH, and X.509 during the capture. `pqsee` uses a packet socket on Linux and a BPF device on macOS, so it needs no libpcap.
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 
@@ -75,7 +79,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -subj /C
 openssl s_server -accept 127.0.0.1:4433 -cert cert.pem -key key.pem -www
 ```
 
-In the second terminal, start a ten-second capture on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the hybrid group and once with the classical group X25519.
+In the second terminal, start a ten-second capture with live statistics on the loopback interface (`lo0` on macOS, `lo` on Linux). In the third terminal, connect twice within the ten seconds: once with the hybrid group and once with the classical group X25519.
 
 ```text
 $ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/dev/null | grep group
@@ -84,13 +88,19 @@ $ openssl s_client -connect 127.0.0.1:4433 -groups X25519 </dev/null 2>/dev/null
 Peer Temp Key: X25519, 253 bits
 ```
 
-After ten seconds, the second terminal prints the report. We recorded this trace on macOS 26 with OpenSSL 4.1.1.
+During the capture, the second terminal shows the live statistics. After ten seconds, it prints the report below them. We recorded this trace on macOS 26 with OpenSSL 4.1.1.
 
 ```text
-$ pqsee analyze -i lo0 --duration 10 live-results
+$ pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-Captured 620 packets on lo0.
-Parsed the live capture: 620 packets (610 TCP, 10 UDP, 0 tunneled, 0 other), 6 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
+Live PQC statistics on lo0, 00:00:10 elapsed, 169 packets
+  TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
+  SSH key exchange              0 of 0 sessions                 -
+  SSH server host key           0 of 0 sessions                 -
+  X.509 certificate key         0 of 0 certificates             -
+  X.509 certificate signature   0 of 0 certificates             -
+Captured 169 packets on lo0.
+Parsed the live capture: 169 packets (157 TCP, 12 UDP, 0 tunneled, 0 other), 7 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
 Published aggregate CSVs in live-results. Hourly archives analyzed: 1.
 PQC adoption, 2026-12-12 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
@@ -101,15 +111,26 @@ algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 X25519MLKEM768,0,0,1,0,0
 ```
 
-`pqsee` read 620 packets in six connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. Your packet counts will differ, because other programs also use the loopback interface.
+`pqsee` read 169 packets in seven connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. Your packet counts will differ, because other programs also use the loopback interface.
+
+The live statistics have one line for each measure of the report. Each line gives the PQC records, all records that name an algorithm, the PQC share, and the three most frequent PQC algorithms. A connection enters the statistics when its handshake ends. `pqsee` rewrites the lines in place every second, and `--refresh` sets another interval in seconds. With `--extended`, the statistics add DNSSEC keys and DNSSEC signatures. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
+
+When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second run of this step with `2> live.log`.
+
+```text
+[00:00:02] 32 packets
+[00:00:03] 70 packets; TLS key exchange 1 of 1
+[00:00:04] 84 packets; TLS key exchange 1 of 1
+[00:00:05] 126 packets; TLS key exchange 1 of 2
+```
 
 A live capture needs the right to read packets. The account of this trace can read `/dev/bpf*`, so the command has no `sudo`. On macOS without that right, run `pqsee` with `sudo`. On Linux, run it as root, or grant the capability once with `sudo setcap cap_net_raw+ep pqsee`.
 
-The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The second command below writes logs in place of counts, as in step 5.
+The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The picture at the top of this step shows such a run on `en0`. The second command below writes logs in place of counts, as in step 5.
 
 ```sh
-sudo pqsee analyze -i eth0 --duration 600 live-results
-sudo pqsee capture -i eth0 --extended --output live-logs
+sudo pqsee analyze -i eth0 --live --duration 600 live-results
+sudo pqsee capture -i eth0 --live --extended --output live-logs
 ```
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
