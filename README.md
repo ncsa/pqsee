@@ -43,7 +43,7 @@ PQSee has two programs, one for each kind of input:
 
 ## Sample data
 
-PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md). It holds 391 packet captures that cover 300 PQC identifiers of 36 algorithm families in TLS, QUIC, X.509 certificates, SSH, and DNSSEC.
+PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md). It holds packet captures (pcap) that cover 300 PQC identifiers of 36 algorithm families from NIST, IETF, and [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC.
 
 ## Publications, Citations, and Acknowledgements
 
