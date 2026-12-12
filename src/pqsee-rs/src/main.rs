@@ -27,7 +27,9 @@ enum Command {
                       directory of YYYY-MM-DD Zeek archives, or a directory with Zeek's own \
                       ssl.log, ssh.log and x509.log in JSON. With --interface, pqsee captures on \
                       a live interface until --duration, --packets or Ctrl-C, then reports; this \
-                      needs root or the right to capture packets. Captures need no Zeek installation. \
+                      needs root or the right to capture packets. With --live, a capture file passes \
+                      through the same live view at the pace of its time stamps (--speed). \
+                      Captures need no Zeek installation. \
                       Dates use the archive clock (UTC for captures).")]
     Analyze {
         /// Capture file, directory of captures, `-`, directory of YYYY-MM-DD Zeek archives, or directory of Zeek JSON logs
@@ -65,12 +67,15 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
-        /// With --interface: show a live view while capturing: the PQC at each network layer, between clients and servers
-        #[arg(long, requires = "interface")]
+        /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
+        #[arg(long)]
         live: bool,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
+        /// With --live on capture files: capture seconds for each second of the replay (0: no pauses). A pause lasts at most 2 seconds
+        #[arg(long, value_name = "FACTOR", default_value = "1", requires = "live", conflicts_with = "interface")]
+        speed: f64,
         /// Zeek release whose logs a capture input reproduces (8 or 9)
         #[arg(long, default_value = "9", value_parser = ZeekVersion::parse)]
         zeek: ZeekVersion,
@@ -104,12 +109,15 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
-        /// With --interface: show a live view while capturing: the PQC at each network layer, between clients and servers
-        #[arg(long, requires = "interface")]
+        /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
+        #[arg(long)]
         live: bool,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
+        /// With --live on capture files: capture seconds for each second of the replay (0: no pauses). A pause lasts at most 2 seconds
+        #[arg(long, value_name = "FACTOR", default_value = "1", requires = "live", conflicts_with = "interface")]
+        speed: f64,
         /// New directory for the YYYY-MM-DD archives
         #[arg(short, long)]
         output: PathBuf,
@@ -212,6 +220,7 @@ fn main() -> ExitCode {
             no_promiscuous,
             live: live_stats,
             refresh,
+            speed,
             zeek,
             summary,
             extended,
@@ -258,6 +267,9 @@ fn main() -> ExitCode {
             if output.as_ref().is_some_and(|o| o.exists()) {
                 usage_error("Output already exists. Choose a new directory.");
             }
+            if !(speed.is_finite() && speed >= 0.0) {
+                usage_error("--speed takes 0 or a positive number.");
+            }
             let captures = match &live {
                 Some(_) => None,
                 None => match capture_inputs(&input) {
@@ -268,6 +280,9 @@ fn main() -> ExitCode {
                     }
                 },
             };
+            if live_stats && live.is_none() && captures.is_none() {
+                usage_error("--live needs a capture file, a directory of captures, or --interface.");
+            }
             // Captures are parsed into temporary hourly archives first.
             let _scratch;
             let archive_dir = if let Some(config) = &live {
@@ -299,7 +314,16 @@ fn main() -> ExitCode {
                 };
                 let features = if extended { capture::Features::extended() } else { capture::Features::default() };
                 let options = capture::Options { zeek, local_networks: Vec::new(), features };
-                match capture::run(captures, scratch.path(), &options) {
+                let replay = live_stats.then(|| capture::Replay {
+                    refresh,
+                    speed,
+                    output: output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string()),
+                });
+                let result = match &replay {
+                    Some(replay) => capture::run_replay(captures, scratch.path(), &options, replay),
+                    None => capture::run(captures, scratch.path(), &options),
+                };
+                match result {
                     Ok(parsed) => {
                         warn_damaged(&parsed);
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
@@ -390,7 +414,10 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, refresh, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+            if !(speed.is_finite() && speed >= 0.0) {
+                usage_error("--speed takes 0 or a positive number.");
+            }
             if output.exists() && output.read_dir().map_or(true, |mut d| d.next().is_some()) {
                 usage_error("Output already exists. Choose a new directory.");
             }
@@ -407,6 +434,10 @@ fn main() -> ExitCode {
                         output: output.display().to_string(),
                     };
                     capture::run_live(&config, &output, &options)
+                }
+                None if live => {
+                    let replay = capture::Replay { refresh, speed, output: output.display().to_string() };
+                    capture::run_replay(&inputs, &output, &options, &replay)
                 }
                 None => capture::run(&inputs, &output, &options),
             };

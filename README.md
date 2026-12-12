@@ -40,16 +40,17 @@ PQSee has two programs, one for each kind of input:
 - **PQC live network view:** `pqsee`, the main program, written in Rust, captures from a live network interface and shows the PQC statistics live. It also reads packet captures and Zeek logs.
 
 ## Known Limitations
-- **DNSSEC needs packets.** `pqsee` counts the algorithms of DNSKEY, DS, and RRSIG records with `--extended` on a packet capture or a live interface (see [DNSSEC](CATALOG.md#dnssec)). It does not read Zeek's `dns.log`. The [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) lists the algorithm numbers.
 - **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so a passive monitor such as `pqsee` or Zeek cannot log it. Certificate counts mostly reflect TLS 1.2 and earlier traffic.
-- **Zeek 8 logs fewer certificate fields than Zeek 9.** Zeek 8.0.6 logs the key type and key length for the RSA certificate only, and Zeek 9.0.2 also logs them for the ML-DSA and SLH-DSA certificates. `pqsee` counts certificates from `certificate.key_alg` and `certificate.sig_alg`, which both versions log, so its counts are the same for both (see [`data/zeek-logs`](data/zeek-logs/README.md)).
 - **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust`, and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations that no standard defines, so a match usually indicates a test system. `pqsee` matches the `1.3.9999` OIDs with `--extended` only.
 
 ## Sample data
 
-A sample of Zeek logs and processed statistics can be found in [data](data).
+PQSee has an extensive catalog of sample data in [data/pqc-pcaps](data/pqc-pcaps/README.md):
 
-A sample of synthetic pcap data (containing PQC signatures) to test Zeek or another monitor can be found in [data/pqc-pcaps](data/pqc-pcaps/README.md).
+- 391 packet captures (7.3 MB) with PQC in TLS, QUIC, X.509 certificates, SSH, and DNSSEC
+- 300 PQC identifiers (code points, OIDs, and names) of 36 algorithm families
+- 11 origins, among them NIST, IETF, Open Quantum Safe, OpenSSH, and national programs
+- 1,704 planted items, and `pqsee` finds all of them
 
 ## Project Background and Data Pipeline
 

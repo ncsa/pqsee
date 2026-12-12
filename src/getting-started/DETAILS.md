@@ -260,6 +260,26 @@ Every signature line of the recording stays at zero: five certificates, 22 TLS 1
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 
+### A capture file in the live view
+
+`--live` also accepts a capture file, a folder of captures, or packets on standard input. `pqsee` then replays the packets at the pace of their time stamps and shows the same view. A replay needs no `sudo`, so it suits a demonstration or a capture from another machine.
+
+```sh
+pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --extended --speed 4 replay-results
+```
+
+`--speed` sets the pace of the replay. With `--speed 4`, four seconds of the capture pass in each second, and `--speed 0` reads the file without a pause. A pause in the capture lasts at most two seconds in the replay, so an idle hour in a capture does not stop the view. Ctrl-C stops the replay, and `pqsee` still prints the report for the packets that it read.
+
+The view of a replay differs from the view of an interface in three places. The lines below are from the command above.
+
+```text
+PQSee 0.2.0 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
+──────────────────────▶┃ capture file                    3/s ┃─▶ 4.8 kbit/s · replay at 4x
+Settings  replay at 4x · refresh 1 s · fields Zeek 9 and extended · output replay-results
+```
+
+The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.
+
 ## 3. Algorithms and fields that Zeek does not log
 
 By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 336 entries, which covers experimental code points and the algorithms of national programs outside NIST.

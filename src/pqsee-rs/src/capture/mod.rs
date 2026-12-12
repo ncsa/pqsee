@@ -399,15 +399,88 @@ impl Input<'_> {
 
 /// Parses every capture in order and writes hourly ssl, ssh and x509 archives below `output`.
 pub fn run(inputs: &[PathBuf], output: &Path, options: &Options) -> io::Result<Summary> {
-    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options)
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None)
 }
 
 /// Captures on a live interface until its limits or a signal, and writes the same archives.
 pub fn run_live(config: &live::Config, output: &Path, options: &Options) -> io::Result<Summary> {
-    run_inputs(vec![Input::Live(config)], output, options)
+    run_inputs(vec![Input::Live(config)], output, options, None)
 }
 
-fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Result<Summary> {
+/// As [`run`], with the live view: the packets pass at the pace of their time stamps.
+pub fn run_replay(inputs: &[PathBuf], output: &Path, options: &Options, replay: &Replay) -> io::Result<Summary> {
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, Some(replay))
+}
+
+/// The live view for capture files.
+pub struct Replay {
+    /// Seconds between two updates of the view.
+    pub refresh: f64,
+    /// Capture seconds for each second of the replay. 0 reads without a pause.
+    pub speed: f64,
+    /// The output directory as the user gave it, for the view.
+    pub output: String,
+}
+
+/// The longest wait between two packets of a replay, in seconds. A capture
+/// with an idle hour would otherwise stop the view for an hour.
+const LONGEST_PAUSE: f64 = 2.0;
+
+/// The seconds that a replay waits for a packet `gap` capture seconds after the packet before it.
+fn pause(gap: f64, speed: f64) -> f64 {
+    if speed > 0.0 { (gap / speed).min(LONGEST_PAUSE) } else { 0.0 }
+}
+
+/// Releases the packets of capture files at the pace of their time stamps.
+struct Pace {
+    speed: f64,
+    started: std::time::Instant,
+    /// When the next packet is due, in seconds after `started`.
+    due: f64,
+    /// The time stamp of the packet before, in the same file.
+    previous: Option<f64>,
+    /// The capture time that has passed, over all files.
+    capture_seconds: f64,
+}
+
+impl Pace {
+    fn new(speed: f64) -> Self {
+        Pace { speed, started: std::time::Instant::now(), due: 0.0, previous: None, capture_seconds: 0.0 }
+    }
+
+    /// Waits until the packet is due. False when a signal stopped the replay.
+    fn wait(&mut self, ts: f64) -> bool {
+        let gap = self.previous.map_or(0.0, |previous| (ts - previous).max(0.0));
+        self.previous = Some(ts);
+        self.capture_seconds += gap;
+        self.due += pause(gap, self.speed);
+        loop {
+            if live::stopped() {
+                return false;
+            }
+            let left = self.due - self.started.elapsed().as_secs_f64();
+            if left <= 0.0 {
+                return true;
+            }
+            // Sleep in short steps so that a stop is noticed soon.
+            std::thread::sleep(std::time::Duration::from_secs_f64(left.min(0.05)));
+        }
+    }
+}
+
+/// The name of capture files in the live view: no folder, and at most 24 characters.
+fn replay_name(inputs: &[Input]) -> String {
+    match inputs {
+        [Input::File(path)] if path.as_os_str() == "-" => "standard input".to_string(),
+        [Input::File(path)] => {
+            let name = path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned());
+            if name.chars().count() > 24 { format!("{}...", name.chars().take(21).collect::<String>()) } else { name }
+        }
+        _ => format!("{} capture files", inputs.len()),
+    }
+}
+
+fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>) -> io::Result<Summary> {
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
     let mut sink = Sink {
@@ -423,7 +496,37 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
     let mut dns = dns::DnsUdp::default();
     let extended = options.features.extended;
     let mut decoder = decode::PacketDecoder::new(true);
+    let zeek_release = match options.zeek {
+        ZeekVersion::V8 => 8,
+        ZeekVersion::V9 => 9,
+    };
+    // The live view of a replay covers every file and ends after the last one.
+    let replay_name = replay_name(&inputs);
+    let _replay_display = replay.map(|replay| {
+        let stats = livestats::LiveStats::new(livestats::Setup {
+            interface: replay_name.clone(),
+            promiscuous: false,
+            seconds: None,
+            packets: None,
+            refresh: replay.refresh,
+            extended: options.features.extended,
+            zeek: zeek_release,
+            output: replay.output.clone(),
+            replay: Some(replay.speed),
+        });
+        sink.live = Some(std::sync::Arc::clone(&stats));
+        live::stop_on_signals();
+        livestats::Display::start(stats, std::time::Duration::from_secs_f64(replay.refresh.clamp(0.1, 3600.0)))
+    });
+    let mut pace = replay.map(|replay| Pace::new(replay.speed));
+    let mut stopped = false;
     for input in &inputs {
+        if stopped {
+            break;
+        }
+        if let Some(pace) = &mut pace {
+            pace.previous = None;
+        }
         let mut reader = match input {
             Input::File(_) => input.open().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", input.name())))?,
             // The live source's own message already names the interface.
@@ -439,11 +542,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                     packets: config.packets,
                     refresh: seconds,
                     extended: options.features.extended,
-                    zeek: match options.zeek {
-                        ZeekVersion::V8 => 8,
-                        ZeekVersion::V9 => 9,
-                    },
+                    zeek: zeek_release,
                     output: config.output.clone(),
+                    replay: None,
                 });
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
@@ -462,6 +563,15 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
                 }
             };
             let ts = packet.ts;
+            if let Some(pace) = &mut pace {
+                if !pace.wait(ts) {
+                    stopped = true;
+                    break;
+                }
+                if let Some(live) = &sink.live {
+                    live.clock(pace.capture_seconds);
+                }
+            }
             match decoder.decode(ts, packet.linktype, packet.data) {
                 Some(segment) if segment.udp => {
                     table.advance(ts, &mut sink)?;
@@ -488,6 +598,13 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
     }
     table.finish(&mut sink)?;
     quic.finish(&mut sink)?;
+    if replay.is_some() {
+        // The last update of the view has the records of the connections that were still open.
+        let packets = decoder.counters.packets;
+        let noun = if packets == 1 { "packet" } else { "packets" };
+        let ending = if stopped { "Stopped the replay after" } else { "Replayed" };
+        livestats::message(&format!("{ending} {packets} {noun} of {replay_name}."));
+    }
     sink.summary.files = sink.writer.finish()?;
     let mut summary = sink.summary;
     let counters = decoder.counters;
@@ -505,6 +622,28 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options) -> io::Resul
 #[cfg(test)]
 mod plain_log_tests {
     use super::*;
+
+    #[test]
+    fn a_replay_keeps_the_pace_of_the_capture() {
+        // One capture second lasts one second, half a second at 2x, and no time without pauses.
+        assert_eq!([pause(1.0, 1.0), pause(1.0, 2.0), pause(1.0, 0.0)], [1.0, 0.5, 0.0]);
+        // An idle hour in the capture lasts two seconds.
+        assert_eq!(pause(3600.0, 1.0), LONGEST_PAUSE);
+        // The capture time adds the gaps of each file, and a new file starts without a gap.
+        let mut pace = Pace::new(0.0);
+        for ts in [100.0, 100.5, 103.0] {
+            assert!(pace.wait(ts));
+        }
+        pace.previous = None;
+        for ts in [5.0, 6.0, 5.5] {
+            assert!(pace.wait(ts));
+        }
+        assert_eq!(pace.capture_seconds, 4.0);
+        assert_eq!(replay_name(&[Input::File(Path::new("-"))]), "standard input");
+        assert_eq!(replay_name(&[Input::File(Path::new("some/folder/tls.pcap"))]), "tls.pcap");
+        assert_eq!(replay_name(&[Input::File(Path::new("zone-rollover-ecdsa-to-mldsa44.pcap"))]), "zone-rollover-ecdsa-t...");
+        assert_eq!(replay_name(&[Input::File(Path::new("a.pcap")), Input::File(Path::new("b.pcap"))]), "2 capture files");
+    }
 
     #[test]
     fn unrotated_logs_are_regrouped_by_hour() {

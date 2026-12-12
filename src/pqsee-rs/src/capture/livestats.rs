@@ -20,7 +20,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{IsTerminal, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -117,6 +117,9 @@ pub struct Setup {
     /// The Zeek release whose fields the logs have.
     pub zeek: u8,
     pub output: String,
+    /// The view replays capture files: capture seconds for each second of the
+    /// replay, and 0 for a replay without pauses. `interface` then names the files.
+    pub replay: Option<f64>,
 }
 
 /// The handshake field that a hexdump shows.
@@ -366,7 +369,7 @@ struct Counts {
     /// The latest handshake fields, one for each kind of field.
     wire: VecDeque<Event>,
     /// Packets, bytes and time at the last update, for the rates.
-    rate_from: Option<(u64, u64, Instant)>,
+    rate_from: Option<(u64, u64, f64)>,
     packet_rate: f64,
     bit_rate: f64,
 }
@@ -389,6 +392,8 @@ impl Counts {
 pub struct LiveStats {
     setup: Setup,
     started: Instant,
+    /// The time in the capture files of a replay, in seconds, as the bits of an `f64`.
+    capture_clock: AtomicU64,
     traffic: Mutex<Traffic>,
     counts: Mutex<Counts>,
 }
@@ -669,7 +674,32 @@ fn hexdump(bytes: &[u8], glyphs: &Glyphs) -> Vec<Line> {
 
 impl LiveStats {
     pub fn new(setup: Setup) -> Arc<Self> {
-        Arc::new(LiveStats { setup, started: Instant::now(), traffic: Mutex::new(Traffic::default()), counts: Mutex::new(Counts::default()) })
+        Arc::new(LiveStats {
+            setup,
+            started: Instant::now(),
+            capture_clock: AtomicU64::new(0f64.to_bits()),
+            traffic: Mutex::new(Traffic::default()),
+            counts: Mutex::new(Counts::default()),
+        })
+    }
+
+    /// The time in the capture files of a replay, before each packet.
+    pub fn clock(&self, capture_seconds: f64) {
+        self.capture_clock.store(capture_seconds.to_bits(), Ordering::Relaxed);
+    }
+
+    /// Seconds since the capture began: on the wall clock for an interface, in
+    /// the time stamps of the packets for a replay.
+    fn seconds(&self) -> f64 {
+        match self.setup.replay {
+            Some(_) => f64::from_bits(self.capture_clock.load(Ordering::Relaxed)),
+            None => self.started.elapsed().as_secs_f64(),
+        }
+    }
+
+    /// How a replay paces the packets.
+    fn replay_text(speed: f64) -> String {
+        if speed > 0.0 { format!("replay at {speed}x") } else { "replay without pauses".to_string() }
     }
 
     /// The packet counters of the parser, after each packet.
@@ -729,7 +759,7 @@ impl LiveStats {
 
     /// Keeps the first bytes of one handshake field for the hexdump.
     pub(crate) fn wire(&self, wire: Wire) {
-        let seconds = self.started.elapsed().as_secs();
+        let seconds = self.seconds() as u64;
         let mut counts = lock(&self.counts);
         let (tag, name) = match (counts.tally.post_quantum(&wire.algorithm), &wire.algorithm) {
             (Some(name), _) => (Tag::Pqc, name.to_string()),
@@ -839,11 +869,15 @@ impl LiveStats {
             }
             Row::Interface => {
                 let flow = if packets > 0 { Style::Info } else { Style::Dim };
-                let detail = format!("{}{dot}promiscuous {}", rate_text(counts.bit_rate), if self.setup.promiscuous { "on" } else { "off" });
+                let mode = match self.setup.replay {
+                    Some(speed) => Self::replay_text(speed),
+                    None => format!("promiscuous {}", if self.setup.promiscuous { "on" } else { "off" }),
+                };
+                let detail = format!("{}{dot}{mode}", rate_text(counts.bit_rate));
                 Lane {
                     client: Runs::new(),
                     client_flow: flow,
-                    title: self.setup.interface.clone(),
+                    title: if self.setup.replay.is_some() { "capture file".to_string() } else { self.setup.interface.clone() },
                     share: String::new(),
                     count: format!("{}/s", compact(counts.packet_rate.round() as u64)),
                     server: vec![(Style::Plain, detail)],
@@ -878,13 +912,12 @@ impl LiveStats {
         let glyphs = if utf8 { &UTF8 } else { &ASCII };
         let traffic = *lock(&self.traffic);
         let mut counts = lock(&self.counts);
-        let elapsed = self.started.elapsed();
+        let now = self.seconds();
         let (packets, bytes) = (traffic.counters.packets, traffic.counters.bytes);
         // The rates since the update before this one.
-        let now = Instant::now();
         match counts.rate_from {
-            Some((before, bytes_before, then)) if now.duration_since(then) >= Duration::from_millis(500) => {
-                let seconds = now.duration_since(then).as_secs_f64();
+            Some((before, bytes_before, then)) if now - then >= 0.5 => {
+                let seconds = now - then;
                 counts.packet_rate = packets.saturating_sub(before) as f64 / seconds;
                 counts.bit_rate = 8.0 * bytes.saturating_sub(bytes_before) as f64 / seconds;
                 counts.rate_from = Some((packets, bytes, now));
@@ -898,9 +931,9 @@ impl LiveStats {
 
         let mut lines = Vec::new();
         let left = Line::of(Style::Bold, format!("PQSee {} live", env!("CARGO_PKG_VERSION")))
-            .add(Style::Plain, format!("{}post-quantum cryptography on {}", glyphs.dot, self.setup.interface))
+            .add(Style::Plain, format!("{}{} {}", glyphs.dot, if self.setup.replay.is_some() { "replay of" } else { "post-quantum cryptography on" }, self.setup.interface))
             .add(Style::Dim, format!("{0}{1}{0}{2}", glyphs.dot, plural(packets, "packet"), plural(counts.records, "record")));
-        let right = format!("{} elapsed", clock(elapsed.as_secs()));
+        let right = format!("{} {}", clock(now as u64), if self.setup.replay.is_some() { "capture time" } else { "elapsed" });
         let gap = width.saturating_sub(left.len() + right.chars().count()).max(2);
         lines.push(left.add(Style::Plain, " ".repeat(gap)).add(Style::Bold, right));
         lines.push(separator());
@@ -991,7 +1024,10 @@ impl LiveStats {
         };
         let fields = if self.setup.extended { format!("Zeek {} and extended", self.setup.zeek) } else { format!("Zeek {}", self.setup.zeek) };
         let settings = [
-            format!("stop after {stop}"),
+            match self.setup.replay {
+                Some(speed) => Self::replay_text(speed),
+                None => format!("stop after {stop}"),
+            },
             format!("refresh {} s", self.setup.refresh),
             format!("fields {fields}"),
             format!("output {}", self.setup.output),
@@ -1030,7 +1066,7 @@ impl LiveStats {
                 parts.push(format!("{} {} of {}", measure.label(), coverage.pqc, coverage.with_value));
             }
         }
-        format!("[{}] {}", clock(self.started.elapsed().as_secs()), parts.join("; "))
+        format!("[{}] {}", clock(self.seconds() as u64), parts.join("; "))
     }
 }
 
@@ -1093,6 +1129,7 @@ mod tests {
             extended,
             zeek: 9,
             output: "out".to_string(),
+            replay: None,
         })
     }
 
@@ -1215,6 +1252,25 @@ mod tests {
         assert!(row.ends_with("70.0%       7/10 ┃─▶ [pqc] MLKEM512 2 +5 [classical] 2") && row.chars().count() <= 110, "{row}");
         let row = many.text(140).into_iter().find(|line| line.contains("TLS key exchange")).unwrap();
         assert!(row.ends_with("[pqc] MLKEM512 2, MLKEM1024 1 +4 [classical] secp256r1 1 +1 [unlisted] 1"), "{row}");
+        // A replay of capture files names the files and shows the time in the capture.
+        let replay = LiveStats::new(Setup {
+            interface: "handshakes.pcap".to_string(),
+            promiscuous: false,
+            seconds: None,
+            packets: None,
+            refresh: 1.0,
+            extended: false,
+            zeek: 9,
+            output: "out".to_string(),
+            replay: Some(4.0),
+        });
+        fill(&replay);
+        replay.clock(75.4);
+        let text = replay.text(110);
+        assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
+        assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  replay at 4x")), "{text:#?}");
+        assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);
     }

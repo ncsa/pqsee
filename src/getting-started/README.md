@@ -1,10 +1,10 @@
 # Getting started with PQSee
 
-PQSee measures post-quantum cryptography (PQC) in Transport Layer Security (TLS) and Secure Shell (SSH) traffic. This page shows its two uses. One Python file parses Zeek logs, and the main program, `pqsee`, parses a live network interface. [PQSee in detail](DETAILS.md) has everything else.
+PQSee measures post-quantum cryptography (PQC) in Transport Layer Security (TLS) and Secure Shell (SSH) traffic. This page shows its two uses. Step 1 parses Zeek logs with one Python file, and step 2 parses a live network interface with the main program, `pqsee`. [PQSee in detail](DETAILS.md) covers the installation, packet captures, and the reports.
 
 ## 1. Zeek logs: static parsing with the Python file
 
-You need Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv runs the file with Python 3.8 or newer, and it downloads Python if the machine has none.
+Step 1 needs Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv runs the file with Python 3.8 or newer, and it downloads Python if the machine has none.
 
 ```sh
 git clone https://github.com/ncsa/pqsee
@@ -12,7 +12,7 @@ cd pqsee
 uv run pqsee_zeek_demo.py data/sample
 ```
 
-The folder [`data/sample`](../../data/sample) holds three small Zeek logs: three TLS records, four SSH records, and four certificates. The command prints the PQC statistics of these logs.
+The last command prints the PQC statistics of the three small Zeek logs in [`data/sample`](../../data/sample). The logs hold three TLS records, four SSH records, and four certificates.
 
 ```console
 $ uv run pqsee_zeek_demo.py data/sample
@@ -26,21 +26,21 @@ PQC adoption, 2025-01-01 (UTC):
 Counts include only records that name an algorithm; certificates count once per day.
 ```
 
-Each line gives the records with a PQC algorithm, the records that name an algorithm, the share, and the PQC names.
+Each line gives four values: the records with a PQC algorithm, the records with any algorithm, the share, and the PQC algorithms.
 
-- **TLS key exchange.** 66.7% (2/3) of the connections selected the hybrid group `X25519MLKEM768`. One of the two did not complete its handshake, so the next line reads 50.0% (1/2).
-- **SSH key exchange.** 50.0% (2/4) of the sessions used a hybrid exchange, one with ML-KEM and one with sntrup761.
-- **SSH server host key.** 25.0% (1/4) of the sessions had a server with an ML-DSA-44 host key.
-- **X.509 certificates.** The object identifier `2.16.840.1.101.3.4.3.17` is ML-DSA-44. It is the public key of 2 certificates and the signature of 1 certificate.
+- **TLS key exchange.** The hybrid group `X25519MLKEM768` protected 66.7% (2/3) of the connections. One of the two connections did not complete its handshake, so the next line reads 50.0% (1/2).
+- **SSH key exchange.** A hybrid key exchange protected 50.0% (2/4) of the sessions, one with ML-KEM and one with sntrup761.
+- **SSH server host key.** The server presented an ML-DSA-44 host key in 25.0% (1/4) of the sessions.
+- **X.509 certificates.** The object identifier `2.16.840.1.101.3.4.3.17` is ML-DSA-44. It is the public key of two certificates and the signature of one certificate.
 
-For your own logs, name the folder that holds `ssl.log`, `ssh.log`, and `x509.log` in JSON (`LogAscii::use_json=T`). A second, new folder name saves the counts as six CSV tables. The output holds algorithm names, dates, and counts, and it holds no address.
+For your own logs, give the folder that holds `ssl.log`, `ssh.log`, and `x509.log` in JSON (`LogAscii::use_json=T`). With a second, new folder on the command line, the file also writes the counts to six tables of comma-separated values (CSV). The output holds algorithm names, dates, and counts, and it holds no address.
 
 ```sh
 uv run pqsee_zeek_demo.py /path/to/zeek-logs
 uv run pqsee_zeek_demo.py /path/to/zeek-logs my-tables
 ```
 
-The Python file is a demonstration, and it reads Zeek logs only.
+The Python file is a demonstration, and it reads Zeek logs only. Step 2 reads live traffic with the main program.
 
 ## 2. A live interface: live parsing with `pqsee`
 
@@ -54,13 +54,13 @@ The Python file is a demonstration, and it reads Zeek logs only.
 cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
 ```
 
-Then capture for 20 seconds with the live view. Replace `en0` with your interface: `ifconfig -l` lists the interfaces on macOS, and `ip -br link` lists them on Linux. Reading packets needs `sudo`, and each run needs a new output folder.
+The next command captures for 20 seconds and shows the live view. Replace `en0` with your interface: `ifconfig -l` lists the interfaces on macOS, and `ip -br link` lists them on Linux. A capture needs the right to read packets, so the command starts with `sudo`. Each run needs a new output folder.
 
 ```sh
 sudo src/pqsee-rs/target/release/pqsee analyze -i en0 --live --extended --duration 20 live-results
 ```
 
-The live view updates every second, and it needs a terminal of 110 columns and 40 rows.
+`pqsee` updates the live view every second. The view needs a terminal of 110 columns and 40 rows.
 
 - **Middle:** the seven network layers. Each line is one protocol field, with its PQC share and the count as `part/all`.
 - **Left:** the clients that offer a PQC algorithm.
@@ -80,7 +80,7 @@ PQC adoption, 2026-12-12 (UTC):
 Counts include only records that name an algorithm; certificates count once per day.
 ```
 
-A post-quantum key exchange protected 80.0% (96/120) of the TLS connections and 83.3% (5/6) of the SSH sessions. No certificate and no SSH host key was post-quantum. The capture holds the traffic of one Mac and test handshakes that we sent during the recording, so these shares describe the recording only.
+A post-quantum key exchange protected 80.0% (96/120) of the TLS connections and 83.3% (5/6) of the SSH sessions. All five certificates and all six SSH host keys were classical. The capture holds the traffic of one Mac and test handshakes that we sent during the recording, so these shares apply to the recording only.
 
 Live capture works on Linux and macOS. Cargo needs a C compiler on the machine, and [the install section](DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the commands for Linux, macOS, and Windows.
 

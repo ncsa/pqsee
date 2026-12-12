@@ -452,6 +452,18 @@ mod platform {
     }
 }
 
+/// For a replay of capture files: the first SIGINT or SIGTERM ends the replay
+/// so that the report is still written. Other systems keep their default.
+pub fn stop_on_signals() {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    install_handlers();
+}
+
+/// True after the first SIGINT or SIGTERM.
+pub fn stopped() -> bool {
+    STOP.load(Ordering::Relaxed)
+}
+
 /// The first SIGINT or SIGTERM ends the capture so that the report is still
 /// written; the handler then removes itself, so a second signal ends the program.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
