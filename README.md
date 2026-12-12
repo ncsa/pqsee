@@ -18,14 +18,14 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee checks the Zeek log fields below against its [catalog of 307 PQC identifiers across 36 algorithm families](CATALOG.md).
+PQSee checks the log fields below against its [catalog of 307 PQC identifiers across 36 algorithm families](CATALOG.md). With `--extended`, PQSee adds `dnssec.log` to the standard Zeek logs.
 
-| Measurement | Zeek log | Fields | Examples |
+| Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
 | TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
 | TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
-| SSH key exchange | `ssh.log` | `kex_alg` | `mlkem768x25519-sha256`, `sntrup761x25519-sha512` |
-| SSH server host key | `ssh.log` | `host_key_alg` | `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
+| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
+| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
 
 ## Getting started
 
@@ -134,12 +134,6 @@ curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh && b
 Open an HTTPS site during the capture (Note: In WSL 2, generate traffic, e.g., SSH, inside the Linux distribution because WSL can only see its local interface).
 
 ## Publications, Citations, and Acknowledgements
-
-**Known Limitations**
-
-- **TLS 1.3 hides certificates.** TLS 1.3 encrypts the server's certificate, so a passive monitor such as `pqsee` or Zeek cannot log it. Certificate counts mostly reflect TLS 1.2 and earlier traffic.
-- **Some names are experimental.** `ssh-falcon*`, `ssh-sphincs-*-robust`, and the Falcon certificate OIDs `1.3.9999.3.1` and `1.3.9999.3.4` come from experimental implementations that no standard defines, so a match usually indicates a test system. `pqsee` matches the `1.3.9999` OIDs with `--extended` only.
-
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
 
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
