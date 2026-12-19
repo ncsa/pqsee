@@ -3,6 +3,8 @@
 //! Every record that the parser writes also goes to [`LiveStats::record`],
 //! which counts it with the code of the extended report
 //! ([`crate::extended::LiveTally`]), so the live numbers and the report agree.
+//! Without `--extended` the run prints only the PQC adoption summary, and the
+//! lines that the summary also has count as the summary counts them.
 //! A display thread prints the counts on standard error at a fixed interval:
 //! as a view that is redrawn in place on a terminal, and as one line per
 //! interval when standard error is a file or a pipe.
@@ -29,8 +31,9 @@ use std::time::{Duration, Instant};
 use super::decode::Counters;
 use super::tui;
 use super::Kind;
-use crate::analyze::Proto;
+use crate::analyze::{Proto, SummaryVerdict};
 use crate::extended::{dnssec_name, LiveTally, Measure, Named};
+use crate::identifiers::Catalog;
 
 mod components;
 mod dashboard;
@@ -167,6 +170,8 @@ pub struct Setup {
     pub packets: Option<u64>,
     pub refresh: f64,
     pub extended: bool,
+    /// The identifier catalog that names algorithms: `--catalog`, else the built-in one.
+    pub catalog: &'static Catalog,
     pub output: String,
     /// The view replays capture files: capture seconds for each second of the
     /// replay, and 0 for a replay without pauses. `interface` then names the files.
@@ -247,6 +252,16 @@ impl Tag {
             Tag::Unlisted
         } else {
             Tag::Classical
+        }
+    }
+
+    /// The tag of a name that the printed summary classifies (without `--extended`).
+    fn summary(verdict: SummaryVerdict, name: &str) -> Tag {
+        match verdict {
+            SummaryVerdict::Pqc => Tag::Pqc,
+            SummaryVerdict::Classical => Tag::Classical,
+            SummaryVerdict::Unlisted => Tag::Unlisted,
+            SummaryVerdict::Unnamed => Tag::of(name),
         }
     }
 
@@ -597,6 +612,11 @@ struct Counts {
     /// The QUIC connections whose PQC key exchange is an event already, by
     /// uid, so that their record at the end of the connection adds no second one.
     quic_events: HashSet<String>,
+    /// The QUIC connections whose server key share passed and whose record
+    /// has not come yet, by uid: whether the share is post-quantum.
+    quic_pending: HashMap<String, bool>,
+    /// QUIC server key shares without a connection to match a record to, (post-quantum, all).
+    quic_unmatched: (u64, u64),
     /// Key exchanges by server: (records, sequence number of the latest).
     targets: HashMap<TargetKey, (u64, u64)>,
     sequence: u64,
@@ -608,11 +628,13 @@ struct Counts {
 
 impl Counts {
     /// The PQC records and all records of the Application and Transport
-    /// layers: the log records, plus the QUIC server key shares, which the
-    /// Transport row counts as soon as they pass.
+    /// layers: the log records, plus the QUIC server key shares whose
+    /// connection has no record yet, which the Transport row counts as soon
+    /// as they pass.
     fn record_totals(&self) -> (u64, u64) {
         let (_, application) = self.tally.pqc_totals();
-        let (quic_pqc, quic_all) = self.quic[0];
+        let quic_pqc = self.quic_pending.values().filter(|&&pqc| pqc).count() as u64 + self.quic_unmatched.0;
+        let quic_all = self.quic_pending.len() as u64 + self.quic_unmatched.1;
         (application + quic_pqc, self.records + quic_all)
     }
 
@@ -1011,6 +1033,7 @@ impl LiveStats {
     }
 
     pub(super) fn with_info(setup: Setup, info: Option<&super::SystemInfo>) -> Arc<Self> {
+        let tally = LiveTally::new(setup.catalog, !setup.extended);
         Arc::new(LiveStats {
             setup,
             system: info.cloned(),
@@ -1018,7 +1041,7 @@ impl LiveStats {
             local_start: local_time(&jiff::Zoned::now()),
             capture_clock: AtomicU64::new(0f64.to_bits()),
             traffic: Mutex::new(Traffic::default()),
-            counts: Mutex::new(Counts::default()),
+            counts: Mutex::new(Counts { tally, ..Counts::default() }),
             ended: AtomicU64::new(0),
         })
     }
@@ -1064,6 +1087,11 @@ impl LiveStats {
         let number = |name: &str| row.get(name).and_then(|value| value.as_u64());
         let mut counts = lock(&self.counts);
         counts.records += 1;
+        // The record replaces its QUIC server key share in the totals.
+        if kind == Kind::Ssl
+            && let Some(uid) = text("uid") {
+                counts.quic_pending.remove(&uid);
+            }
         let found = counts.tally.record(proto, line.as_bytes());
         // The server: its TLS name, else its address and port.
         let destination = || Some(destination(text("server_name").or_else(|| text("id.resp_h"))?, number("id.resp_p")));
@@ -1101,11 +1129,19 @@ impl LiveStats {
             counts.target(key);
         }
         // The name of the algorithm in use: the catalog's for a post-quantum one, else the record's.
+        // Without --extended, the summary's verdict tags the record's name.
         let mut seen: Vec<(Slot, String, Tag)> = Vec::new();
-        let mut note = |measure: Measure, other: Option<String>| match (found.iter().find(|(m, _)| *m == measure), other) {
-            (Some((_, name)), _) => seen.push((Slot::Measure(measure), name.to_string(), Tag::Pqc)),
-            (None, Some(name)) => seen.push((Slot::Measure(measure), name.clone(), Tag::of(&name))),
-            (None, None) => {}
+        let tally = &counts.tally;
+        let mut note = |measure: Measure, other: Option<String>| {
+            let entry = match (found.iter().find(|(m, _)| *m == measure), other, tally.summary_verdict(measure)) {
+                (Some((_, name)), _, _) => Some((name.to_string(), Tag::Pqc)),
+                (None, Some(_), Some(SummaryVerdict::Unnamed)) | (None, None, _) => None,
+                (None, Some(name), Some(verdict)) => Some((name.clone(), Tag::summary(verdict, &name))),
+                (None, Some(name), None) => Some((name.clone(), Tag::of(&name))),
+            };
+            if let Some((name, tag)) = entry {
+                seen.push((Slot::Measure(measure), name, tag));
+            }
         };
         match kind {
             Kind::Ssl => {
@@ -1147,17 +1183,21 @@ impl LiveStats {
     pub(crate) fn wire_to(&self, wire: Wire, server: Option<Server>) {
         let seconds = self.seconds() as u64;
         let mut counts = lock(&self.counts);
-        let pqc = match (wire.source, wire.client, &wire.algorithm) {
-            (Source::TlsKeyShare { .. }, false, Named::TlsGroup(code)) => counts.tally.observe_server_group(*code),
+        // Without --extended, the summary's labels decide what is post-quantum.
+        let verdict = counts.tally.summary_verdict_of(&wire.algorithm, wire.name);
+        let pqc = match (verdict, wire.source, wire.client, &wire.algorithm) {
+            (Some(verdict), ..) if verdict != SummaryVerdict::Pqc => None,
+            (_, Source::TlsKeyShare { .. }, false, Named::TlsGroup(code)) => counts.tally.observe_server_group(*code),
             _ => counts.tally.post_quantum(&wire.algorithm),
         };
-        let (tag, name) = match (pqc, &wire.algorithm) {
-            (Some(name), _) => (Tag::Pqc, name.to_string()),
-            (None, Named::Dnssec(number)) => {
+        let (tag, name) = match (pqc, verdict, &wire.algorithm) {
+            (Some(name), _, _) => (Tag::Pqc, name.to_string()),
+            (None, Some(verdict), _) => (Tag::summary(verdict, wire.name), printable(wire.name)),
+            (None, None, Named::Dnssec(number)) => {
                 let name = dnssec_name(*number);
                 (Tag::of(&name), name)
             }
-            (None, _) => (Tag::of(wire.name), printable(wire.name)),
+            (None, None, _) => (Tag::of(wire.name), printable(wire.name)),
         };
         let destination = server.as_ref().map(|server| {
             let host = server.name.map(|name| printable(&String::from_utf8_lossy(name)));
@@ -1177,6 +1217,17 @@ impl LiveStats {
             let side = usize::from(wire.client);
             counts.quic[side].0 += u64::from(tag == Tag::Pqc);
             counts.quic[side].1 += 1;
+            if !wire.client {
+                match &server {
+                    Some(server) if counts.quic_pending.len() < MAX_QUIC_EVENTS => {
+                        counts.quic_pending.insert(server.uid.to_string(), tag == Tag::Pqc);
+                    }
+                    _ => {
+                        counts.quic_unmatched.0 += u64::from(tag == Tag::Pqc);
+                        counts.quic_unmatched.1 += 1;
+                    }
+                }
+            }
             if !wire.client {
                 counts.name(Slot::Quic, name.clone(), tag);
             }
@@ -1653,6 +1704,7 @@ mod tests {
             packets: None,
             refresh: 1.0,
             extended,
+            catalog: Catalog::builtin(),
             output: "out".to_string(),
             replay: None,
             tui: false,
@@ -1744,7 +1796,7 @@ mod tests {
         assert!(find("Ethernet frames").ends_with("4.2k/4.2k ┃   4,200 frames · 4.2 MB · 20 without IP"));
         assert!(find("┃ test0 ").ends_with("0/s ┃   0.0 kbit/s · promiscuous on"));
         let settings = text[text.iter().position(|line| line.starts_with("Settings")).unwrap()..].join(" ");
-        assert!(settings.starts_with("Settings  PQC catalog 307 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
+        assert!(settings.starts_with("Settings  PQC catalog 935 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
@@ -1754,13 +1806,13 @@ mod tests {
     fn header_counts_catalog_ids_and_records_independently() {
         let view = stats(true);
         view.record(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
-        assert!(view.text(110)[1].ends_with("0 PQC records · 0/307 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("0 PQC records · 0/935 unique PQC identifiers used"));
         let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
         view.record(Kind::X509, cert);
-        assert!(view.text(110)[1].ends_with("1 PQC record · 1/307 unique PQC identifier used"));
+        assert!(view.text(110)[1].ends_with("1 PQC record · 1/935 unique PQC identifier used"));
         view.record(Kind::X509, cert);
         view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
-        assert!(view.text(110)[1].ends_with("3 PQC records · 2/307 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("3 PQC records · 2/935 unique PQC identifiers used"));
     }
 
     #[test]
@@ -1942,6 +1994,7 @@ mod tests {
             packets: None,
             refresh: 1.0,
             extended: false,
+            catalog: Catalog::builtin(),
             output: "out".to_string(),
             replay: Some(4.0),
             tui: false,
@@ -1951,7 +2004,7 @@ mod tests {
         let text = replay.text(110);
         assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
         assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 307 identifiers · replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 935 identifiers · replay at 4x")), "{text:#?}");
         assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);

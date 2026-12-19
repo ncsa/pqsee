@@ -7,7 +7,7 @@
 //! VXLAN, Geneve, GTP-U and Teredo over UDP. Zeek logs the inner connection of
 //! a tunnel, and so does this decoder. Fragmented IPv4 and IPv6 datagrams are
 //! reassembled, as Zeek does, at any tunnel depth. Other UDP datagrams are
-//! returned only when asked for (extended mode's QUIC).
+//! returned only when asked for (QUIC and DNS).
 
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -298,12 +298,20 @@ impl Decoder<'_> {
 
     fn ipv4<'a>(&mut self, packet: &'a [u8], depth: usize) -> Option<Segment<'a>> {
         let header_len = usize::from(packet.first()? & 0x0f) * 4;
-        let total = usize::from(be16(packet, 2)?);
+        // A zero total length (TCP segmentation offload, BIG TCP) means the
+        // captured length, as Zeek reads it with -C.
+        let total = match usize::from(be16(packet, 2)?) {
+            0 => packet.len(),
+            total => total,
+        };
         if header_len < 20 || total < header_len {
             return None;
         }
         // Trailing link-layer padding is not part of the datagram.
         let packet = packet.get(..total.min(packet.len()))?;
+        if packet.len() < header_len {
+            return None;
+        }
         let fragment = be16(packet, 6)?;
         let src = IpAddr::V4(Ipv4Addr::new(packet[12], packet[13], packet[14], packet[15]));
         let dst = IpAddr::V4(Ipv4Addr::new(packet[16], packet[17], packet[18], packet[19]));
@@ -372,7 +380,7 @@ impl Decoder<'_> {
                     sport: be16(body, 0)?,
                     dport: be16(body, 2)?,
                     seq: be32(body, 4)?,
-                    flags: body[13],
+                    flags: *body.get(13)?,
                     payload: body.get(offset..)?,
                     tunnel_depth: self.tunnels,
                     udp: false,
@@ -455,7 +463,7 @@ impl Decoder<'_> {
         if body.first()? >> 4 != 6 {
             return None;
         }
-        self.tunnel(|d, depth| d.ipv6(body, depth), depth)
+        self.tunnel(|d, depth| d.ip(body, depth), depth)
     }
 
     fn gre<'a>(&mut self, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
@@ -580,6 +588,27 @@ mod tests {
         assert!(decoder.decode(0.0, 101, &fragment).is_none());
         assert_eq!(decoder.counters.fragments, 1);
         assert_eq!(decoder.counters.undecoded, 0);
+    }
+
+    #[test]
+    fn truncated_headers_are_dropped_without_a_panic() {
+        let mut decoder = PacketDecoder::new(false);
+        // An IPv4 header cut off after 10 bytes.
+        assert!(decoder.decode(0.0, 101, &[0x45, 0, 0, 0x28, 0, 0, 0, 0, 64, 6]).is_none());
+        // A TCP header of 13 bytes: the flags byte is missing.
+        let mut packet = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"");
+        packet.truncate(33);
+        packet[2..4].copy_from_slice(&33u16.to_be_bytes());
+        assert!(decoder.decode(0.0, 101, &packet).is_none());
+    }
+
+    #[test]
+    fn zero_total_length_means_the_captured_length() {
+        // TCP segmentation offload leaves the IPv4 total length at 0.
+        let mut packet = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"tso");
+        packet[2..4].copy_from_slice(&[0, 0]);
+        let mut decoder = PacketDecoder::new(false);
+        assert_eq!(decoder.decode(0.0, 101, &packet).unwrap().payload, b"tso");
     }
 
     /// Splits an IPv4 packet into fragments of `size` payload bytes.

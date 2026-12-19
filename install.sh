@@ -84,10 +84,10 @@ capture() {
     fi
 }
 
-# The default options of a live mode, minus any the caller passes: pqsee
-# rejects a repeated option, and --packets replaces the 300-second limit.
-# Usage: live_options "FLAG ..." [CALLER ARGS...]
-live_options() {
+# The default options of a mode, minus any the caller passes: pqsee
+# rejects a repeated option.
+# Usage: default_options "FLAG ..." [CALLER ARGS...]
+default_options() {
     local wanted=$1 given flag
     shift
     given=" $* "
@@ -98,6 +98,20 @@ live_options() {
             *) options+=("$flag") ;;
         esac
     done
+}
+
+# Live modes also capture on the default interface for 300 seconds, unless
+# the caller picks an interface or a limit (--packets replaces the time limit).
+# Usage: live_options "FLAG ..." [CALLER ARGS...]
+live_options() {
+    local given
+    default_options "$@"
+    shift
+    given=" $* "
+    case "$given" in
+        *" -i"* | *" --interface"*) ;;
+        *) options+=(-i auto) ;;
+    esac
     case "$given" in
         *" --duration"* | *" --packets"*) ;;
         *) options+=(--duration 300) ;;
@@ -127,18 +141,20 @@ main() {
         sample)
             download pqsee-sample.zip
             unzip -qo "$stage/pqsee-sample.zip"
-            ./pqsee analyze sample --summary ${1+"$@"}
+            default_options "--summary" ${1+"$@"}
+            ./pqsee analyze sample ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         analyze)
-            ./pqsee analyze "$@" --summary
+            default_options "--summary" "$@"
+            ./pqsee analyze "$@" ${options[@]+"${options[@]}"}
             ;;
         live)
             live_options "--live --extended --system-info" ${1+"$@"}
-            capture tui analyze -i auto ${options[@]+"${options[@]}"} ${1+"$@"}
+            capture tui analyze ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         community)
             live_options "--live --extended --system-info --community-pqc-adoption" ${1+"$@"}
-            capture printed analyze -i auto ${options[@]+"${options[@]}"} ${1+"$@"}
+            capture printed analyze ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
     esac
 }

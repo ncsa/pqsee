@@ -4,8 +4,8 @@
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/tlsbody.rs`
 //! with Verus 0.2026.12.06.d8ac11a and Rust 1.100.1. Cargo builds the same
-//! functions without the specifications. The proofs cover the length
-//!Prefixed fields of ClientHello and ServerHello, one extension step, and
+//! functions without the specifications. The proofs cover the
+//! length-prefixed fields of ClientHello and ServerHello, one extension step, and
 //! one certificate-list entry: every returned range is inside the input,
 //! every length is the big-endian value the specification assigns, and a
 //! truncated body yields `None` rather than a partial layout. Callers keep

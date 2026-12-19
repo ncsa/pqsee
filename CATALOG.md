@@ -4,7 +4,7 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
-The PQSee catalog names 336 identifiers of 40 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 29 identifiers of 4 families (GOST, SM2, SM3, SM4) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
+The PQSee catalog names 970 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](pqc-catalog.pdf)
 
@@ -13,7 +13,7 @@ The PQSee catalog names 336 identifiers of 40 algorithm families: TLS groups, si
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
 
-PQSee recognizes 196 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
+PQSee recognizes 700 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
 
 The tables have a column for the parser:
 
@@ -59,23 +59,186 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0x091B`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256s | SLH-DSA | pure | NIST | draft | yes |
 | [`0x091C`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256f | SLH-DSA | pure | NIST | draft | yes |
 | [`0xFF06-0xFF09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | ML-DSA hybrids (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`0xFF06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`0xFF07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`0xFF08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mldsa65 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`0xFF09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mldsa87 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
 | [`0xFED7-0xFEE0`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Falcon and hybrids (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`0xFED7`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falcon512 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`0xFED8`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_falcon512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`0xFED9`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_falcon512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`0xFEDA`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falcon1024 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`0xFEDB`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_falcon1024 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`0xFEDC`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falconpadded512 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`0xFEDD`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_falconpadded512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`0xFEDE`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_falconpadded512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`0xFEDF`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falconpadded1024 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`0xFEE0`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_falconpadded1024 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
 | [`0xFF7B-0xFF82`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MAYO and hybrids (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF7B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo1 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF7C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo2 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF7D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo3 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF7E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo5 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF7F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mayo1 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF80`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mayo2 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF81`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mayo3 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF82`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mayo5 (OQS) | MAYO | hybrid | OQS | experimental | yes |
 | [`0xFF83-0xFF94`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SNOVA and hybrids (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF83`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF84`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF85`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF86`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF87`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF88`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF89`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF8A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF8B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF8C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF8D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF8E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF8F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF90`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF91`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF92`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF93`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF94`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
 | [`0xFE00-0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | pure | OQS | experimental | yes |
+| [`0xFE00`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`0xFE01`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFE02`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF0A-0xFF21`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | UOV and hybrids (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF0F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF10`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF11`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF12`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF13`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF14`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF15`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`0xFF16`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF17`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF18`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF19`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF1F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF20`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFF21`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
 | [`0xFE04-0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST (OQS) | FAEST | pure | OQS | experimental | yes |
-| [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`0xFE04`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`0xFE05`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`0xFE06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`0xFE07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`0xFE08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
 | [`0xFE10-0xFE14`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`0xFE10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`0xFE11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`0xFE12`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`0xFE13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`0xFE14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`0xFE15-0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`0xFE15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp3243 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`0xFE16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`0xFE17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp50027 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`0xFE18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sqisignp50027 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`0xFE19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp66417 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sqisignp66417 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`0xFE1B-0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | QR-UOV | pure | Japan | experimental | yes |
-| [`0xFF53`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | CROSS (OQS) | CROSS | pure | OQS | experimental | yes |
-| [`0xFF99`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
-| [`0xFF9A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
-| [`0xFFA5`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
-| [`0xFFA6`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
-| [`0xFFB1`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
-| [`0xFFB2`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`0xFE1E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`0xFE1F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`0xFF53`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp128balanced (OQS) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF99`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF9A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFFA5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`0xFFA6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFFB1`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`0xFFB2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
 | [`0xFF32-0xFF7A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12) | NIST on-ramp | pure | OQS | experimental | yes |
+| [`0xFF32`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo1 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF33`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo2 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF34`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo3 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF35`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo5 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`0xFF36`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mayo1 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF37`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mayo2 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF38`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mayo3 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF39`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mayo5 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`0xFF3A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF3B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF3C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454shake (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF3D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454shake (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF3E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454esk (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF3F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454esk (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF40`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454shakeesk (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF41`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454shakeesk (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF42`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova37172 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF43`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova37172 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF44`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2583 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF45`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2583 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF46`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova56252 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF47`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova56252 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF48`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova49113 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF49`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova49113 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF4A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova3784 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF4B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova3784 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF4C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2455 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF4D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova2455 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF4E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova60104 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF4F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_snova60104 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF51`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2965 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`0xFF52`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_snova2965 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`0xFF54`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp128fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF55`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp128small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF56`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp192balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF57`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp192fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF58`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp192small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF59`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdp256small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg128balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg128fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg128small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg192balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg192fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF5F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg192small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF60`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg256balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF61`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg256fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF62`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | CROSSrsdpg256small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`0xFF63`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF64`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF65`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF66`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF67`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF68`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF69`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF6A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF6B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF6C`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF6D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF6E`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF6F`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF70`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF71`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF72`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF73`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF74`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF75`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF76`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF77`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF78`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`0xFF79`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`0xFF7A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
 | [`0xFE4D`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae2 (KpqC oqs-provider fork) | HAETAE | pure | Korea | experimental | yes |
 | [`0xFE50`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae3 (KpqC oqs-provider fork) | HAETAE | pure | Korea | experimental | yes |
 | [`0xFE53`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae5 (KpqC oqs-provider fork) | HAETAE | pure | Korea | experimental | yes |
@@ -99,7 +262,7 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 
 Certificates are identified by the OIDs of their public key (`certificate.key_alg` in Zeek's `x509.log`) and of the issuer's signature (`certificate.sig_alg`). A trailing `.*` matches every OID below the arc. Certificates are visible in TLS 1.2 and earlier handshakes only, because TLS 1.3 encrypts them.
 
-Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for 61 of the 92 identifiers below. The Rust parser always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature sizes (`pqsee.key_bytes`, `pqsee.sig_bytes`).
+Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for 402 of the 433 identifiers below. The Rust parser always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature sizes (`pqsee.key_bytes`, `pqsee.sig_bytes`).
 
 A certificate can also carry a second, post-quantum key and signature in extensions while its own algorithms are classical. Zeek does not log these. The Rust parser records the alternative key and signature of X.509 (2019) (`pqsee.alt_key_alg_oid`, `pqsee.alt_sig_alg_oid`), the algorithms of a chameleon delta certificate (`pqsee.delta_key_alg_oid`, `pqsee.delta_sig_alg_oid`), and whether the certificate names a related certificate (`pqsee.related_certificate`, RFC 9763).
 
@@ -162,23 +325,352 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.2.840.113549.1.9.16.3.17`](https://www.rfc-editor.org/rfc/rfc9708) | id-alg-hss-lms-hashsig | LMS | stateful hash-based | NIST | standard | yes |
 | [`1.2.840.113549.1.9.16.3.17.1`](https://github.com/guanzhi/GmSSL/blob/master/src/x509_alg.c) | LMS (GmSSL) | LMS | stateful hash-based | China | experimental | yes |
 | [`1.3.9999.3.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Falcon and hybrids (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`1.3.9999.3.11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falcon512 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`1.3.9999.3.12`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_falcon512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.3.13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_falcon512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.3.14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falcon1024 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`1.3.9999.3.15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_falcon1024 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.3.16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falconpadded512 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`1.3.9999.3.17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_falconpadded512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.3.18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_falconpadded512 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.3.19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | falconpadded1024 (OQS) | FN-DSA | pure | OQS | experimental | yes |
+| [`1.3.9999.3.20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_falconpadded1024 (OQS) | FN-DSA | hybrid | OQS | experimental | yes |
 | [`1.3.9999.7.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | ML-DSA hybrids (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.7.5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.7.6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.7.7`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mldsa65 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.7.8`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mldsa87 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
 | [`1.3.9999.8.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MAYO and hybrids (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo1 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mayo1 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.1.5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo1 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.1.6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mayo1 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo2 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mayo2 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.2.5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo2 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.2.6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mayo2 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo3 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mayo3 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.3.5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo3 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.3.6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mayo3 (OQS) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mayo5 (OQS 0.12) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mayo5 (OQS 0.12) | MAYO | hybrid | OQS | experimental | yes |
+| [`1.3.9999.8.5.5`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mayo5 (OQS) | MAYO | pure | OQS | experimental | yes |
+| [`1.3.9999.8.5.6`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mayo5 (OQS) | MAYO | hybrid | OQS | experimental | yes |
 | [`1.3.9999.10.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SNOVA and hybrids (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.1.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.1.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.10.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2455 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.10.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova2455 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.10.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1ka (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.11.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova60104 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.11.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_snova60104 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.11.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1ba (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.12.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2965 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.12.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_snova2965 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.12.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1sa (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.13.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3ka (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.14.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3ba (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.15.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3sa (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.16.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5ka (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.17.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5ba (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.18.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5sa (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.2.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454shake (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454shake (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.3.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454esk (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.3.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454esk (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_snova1s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.4.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2454shakeesk (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.4.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2454shakeesk (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.4.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.4.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.5.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova37172 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.5.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova37172 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.6.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova2583 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.6.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_snova2583 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.6.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.6.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_snova3s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.7.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova56252 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.7.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova56252 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.7.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5k (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5k (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.8.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova49113 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.8.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova49113 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.8.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5b (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5b (OQS) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.9.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | snova3784 (OQS 0.12) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.9.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova3784 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
+| [`1.3.9999.10.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5s (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.9999.10.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
 | [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16fastot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.12`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16fastot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16shortct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16shortct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16shortot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16shortot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf2shorterct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf2shorterct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf2shorterot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf2shorterot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.5`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.6`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.7`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.1.8`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_mqom2cat1gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.1.9`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf16fastot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.12`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf16fastot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf16shortct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf16shortct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf16shortot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf16shortot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf2shorterct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf2shorterct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf2shorterot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_mqom3cat3gf2shorterot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.5`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.6`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.7`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat3gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.3.8`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_mqom2cat3gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.3.9`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat3gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf16fastot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.12`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf16fastot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf16shortct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf16shortct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf16shortot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf16shortot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf2shorterct (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf2shorterct (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf2shorterot (OQS) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16fastr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_mqom3cat5gf2shorterot (OQS) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16fastr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16fastr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.5`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16shortr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.6`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16shortr5 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.7`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat5gf16shortr3 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
+| [`1.3.9999.11.5.8`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_mqom2cat5gf16shortr3 (OQS 0.12) | MQOM | hybrid | OQS | experimental | yes |
+| [`1.3.9999.11.5.9`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat5gf16fastct (OQS) | MQOM | pure | OQS | experimental | yes |
 | [`1.3.9999.9.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV hybrids (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.1.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.1.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_is (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.10.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.10.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.10.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.11.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.11.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.11.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_ov_iii_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.12.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.12.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.12.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_ov_v_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.2.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.3.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.3.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_ov_iii (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.4.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.4.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.4.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_ov_v (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.5.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.5.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_is_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.6.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.6.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Ip_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.6.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.7.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_III_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.7.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_ov_iii_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.8.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_V_pkc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.8.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V_pkc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_ov_v_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.9.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is_pkc_skc (OQS 0.12) | UOV | pure | OQS | experimental | yes |
+| [`1.3.9999.9.9.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p256_OV_Is_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
+| [`1.3.9999.9.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_is_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
 | [`1.3.9999.12.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST hybrids (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128s (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.10.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faestem192f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.11.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faestem256s (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.12.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faestem256f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192s (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.4.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256s (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.6.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faestem128s (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faestem128f (OQS) | FAEST | hybrid | OQS | experimental | yes |
+| [`1.3.9999.12.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faestem192s (OQS) | FAEST | hybrid | OQS | experimental | yes |
 | [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.13.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2short (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.14.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.15.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2short (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.16.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.17.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2short (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.18.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.19.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2shortcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.20.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2fastcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.21.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2shortcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.22.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2fastcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.23.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2shortcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.24.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2fastcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`1.3.9999.14.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`1.3.9999.14.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sqisignp50027 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`1.3.9999.14.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sqisignp66417 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`1.3.9999.15.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV hybrids (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.10.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.11.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.12.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q7l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.13.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.14.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.15.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.16.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.16.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.17.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.17.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.18.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.18.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.19.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q7l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.19.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q7l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.20.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.20.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.21.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.21.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.22.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.22.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.23.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q7l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.23.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q7l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.24.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.24.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.25.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l3aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.25.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l3aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.26.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.26.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.27.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q7l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.27.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q7l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.28.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.28.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.29.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.29.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.30.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l10aes (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.9999.15.30.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l10aes (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.4.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q7l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.6.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q7l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
+| [`1.3.9999.15.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
 | [`1.3.9999.6.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | SPHINCS+ (OQS legacy) | SPHINCS+ | pure | OQS | obsolete | yes |
 | [`1.3.9999.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Other OQS experimental | OQS | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_is (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.10.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_v (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.11.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_v_pkc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.12.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_v_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_is_pkc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_is_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.4.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.6.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.7.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_iii (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.8.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_iii_pkc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.14.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_iii_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | SNOVA (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.45.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1ka (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.46.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1ba (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.47.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova1sa (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.48.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3ka (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.49.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3ba (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.50.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova3sa (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.51.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5ka (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.52.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5ba (OQS) | SNOVA | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.11.53.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5sa (OQS) | SNOVA | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.12.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128s (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.10.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem192f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.11.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem256s (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.12.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem256f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192s (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.4.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256s (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.6.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.7.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem128s (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.8.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem128f (OQS) | FAEST | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.12.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faestem192s (OQS) | FAEST | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.16.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.13.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2short (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.14.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.15.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2short (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.16.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.17.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2short (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.18.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.19.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2shortcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.20.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fastcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.21.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2shortcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.22.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2fastcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.23.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2shortcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.16.24.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2fastcipherpow (OQS) | SDitH | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.19.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.19.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp3243 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.19.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp50027 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.19.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp66417 (OQS) | SQIsign | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.17.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.10.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.11.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.12.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q7l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.13.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.14.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.15.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.4.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q7l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.6.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.7.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.8.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q7l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.17.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l3shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
 | [`1.3.6.1.4.1.62245.2.1.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | CROSS (OQS) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.1.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp128balanced (OQS) / CROSSrsdp128balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.10.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg128balanced (OQS) / CROSSrsdpg128balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.11.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg128fast (OQS) / CROSSrsdpg128fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.12.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg128small (OQS) / CROSSrsdpg128small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.13.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg192balanced (OQS) / CROSSrsdpg192balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.14.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg192fast (OQS) / CROSSrsdpg192fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.15.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg192small (OQS) / CROSSrsdpg192small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.16.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg256balanced (OQS) / CROSSrsdpg256balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.17.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg256fast (OQS) / CROSSrsdpg256fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.18.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdpg256small (OQS) / CROSSrsdpg256small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.2.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp128fast (OQS) / CROSSrsdp128fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.3.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp128small (OQS) / CROSSrsdp128small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.4.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp192balanced (OQS) / CROSSrsdp192balanced (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.5.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp192fast (OQS) / CROSSrsdp192fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.6.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp192small (OQS) / CROSSrsdp192small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
+| [`1.3.6.1.4.1.62245.2.1.9.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp256small (OQS) / CROSSrsdp256small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.2.267.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | Dilithium/Kyber round 3 (legacy) | Dilithium | pure | OQS | obsolete | yes |
 | [`1.3.6.1.4.1.22554.2.18.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAETAE (Bouncy Castle) | HAETAE | pure | Korea | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.20.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | AIMer (Bouncy Castle) | AIMer | pure | Korea | experimental | yes |
@@ -199,6 +691,18 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.2.156.10197.1.509.1`](https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37) | Aigis-sig1 with SM3 (tlcp-pqc fork) | Aigis-sig | pure | China | experimental | yes |
 | [`1.2.156.10197.1.510.1`](https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37) | Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork) | Aigis-sig | composite | China | experimental | yes |
 | [`1.2.156.10197.1.512.1`](https://github.com/NorthAdb/tlcp-pqc/tree/633bdb6970459eb304c97e2b12c1a1da13388f37) | Aigis-sig1 + SM2 key (tlcp-pqc fork) | Aigis-sig | composite | China | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.1.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS-256 (Bouncy Castle) | SPHINCS | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.2.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | XMSS (Bouncy Castle) | XMSS | stateful hash-based | Bouncy Castle | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.3.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | XMSS^MT (Bouncy Castle) | XMSS | stateful hash-based | Bouncy Castle | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.4.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | qTESLA (Bouncy Castle) | qTESLA | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.5.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS+ (Bouncy Castle) | SPHINCS+ | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.6.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Picnic (Bouncy Castle) | Picnic | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.7.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Falcon (Bouncy Castle) | FN-DSA | pure | Bouncy Castle | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.8.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Dilithium (Bouncy Castle) | Dilithium | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.9.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Rainbow (Bouncy Castle) | Rainbow | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.10.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MAYO (Bouncy Castle) | MAYO | pure | Bouncy Castle | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.13.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MQOM (Bouncy Castle) | MQOM | pure | Bouncy Castle | experimental | yes |
+| [`1.3.6.1.4.1.22554.2.15.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAWK (Bouncy Castle) | HAWK | pure | Bouncy Castle | experimental | yes |
 
 ### SSH
 
@@ -323,6 +827,12 @@ Sovereign signature identifiers that PQSee names:
 | Nation | Protocol | Identifier | Algorithm | Type | Status | Rust parser |
 | --- | --- | --- | --- | --- | --- | --- |
 | Japan | TLS | [`0xFE1B-0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | pure | experimental | yes |
+| Japan | TLS | [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | pure | experimental | yes |
+| Japan | TLS | [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | hybrid | experimental | yes |
+| Japan | TLS | [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | pure | experimental | yes |
+| Japan | TLS | [`0xFE1E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | hybrid | experimental | yes |
+| Japan | TLS | [`0xFE1F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | pure | experimental | yes |
+| Japan | TLS | [`0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | hybrid | experimental | yes |
 | Korea | TLS | [`0xFE4D`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae2 (KpqC oqs-provider fork) | pure | experimental | yes |
 | Korea | TLS | [`0xFE50`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae3 (KpqC oqs-provider fork) | pure | experimental | yes |
 | Korea | TLS | [`0xFE53`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | haetae5 (KpqC oqs-provider fork) | pure | experimental | yes |
@@ -343,7 +853,67 @@ Sovereign signature identifiers that PQSee names:
 | Korea | TLS | [`0xFE5B`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | p521_aimer256f (KpqC oqs-provider fork) | hybrid | experimental | yes |
 | China | X.509 | [`1.2.840.113549.1.9.16.3.17.1`](https://github.com/guanzhi/GmSSL/blob/master/src/x509_alg.c) | LMS (GmSSL) | stateful hash-based | experimental | yes |
 | Japan | X.509 | [`1.3.9999.15.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV hybrids (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l3shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.10.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l3shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.11.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.12.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q7l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.13.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.14.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.15.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.16.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.16.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.17.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.17.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.18.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.18.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.19.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q7l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.19.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q7l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l3shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.20.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.20.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.21.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.21.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.22.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.22.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.23.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q7l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.23.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q7l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.24.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.24.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.25.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l3aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.25.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l3aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.26.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.26.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.27.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q7l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.27.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q7l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.28.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.28.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q127l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.29.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.29.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.30.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l10aes (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.30.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l10aes (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.4.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q7l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.5.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q127l3shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.6.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l3shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q7l10shake (OQS) | hybrid | experimental | yes |
+| Japan | X.509 | [`1.3.9999.15.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l3shake (OQS) | hybrid | experimental | yes |
 | Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l3shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.10.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l3shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.11.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.12.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q7l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.13.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q127l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.14.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.15.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.2.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l3shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.3.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.4.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q7l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.5.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q127l3shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.6.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l3shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.7.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.8.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q7l10shake (OQS) | pure | experimental | yes |
+| Japan | X.509 | [`1.3.6.1.4.1.22554.2.17.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q127l3shake (OQS) | pure | experimental | yes |
 | Korea | X.509 | [`1.3.6.1.4.1.22554.2.18.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAETAE (Bouncy Castle) | pure | experimental | yes |
 | Korea | X.509 | [`1.3.6.1.4.1.22554.2.20.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | AIMer (Bouncy Castle) | pure | experimental | yes |
 | Korea | X.509 | [`1.3.9999.100.1`](https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c) | haetae2 (oqs-provider-with-kpqc) | pure | experimental | yes |
@@ -371,7 +941,36 @@ Sovereign key exchange (KEM) identifiers that PQSee names. Zeek logs the selecte
 | China | TLS | [`0x11EE`](https://datatracker.ietf.org/doc/draft-yang-tls-hybrid-sm2-mlkem/) | curveSM2MLKEM768 | hybrid | draft |
 | China | TLS | [`0xFEFE`](https://www.ietf.org/archive/id/draft-yang-tls-hybrid-sm2-mlkem-02.txt) | curveSM2MLKEM768 (draft test value) | hybrid | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE00-0xFE0F`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | eFrodoKEM and hybrids (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE00`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo640aes (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE01`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_efrodo640aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE02`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x25519_efrodo640aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo640shake (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE04`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_efrodo640shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE05`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x25519_efrodo640shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo976aes (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_efrodo976aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x448_efrodo976aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo976shake (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_efrodo976shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x448_efrodo976shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo1344aes (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_efrodo1344aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | efrodo1344shake (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE0F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_efrodo1344shake (OQS) | hybrid | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE23-0xFE2F`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FrodoKEM and hybrids (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE23`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo640aes (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE24`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_frodo640aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE25`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x25519_frodo640aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE26`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo640shake (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE27`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_frodo640shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE28`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x25519_frodo640shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE29`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo976aes (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_frodo976aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x448_frodo976aes (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo976shake (OQS) | pure | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_frodo976shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x448_frodo976shake (OQS) | hybrid | experimental |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo1344aes (OQS) | pure | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x0203-0x0205`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM (OQS &lt;= 0.6) | pure | obsolete |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | SSH | [`frodokem-640-aes-sha256`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md) | frodokem-640-aes-sha256 (OQS) | pure | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | SSH | [`frodokem-640-shake-sha256`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md) | frodokem-640-shake-sha256 (OQS) | pure | experimental |

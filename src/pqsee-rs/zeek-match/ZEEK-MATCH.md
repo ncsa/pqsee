@@ -15,8 +15,9 @@ and it is the acceptance test for the parser side of the Verus work in
 `../VERUS.md`: the verified decoders feed naming and logging code that
 only this test checks against the reference implementation.
 
-Status: implemented as `run.sh` + `compare.py` + `known-differences.json`
-in this directory. As of 2026-12-13, against Zeek 9.0.2 (OpenSSL 4.1.1):
+Status: implemented as `run.sh` + `known-differences.json` in this
+directory, with the comparator in `src/pqsee-tools` (`pqsee-tools
+zeek-compare`). As of 2026-12-13, against Zeek 9.0.2 (OpenSSL 4.1.1):
 smoke tier 12/12 in both profiles, full tier 391/391 in both profiles,
 and the custom tier over the TLS/SSH/QUIC subset of the Zeek 9
 repo's own test traces (`testing/btest/traces`, 130 captures) 130/130 —
@@ -58,7 +59,7 @@ Out of scope:
 | Zeek | 9.0.x (`zeek --version` recorded; harness warns off the 9.x line) | the `--zeek 9` personality PQSee ports; 9.0.2 is the locally installed reference |
 | OpenSSL (Zeek's) | ≥ 3.5 | X.509 algorithm naming and key sizes come from OpenSSL; ML-DSA/SLH-DSA names appear only from 3.5 (`EVP_PKEY_get_bits`), so an older Zeek build produces different `x509.log` strings legitimately |
 | PQSee | built from this branch (`pqsee --version` recorded) | the parser under test |
-| Python | 3, standard library only | `compare.py` portability |
+| pqsee-tools | built from this branch (`src/pqsee-tools`) | the comparator (`zeek-compare`) and the stale-entry check (`zeek-stale`) |
 
 The harness snapshots all three versions into every report directory.
 A Zeek or OpenSSL upgrade that changes a string is a register/triage
@@ -99,7 +100,7 @@ pqsee capture --zeek 9 --extended -o <outdir> <pcap>
 ```
 
 `run.sh` performs both runs, snapshots versions, and invokes
-`compare.py` per capture, keeping one JSON report per capture under
+`pqsee-tools zeek-compare` per capture, keeping one JSON report per capture under
 `zeek-match/results/<profile>-<tier>-<timestamp>/`. Zeek writes JSON with
 the same field names and flattening (`id.orig_h` etc.) PQSee emits, so no
 schema translation layer is needed; both sides omit unset fields.
@@ -166,11 +167,11 @@ printed with its ID.
 
 ## Pass criteria and report
 
-A capture passes iff the comparator reports zero unregistered diffs and
-zero stale entries. The tier passes iff every capture passes. The
-per-capture report (`results/.../<capture>.json`) records counts per log
-kind, every diff with its register ID or `UNREGISTERED`, stale entries,
-and the verdict; `versions.txt` pins Zeek, OpenSSL, and PQSee. Exit code
+A capture passes iff the comparator reports zero unregistered diffs.
+The tier passes iff every capture passes and no register entry is
+stale. The per-capture report (`results/.../<capture>.json`) records
+counts per log kind, every diff with its register ID or `UNREGISTERED`,
+the register entries it used, and the verdict; `versions.txt` pins Zeek, OpenSSL, and PQSee. Exit code
 is non-zero on any failure. The run summary prints one line per capture
 so CI logs stay readable.
 

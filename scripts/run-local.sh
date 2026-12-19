@@ -9,8 +9,8 @@
 #   analyze PATH [OUT]   analyze Zeek logs or a capture at PATH
 #   replay [PCAP]        replay a capture in the live dashboard, no root
 #                        needed (default: data/pqc-pcaps/real/real-handshakes.pcap)
-#   live                 live dashboard on the default interface for 60 s (sudo)
-#   test                 cargo test and clippy
+#   live                 live dashboard on the default interface for 300 s (sudo)
+#   test                 cargo test and clippy, for pqsee and the repository tools
 #   verify [VERUS]       Verus proofs (default: $VERUS or ~/.local/verus)
 #
 # Extra ARGS go to pqsee and replace its defaults, for example
@@ -21,7 +21,6 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 crate=$repo/src/pqsee-rs
-bin=$crate/target/release/pqsee
 
 usage() {
     sed -n '2,20s/^# \{0,1\}//p' "$0" >&2
@@ -29,7 +28,7 @@ usage() {
 }
 
 build() {
-    cargo build --locked --release --quiet --manifest-path "$crate/Cargo.toml"
+    bin=$("$repo/scripts/build-pqsee.sh")
     "$bin" --version
 }
 
@@ -60,7 +59,8 @@ main() {
     case "$mode" in
         sample)
             build
-            "$bin" analyze "$repo/data/sample" "$out" --summary ${1+"$@"}
+            with_defaults "--summary" - ${1+"$@"}
+            "$bin" analyze "$repo/data/sample" "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         analyze)
             [[ $# -gt 0 ]] || usage
@@ -71,7 +71,8 @@ main() {
                 shift
             fi
             build
-            "$bin" analyze "$input" "$out" --summary ${1+"$@"}
+            with_defaults "--summary" - ${1+"$@"}
+            "$bin" analyze "$input" "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         replay)
             local pcap=$repo/data/pqc-pcaps/real/real-handshakes.pcap
@@ -85,16 +86,22 @@ main() {
             ;;
         live)
             build
-            with_defaults "--live --tui --extended --system-info" 60 ${1+"$@"}
+            with_defaults "--live --tui --extended --system-info" 300 ${1+"$@"}
+            case " $* " in
+                *" -i"* | *" --interface"*) ;;
+                *) options+=(-i auto) ;;
+            esac
             if [[ $(id -u) -eq 0 ]]; then
-                "$bin" analyze -i auto "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
+                "$bin" analyze "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
             else
-                sudo "$bin" analyze -i auto "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
+                sudo "$bin" analyze "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
             fi
             ;;
         test)
-            cargo test --locked --manifest-path "$crate/Cargo.toml" ${1+"$@"}
-            cargo clippy --locked --quiet --all-targets --manifest-path "$crate/Cargo.toml"
+            for manifest in "$crate/Cargo.toml" "$repo/src/pqsee-tools/Cargo.toml"; do
+                cargo test --locked --manifest-path "$manifest" ${1+"$@"}
+                cargo clippy --locked --quiet --all-targets --manifest-path "$manifest"
+            done
             ;;
         verify)
             local verus=${1:-${VERUS:-$HOME/.local/verus/verus-arm64-macos/verus}}

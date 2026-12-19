@@ -38,7 +38,7 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 
-use crate::analyze::{Archive, Failure, Proto};
+use crate::analyze::{Archive, Failure, Proto, SummaryVerdict};
 use crate::identifiers::{Catalog, Protocol};
 use crate::capture::x509::openssl_knows;
 use crate::pyfmt::write_table;
@@ -832,8 +832,22 @@ pub(crate) struct SovereignPqc {
     pub records: u64,
 }
 
+/// The measures of the printed PQC adoption summary, with their log field.
+const SUMMARY_MEASURES: [(Measure, &str); 5] = [
+    (Measure::TlsGroup, "curve"),
+    (Measure::SshKex, "kex_alg"),
+    (Measure::SshHostKey, "host_key_alg"),
+    (Measure::CertKey, "certificate.key_alg"),
+    (Measure::CertSignature, "certificate.sig_alg"),
+];
+
 /// The extended tally of a capture in progress, fed one record at a time (`--live`).
 /// It counts with the code of the report, so both give the same numbers.
+///
+/// A run without `--extended` prints only the PQC adoption summary, whose
+/// labels (`catalog.rs`) differ from the identifier catalog. In that mode the
+/// tally counts the summary's measures with the summary's labels, and reports a
+/// post-quantum algorithm only when the summary counts it as one too.
 pub struct LiveTally {
     catalog: &'static Catalog,
     tally: Tally<'static>,
@@ -845,11 +859,22 @@ pub struct LiveTally {
     pqc_by_kind: BTreeMap<&'static str, CatalogCounts>,
     pqc_records: u64,
     kex_offer: Option<Option<&'static str>>,
+    /// The summary's counts of its measures, without `--extended`.
+    summary: Option<HashMap<Measure, Coverage>>,
+    /// The summary's verdicts on the fields of the last record.
+    verdicts: Vec<(Measure, SummaryVerdict)>,
 }
 
 impl Default for LiveTally {
     fn default() -> Self {
-        let catalog = Catalog::builtin();
+        LiveTally::new(Catalog::builtin(), false)
+    }
+}
+
+impl LiveTally {
+    /// A tally that names algorithms with `catalog`. With `summary`, the
+    /// measures of the printed summary count as the summary counts them.
+    pub fn new(catalog: &'static Catalog, summary: bool) -> Self {
         let mut pqc_by_kind = BTreeMap::new();
         for entry in catalog.entries().filter(|entry| entry.is_post_quantum()) {
             pqc_by_kind.entry(entry.kind.as_str()).or_insert_with(CatalogCounts::default).total += 1;
@@ -865,16 +890,34 @@ impl Default for LiveTally {
             pqc_by_kind,
             pqc_records: 0,
             kex_offer: None,
+            summary: summary.then(HashMap::new),
+            verdicts: Vec::new(),
         }
     }
-}
 
-impl LiveTally {
     /// Counts one record and returns the post-quantum algorithms it has in use.
     /// A record that does not parse is skipped.
     pub fn record(&mut self, proto: Proto, line: &[u8]) -> Vec<(Measure, &'static str)> {
         self.ids.clear();
         let _ = scan_line(&mut self.tally, &mut self.resolve, &mut self.ids, self.catalog, proto, line);
+        if let Some(summary) = &mut self.summary {
+            self.verdicts.clear();
+            for (field, verdict) in crate::analyze::summary_fields(proto, line).unwrap_or_default() {
+                let Some(&(measure, _)) = SUMMARY_MEASURES.iter().find(|(_, f)| *f == field) else { continue };
+                let counts = summary.entry(measure).or_default();
+                counts.records += 1;
+                counts.with_value += u64::from(verdict != SummaryVerdict::Unnamed);
+                counts.pqc += u64::from(verdict == SummaryVerdict::Pqc);
+                counts.listed += u64::from(matches!(verdict, SummaryVerdict::Pqc | SummaryVerdict::Classical));
+                self.verdicts.push((measure, verdict));
+            }
+            // Keep only the algorithms that the summary counts as post-quantum.
+            let verdicts = &self.verdicts;
+            let summary_measure = |measure: Measure| SUMMARY_MEASURES.iter().any(|(m, _)| *m == measure);
+            self.tally.recent.retain(|&(measure, _)| {
+                !summary_measure(measure) || verdicts.iter().any(|&(m, v)| m == measure && v == SummaryVerdict::Pqc)
+            });
+        }
         // Count the handshake once even when several client lists contain PQC.
         if let Some(pqc) = self.tally.client_offer.take() {
             self.client_offers.0 += u64::from(pqc);
@@ -900,8 +943,33 @@ impl LiveTally {
         self.client_offers
     }
 
+    /// The counts of a measure. Without `--extended` the summary's measures
+    /// count as the printed summary counts them.
     pub fn coverage(&self, measure: Measure) -> Coverage {
-        self.tally.coverage.get(&measure).copied().unwrap_or_default()
+        let counts = match &self.summary {
+            Some(summary) if SUMMARY_MEASURES.iter().any(|(m, _)| *m == measure) => summary,
+            _ => &self.tally.coverage,
+        };
+        counts.get(&measure).copied().unwrap_or_default()
+    }
+
+    /// Without `--extended`: the summary's verdict on a field of the last record.
+    pub(crate) fn summary_verdict(&self, measure: Measure) -> Option<SummaryVerdict> {
+        self.summary.as_ref()?;
+        self.verdicts.iter().find(|(m, _)| *m == measure).map(|&(_, verdict)| verdict)
+    }
+
+    /// Without `--extended`: the summary's verdict on an algorithm that a
+    /// handshake field names, by the text that its log record would carry.
+    pub(crate) fn summary_verdict_of(&self, named: &Named, text: &str) -> Option<SummaryVerdict> {
+        self.summary.as_ref()?;
+        let field = match named {
+            Named::TlsGroup(_) => "curve",
+            Named::SshKex(_) => "kex_alg",
+            Named::Oid(_) => "certificate.sig_alg",
+            Named::Dnssec(_) => return None,
+        };
+        Some(crate::analyze::summary_verdict(field, Some(text)))
     }
 
     /// The catalog's name for the algorithm when it is post-quantum or hybrid.
@@ -1290,7 +1358,7 @@ impl Report<'_> {
             (Some(first), Some(last)) => format!(", {first} to {last}"),
             _ => String::new(),
         };
-        let mut text = format!("Extended PQC report{span} (identifier catalog: {} entries):\n", self.catalog.len());
+        let mut text = format!("Extended PQC report{span} (identifier catalog: {}):\n", count(self.catalog.len() as u64, "entry", "entries"));
         let sections = [
             ("Signatures in use", Class::Signature, Role::InUse),
             ("Signatures offered", Class::Signature, Role::Offered),
@@ -1376,10 +1444,10 @@ impl Report<'_> {
                 let private = private.as_deref().map(|p| format!(" [{p}]")).unwrap_or_default();
                 let note = if note.is_empty() { String::new() } else { format!("  <- {note}") };
                 text += &format!(
-                    "  {number:>3} {:<20} {} answers, {} zones, signatures up to {} bytes{note}\n",
+                    "  {number:>3} {:<20} {}, {}, signatures up to {} bytes{note}\n",
                     format!("{label}{private}"),
-                    seen.answers,
-                    seen.zones.len(),
+                    count(seen.answers, "answer", "answers"),
+                    count(seen.zones.len() as u64, "zone", "zones"),
                     seen.largest
                 );
             }
@@ -1406,7 +1474,7 @@ impl Report<'_> {
                     let shown: Vec<&str> = candidates.iter().take(3).map(String::as_str).collect();
                     notes.push(format!("sizes match {}", shown.join(", ")));
                 }
-                text += &format!("  {:<36} {:<24} {} records  {}\n", measure.spec().label, ident.to_string(), seen.records, notes.join("; "));
+                text += &format!("  {:<36} {:<24} {}  {}\n", measure.spec().label, ident.to_string(), count(seen.records, "record", "records"), notes.join("; "));
             }
             if suspects.len() > 8 {
                 text += &format!("  +{} more in extended-unlisted.csv\n", suspects.len() - 8);
@@ -1449,6 +1517,11 @@ impl Report<'_> {
     pub fn identifiers_seen(&self) -> BTreeSet<usize> {
         self.total.identifiers.keys().map(|(_, id)| *id).collect()
     }
+}
+
+/// "1 answer", "2 answers".
+fn count(n: u64, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
 }
 
 #[cfg(test)]
@@ -1652,5 +1725,49 @@ mod tests {
         assert!(summary.contains("TLS client signature schemes"), "{summary}");
         assert!(summary.contains("mldsa65 1"), "{summary}");
         assert!(summary.contains("only `pqsee capture --extended` records them"), "{summary}");
+    }
+
+    #[test]
+    fn live_tally_names_algorithms_with_the_loaded_catalog() {
+        let header = "protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n";
+        let custom = Catalog::parse(&format!("{header}ssh-kex,curve25519-sha256,Test PQC,,Test,kem,NIST,draft,,https://example.org/\n")).unwrap();
+        let custom: &'static Catalog = Box::leak(Box::new(custom));
+        let line = br#"{"kex_alg":"curve25519-sha256","host_key_alg":"ssh-ed25519"}"#;
+        let mut live = LiveTally::new(custom, false);
+        assert_eq!(live.record(Proto::Ssh, line), vec![(Measure::SshKex, "Test PQC")]);
+        assert_eq!((live.coverage(Measure::SshKex).pqc, live.pqc_catalog_entries()), (1, 1));
+        let mut builtin = LiveTally::new(Catalog::builtin(), false);
+        assert!(builtin.record(Proto::Ssh, line).is_empty());
+        assert_eq!(builtin.coverage(Measure::SshKex).pqc, 0);
+    }
+
+    #[test]
+    fn live_tally_without_extended_counts_like_the_printed_summary() {
+        // The identifier catalog lists FrodoKEM; the summary's labels do not.
+        let frodo = br#"{"kex_alg":"frodokem976x25519-sha512","host_key_alg":"ssh-ed25519"}"#;
+        let mlkem = br#"{"kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-mldsa-65"}"#;
+        let failed = br#"{"kex_alg":"Algorithm negotiation failed"}"#;
+        let mut extended = LiveTally::new(Catalog::builtin(), true);
+        let mut summary = LiveTally::new(Catalog::builtin(), true);
+        extended.summary = None;
+        for live in [&mut extended, &mut summary] {
+            for line in [&frodo[..], &mlkem[..], &failed[..]] {
+                live.record(Proto::Ssh, line);
+            }
+        }
+        let shares = |live: &LiveTally, measure| (live.coverage(measure).pqc, live.coverage(measure).with_value);
+        assert_eq!(shares(&extended, Measure::SshKex).0, 2);
+        assert_eq!(shares(&summary, Measure::SshKex), (1, 2));
+        assert_eq!(shares(&summary, Measure::SshHostKey), (1, 2));
+        assert_eq!(summary.summary_verdict(Measure::SshKex), Some(SummaryVerdict::Unnamed));
+        // Only the algorithms the summary counts are post-quantum events.
+        let mut live = LiveTally::new(Catalog::builtin(), true);
+        assert!(live.record(Proto::Ssh, frodo).is_empty());
+        assert_eq!(live.summary_verdict(Measure::SshKex), Some(SummaryVerdict::Unlisted));
+        assert_eq!(live.record(Proto::Ssh, mlkem).len(), 2);
+        assert_eq!(live.summary_verdict_of(&Named::SshKex("frodokem976x25519-sha512"), "frodokem976x25519-sha512"), Some(SummaryVerdict::Unlisted));
+        assert_eq!(live.summary_verdict_of(&Named::TlsGroup(0x11ec), "X25519MLKEM768"), Some(SummaryVerdict::Pqc));
+        assert_eq!(live.summary_verdict_of(&Named::Dnssec(18), ""), None);
+        assert_eq!(extended.summary_verdict(Measure::SshKex), None);
     }
 }

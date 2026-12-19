@@ -109,7 +109,7 @@ curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/i
 cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd live --duration 300"
 ```
 
-**Create a [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
+**Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
 
 <!-- pqsee:community -->
 ```sh
@@ -142,7 +142,7 @@ PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` op
 | --- | --- | --- | --- |
 | TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
 | TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
-| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
+| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincssha256128frobust` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
 
  

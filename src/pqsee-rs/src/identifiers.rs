@@ -325,7 +325,8 @@ mod tests {
         assert_eq!(catalog.code(Protocol::TlsGroup, 0x11EE).unwrap().origin, "China");
         assert_eq!(catalog.code(Protocol::TlsGroup, 0x001D), None);
         assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFF53).unwrap().family, "CROSS");
-        assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFF40).unwrap().name, "MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12)");
+        assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFF40).unwrap().name, "snova2454shakeesk (OQS 0.12)");
+        assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFF50).unwrap().name, "MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12)");
         assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFE1C).unwrap().origin, "Japan");
         assert_eq!(catalog.code(Protocol::TlsVersion, 0x0101).unwrap().name, "TLCP");
         assert_eq!(catalog.code(Protocol::DnssecAlg, 18).unwrap().name, "MLDSA44");

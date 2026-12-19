@@ -16,5 +16,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 scripts/bump-version.py --check
-      - run: python3 scripts/test_bump_version.py
+      - run: cargo run --locked --quiet --manifest-path src/pqsee-tools/Cargo.toml -- bump-version --check
+      - run: cargo test --locked --manifest-path src/pqsee-tools/Cargo.toml bump

@@ -184,7 +184,7 @@ Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Pyth
 
 Every command in [Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.4/src/getting-started/README.md) now fits on one line and works in Windows CMD, PowerShell, macOS, Linux and WSL 2. We tested the Windows commands on Windows 11 in CMD and PowerShell 5.1.
 
-- **Zeek logs:** `install.sh` and `install.cmd` analyze the sample or your own logs. The Python demo now runs without uv.
+- **Zeek logs:** `install.sh` and `install.cmd` analyze the sample or your own logs.
 - **Dashboard without root:** one command installs PQSee and replays real PQC handshakes in the interactive dashboard.
 
 ```sh
@@ -646,15 +646,7 @@ b2c436ecd0bdccb5250edb8a93e79c2186be18704f6a0306aa3fb0aada4fbeaf  pqsee-0.2.1-sa
 
 # PQSee 0.2.0
 
-PQSee measures post-quantum cryptography (PQC) in TLS and SSH traffic. This release adds a one-command start for Zeek logs, a live view of a network interface, and a full PQC catalog.
-
-## Zeek log parsing in one Python file
-
-[`pqsee_zeek_demo.py`](src/pqsee_zeek_demo.py) reads Zeek `ssl.log`, `x509.log`, and `ssh.log` and prints the PQC share of TLS connections, SSH sessions, and certificates. It needs no installation beyond [uv](https://docs.astral.sh/uv/getting-started/installation/), and it is a demonstration for Zeek logs only.
-
-```sh
-uv run src/pqsee_zeek_demo.py data/sample
-```
+PQSee measures post-quantum cryptography (PQC) in TLS and SSH traffic. This release adds a live view of a network interface and a full PQC catalog.
 
 ## Live view of PQC at each network layer
 

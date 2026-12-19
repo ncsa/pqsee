@@ -727,9 +727,14 @@ fn default_asn_tsv() -> Option<PathBuf> {
 
 /// Scans rotated Zeek JSON `.log.gz` archives and writes privacy-preserving enriched CSVs.
 pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result<Stats, EnrichError> {
+    enrich_files(&walk(input), output, options)
+}
+
+/// Like [`enrich_archives`] for a given list of archives, such as the ones
+/// that the date range of `pqsee analyze` selected.
+pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options) -> Result<Stats, EnrichError> {
     let default_tsv = default_asn_tsv();
     let asn_tsv = options.asn_tsv.clone().or_else(|| default_tsv.clone());
-    let files = walk(input);
     let has_tls = files.iter().any(|(_, p)| *p == Proto::Ssl);
     let has_other = files.iter().any(|(_, p)| *p != Proto::Ssl);
 
@@ -757,7 +762,7 @@ pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result
 
     let mut tables = Tables::default();
     pool::run(
-        &files,
+        files,
         options.jobs.max(1),
         |(path, proto)| {
             let scanned = match proto {

@@ -179,8 +179,8 @@ pub struct Options {
 pub struct Features {
     /// The ssl.log fields of Zeek's optional `policy/protocols/ssl/ssl-log-ext`.
     pub ssl_log_ext: bool,
-    /// What pqsee parses beyond Zeek: `pqsee.*` fields, QUIC, STARTTLS, TLCP,
-    /// IP fragments, connections seen without their SYN, and SSH offers.
+    /// What pqsee parses beyond Zeek: `pqsee.*` fields, STARTTLS, TLCP,
+    /// connections seen without their SYN, and SSH offers.
     /// Implies `ssl_log_ext`.
     pub extended: bool,
 }
@@ -501,6 +501,8 @@ pub struct Replay {
     pub output: String,
     /// Show the interactive full-screen view instead of the printed one.
     pub tui: bool,
+    /// The identifier catalog that names algorithms in the view.
+    pub catalog: &'static crate::identifiers::Catalog,
 }
 
 /// The longest wait between two packets of a replay, in seconds. A capture
@@ -586,6 +588,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             packets: None,
             refresh: replay.refresh,
             extended: options.features.extended,
+            catalog: replay.catalog,
             output: replay.output.clone(),
             replay: Some(replay.speed),
             tui: replay.tui,
@@ -618,6 +621,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     packets: config.packets,
                     refresh: seconds,
                     extended: options.features.extended,
+                    catalog: config.catalog,
                     output: config.output.clone(),
                     replay: None,
                     tui: config.tui,

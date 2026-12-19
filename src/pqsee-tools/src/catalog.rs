@@ -1,0 +1,1159 @@
+//! The catalog page (`CATALOG.md`) and the catalog figure (`pqc-catalog.tex`,
+//! `.pdf` and `.png`), both generated from `src/pqsee-rs/data/pqc-identifiers.csv`.
+//!
+//! The page lists every post-quantum signature identifier by protocol, says what
+//! the Rust parser reads of it, and ends with the sovereign PQC tables. The
+//! figure is a table with one row for each algorithm family and three groups
+//! of columns: the protocol field of the identifier (each cell split by
+//! status), its form (one algorithm, hybrid or composite) and its origin.
+//! Every number in it counts catalog rows.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub const PAGE_COMMAND: &str = "cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-page";
+pub const FIGURE: &str = "pqc-catalog";
+const CATALOG: &str = "src/pqsee-rs/data/pqc-identifiers.csv";
+const SIZES: &str = "src/pqsee-rs/data/pqc-sizes.csv";
+const OID_NAMES: &str = "src/pqsee-rs/src/capture/oid_names.rs";
+
+type Row = HashMap<String, String>;
+
+/// One CSV line with optional double quotes, as the catalog files use.
+fn csv_fields(line: &str) -> Vec<String> {
+    let mut fields = vec![String::new()];
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                chars.next();
+                fields.last_mut().expect("field").push('"');
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => fields.push(String::new()),
+            _ => fields.last_mut().expect("field").push(c),
+        }
+    }
+    fields
+}
+
+fn csv_records(text: &str) -> Vec<Row> {
+    let mut rows = text.lines().filter(|line| !line.starts_with('#') && !line.trim().is_empty());
+    let Some(header) = rows.next() else { return Vec::new() };
+    let names = csv_fields(header.trim_end_matches('\r'));
+    rows.map(|line| names.iter().cloned().zip(csv_fields(line.trim_end_matches('\r'))).collect()).collect()
+}
+
+fn read(root: &Path, path: &str) -> Result<String, String> {
+    std::fs::read_to_string(root.join(path)).map_err(|error| format!("{path}: {error}"))
+}
+
+fn get<'a>(row: &'a Row, column: &str) -> &'a str {
+    row.get(column).map_or("", String::as_str)
+}
+
+// ---------------------------------------------------------------- the page
+
+// National programs outside NIST, by the catalog's `origin`.
+const SOVEREIGN: [&str; 4] = ["China", "Korea", "Japan", "Russia"];
+// Conservative KEMs outside the NIST selection that European agencies approve.
+const EUROPE: [(&str, &str); 2] = [
+    ("FrodoKEM", "Europe (BSI, ANSSI, NLNCSA, NÚKIB)"),
+    ("Classic McEliece", "Europe (BSI, NLNCSA, NÚKIB)"),
+];
+const SIGNATURE_KINDS: [(&str, &str); 4] = [
+    ("signature", "pure"),
+    ("composite-signature", "composite"),
+    ("hybrid-signature", "hybrid"),
+    ("stateful-signature", "stateful hash-based"),
+];
+const SSL_LOG_EXT: &str = "`policy/protocols/ssl/ssl-log-ext`";
+const START: &str = "<!-- pqc-signatures:start -->";
+const END: &str = "<!-- pqc-signatures:end -->";
+const GENERATED: &str = "<!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->";
+
+// Country or bloc, body, algorithms or profiles, approach, what PQSee searches for.
+const PROGRAMS: [[&str; 5]; 9] = [
+    [
+        "China",
+        "[ICCS][cn-iccs] [NGCC program][cn-ngcc], [CACR competition][cn-cacr] ([results][cn-competition])",
+        "[Aigis-enc][cn-aigis-enc], [Aigis-sig][cn-aigis-sig], [LAC][cn-lac], [SCloud+][cn-scloud], [HuFu][cn-hufu] and [84 NGCC public-key candidates][cn-candidates]",
+        "China evaluates domestic algorithms. ICCS expects to [complete the first NGCC round by June 2027][cn-candidates]. [Tongsuo supports hybrid SM2 and ML-KEM key exchange][cn-hybrids].",
+        "[`curveSM2MLKEM768`][cn-tls], the [SCloud+ SSH key exchange names][cn-ssh], and OIDs in [Tongsuo][cn-tongsuo] and [tlcp-pqc][cn-tlcp] under [`1.2.156`][cn-oid]. PQSee also checks the sizes of [Aigis][cn-aigis], [LAC][cn-lac], [PolarLAC][cn-polarlac], [SCloud+][cn-scloud] and [HuFu][cn-hufu]. It reports [SM2][cn-sm2], [SM3][cn-sm3] and [SM4][cn-sm4] as national classical algorithms.",
+    ],
+    [
+        "South Korea",
+        "[KpqC](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html)",
+        "SMAUG-T, NTRU+ (KEMs); HAETAE, AIMer (signatures)",
+        "Domestic algorithms next to NIST; finalized in 2025-2026; Korean Standard (KS) adoption and sector pilots",
+        "the Bouncy Castle OIDs, the code points and OIDs of the KpqC oqs-provider forks, the sizes of all four algorithms, and unlisted OIDs below `1.2.410`",
+    ],
+    [
+        "Japan",
+        "[CRYPTREC](https://www.cryptrec.go.jp/en/tech_guidelines.html); academic and telecom R&D, hybrid QKD-PQC",
+        "QR-UOV (signature); NEC-IBM QKD-PQC TLS proxy",
+        "Aligned with NIST; QR-UOV is in NIST's additional signatures round 3; enterprise proxies are live",
+        "the QR-UOV code points and OIDs of oqs-provider and Bouncy Castle, the QR-UOV sizes, and unlisted OIDs below `1.2.392`. The QKD-PQC proxy has no published identifier",
+    ],
+    [
+        "Russia",
+        "[Rosstandart TC 26, Working Group 2.5](https://tc26.ru/about/structure/) (GOST R 34)",
+        "Hypericum, Shipovnik (paired with the Streebog hash)",
+        "Full algorithmic independence; a GOST standard track outside NIST",
+        "the sizes of Hypericum and Shipovnik, which have no published identifier; unlisted OIDs below `1.2.643`; GOST R 34.10-2012 is named as a national classical algorithm",
+    ],
+    [
+        "Germany",
+        "BSI (TR-02102-1)",
+        "FrodoKEM, with mandatory classical-PQC hybrids",
+        "Approves conservative primitives outside the NIST selection; strict hybrid mandate",
+        "the FrodoKEM and Classic McEliece identifiers and sizes, alone and as hybrids; unlisted OIDs below the \
+         German arcs",
+    ],
+    [
+        "France",
+        "ANSSI",
+        "FrodoKEM, with mandatory hybrid KEMs and signatures",
+        "A conservative backup outside NIST; rules tied to the 2027 product qualification",
+        "the FrodoKEM identifiers and sizes, composite and hybrid signatures, and unlisted OIDs below `1.2.250`",
+    ],
+    [
+        "Netherlands and Czechia",
+        "NLNCSA, NÚKIB",
+        "FrodoKEM, Classic McEliece, and the NIST suite",
+        "Hedging across assumptions with conservative KEMs outside NIST",
+        "the FrodoKEM and Classic McEliece identifiers and sizes",
+    ],
+    [
+        "India",
+        "DST (NQM), TEC, RBI Q-SAFE",
+        "Indigenous PQC hardware and PKI; composite PQC-QKD",
+        "Aligned with NIST for interoperability; domestic stacks first",
+        "no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; \
+         unlisted OIDs below India's arcs are flagged",
+    ],
+    [
+        "United Arab Emirates",
+        "UAE Cyber Security Council and National Crypto Center",
+        "A controlled sovereign migration pathway",
+        "A dual-track framework that separates sovereign critical infrastructure",
+        "no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; \
+         unlisted OIDs below the UAE's arcs are flagged",
+    ],
+];
+
+// Reference links of the program table.
+const PROGRAM_LINKS: [&str; 21] = [
+    "[cn-iccs]: https://www.niccs.org.cn/en/",
+    "[cn-ngcc]: https://www.niccs.org.cn/niccs/Round1Additional/pc/list.html",
+    "[cn-cacr]: https://www.cacrnet.org.cn/site/content/838.html",
+    "[cn-competition]: https://news.sjtu.edu.cn/zhxw/20200210/119793.html",
+    "[cn-aigis-enc]: https://github.com/pqcrypto-cn/PQMagic/tree/main/kem/aigis-enc",
+    "[cn-aigis-sig]: https://github.com/pqcrypto-cn/PQMagic/tree/main/sig/aigis-sig",
+    "[cn-lac]: https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/round-2/submissions/LAC-Round2.zip",
+    "[cn-scloud]: https://github.com/scloudplus/scloudplus",
+    "[cn-hufu]: https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/spec-files/HuFu-spec-web.pdf",
+    "[cn-candidates]: https://www.niccs.org.cn/niccs/Notice/pc/content/content_2100875480644800512.html",
+    "[cn-hybrids]: https://www.tongsuo.net/en/docs/features/pqc/",
+    "[cn-tls]: https://www.ietf.org/archive/id/draft-yang-tls-hybrid-sm2-mlkem-03.html#section-1",
+    "[cn-ssh]: https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.html#section-3.3",
+    "[cn-tongsuo]: https://github.com/Tongsuo-Project/Tongsuo/blob/OSPP2025/crypto/objects/objects.txt#L382-L383",
+    "[cn-tlcp]: https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/Tongsuo/crypto/objects/objects.txt#L390-L413",
+    "[cn-oid]: https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=%2Fzxd%2F2024005092%2F20_%E6%A0%87%E5%87%86%E8%B5%B7%E8%8D%89%2F20_WD_2024005092_%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF+%E5%AF%86%E7%A0%81%E5%BA%94%E7%94%A8%E6%A0%87%E8%AF%86.pdf#page=23",
+    "[cn-aigis]: https://pqcrypto.cn/algorithm/",
+    "[cn-polarlac]: https://www.niccs.org.cn/niccs/Proposal/Public-Key%20Cryptographic%20Algorithms/Round%201%20candidates/PolarLAC.zip",
+    "[cn-sm2]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3EE2FD47B962578070541ED468497C5B",
+    "[cn-sm3]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=45B1A67F20F3BF339211C391E9278F5E",
+    "[cn-sm4]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=7803DE42D3BC5E80B0C3E5D8E873D56A",
+];
+
+fn text(value: &str) -> String {
+    value.replace('<', "&lt;").replace('>', "&gt;").replace('|', "\\|")
+}
+
+fn code(row: &Row) -> String {
+    format!("[`{}`]({})", get(row, "value"), get(row, "source"))
+}
+
+fn kind_label(kind: &str) -> &'static str {
+    SIGNATURE_KINDS.iter().find(|(k, _)| *k == kind).map_or("", |(_, label)| label)
+}
+
+fn common(row: &Row) -> Vec<String> {
+    vec![
+        text(get(row, "family")),
+        kind_label(get(row, "kind")).to_string(),
+        text(get(row, "origin")),
+        get(row, "status").to_string(),
+    ]
+}
+
+/// A Markdown table. The public page has no Zeek column.
+fn table(header: &[&str], body: impl IntoIterator<Item = Vec<String>>) -> String {
+    let keep: Vec<usize> = (0..header.len()).filter(|&i| header[i] != "Zeek").collect();
+    let mut out = vec![
+        format!("| {} |", keep.iter().map(|&i| header[i]).collect::<Vec<_>>().join(" | ")),
+        format!("|{}", " --- |".repeat(keep.len())),
+    ];
+    for cells in body {
+        out.push(format!("| {} |", keep.iter().map(|&i| cells[i].as_str()).collect::<Vec<_>>().join(" | ")));
+    }
+    out.join("\n")
+}
+
+fn strings<const N: usize>(cells: [&str; N]) -> Vec<String> {
+    cells.iter().map(|cell| cell.to_string()).collect()
+}
+
+struct Catalog {
+    all: Vec<Row>,
+    sizes: Vec<Row>,
+    openssl: String,
+    named: HashSet<String>,
+}
+
+impl Catalog {
+    fn load(root: &Path) -> Result<Catalog, String> {
+        let source = read(root, OID_NAMES)?;
+        let openssl = regex::Regex::new(r"from OpenSSL (\d+\.\d+)")
+            .expect("regex")
+            .captures(&source)
+            .map(|c| c[1].to_string())
+            .ok_or(format!("{OID_NAMES} names no OpenSSL release"))?;
+        let named = regex::Regex::new(r#"(?m)^\s*\("([0-9.]+)", ""#)
+            .expect("regex")
+            .captures_iter(&source)
+            .map(|c| c[1].to_string())
+            .collect();
+        Ok(Catalog { all: csv_records(&read(root, CATALOG)?), sizes: csv_records(&read(root, SIZES)?), openssl, named })
+    }
+
+    /// The signature rows of one protocol.
+    fn signatures(&self, protocol: &str) -> Vec<&Row> {
+        self.all.iter().filter(|r| get(r, "protocol") == protocol && !kind_label(get(r, "kind")).is_empty()).collect()
+    }
+}
+
+fn nation(row: &Row) -> Option<String> {
+    let origin = get(row, "origin");
+    if SOVEREIGN.contains(&origin) {
+        return Some(origin.to_string());
+    }
+    EUROPE.iter().find(|(family, _)| *family == get(row, "family")).map(|(_, bloc)| bloc.to_string())
+}
+
+fn protocol_label(protocol: &str) -> Option<&'static str> {
+    match protocol {
+        "tls-sigscheme" | "tls-group" => Some("TLS"),
+        "x509-oid" => Some("X.509"),
+        "ssh-hostkey" | "ssh-kex" => Some("SSH"),
+        "dnssec-alg" => Some("DNSSEC"),
+        _ => None,
+    }
+}
+
+/// The section on national algorithms: the programs, the identifiers the
+/// catalog has, and the size table that names what no registry lists.
+fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
+    let signatures: Vec<(&str, &Row)> = tables
+        .iter()
+        .flat_map(|(protocol, rows)| rows.iter().map(move |r| (*protocol, *r)))
+        .filter(|(_, r)| nation(r).is_some())
+        .collect();
+    let exchanges: Vec<&Row> = catalog
+        .all
+        .iter()
+        .filter(|r| {
+            nation(r).is_some()
+                && ["kem", "hybrid-kem"].contains(&get(r, "kind"))
+                && protocol_label(get(r, "protocol")).is_some()
+        })
+        .collect();
+    let families: HashSet<String> = catalog.all.iter().map(|r| get(r, "family").to_lowercase()).collect();
+    let sized: Vec<&Row> = catalog
+        .sizes
+        .iter()
+        .filter(|r| SOVEREIGN.contains(&get(r, "origin")) || EUROPE.iter().any(|(f, _)| *f == get(r, "algorithm")))
+        .collect();
+    let unlisted = "`extended-unlisted.csv`";
+    let zeek = |protocol: &str, row: &Row| match protocol {
+        "tls-sigscheme" => "offers only".to_string(),
+        "ssh-hostkey" => "yes".to_string(),
+        "dnssec-alg" => "DNSKEY and DS only".to_string(),
+        _ => if catalog.named.contains(get(row, "value")) { "yes" } else { "key only" }.to_string(),
+    };
+    let mut parts = vec![
+        "### Sovereign PQC signatures".to_string(),
+        String::new(),
+        "Several countries select or approve post-quantum algorithms outside the NIST standards. None of these \
+         algorithms has an IANA-assigned TLS code point. Where identifiers exist, they are OIDs of one library, \
+         private-use code points of research forks, or values of an IETF draft; the rest have no identifier at \
+         all. Zeek cannot name such traffic: an unknown signature OID is logged as an empty `certificate.sig_alg`, \
+         and an unknown TLS code point appears only as a number in a client's offer."
+            .to_string(),
+        String::new(),
+        table(
+            &["Country or bloc", "Body or program", "Algorithms or profiles", "Approach", "What PQSee searches for"],
+            PROGRAMS.iter().map(|program| program.iter().map(|cell| text(cell)).collect()),
+        ),
+        String::new(),
+        PROGRAM_LINKS.join("\n"),
+        String::new(),
+        "The Rust parser finds sovereign algorithms in two ways, both from the raw capture and without Zeek:".to_string(),
+        String::new(),
+        "1. **By identifier**, for the identifiers that exist. They are listed below.".to_string(),
+        format!(
+            "2. **By size**, for everything else. `pqsee capture --extended` records the size of every public key, \
+             signature and key share. `pqsee analyze --extended` then writes {unlisted}: every identifier that is in no \
+             catalog and is not a known classical algorithm, with a verdict. The verdict says whether it is a \
+             private-use code point (TLS SignatureScheme `0xFE00-0xFFFF`, TLS group `0xFE00-0xFEFF`, DNSSEC 253 and 254), \
+             whether its OID is below a national arc (`1.2.<n>` or `2.16.<n>` for China 156, Korea 410, Japan 392, \
+             Russia 643, Germany 276, France 250, the Netherlands 528, Czechia 203, India 356 and the UAE 784), and \
+             whether it is *post-quantum sized* (larger than any elliptic-curve key or signature). It also names the \
+             parameter sets of the PQSee size table whose key and signature sizes match."
+        ),
+        String::new(),
+        "Identifiers named *fork* come from research forks that use private-use code points. Other software can use \
+         the same value for another algorithm, so check the sizes too."
+            .to_string(),
+        String::new(),
+    ];
+    if !signatures.is_empty() {
+        parts.push("Sovereign signature identifiers that PQSee names:".to_string());
+        parts.push(String::new());
+        parts.push(table(
+            &["Nation", "Protocol", "Identifier", "Algorithm", "Type", "Status", "Zeek", "Rust parser"],
+            signatures.iter().map(|(protocol, r)| {
+                vec![
+                    text(&nation(r).unwrap_or_default()),
+                    protocol_label(protocol).unwrap_or_default().to_string(),
+                    code(r),
+                    text(get(r, "name")),
+                    kind_label(get(r, "kind")).to_string(),
+                    get(r, "status").to_string(),
+                    zeek(protocol, r),
+                    "yes".to_string(),
+                ]
+            }),
+        ));
+        parts.push(String::new());
+    }
+    if !exchanges.is_empty() {
+        parts.push(
+            "Sovereign key exchange (KEM) identifiers that PQSee names. Zeek logs the selected TLS group and the \
+             negotiated SSH key exchange, by name or as `unknown-<number>`; the Rust parser also reads what each \
+             side offers and the sizes of the key shares."
+                .to_string(),
+        );
+        parts.push(String::new());
+        parts.push(table(
+            &["Nation", "Protocol", "Identifier", "Algorithm", "Type", "Status"],
+            exchanges.iter().map(|r| {
+                vec![
+                    text(&nation(r).unwrap_or_default()),
+                    protocol_label(get(r, "protocol")).unwrap_or_default().to_string(),
+                    code(r),
+                    text(get(r, "name")),
+                    if get(r, "kind") == "hybrid-kem" { "hybrid" } else { "pure" }.to_string(),
+                    get(r, "status").to_string(),
+                ]
+            }),
+        ));
+        parts.push(String::new());
+    }
+    if !sized.is_empty() {
+        parts.push(
+            "Sovereign algorithms that PQSee recognizes by size. *Identifier* says whether the catalog has an \
+             identifier for the algorithm; where it says *none*, the size match is the only way to name it. \
+             KEM rows match the key shares of TLS and SSH key exchanges, alone or next to an X25519, X448, P-256, \
+             P-384 or P-521 share. *Largest* marks a signature size that is the maximum of a reference \
+             implementation; shorter signatures down to 80% of it also match."
+                .to_string(),
+        );
+        parts.push(String::new());
+        parts.push(table(
+            &[
+                "Nation",
+                "Algorithm",
+                "Parameter set",
+                "Type",
+                "Public key (bytes)",
+                "Signature or ciphertext (bytes)",
+                "Identifier",
+                "Zeek",
+                "Rust parser",
+            ],
+            sized.iter().map(|r| {
+                let origin = get(r, "origin");
+                let place = if SOVEREIGN.contains(&origin) {
+                    origin.to_string()
+                } else {
+                    EUROPE.iter().find(|(f, _)| *f == get(r, "algorithm")).map(|(_, b)| b.to_string()).unwrap_or_default()
+                };
+                let largest = if get(r, "size") == "max" { " (largest)" } else { "" };
+                vec![
+                    text(&place),
+                    text(get(r, "algorithm")),
+                    format!("[{}]({})", text(get(r, "parameter_set")), get(r, "source")),
+                    get(r, "kind").to_string(),
+                    get(r, "public_key_bytes").to_string(),
+                    format!("{}{largest}", get(r, "signature_or_ciphertext_bytes")),
+                    if families.contains(&get(r, "algorithm").to_lowercase()) { "yes" } else { "none" }.to_string(),
+                    "not named".to_string(),
+                    format!("by size, in {unlisted}"),
+                ]
+            }),
+        ));
+        parts.push(String::new());
+    }
+    parts.push(
+        "Limits: TLS 1.3 encrypts the server's certificate and CertificateVerify, so in TLS 1.3 only the client's \
+         offers and the key shares are visible. A size match is evidence, not proof: two algorithms can share a \
+         size (ML-DSA-44 and Aigis-sig-2 both have 1312-byte keys)."
+            .to_string(),
+    );
+    parts
+}
+
+/// The generated block of the page: the signature tables by protocol.
+fn section(catalog: &Catalog) -> String {
+    let tls = catalog.signatures("tls-sigscheme");
+    let x509 = catalog.signatures("x509-oid");
+    let ssh = catalog.signatures("ssh-hostkey");
+    let dns = catalog.signatures("dnssec-alg");
+    let total = tls.len() + x509.len() + ssh.len() + dns.len();
+    let zeek_blind = x509.iter().filter(|r| !catalog.named.contains(get(r, "value"))).count();
+    let mut parts = vec![
+        START.to_string(),
+        GENERATED.to_string(),
+        "## PQC signatures supported".to_string(),
+        String::new(),
+        format!(
+            "PQSee recognizes {total} post-quantum signature identifiers (single values, code ranges and OID arcs). \
+             They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier \
+             links to the document that assigns it."
+        ),
+        String::new(),
+        "The tables have a column for the parser:".to_string(),
+        String::new(),
+        "- **Rust parser**: what the PQSee Rust parser (`pqsee`) reads from a raw packet capture, without Zeek. \
+         `pqsee capture --extended` writes Zeek-style logs with extra `pqsee.*` fields and a `dnssec` log. \
+         Its source is in [`src/pqsee-rs`](src/pqsee-rs/README.md)."
+            .to_string(),
+        String::new(),
+        "The other columns:".to_string(),
+        String::new(),
+        "- **Type**: *pure* is a post-quantum signature on its own. *Composite* and *hybrid* combine it with RSA, \
+         ECDSA or EdDSA. *Stateful hash-based* is XMSS or LMS."
+            .to_string(),
+        "- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* \
+         (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends)."
+            .to_string(),
+        String::new(),
+        "### TLS".to_string(),
+        String::new(),
+        format!(
+            "TLS signature schemes come from the \
+             [IANA TLS SignatureScheme registry](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-signaturescheme) \
+             and from the Open Quantum Safe provider. Zeek's `ssl.log` has no signature scheme field. The optional \
+             {SSL_LOG_EXT} script adds the schemes that a client offers, as numbers. Every other use of a scheme must \
+             be parsed from the capture. The default analysis does not count TLS signature schemes."
+        ),
+        String::new(),
+        table(
+            &["What the handshake shows", "Zeek", "Rust parser"],
+            [
+                vec![
+                    "Schemes that a client offers (`signature_algorithms`)".to_string(),
+                    format!("only with {SSL_LOG_EXT}: `sigalgs` and `hashalgs`, the low and high byte of each code point"),
+                    "yes".to_string(),
+                ],
+                strings([
+                    "Schemes that a client accepts in certificates (`signature_algorithms_cert`)",
+                    "not logged",
+                    "yes: `pqsee.client_signature_algorithms_cert`",
+                ]),
+                strings([
+                    "Scheme that signs a TLS 1.2 ServerKeyExchange",
+                    "not logged",
+                    "yes: `pqsee.server_signature`, and its size `pqsee.server_signature_bytes`",
+                ]),
+                strings([
+                    "Schemes that a TLS 1.2 server accepts from the client (CertificateRequest)",
+                    "not logged",
+                    "yes: `pqsee.certificate_request_signature_algorithms`",
+                ]),
+                strings([
+                    "Scheme of a TLS 1.2 client CertificateVerify",
+                    "not logged",
+                    "yes: `pqsee.client_signature`, and its size `pqsee.client_signature_bytes`",
+                ]),
+                strings([
+                    "Schemes that a client accepts in a delegated credential",
+                    "not logged",
+                    "yes: `pqsee.client_delegated_credential_algorithms`",
+                ]),
+                strings([
+                    "Signature algorithm of a stapled OCSP response (TLS 1.2)",
+                    "not logged",
+                    "yes: `pqsee.ocsp_sig_alg_oid`",
+                ]),
+                strings([
+                    "TLS after STARTTLS (SMTP, IMAP, POP3, FTP, XMPP, LDAP, PostgreSQL, MySQL) on any port",
+                    "only the protocols and ports that Zeek hands off",
+                    "yes: `pqsee.starttls` names the protocol",
+                ]),
+                strings(["Connections captured without their SYN", "not analyzed", "yes"]),
+                strings(["Scheme of a TLS 1.3 CertificateVerify", "encrypted", "encrypted"]),
+            ],
+        ),
+        String::new(),
+        table(
+            &["Code point", "Signature scheme", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
+            tls.iter().map(|r| {
+                let mut cells = vec![code(r), text(get(r, "name"))];
+                cells.extend(common(r));
+                cells.extend(["offers only".to_string(), "yes".to_string()]);
+                cells
+            }),
+        ),
+        String::new(),
+        "### X.509 certificates".to_string(),
+        String::new(),
+        "Certificates are identified by the OIDs of their public key (`certificate.key_alg` in Zeek's `x509.log`) and \
+         of the issuer's signature (`certificate.sig_alg`). A trailing `.*` matches every OID below the arc. \
+         Certificates are visible in TLS 1.2 and earlier handshakes only, because TLS 1.3 encrypts them."
+            .to_string(),
+        String::new(),
+        format!(
+            "Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as \
+             the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that \
+             is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for \
+             {zeek_blind} of the {} identifiers below. The Rust parser \
+             always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature \
+             sizes (`pqsee.key_bytes`, `pqsee.sig_bytes`).",
+            x509.len()
+        ),
+        String::new(),
+        "A certificate can also carry a second, post-quantum key and signature in extensions while its own \
+         algorithms are classical. Zeek does not log these. The Rust parser records the alternative key and \
+         signature of X.509 (2019) (`pqsee.alt_key_alg_oid`, `pqsee.alt_sig_alg_oid`), the algorithms of a \
+         chameleon delta certificate (`pqsee.delta_key_alg_oid`, `pqsee.delta_sig_alg_oid`), and whether the \
+         certificate names a related certificate (`pqsee.related_certificate`, RFC 9763)."
+            .to_string(),
+        String::new(),
+        format!(
+            "This count is for a Zeek built with OpenSSL {}. ML-DSA and SLH-DSA names need OpenSSL 3.5 or newer.",
+            catalog.openssl
+        ),
+        String::new(),
+        table(
+            &["OID", "Algorithm", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
+            x509.iter().map(|r| {
+                let mut cells = vec![code(r), text(get(r, "name"))];
+                cells.extend(common(r));
+                let zeek = if catalog.named.contains(get(r, "value")) { "yes" } else { "key only" };
+                cells.extend([zeek.to_string(), "yes".to_string()]);
+                cells
+            }),
+        ),
+        String::new(),
+        "### SSH".to_string(),
+        String::new(),
+        "SSH signatures are the server host key algorithms. Zeek logs the negotiated algorithm by name, whatever the \
+         name is, so every identifier below can appear in `ssh.log`. The algorithms that each side offers and the \
+         host key that the server actually sends must be parsed from the capture. `*` matches any text."
+            .to_string(),
+        String::new(),
+        table(
+            &["What the key exchange shows", "Zeek", "Rust parser"],
+            [
+                strings(["Negotiated host key algorithm", "yes: `host_key_alg`", "yes: `host_key_alg`"]),
+                strings([
+                    "Host key algorithms that the client and the server offer",
+                    "not logged",
+                    "yes: `pqsee.client_host_key_algorithms`, `pqsee.server_host_key_algorithms`",
+                ]),
+                strings([
+                    "Type of the host key that the server sends, and the algorithm of its signature",
+                    "not logged",
+                    "yes: `pqsee.host_key_type`, `pqsee.host_key_signature`, and their sizes `pqsee.host_key_bytes`, \
+                     `pqsee.host_key_signature_bytes`",
+                ]),
+            ],
+        ),
+        String::new(),
+        table(
+            &["Host key algorithm", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
+            ssh.iter().map(|r| {
+                let mut cells = vec![code(r)];
+                cells.extend(common(r));
+                cells.extend(["yes".to_string(), "yes".to_string()]);
+                cells
+            }),
+        ),
+        String::new(),
+        "### DNSSEC".to_string(),
+        String::new(),
+        "DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG records, from the \
+         [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the \
+         number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and \
+         `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. \
+         `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record \
+         per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, \
+         and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments \
+         of unregistered algorithms appear. A test deployment can also reuse the number of a classical algorithm: the \
+         [deSEC proof of concept](https://github.com/desec-io/pqc-dnssec) signs with Falcon-512 under number 17, which the registry \
+         assigns to SM2SM3. `pqsee analyze --extended` reports such records as unlisted and names the algorithms whose key and \
+         signature sizes match. The [`dnssec/`](data/pqc-pcaps/dnssec) folder of the capture dataset simulates the resolution of \
+         zones signed with each of these."
+            .to_string(),
+        String::new(),
+        table(
+            &["Algorithm number", "Mnemonic", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
+            dns.iter().map(|r| {
+                let mut cells = vec![code(r), text(get(r, "name"))];
+                cells.extend(common(r));
+                cells.extend(["DNSKEY and DS only".to_string(), "yes: DNSKEY, DS and RRSIG".to_string()]);
+                cells
+            }),
+        ),
+        String::new(),
+    ];
+    let tables = [("tls-sigscheme", tls), ("x509-oid", x509), ("ssh-hostkey", ssh), ("dnssec-alg", dns)];
+    parts.extend(sovereign(catalog, &tables));
+    parts.push(END.to_string());
+    parts.join("\n")
+}
+
+/// The whole page. `preface` is the hand-written text between the title and
+/// the generated part of the current page, which the page keeps.
+fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
+    let families: HashSet<&str> = catalog.all.iter().map(|r| get(r, "family")).filter(|f| !f.is_empty()).collect();
+    let classical: Vec<&Row> = catalog.all.iter().filter(|r| get(r, "kind") == "classical").collect();
+    let mut national: Vec<&str> = classical.iter().map(|r| get(r, "family")).collect::<HashSet<_>>().into_iter().collect();
+    national.sort_unstable();
+    let mut out = format!("# PQSee PQC catalog\n\n{preface}{GENERATED}\n\n");
+    let _ = write!(
+        out,
+        "The PQSee catalog names {} identifiers of {} algorithm families: TLS groups, signature schemes and \
+         cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. \
+         Of these, {} identifiers of {} families ({}) are classical \
+         algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` \
+         matches what it reads from packets and logs against this catalog. The catalog is the file \
+         [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the \
+         document that assigns it.\n\n",
+        catalog.all.len(),
+        families.len(),
+        classical.len(),
+        national.len(),
+        national.join(", ")
+    );
+    if figure {
+        let _ = write!(
+            out,
+            "[![The PQSee catalog by protocol, type, algorithm family, origin and status]({FIGURE}.png)]({FIGURE}.pdf)\n\n\
+             *Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status \
+             of its identifiers. [`{FIGURE}.pdf`]({FIGURE}.pdf) is the same figure as a PDF.*\n"
+        );
+    }
+    out + &section(catalog) + "\n"
+}
+
+/// The hand-written text between the title and the generated comment.
+fn preface(current: &str) -> String {
+    let Some(body) = current.strip_prefix("# PQSee PQC catalog\n\n") else { return String::new() };
+    body.find(GENERATED).map_or(String::new(), |end| body[..end].to_string())
+}
+
+/// Writes CATALOG.md, or with `check` reports whether it is stale.
+pub fn write_page(root: &Path, check: bool) -> Result<bool, String> {
+    let catalog = Catalog::load(root)?;
+    let target = root.join("CATALOG.md");
+    let current = std::fs::read_to_string(&target).unwrap_or_default();
+    let updated = page(&catalog, &preface(&current), root.join(format!("{FIGURE}.png")).exists());
+    if check {
+        return Ok(updated == current);
+    }
+    std::fs::write(&target, updated).map_err(|error| format!("{}: {error}", target.display()))?;
+    Ok(true)
+}
+
+// -------------------------------------------------------------- the figure
+
+const PROTOCOLS: [(&str, &str); 9] = [
+    ("tls-group", "TLS key exchange group"),
+    ("tls-sigscheme", "TLS signature scheme"),
+    ("tls-cipher", "TLS cipher suite"),
+    ("tls-version", "TLS version"),
+    ("hpke-kem", "HPKE KEM (ECH)"),
+    ("x509-oid", "X.509 OID"),
+    ("ssh-kex", "SSH key exchange"),
+    ("ssh-hostkey", "SSH host key"),
+    ("dnssec-alg", "DNSSEC algorithm"),
+];
+const FORMS: [(&str, &str); 3] = [("single", "one algorithm"), ("hybrid", "hybrid"), ("composite", "composite")];
+const ORIGINS: [&str; 13] = [
+    "NIST",
+    "IETF",
+    "OpenSSH",
+    "OQS",
+    "Google",
+    "Cloudflare",
+    "Amazon",
+    "Bouncy Castle",
+    "China",
+    "Korea",
+    "Japan",
+    "Russia",
+    "Belarus",
+];
+const STATUSES: [(&str, &str); 5] = [
+    ("standard", "5BB98C"),
+    ("draft", "8EC1EE"),
+    ("experimental", "F5C26B"),
+    ("vendor", "CDB0EC"),
+    ("obsolete", "C3C8D0"),
+];
+const GROUPS: [(&str, &str); 4] = [
+    ("kem", "Key exchange (KEM)"),
+    ("signature", "Signatures"),
+    ("stateful", "Stateful hash-based signatures"),
+    ("classical", "Classical national algorithms (not post-quantum)"),
+];
+
+fn form_of(kind: &str) -> Option<&'static str> {
+    match kind {
+        "kem" | "signature" | "stateful-signature" | "classical" => Some("single"),
+        "hybrid-kem" | "hybrid-signature" => Some("hybrid"),
+        "composite-signature" => Some("composite"),
+        _ => None,
+    }
+}
+
+fn group_of(kind: &str) -> &'static str {
+    match kind {
+        "kem" | "hybrid-kem" => "kem",
+        "stateful-signature" => "stateful",
+        "classical" => "classical",
+        _ => "signature",
+    }
+}
+
+// Sizes in centimetres.
+const ROW: f64 = 0.46;
+const W_PROTOCOL: f64 = 0.98;
+const W_FORM: f64 = 0.98;
+const W_ORIGIN: f64 = 0.80;
+const W_TOTAL: f64 = 1.0;
+const GAP: f64 = 0.5;
+const PAD: f64 = 0.035;
+
+fn tex(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if "&%#_".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Rounds half to even, as the shading always has.
+fn round_even(value: f64) -> i64 {
+    let floor = value.floor();
+    let diff = value - floor;
+    let base = floor as i64;
+    if diff > 0.5 || (diff == 0.5 && base % 2 != 0) { base + 1 } else { base }
+}
+
+fn shade(n: usize, largest: usize) -> f64 {
+    14.0 + 66.0 * (1.0 + n as f64).ln() / (1.0 + largest as f64).ln()
+}
+
+/// Every value of the catalog that the figure has a place for.
+fn check_placed(rows: &[Row]) -> Result<(), String> {
+    let mut unknown: Vec<String> = Vec::new();
+    for row in rows {
+        let protocol = get(row, "protocol");
+        let kind = get(row, "kind");
+        let origin = get(row, "origin");
+        let status = get(row, "status");
+        if !PROTOCOLS.iter().any(|(p, _)| *p == protocol) {
+            unknown.push(protocol.to_string());
+        }
+        if form_of(kind).is_none() {
+            unknown.push(kind.to_string());
+        }
+        if !ORIGINS.contains(&origin) {
+            unknown.push(origin.to_string());
+        }
+        if !STATUSES.iter().any(|(s, _)| *s == status) {
+            unknown.push(status.to_string());
+        }
+    }
+    unknown.sort();
+    unknown.dedup();
+    if unknown.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("the catalog has values that the figure does not place: {unknown:?}"))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Panel {
+    Protocol,
+    Form,
+    Origin,
+    Total,
+}
+
+struct Column {
+    panel: Panel,
+    key: &'static str,
+    label: &'static str,
+    left: f64,
+    width: f64,
+}
+
+/// The TikZ source of the figure.
+pub fn figure(rows: &[Row]) -> Result<String, String> {
+    check_placed(rows)?;
+    let mut families: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
+    let mut order: Vec<&str> = Vec::new();
+    for row in rows {
+        let family = get(row, "family");
+        if !families.contains_key(family) {
+            order.push(family);
+        }
+        families.entry(family).or_default().push(row);
+    }
+    // Each family goes to the group of most of its rows; ties go to the group seen first.
+    let mut grouped: HashMap<&str, Vec<&str>> = HashMap::new();
+    for family in &order {
+        let mut votes: Vec<(&str, usize)> = Vec::new();
+        for member in &families[family] {
+            let group = group_of(get(member, "kind"));
+            match votes.iter_mut().find(|(g, _)| *g == group) {
+                Some((_, n)) => *n += 1,
+                None => votes.push((group, 1)),
+            }
+        }
+        let best = votes.iter().map(|(_, n)| *n).max().unwrap_or(0);
+        let group = votes.iter().find(|(_, n)| *n == best).map_or("signature", |(g, _)| *g);
+        grouped.entry(group).or_default().push(family);
+    }
+    for names in grouped.values_mut() {
+        names.sort_by(|a, b| families[b].len().cmp(&families[a].len()).then_with(|| a.to_lowercase().cmp(&b.to_lowercase())));
+    }
+
+    let mut columns = Vec::new();
+    let mut x = 0.0;
+    for (key, label) in PROTOCOLS {
+        columns.push(Column { panel: Panel::Protocol, key, label, left: x, width: W_PROTOCOL });
+        x += W_PROTOCOL;
+    }
+    x += GAP;
+    for (key, label) in FORMS {
+        columns.push(Column { panel: Panel::Form, key, label, left: x, width: W_FORM });
+        x += W_FORM;
+    }
+    x += GAP;
+    for key in ORIGINS {
+        columns.push(Column { panel: Panel::Origin, key, label: key, left: x, width: W_ORIGIN });
+        x += W_ORIGIN;
+    }
+    x += GAP;
+    columns.push(Column { panel: Panel::Total, key: "total", label: "All", left: x, width: W_TOTAL });
+    x += W_TOTAL;
+    let right = x;
+    let largest = families.values().map(Vec::len).max().unwrap_or(1);
+
+    let mut out: Vec<String> = Vec::new();
+    let cell = |out: &mut Vec<String>, column: &Column, y: f64, members: &[&Row], bold: bool| {
+        let inside: Vec<&&Row> = members
+            .iter()
+            .filter(|m| match column.panel {
+                Panel::Protocol => get(m, "protocol") == column.key,
+                Panel::Form => form_of(get(m, "kind")) == Some(column.key),
+                Panel::Origin => get(m, "origin") == column.key,
+                Panel::Total => true,
+            })
+            .collect();
+        let (left, width) = (column.left, column.width);
+        let (x0, x1, y0, y1) = (left + PAD, left + width - PAD, y - ROW + PAD, y - PAD);
+        let n = inside.len();
+        if n == 0 {
+            out.push(format!("\\fill[empty] ({x0:.3},{y0:.3}) rectangle ({x1:.3},{y1:.3});"));
+            return;
+        }
+        let style = if bold { "\\bfseries" } else { "" };
+        let (cx, cy) = (left + width / 2.0, y - ROW / 2.0);
+        match column.panel {
+            Panel::Protocol => {
+                let mut at = x0;
+                for (status, _) in STATUSES {
+                    let share = inside.iter().filter(|m| get(m, "status") == status).count();
+                    if share > 0 {
+                        let end = at + (x1 - x0) * share as f64 / n as f64;
+                        out.push(format!("\\fill[{status}] ({at:.3},{y0:.3}) rectangle ({end:.3},{y1:.3});"));
+                        at = end;
+                    }
+                }
+                out.push(format!("\\node[num] at ({cx:.3},{cy:.3}) {{{style}{n}}};"));
+            }
+            Panel::Total => out.push(format!("\\node[num] at ({cx:.3},{cy:.3}) {{\\bfseries {n}}};")),
+            Panel::Form | Panel::Origin => {
+                // One hue; the shade grows with the logarithm of the count.
+                let level = shade(n, if bold { rows.len() } else { largest });
+                let ink = if level > 52.0 { "white" } else { "ink" };
+                out.push(format!(
+                    "\\fill[heat!{}!white] ({x0:.3},{y0:.3}) rectangle ({x1:.3},{y1:.3});",
+                    round_even(level)
+                ));
+                out.push(format!("\\node[num,text={ink}] at ({cx:.3},{cy:.3}) {{{style}{n}}};"));
+            }
+        }
+    };
+
+    // Column headings.
+    for column in &columns {
+        out.push(format!("\\node[head] at ({:.3},0.12) {{{}}};", column.left + column.width / 2.0 - 0.08, tex(column.label)));
+    }
+    let top = 3.75;
+    let titles = [
+        (Panel::Protocol, "Protocol field", "the color of a cell is the status of its identifiers"),
+        (Panel::Form, "Form", "alone or combined"),
+        (Panel::Origin, "Origin", "who assigned the identifier"),
+    ];
+    for (panel, title, note) in titles {
+        let first = columns.iter().filter(|c| c.panel == panel).map(|c| c.left).fold(f64::INFINITY, f64::min);
+        let last = columns.iter().filter(|c| c.panel == panel).map(|c| c.left + c.width).fold(f64::NEG_INFINITY, f64::max);
+        out.push(format!("\\draw[rule] ({:.3},{:.3}) -- ({:.3},{:.3});", first + PAD, top - 0.72, last - PAD, top - 0.72));
+        out.push(format!("\\node[panel] at ({:.3},{:.3}) {{{title}}};", first + PAD, top - 0.02));
+        out.push(format!("\\node[note] at ({:.3},{:.3}) {{{note}}};", first + PAD, top - 0.44));
+    }
+
+    // Rows.
+    let mut y = 0.0;
+    let label_x = -0.18;
+    for (group, title) in GROUPS {
+        let Some(names) = grouped.get(group).filter(|names| !names.is_empty()) else { continue };
+        let members: usize = names.iter().map(|family| families[family].len()).sum();
+        y -= 0.16;
+        out.push(format!("\\node[group] at ({:.3},{:.3}) {{{}}};", -4.3, y - ROW / 2.0, tex(title)));
+        out.push(format!(
+            "\\node[groupnote] at ({right:.3},{:.3}) {{{} {}, {members} identifiers}};",
+            y - ROW / 2.0,
+            names.len(),
+            if names.len() == 1 { "family" } else { "families" }
+        ));
+        out.push(format!("\\draw[rule] ({:.3},{:.3}) -- ({right:.3},{:.3});", -4.3, y - ROW + 0.03, y - ROW + 0.03));
+        y -= ROW;
+        for family in names {
+            out.push(format!("\\node[family] at ({label_x:.3},{:.3}) {{{}}};", y - ROW / 2.0, tex(family)));
+            for column in &columns {
+                cell(&mut out, column, y, &families[family], false);
+            }
+            y -= ROW;
+        }
+    }
+    y -= 0.16;
+    out.push(format!("\\draw[rule] ({:.3},{:.3}) -- ({right:.3},{:.3});", -4.3, y + 0.06, y + 0.06));
+    out.push(format!(
+        "\\node[family] at ({label_x:.3},{:.3}) {{\\bfseries All {} families}};",
+        y - ROW / 2.0,
+        families.len()
+    ));
+    let all: Vec<&Row> = rows.iter().collect();
+    for column in &columns {
+        cell(&mut out, column, y, &all, true);
+    }
+    y -= ROW;
+
+    // Legend.
+    y -= 0.55;
+    let mut at = -4.3;
+    out.push(format!("\\node[legend] at ({at:.3},{y:.3}) {{\\bfseries Status}};"));
+    at += 1.25;
+    for (status, _) in STATUSES {
+        let count = rows.iter().filter(|r| get(r, "status") == status).count();
+        out.push(format!("\\fill[{status}] ({at:.3},{:.3}) rectangle ({:.3},{:.3});", y - 0.16, at + 0.5, y + 0.16));
+        out.push(format!("\\node[legend] at ({:.3},{y:.3}) {{{status} ({count})}};", at + 0.6));
+        at += 0.6 + 0.135 * format!("{status} ({count})").len() as f64 + 0.5;
+    }
+    out.push(format!("\\node[legend] at ({:.3},{y:.3}) {{\\bfseries Form and origin}};", at + 0.3));
+    at += 2.75;
+    for n in [1, 5, 20, 60] {
+        let level = shade(n, largest);
+        out.push(format!(
+            "\\fill[heat!{}!white] ({at:.3},{:.3}) rectangle ({:.3},{:.3});",
+            round_even(level),
+            y - 0.16,
+            at + 0.62,
+            y + 0.16
+        ));
+        out.push(format!(
+            "\\node[num,text={}] at ({:.3},{y:.3}) {{{n}}};",
+            if level > 52.0 { "white" } else { "ink" },
+            at + 0.31
+        ));
+        at += 0.66;
+    }
+    out.push(format!("\\node[legend] at ({:.3},{y:.3}) {{a darker cell holds more identifiers}};", at + 0.1));
+    y -= 0.5;
+    out.push(format!(
+        "\\node[legend,text=muted] at (-4.3,{y:.3}) {{Each number counts identifiers of the catalog: code points, object identifiers, \
+         algorithm names and algorithm numbers. An empty cell means that the catalog has none.}};"
+    ));
+
+    // Title.
+    let protocols = rows.iter().map(|r| get(r, "protocol")).collect::<HashSet<_>>().len();
+    let origins = rows.iter().map(|r| get(r, "origin")).collect::<HashSet<_>>().len();
+    out.push(format!("\\node[title] at (-4.3,{:.3}) {{PQSee PQC catalog}};", top + 1.25));
+    out.push(format!(
+        "\\node[subtitle] at (-4.3,{:.3}) {{{} identifiers of {} algorithm families in {protocols} protocol fields, from {origins} origins}};",
+        top + 0.62,
+        rows.len(),
+        families.len()
+    ));
+
+    let colors: String = STATUSES.iter().map(|(name, hex)| format!("\\definecolor{{{name}}}{{HTML}}{{{hex}}}\n")).collect();
+    Ok(format!(
+        "% Generated by `pqsee-tools catalog-figure` from pqc-identifiers.csv. Do not edit by hand.
+\\documentclass[tikz,border=10pt]{{standalone}}
+\\usepackage[T1]{{fontenc}}
+\\usepackage{{helvet}}
+\\renewcommand{{\\familydefault}}{{\\sfdefault}}
+{colors}\\definecolor{{heat}}{{HTML}}{{1F4E79}}
+\\definecolor{{ink}}{{HTML}}{{1B1F24}}
+\\definecolor{{muted}}{{HTML}}{{5B6470}}
+\\definecolor{{empty}}{{HTML}}{{F3F4F6}}
+\\definecolor{{line}}{{HTML}}{{9AA3AE}}
+\\begin{{document}}
+\\begin{{tikzpicture}}[x=1cm,y=1cm,
+  empty/.style={{fill=empty}},
+  rule/.style={{draw=line,line width=0.4pt}},
+  num/.style={{font=\\scriptsize,text=ink,inner sep=0pt}},
+  head/.style={{font=\\footnotesize,text=ink,anchor=west,rotate=52,inner sep=1pt}},
+  family/.style={{font=\\footnotesize,text=ink,anchor=east,inner sep=0pt}},
+  group/.style={{font=\\footnotesize\\bfseries,text=ink,anchor=west,inner sep=0pt}},
+  groupnote/.style={{font=\\scriptsize,text=muted,anchor=east,inner sep=0pt}},
+  panel/.style={{font=\\small\\bfseries,text=ink,anchor=north west,inner sep=0pt}},
+  note/.style={{font=\\scriptsize,text=muted,anchor=north west,inner sep=0pt}},
+  legend/.style={{font=\\scriptsize,text=ink,anchor=west,inner sep=0pt}},
+  title/.style={{font=\\LARGE\\bfseries,text=ink,anchor=west,inner sep=0pt}},
+  subtitle/.style={{font=\\normalsize,text=muted,anchor=west,inner sep=0pt}}]
+{}
+\\end{{tikzpicture}}
+\\end{{document}}
+",
+        out.join("\n")
+    ))
+}
+
+/// A tool on PATH, or in the usual TeX and Homebrew folders.
+fn tool(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .chain([PathBuf::from("/Library/TeX/texbin"), PathBuf::from("/opt/homebrew/bin")])
+        .map(|dir| dir.join(name))
+        .find(|candidate| candidate.is_file())
+}
+
+/// Writes pqc-catalog.tex and, unless `tex_only`, the PDF (pdflatex) and the
+/// PNG (ImageMagick). Returns the files it wrote.
+pub fn write_figure(root: &Path, tex_only: bool) -> Result<Vec<PathBuf>, String> {
+    let rows = csv_records(&read(root, CATALOG)?);
+    let target = root.join(format!("{FIGURE}.tex"));
+    std::fs::write(&target, figure(&rows)?).map_err(|error| format!("{}: {error}", target.display()))?;
+    let mut written = vec![target.clone()];
+    if tex_only {
+        return Ok(written);
+    }
+    let pdflatex = tool("pdflatex").ok_or("pdflatex not found; install TeX Live or pass --tex-only")?;
+    let work = std::env::temp_dir().join(format!("pqsee-figure-{}", std::process::id()));
+    std::fs::create_dir_all(&work).map_err(|error| format!("{}: {error}", work.display()))?;
+    let run = Command::new(&pdflatex)
+        .args(["-interaction=nonstopmode", "-halt-on-error", "-output-directory"])
+        .arg(&work)
+        .arg(&target)
+        .output()
+        .map_err(|error| format!("{}: {error}", pdflatex.display()))?;
+    if !run.status.success() {
+        let log = String::from_utf8_lossy(&run.stdout);
+        let tail: String = log.chars().rev().take(3000).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!("pdflatex failed:\n{tail}"));
+    }
+    let pdf = root.join(format!("{FIGURE}.pdf"));
+    std::fs::copy(work.join(format!("{FIGURE}.pdf")), &pdf).map_err(|error| format!("{}: {error}", pdf.display()))?;
+    let _ = std::fs::remove_dir_all(&work);
+    written.push(pdf.clone());
+    let Some(magick) = tool("magick") else {
+        eprintln!("magick not found: {FIGURE}.png not written");
+        return Ok(written);
+    };
+    let png = root.join(format!("{FIGURE}.png"));
+    let status = Command::new(&magick)
+        .args(["-density", "200"])
+        .arg(&pdf)
+        .args(["-background", "white", "-alpha", "remove", "-alpha", "off", "-strip"])
+        .arg(&png)
+        .status()
+        .map_err(|error| format!("{}: {error}", magick.display()))?;
+    if !status.success() {
+        return Err(format!("magick failed with {status}"));
+    }
+    written.push(png);
+    Ok(written)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn every_catalog_value_has_a_place_in_the_figure() {
+        let rows = csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv"));
+        let tex = figure(&rows).expect("figure");
+        assert!(tex.contains(&format!("{} identifiers of", rows.len())));
+    }
+
+    #[test]
+    fn unplaced_values_fail() {
+        let rows = csv_records(
+            "protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+             tls-group,0x1,X,,F,kem,Atlantis,draft,,https://x\n",
+        );
+        assert!(figure(&rows).unwrap_err().contains("Atlantis"));
+    }
+
+    #[test]
+    fn rounding_and_escaping_match_the_figure() {
+        assert_eq!((round_even(2.5), round_even(3.5), round_even(2.6), round_even(2.4)), (2, 4, 3, 2));
+        assert_eq!(tex("a_b & 5% #1"), "a\\_b \\& 5\\% \\#1");
+    }
+
+    #[test]
+    fn the_page_keeps_the_preface_and_is_current() {
+        let current = std::fs::read_to_string(root().join("CATALOG.md")).expect("CATALOG.md");
+        assert!(preface(&current).starts_with("The [**sovereign PQC** tables]"));
+        assert!(write_page(&root(), true).expect("page"), "CATALOG.md is stale; run {PAGE_COMMAND}");
+    }
+
+    #[test]
+    fn tables_hide_the_zeek_column_and_escape_cells() {
+        let out = table(&["A", "Zeek", "B"], [vec!["x|y".to_string(), "z".to_string(), "<w>".to_string()]]);
+        assert_eq!(out, "| A | B |\n| --- | --- |\n| x|y | <w> |");
+        assert_eq!(text("<w>|"), "&lt;w&gt;\\|");
+    }
+}

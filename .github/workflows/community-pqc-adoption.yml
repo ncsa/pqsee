@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - 'community-pqc-adoption/**'
+      - 'src/pqsee-tools/**'
+      - 'src/pqsee-rs/data/pqc-identifiers.csv'
       - '.github/workflows/community-pqc-adoption.yml'
   workflow_dispatch:
 
@@ -21,7 +23,7 @@ jobs:
   reports:
     if: github.event_name != 'issues' || github.event.issue.title == 'Community PQC adoption report'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       # Only run code from the trusted base. Never check out a contributor's tree.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,7 +31,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - name: Test the report validator
-        run: python3 -B community-pqc-adoption/test_check.py
+        run: cargo test --locked --manifest-path src/pqsee-tools/Cargo.toml
       - name: Validate the proposed merge as data
         if: github.event_name == 'pull_request_target'
         env:
@@ -37,7 +39,8 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --depth=1 https://github.com/ncsa/pqsee.git "refs/pull/$PR/merge"
-          python3 -I community-pqc-adoption/check.py HEAD FETCH_HEAD "$EXPECTED_HEAD"
+          cargo run --locked --quiet --manifest-path src/pqsee-tools/Cargo.toml -- \
+            community-check HEAD FETCH_HEAD "$EXPECTED_HEAD"
 
   accept:
     needs: reports
@@ -62,7 +65,8 @@ jobs:
         run: |
           endpoint="repos/ncsa/pqsee/pulls/$PR"
           gh api "$endpoint" | jq -e '
-            .state == "open" and .draft == false and .changed_files == 1 and
+            .state == "open" and .draft == false and
+            (.changed_files == 1 or .changed_files == 2) and
             .base.ref == "main" and .base.sha == env.EXPECTED_BASE and
             .head.sha == env.EXPECTED_HEAD and .mergeable == true' >/dev/null
           gh api --method PUT "$endpoint/merge" -f sha="$EXPECTED_HEAD" -f merge_method=squash \
@@ -73,7 +77,7 @@ jobs:
     needs: reports
     if: github.event_name == 'issues' && github.repository == 'ncsa/pqsee'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
@@ -83,8 +87,8 @@ jobs:
           persist-credentials: false
       - name: Validate, add the CSV and close the issue
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 -B community-pqc-adoption/issue.py
+          GH_TOKEN: ${{ github.token }}
+        run: cargo run --locked --quiet --manifest-path src/pqsee-tools/Cargo.toml -- community-import
 
   summary:
     needs: [reports, accept, import-issue]
@@ -94,11 +98,11 @@ jobs:
       (github.event_name != 'issues' || needs.import-issue.result == 'success') &&
       (github.event_name != 'pull_request_target' || needs.accept.result == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
       - name: Summarize accepted submissions
-        run: python3 -I community-pqc-adoption/check.py >> "$GITHUB_STEP_SUMMARY"
+        run: cargo run --locked --quiet --manifest-path src/pqsee-tools/Cargo.toml -- community-summary >> "$GITHUB_STEP_SUMMARY"

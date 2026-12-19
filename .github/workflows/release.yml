@@ -11,8 +11,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Fail, rather than skip, when started from another branch, so the run
+  # does not show green without building anything.
+  main-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Release only from main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::Releases run only from main. This run started from $REF."
+            exit 1
+          fi
+
   docs:
-    if: github.ref == 'refs/heads/main'
+    needs: main-only
     uses: ./.github/workflows/release-docs.yml
 
   build:

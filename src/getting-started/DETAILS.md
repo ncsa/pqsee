@@ -1,6 +1,6 @@
 # PQSee in detail
 
-This page continues [Getting started](README.md), which shows the Python file for Zeek logs and the live view of `pqsee`. This page covers the rest: the installation on each system, packet captures, the live view line by line, the extended report, DNSSEC, Zeek logs, the output files, and the error messages. Each section gives a command and the output that it prints.
+This page continues [Getting started](README.md), which shows the installer, the sample Zeek logs and the live view of `pqsee`. This page covers the rest: the installation on each system, packet captures, the live view line by line, the extended report, DNSSEC, Zeek logs, the output files, and the error messages. Each section gives a command and the output that it prints.
 
 
 `pqsee` is one Rust program, and it is the main program of PQSee. It parses packets itself, so it runs on a raw packet capture or a live interface with no Zeek installed.
@@ -69,7 +69,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 
 ### Windows
 
-The [Windows quick start](README.md#2-live-capture) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
+The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
 curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-source.zip -o pqsee.zip
@@ -129,7 +129,7 @@ The line that starts with `Parsed` reports what `pqsee` read: 2,294 packets in 1
 
 The hybrid group `X25519MLKEM768` protects 25.8% (17/66) of the TLS connections that recorded a group. A hybrid key exchange protects 57.1% (4/7) of the SSH sessions: three with ML-KEM and one with sntrup761. One SSH server presented a composite ML-DSA host key.
 
-Three of the seven certificates carry a post-quantum key, and six carry an ML-DSA-87 or SLH-DSA signature. The capture shows these certificates because the handshakes used TLS 1.2 (see [Known limitations](../../README.md#publications-citations-and-acknowledgements)). We gave the test servers post-quantum certificates on purpose, so the certificate share describes the test setup and says nothing about adoption.
+Three of the seven certificates carry a post-quantum key, and six carry an ML-DSA-87 or SLH-DSA signature. The capture shows these certificates because the handshakes used TLS 1.2, which sends certificates in clear (see [X.509 certificates and signatures](../../data/pqc-pcaps/real/README.md#x509-certificates-and-signatures)). We gave the test servers post-quantum certificates on purpose, so the certificate share describes the test setup and says nothing about adoption.
 
 The folder `capture-results` holds six files of comma-separated values (CSV). The file `pqc-algorithms.csv` has one row for each PQC algorithm in the capture, and step 7 explains every file. Each capture in [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md) runs the same way.
 
@@ -355,8 +355,8 @@ By endorsement (post-quantum records; a record counts once in each measure):
   NIST-round3      in use 2            offered 1
   CRYPTREC-draft   in use 2            offered 0
 Unlisted identifiers that may be post-quantum (in no catalog, not a known classical algorithm):
-  X.509 certificate signature          1.2.643.99.1             1 records  OID under the Russia arc; post-quantum sized; sizes up to 16376 bytes; sizes match Hypericum_b_128_20
-  X.509 certificate key                1.2.643.99.1             1 records  OID under the Russia arc; sizes up to 64 bytes; sizes match SLH-DSA-256s, SLH-DSA-256f, AIMer-256f
+  X.509 certificate signature          1.2.643.99.1             1 record  OID under the Russia arc; post-quantum sized; sizes up to 16376 bytes; sizes match Hypericum_b_128_20
+  X.509 certificate key                1.2.643.99.1             1 record  OID under the Russia arc; sizes up to 64 bytes; sizes match SLH-DSA-256s, SLH-DSA-256f, AIMer-256f
 None in this traffic: TLS 1.2 client signature, Stapled OCSP response signature, X.509 alternative signature, X.509 alternative key, X.509 delta certificate signature, X.509 delta certificate key, DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC delegation (DS), TLS client certificate schemes, TLS delegated credential schemes, TLS 1.2 certificate request schemes.
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
@@ -394,7 +394,7 @@ By endorsement (post-quantum records; a record counts once in each measure):
   NIST             in use 6            offered 0
 DNSSEC signature algorithms (RRSIG):
    13 ECDSAP256SHA256      4 answers, 2 zones, signatures up to 64 bytes
-   18 MLDSA44              3 answers, 1 zones, signatures up to 2420 bytes  <- post-quantum
+   18 MLDSA44              3 answers, 1 zone, signatures up to 2420 bytes  <- post-quantum
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
 
@@ -423,15 +423,15 @@ By endorsement (post-quantum records; a record counts once in each measure):
   NIST             in use 6            offered 0
 DNSSEC signature algorithms (RRSIG):
    17 SM2SM3               6 answers, 2 zones, signatures up to 666 bytes  <- larger than any classical algorithm: possibly post-quantum
-   13 ECDSAP256SHA256      4 answers, 1 zones, signatures up to 64 bytes
-   18 MLDSA44              3 answers, 1 zones, signatures up to 2420 bytes  <- post-quantum
-  253 PRIVATEDNS [falcon512.alg.zone.test] 3 answers, 1 zones, signatures up to 666 bytes  <- larger than any classical algorithm: possibly post-quantum
+   13 ECDSAP256SHA256      4 answers, 1 zone, signatures up to 64 bytes
+   18 MLDSA44              3 answers, 1 zone, signatures up to 2420 bytes  <- post-quantum
+  253 PRIVATEDNS [falcon512.alg.zone.test] 3 answers, 1 zone, signatures up to 666 bytes  <- larger than any classical algorithm: possibly post-quantum
 Unlisted identifiers that may be post-quantum (in no catalog, not a known classical algorithm):
   DNSSEC signature (RRSIG)             17                       3 records  number of SM2SM3, but larger than it allows; post-quantum sized; sizes up to 666 bytes; sizes match Falcon-512, QR-UOV-3q127L10, QR-UOV-5q31L10
   DNSSEC signature (RRSIG)             253 [falcon512.alg.zone.test] 3 records  private-use algorithm number; post-quantum sized; sizes up to 666 bytes; sizes match Falcon-512, QR-UOV-3q127L10, QR-UOV-5q31L10
   DNSSEC key (DNSKEY)                  17                       2 records  number of SM2SM3, but larger than it allows; post-quantum sized; sizes up to 897 bytes; sizes match Falcon-512
   DNSSEC key (DNSKEY)                  253 [falcon512.alg.zone.test] 2 records  private-use algorithm number; post-quantum sized; sizes up to 897 bytes; sizes match Falcon-512
-  DNSSEC delegation (DS)               253                      1 records  private-use algorithm number
+  DNSSEC delegation (DS)               253                      1 record  private-use algorithm number
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
 
@@ -484,7 +484,7 @@ Zeek logs hold less than a capture holds. `--extended` runs on Zeek logs too, an
 
 ## 7. Output files
 
-The sample in [`data/sample`](../../data/sample) is the smallest input and shows each output file in a few lines. We wrote its three Zeek logs by hand: three TLS records, four SSH records, and four certificates. [Getting started](README.md) reads the same sample with the Python file, and `pqsee` prints the same statistics.
+The sample in [`data/sample`](../../data/sample) is the smallest input and shows each output file in a few lines. We wrote its three Zeek logs by hand: three TLS records, four SSH records, and four certificates. [Getting started](README.md) analyzes the same sample with the installer's `sample` mode.
 
 ```console
 $ pqsee analyze data/sample sample-results --summary

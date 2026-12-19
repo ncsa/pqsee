@@ -15,7 +15,9 @@
 //! Zeek 9 also caps each SAN list at 500 entries and all of them at 1500,
 //! but logs no key_type or key_length for ML-KEM keys. PQSee's Native
 //! mode names ML-KEM keys too and accepts certificates whose serial
-//! INTEGER is not minimally encoded, which OpenSSL (and so Zeek) rejects.
+//! INTEGER is not minimally encoded, or whose names hold a value that
+//! OpenSSL cannot decode (a GeneralString, invalid UTF-8): OpenSSL, and so
+//! Zeek, rejects both.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -178,11 +180,82 @@ fn serial_text(body: &[u8]) -> String {
     text
 }
 
+/// The contents of a string value as OpenSSL decodes it. A constructed (BER)
+/// string is the concatenation of its parts, which must be of the universal
+/// class (`asn1_collect`). `None` when OpenSSL cannot collect it.
+fn string_content<'a>(value: &Tlv<'a>) -> Option<std::borrow::Cow<'a, [u8]>> {
+    fn collect(body: &[u8], depth: u8, out: &mut Vec<u8>) -> Option<()> {
+        let mut rest = body;
+        while !rest.is_empty() {
+            let (part, next) = tlv(rest)?;
+            if part.tag & 0xc0 != 0 || depth > 5 {
+                return None;
+            }
+            if part.tag & 0x20 != 0 {
+                collect(part.body, depth + 1, out)?;
+            } else {
+                out.extend_from_slice(part.body);
+            }
+            rest = next;
+        }
+        Some(())
+    }
+    // A constructed SEQUENCE stays in its encoded form.
+    if value.tag & 0x20 == 0 || value.tag == 0x30 {
+        return Some(std::borrow::Cow::Borrowed(value.body));
+    }
+    let mut out = Vec::new();
+    collect(value.body, 0, &mut out)?;
+    Some(std::borrow::Cow::Owned(out))
+}
+
+/// Whether OpenSSL's `d2i_X509_NAME` accepts an attribute value. The value is
+/// an `ASN1_PRINTABLE`: a universal type of `B_ASN1_PRINTABLE`, and the string
+/// types that `X509_NAME` canonicalizes must convert to UTF-8. Checked against
+/// Zeek 9.0.2 with OpenSSL 4.1.1, which drops a certificate that fails.
+fn openssl_reads_value(value: &Tlv) -> bool {
+    let number = value.tag & 0x1f;
+    let constructed = value.tag & 0x20 != 0;
+    // Universal class, low tag number, and SEQUENCE only constructed.
+    if value.tag & 0xc0 != 0 || number == 0x1f || (number == 16 && !constructed) {
+        return false;
+    }
+    if !matches!(number, 3 | 7 | 8 | 9 | 11 | 12 | 13 | 14 | 15 | 16 | 18 | 19 | 20 | 22 | 28 | 29 | 30) {
+        return false;
+    }
+    let Some(body) = string_content(value) else { return false };
+    match number {
+        3 => body.first().is_some_and(|&unused| unused <= 7),
+        12 => std::str::from_utf8(&body).is_ok(),
+        28 => {
+            body.len().is_multiple_of(4)
+                && body.as_chunks::<4>().0.iter().all(|c| char::from_u32(u32::from_be_bytes(*c)).is_some())
+        }
+        30 => {
+            body.len().is_multiple_of(2)
+                && body.as_chunks::<2>().0.iter().all(|c| !(0xd800..=0xdfff).contains(&u16::from_be_bytes(*c)))
+        }
+        _ => true,
+    }
+}
+
+/// Whether OpenSSL accepts every attribute of a Name: an OID and one value.
+fn openssl_reads_name(name: &Tlv) -> bool {
+    children(name.body).all(|rdn| {
+        children(rdn.body).all(|attribute| {
+            let mut fields = children(attribute.body);
+            match (fields.next(), fields.next(), fields.next()) {
+                (Some(kind), Some(value), None) => kind.tag == 0x06 && openssl_reads_value(&value),
+                _ => false,
+            }
+        })
+    })
+}
+
 /// Characters of an ASN.1 string as OpenSSL's `do_buf` reads them, or `None`
 /// for types it dumps as hex.
-fn string_chars(value: &Tlv) -> Option<Vec<u32>> {
-    let body = value.body;
-    match value.tag {
+fn string_chars(tag: u8, body: &[u8]) -> Option<Vec<u32>> {
+    match tag {
         0x0c => std::str::from_utf8(body).ok().map(|s| s.chars().map(u32::from).collect()),
         0x12..=0x1b => Some(body.iter().map(|&b| u32::from(b)).collect()),
         0x1c if body.len().is_multiple_of(4) => Some(body.as_chunks::<4>().0.iter().map(|c| u32::from_be_bytes([c[0], c[1], c[2], c[3]])).collect()),
@@ -236,11 +309,17 @@ fn rfc2253(name: &Tlv) -> (String, Option<Vec<u8>>) {
             }
             let known = names(&oid);
             let label = known.map_or_else(|| oid.clone(), |(short, _)| short.to_string());
-            let text = match (known, string_chars(&value)) {
+            // A constructed string prints as its collected parts.
+            let chars = string_content(&value).and_then(|body| string_chars(value.tag & !0x20, &body));
+            let text = match (known, chars) {
                 (Some(_), Some(chars)) => escape_value(&chars),
                 _ => format!("#{}", hex_upper(value.raw)),
             };
             parts.push(format!("{label}={text}"));
+        }
+        // An empty RDN adds no entry to OpenSSL's flat list, so no separator either.
+        if parts.is_empty() {
+            continue;
         }
         // OpenSSL prints the flat entry list backwards, so components of a
         // multi-valued RDN come out in reverse DER order too.
@@ -577,6 +656,11 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
     let issuer = fields.next().filter(|s| s.tag == 0x30)?;
     let validity = fields.next().filter(|s| s.tag == 0x30)?;
     let subject = fields.next().filter(|s| s.tag == 0x30)?;
+    // OpenSSL refuses a name with a value it cannot decode, such as a
+    // GeneralString or invalid UTF-8, and Zeek then logs no certificate.
+    if zeek.is_compat() && !(openssl_reads_name(&issuer) && openssl_reads_name(&subject)) {
+        return None;
+    }
     let spki = fields.next().filter(|s| s.tag == 0x30)?;
     let extensions = fields.find(|f| f.tag == 0xa3);
 
@@ -790,6 +874,42 @@ mod tests {
         cert_body.extend(sig_alg);
         cert_body.extend(tlv(0x03, &[0, 1, 2, 3]));
         tlv(0x30, &cert_body)
+    }
+
+    /// A Name with one CN of the given encoded value, after an optional empty RDN.
+    fn name(value: &[u8], empty_rdn: bool) -> Vec<u8> {
+        let attribute = tlv(0x30, &[tlv(0x06, &[0x55, 0x04, 0x03]), value.to_vec()].concat());
+        let mut rdns = if empty_rdn { tlv(0x31, &[]) } else { Vec::new() };
+        rdns.extend(tlv(0x31, &attribute));
+        tlv(0x30, &rdns)
+    }
+
+    #[test]
+    fn names_follow_openssl_decoding() {
+        // Each case was checked against Zeek 9.0.2 with OpenSSL 4.1.1.
+        let accepted: [&[u8]; 11] = [
+            &tlv(0x0c, b"abc"), &tlv(0x13, b"a\x80"), &tlv(0x14, b"t61"), &tlv(0x16, b"ia5"), &tlv(0x12, b"1"),
+            &tlv(0x1e, &[0, b'a']), &tlv(0x1c, &[0, 0, 0, b'a']), &tlv(0x03, &[0, 1]), &tlv(0x07, b"x"),
+            &tlv(0x30, &tlv(0x0c, b"a")), &tlv(0x2c, &tlv(0x04, b"ab")),
+        ];
+        let refused: [&[u8]; 14] = [
+            &tlv(0x1b, b"general"), &tlv(0x1a, b"visible"), &tlv(0x19, b"graphic"), &tlv(0x15, b"videotex"),
+            &tlv(0x0c, b"a\xff"), &tlv(0x0c, b"\xed\xa0\x80"), &tlv(0x1e, &[0, b'a', 0]), &tlv(0x1e, &[0xd8, 0]),
+            &tlv(0x1c, &[0, 0x11, 0, 0]), &tlv(0x03, &[9, 1]), &tlv(0x04, b"ab"), &tlv(0x31, &tlv(0x0c, b"a")),
+            &tlv(0x80, b"ab"), &tlv(0x17, b"260101000000Z"),
+        ];
+        for (value, expected) in accepted.iter().map(|v| (v, true)).chain(refused.iter().map(|v| (v, false))) {
+            let name = name(value, false);
+            let (name, _) = tlv_parse(&name);
+            assert_eq!(openssl_reads_name(&name), expected, "{value:02x?}");
+        }
+        // OpenSSL prints a constructed string as its parts and skips an empty RDN.
+        let encoded = name(&tlv(0x2c, &tlv(0x04, b"ab")), true);
+        assert_eq!(rfc2253(&tlv_parse(&encoded).0).0, "CN=ab");
+    }
+
+    fn tlv_parse(der: &[u8]) -> (Tlv<'_>, &[u8]) {
+        super::tlv(der).unwrap()
     }
 
     #[test]

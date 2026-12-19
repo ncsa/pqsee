@@ -147,7 +147,7 @@ mldsa-44-ecdsa-p256-sha256 mldsa-65-ecdsa-p256-sha256 mldsa-87-ecdsa-p384-sha384
 ssh-falcon1024 ssh-falcon512 ssh-mldsa44 ssh-mldsa44-ed25519
 ssh-mldsa44-ed25519-cert-v01@openssh.com ssh-mldsa44-ed25519@openssh.com ssh-mldsa65
 ssh-mldsa87 ssh-mldsa87-p384 ssh-sphincs-sha256-128f-robust
-ssh-sphincs-shake256-128f-robust
+ssh-sphincs-shake256-128f-robust ssh-sphincssha256128frobust ssh-sphincsshake256128frobust
 ssh-mldsa-44 ssh-mldsa-65 ssh-mldsa-87 ssh-sphincssha2128fsimple ssh-sphincssha2256fsimple
 ";
 
@@ -180,7 +180,7 @@ pub const SSH_SCREEN: &str = concat!(
     r"ssh-sphincs-shake256-128f-robust|ssh-sphincs-sha256-128f-robust|",
     r"sntrup761x25519-sha512|mlkem768x25519-sha256|",
     r"mlkem768nistp256-sha256|mlkem1024nistp384-sha384|sntrup4591761x25519-sha512|",
-    r"kyber-(512|768|1024)r3|ssh-mldsa-(44|65|87)|ssh-sphincssha2",
+    r"kyber-(512|768|1024)r3|ssh-mldsa-(44|65|87)|ssh-sphincssha2|ssh-sphincsshake256",
 );
 
 fn classify(public: &'static str, pq: &[&'static str]) -> Labels {

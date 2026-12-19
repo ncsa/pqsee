@@ -4,7 +4,7 @@ Share one live observation through a GitHub issue. You only need a GitHub accoun
 
 ## Submit a report
 
-1. Follow [Getting Started](../src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) to generate a report. The command uses `--live` without `--tui` so you can answer the sharing prompt after capture. Use ordinary traffic on a network you control. Leave out replays, synthetic tests and overlapping captures.
+1. Follow [Getting Started](../src/getting-started/README.md#share-your-pqc-adoption-data-optional) to generate a report. The command uses `--live` without `--tui` so you can answer the sharing prompt after capture. Use ordinary traffic on a network you control. Leave out replays, synthetic tests and overlapping captures.
 2. Review the entire `community-pqc-adoption-<id>.csv` and `community-pqc-adoption-<id>-metadata.csv` in your results folder. A public contribution associates your GitHub account with the location, network, machine and counts. Closed issues and pull requests remain public. If anything is sensitive, keep the files local.
 3. Choose **y** to open the prefilled GitHub issue or **p** to print a link for another device. Press **Enter** to keep the report local. The link contains both CSV files. Opening it sends the data to GitHub and may leave it in browser history.
 4. Review the title and both CSV blocks, then select **Create issue**. The workflow checks the report and its metadata, adds them to [submissions](submissions/) and closes the issue. An identical report closes without a second commit. Invalid reports stay open for review. You can delete the metadata block before you create the issue. The report alone is still accepted.
@@ -90,7 +90,7 @@ Each protocol and measure has one summary row with the seven algorithm fields bl
 
 ## Compare PQC and classical use
 
-The 21- and 28-column formats include nine counters for each protocol and measure. The workflow uses these counters to compare PQC and classical use. Older 12-column reports contribute only to the overall adoption summary.
+The 21-, 28- and 31-column formats include nine counters for each protocol and measure. The workflow uses these counters to compare PQC and classical use. Older 12-column reports contribute only to the overall adoption summary.
 
 ### Example of a 30-second report
 
@@ -127,4 +127,4 @@ The [identifier catalog](../CATALOG.md) defines 336 identifiers. The table shows
 
 The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 307 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
 
-Run `python3 community-pqc-adoption/check.py` at the repository root to reproduce the summary locally.
+Run `cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- community-summary` at the repository root to reproduce the summary locally.

@@ -30,6 +30,8 @@ pub struct Config {
     pub output: String,
     /// Show the interactive full-screen view instead of the printed one.
     pub tui: bool,
+    /// The identifier catalog that names algorithms in the live view.
+    pub catalog: &'static crate::identifiers::Catalog,
 }
 
 /// Set by the first SIGINT or SIGTERM.
@@ -148,7 +150,8 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             position: 0,
             packets: 0,
             packet_limit: config.packets,
-            deadline: config.seconds.map(|seconds| Instant::now() + Duration::from_secs_f64(seconds.max(0.0))),
+            // A limit too far away to represent means no limit.
+            deadline: config.seconds.and_then(|seconds| Instant::now().checked_add(Duration::try_from_secs_f64(seconds.max(0.0)).ok()?)),
             finished: false,
         }))
     }

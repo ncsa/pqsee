@@ -70,7 +70,7 @@ enum Command {
         #[arg(short = 'i', long, value_name = "INTERFACE")]
         interface: Option<String>,
         /// With --interface: stop after this many seconds
-        #[arg(long, value_name = "SECONDS", requires = "interface")]
+        #[arg(long, value_name = "SECONDS", requires = "interface", value_parser = parse_duration)]
         duration: Option<f64>,
         /// With --interface: stop after this many packets
         #[arg(long, value_name = "COUNT", requires = "interface")]
@@ -100,7 +100,7 @@ enum Command {
         #[arg(long, value_name = "ADDRESS", value_parser = community::email_address, requires = "community_pqc_adoption")]
         share_email: Option<String>,
         /// With --live: seconds between two updates of the statistics
-        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
+        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live", value_parser = parse_refresh)]
         refresh: f64,
         /// With --live on capture files: capture seconds for each second of the replay (0: no pauses). A pause lasts at most 2 seconds
         #[arg(long, value_name = "FACTOR", default_value = "1", requires = "live", conflicts_with = "interface")]
@@ -112,7 +112,7 @@ enum Command {
         /// Print the PQC adoption summary for Zeek archives too (always printed for captures)
         #[arg(long)]
         summary: bool,
-        /// Go beyond Zeek: client offers, QUIC, STARTTLS, signatures in use, and the
+        /// Go beyond Zeek: client offers, STARTTLS, signatures in use, and the
         /// NIST, IETF, China, Japan, Korea and OQS identifier catalog
         #[arg(long)]
         extended: bool,
@@ -131,7 +131,7 @@ enum Command {
         #[arg(short = 'i', long, value_name = "INTERFACE")]
         interface: Option<String>,
         /// With --interface: stop after this many seconds
-        #[arg(long, value_name = "SECONDS", requires = "interface")]
+        #[arg(long, value_name = "SECONDS", requires = "interface", value_parser = parse_duration)]
         duration: Option<f64>,
         /// With --interface: stop after this many packets
         #[arg(long, value_name = "COUNT", requires = "interface")]
@@ -149,7 +149,7 @@ enum Command {
         #[arg(long, requires = "live")]
         system_info: bool,
         /// With --live: seconds between two updates of the statistics
-        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
+        #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live", value_parser = parse_refresh)]
         refresh: f64,
         /// With --live on capture files: capture seconds for each second of the replay (0: no pauses). A pause lasts at most 2 seconds
         #[arg(long, value_name = "FACTOR", default_value = "1", requires = "live", conflicts_with = "interface")]
@@ -165,7 +165,7 @@ enum Command {
         /// Local network for ssh.log's direction, in addition to private address space (repeatable)
         #[arg(long = "local-net", value_parser = Network::parse)]
         local_nets: Vec<Network>,
-        /// Go beyond Zeek: add pqsee.* fields and parse QUIC, STARTTLS and partial connections
+        /// Go beyond Zeek: add pqsee.* fields and parse STARTTLS and partial connections
         #[arg(long)]
         extended: bool,
         /// Add the fields of Zeek's policy/protocols/ssl/ssl-log-ext.zeek to ssl.log
@@ -176,7 +176,7 @@ enum Command {
     Enrich {
         /// Directory containing rotated Zeek .log.gz archives
         input: PathBuf,
-        /// Directory to write enriched aggregate CSVs
+        /// New or empty directory for the enriched aggregate CSVs
         output: PathBuf,
         /// k-anonymity minimum count per /16, domain, or ASN
         #[arg(long, default_value_t = 50, allow_negative_numbers = true)]
@@ -203,6 +203,22 @@ enum Command {
     /// Print the algorithm label catalog as JSON.
     #[command(hide = true)]
     Catalog,
+}
+
+/// `--duration`: a positive number of seconds.
+fn parse_duration(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds > 0.0 => Ok(seconds),
+        _ => Err("expected a positive number of seconds".to_string()),
+    }
+}
+
+/// `--refresh`: seconds between updates, kept between 0.1 and 3600.
+fn parse_refresh(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds >= 0.0 => Ok(seconds.clamp(0.1, 3600.0)),
+        _ => Err("expected 0 or a positive number of seconds".to_string()),
+    }
 }
 
 fn usage_error(message: &str) -> ! {
@@ -295,6 +311,20 @@ fn main() -> ExitCode {
             extended,
             catalog,
         } => {
+            // The live view names algorithms with the same catalog as the report, so the
+            // catalog lives until the process ends.
+            let identifier_catalog: Option<&'static Catalog> = match (&catalog, extended) {
+                (Some(path), _) => match Catalog::load(path) {
+                    Ok(catalog) => Some(Box::leak(Box::new(catalog))),
+                    Err(error) => {
+                        eprintln!("Could not load the identifier catalog: {error}");
+                        return ExitCode::FAILURE;
+                    }
+                },
+                (None, true) => Some(Catalog::builtin()),
+                (None, false) => None,
+            };
+            let view_catalog = identifier_catalog.unwrap_or_else(Catalog::builtin);
             // With --interface there is no input, so a single path is the output directory.
             let stats = live_stats.then_some(refresh);
             let mut live = interface.map(|interface| capture::live::Config {
@@ -305,6 +335,7 @@ fn main() -> ExitCode {
                 stats,
                 output: String::new(),
                 tui,
+                catalog: view_catalog,
             });
             let (input, output) = match (&live, input, output) {
                 (Some(_), Some(_), Some(_)) => usage_error("With --interface, give only the output directory."),
@@ -314,25 +345,16 @@ fn main() -> ExitCode {
                 (None, None, _) => usage_error("Supply an input, or --interface for a live capture."),
             };
             if let Some(config) = live.as_mut() {
-                config.output = output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string());
+                config.output = output.as_ref().map_or_else(|| analyze::default_output().display().to_string(), |path| path.display().to_string());
             }
-            let loaded_catalog;
-            let identifier_catalog = match (&catalog, extended) {
-                (Some(path), _) => match Catalog::load(path) {
-                    Ok(catalog) => {
-                        loaded_catalog = catalog;
-                        Some(&loaded_catalog)
-                    }
-                    Err(error) => {
-                        eprintln!("Could not load the identifier catalog: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                },
-                (None, true) => Some(Catalog::builtin()),
-                (None, false) => None,
-            };
-            if jobs < 1 || matches!((start, end), (Some(s), Some(e)) if s >= e) {
-                usage_error("Specify a positive worker count and an increasing interval");
+            if jobs < 1 {
+                usage_error("--jobs takes a positive number of workers.");
+            }
+            if asn_tsv.as_ref().is_some_and(|path| !path.is_file()) {
+                usage_error("--asn-tsv names no file.");
+            }
+            if matches!((start, end), (Some(s), Some(e)) if s >= e) {
+                usage_error("--start must be earlier than --end.");
             }
             if output.as_ref().is_some_and(|o| o.exists()) {
                 usage_error("Output already exists. Choose a new directory.");
@@ -396,7 +418,8 @@ fn main() -> ExitCode {
                     refresh,
                     speed,
                     tui,
-                    output: output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string()),
+                    output: output.as_ref().map_or_else(|| analyze::default_output().display().to_string(), |path| path.display().to_string()),
+                    catalog: view_catalog,
                 });
                 let result = match &replay {
                     Some(replay) => capture::run_replay_with_info(captures, scratch.path(), &options, replay, info.as_ref()),
@@ -506,12 +529,25 @@ fn main() -> ExitCode {
             }
         }
         Command::Enrich { input, output, min_count, asn_tsv, top_asns, top_domains, jobs, edu_only, us_only } => {
+            if jobs < 1 {
+                usage_error("--jobs takes a positive number of workers.");
+            }
+            if !input.is_dir() {
+                usage_error("The input must be a directory of Zeek archives.");
+            }
+            if asn_tsv.as_ref().is_some_and(|path| !path.is_file()) {
+                usage_error("--asn-tsv names no file.");
+            }
+            // Like `capture`: never mix new tables with the files of another run.
+            if output.exists() && output.read_dir().map_or(true, |mut d| d.next().is_some()) {
+                usage_error("Output already exists. Choose a new directory.");
+            }
             let options = enrich::Options {
                 min_count,
                 asn_tsv,
                 top_asns,
                 top_domains,
-                jobs: jobs.max(1) as usize,
+                jobs: jobs as usize,
                 edu_only,
                 us_only,
             };
@@ -542,11 +578,12 @@ fn main() -> ExitCode {
                         stats: live.then_some(refresh),
                         tui,
                         output: output.display().to_string(),
+                        catalog: Catalog::builtin(),
                     };
                     capture::run_live_with_info(&config, &output, &options, info.as_ref())
                 }
                 None if live => {
-                    let replay = capture::Replay { refresh, speed, tui, output: output.display().to_string() };
+                    let replay = capture::Replay { refresh, speed, tui, output: output.display().to_string(), catalog: Catalog::builtin() };
                     capture::run_replay_with_info(&inputs, &output, &options, &replay, info.as_ref())
                 }
                 None => capture::run(&inputs, &output, &options),

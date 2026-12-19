@@ -428,6 +428,20 @@ impl Dashboard {
             // The table lists Application first, so "next" moves down.
             Key::PreviousLayer => self.select(current % APPLICATION + 1),
             Key::NextLayer => self.select(if current == 1 { APPLICATION } else { current - 1 }),
+            // Esc backs out one step: the help, then the details, then the selected layer.
+            Key::Back => {
+                if self.help {
+                    self.help = false;
+                } else if self.detail {
+                    self.detail = false;
+                    self.sovereign = false;
+                    self.offset = 0;
+                } else {
+                    self.layer = None;
+                    self.measure = 0;
+                    self.offset = 0;
+                }
+            }
             Key::Layers => {
                 self.layer = None;
                 self.detail = false;
@@ -1103,7 +1117,7 @@ impl Dashboard {
             ("p", "freeze/resume view"),
             ("+ -", "refresh rate"),
             ("s", "save a snapshot"),
-            ("Tab", "reset the view"),
+            ("Esc", "back; Tab resets"),
             ("q", "finish and save"),
         ]
     }
@@ -1556,16 +1570,16 @@ mod tests {
         assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ Unique PQC Seen ━"));
         for (line, (event, catalog)) in lines[18..22].iter().zip([
             // The newest event comes first.
-            ("Signature    MLDSA44", "All KEMs       2 of 111"),
-            ("Signature    ML-DSA-65", "All sigs.      2 of 196"),
+            ("Signature    MLDSA44", "All KEMs       2 of 235"),
+            ("Signature    ML-DSA-65", "All sigs.      2 of 700"),
             ("Signature    MLDSA44", "───────────────────────"),
-            ("Signature    ML-DSA-65", "Sovereign PQC  0 of  60"),
+            ("Signature    ML-DSA-65", "Sovereign PQC  0 of 126"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"));
-        assert!(lines[23].ends_with("4/307 Unique PQC Seen"), "{}", lines[23]);
+        assert!(lines[23].ends_with("4/935 Unique PQC Seen"), "{}", lines[23]);
         let divider = lines[17].chars().position(|c| c == '┳');
         for line in &lines[18..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
@@ -1578,8 +1592,8 @@ mod tests {
         view.key(Key::ToggleChart);
         let expanded = screen(&view, 80, 24);
         assert!(expanded[1].starts_with("┣━ LAYER") && expanded[2].contains("APPLICATION"));
-        assert!(expanded[16..].iter().any(|line| line.contains("Stateful sig   0 of   6")));
-        assert!(row(&expanded, "Sovereign PQC").contains("0 of  60"));
+        assert!(expanded[16..].iter().any(|line| line.contains("Stateful sig   0 of   8")));
+        assert!(row(&expanded, "Sovereign PQC").contains("0 of 126"));
         view.key(Key::ToggleChart);
         assert_eq!(screen(&view, 80, 24), lines);
         assert_eq!(view.history.len(), 1);
@@ -1705,7 +1719,7 @@ mod tests {
         let first = lines.iter().position(|l| l.contains("23:07:05")).unwrap();
         assert!(lines[first].starts_with("┃ 23:07:05 Signature    ML-DSA-65"), "{}", lines[first]);
         assert!(lines[first + 1].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first + 1]);
-        assert!(lines[first].ends_with("┃ All KEMs       1 of 111 ┃"), "{}", lines[first]);
+        assert!(lines[first].ends_with("┃ All KEMs       1 of 235 ┃"), "{}", lines[first]);
     }
 
     #[test]
@@ -1761,6 +1775,14 @@ mod tests {
         stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: true, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &[] });
         view.refresh_sample(&stats);
         assert_eq!((view.sample.pqc_records, view.sample.records), (1, 3));
+        // The record of a QUIC connection replaces its server key share in the totals.
+        let server = Server { uid: "CQuic1", name: None, address: "192.0.2.1".parse().unwrap(), port: 443, time: 0.0 };
+        stats.wire_to(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &[] }, Some(server));
+        view.refresh_sample(&stats);
+        assert_eq!((view.sample.pqc_records, view.sample.records), (2, 4));
+        stats.record(Kind::Ssl, r#"{"uid":"CQuic1","curve":"X25519MLKEM768"}"#);
+        view.refresh_sample(&stats);
+        assert_eq!((view.sample.pqc_records, view.sample.records), (2, 4));
     }
 
     #[test]
@@ -1848,17 +1870,17 @@ mod tests {
     fn catalog_counts_identifiers_seen_of_each_type() {
         let mut view = Dashboard::new(&stats(true));
         assert_eq!(view.sample.catalog.len(), 6);
-        assert_eq!(view.sample.catalog_size, 307);
+        assert_eq!(view.sample.catalog_size, 935);
         view.key(Key::ToggleChart);
         let lines = screen(&view, 80, 24);
         for (name, total) in [
-            ("KEM", 44),
-            ("Hybrid KEM", 67),
-            ("Signature", 132),
-            ("Hybrid sig.", 21),
+            ("KEM", 95),
+            ("Hybrid KEM", 140),
+            ("Signature", 395),
+            ("Hybrid sig.", 260),
             ("Composite", 37),
-            ("Stateful sig", 6),
-            ("Sovereign PQC", 60),
+            ("Stateful sig", 8),
+            ("Sovereign PQC", 126),
         ] {
             let catalog = format!("┃ {name:<13}  0 of {total:>3} ┃");
             assert!(lines.iter().any(|line| line.ends_with(&catalog)), "{catalog}\n{}", lines.join("\n"));
@@ -1886,11 +1908,11 @@ mod tests {
         stats.record(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
         view.refresh_sample(&stats);
         let (counts, seen) = &view.sample.sovereign;
-        assert_eq!((counts.used, counts.total), (1, 60));
+        assert_eq!((counts.used, counts.total), (1, 126));
         assert_eq!((seen[0].name, seen[0].origin, seen[0].records), ("curveSM2MLKEM768", "China", 1));
         assert_eq!(orange(&view), Some(true));
         let lines = screen(&view, 80, 24);
-        assert!(row(&lines, "Sovereign PQC").ends_with("Sovereign PQC  1 of  60 ┃"));
+        assert!(row(&lines, "Sovereign PQC").ends_with("Sovereign PQC  1 of 126 ┃"));
         // The status line carries the marker at every width, in bold orange.
         assert!(lines[0].contains(" · SOVEREIGN PQC 1 "), "{}", lines[0]);
         assert!(view.status_rule(79, &UTF8).render(79, true).contains("\x1b[1;38;5;208mSOVEREIGN PQC 1"));
@@ -1905,7 +1927,7 @@ mod tests {
         view.key(Key::ToggleDetail);
         assert!(view.detail && view.sovereign);
         let lines = screen(&view, 80, 24);
-        let title = row(&lines, "SOVEREIGN PQC 1 of 60");
+        let title = row(&lines, "SOVEREIGN PQC 1 of 126");
         assert!(title.starts_with("┃      SOVEREIGN"), "{title}");
         assert!(row(&lines, "curveSM2MLKEM768  China").contains("China · Hybrid KEM · 1 record"));
         view.key(Key::ToggleDetail);
@@ -1950,14 +1972,14 @@ mod tests {
         let mut view = Dashboard::new(&stats);
         view.chart = false;
         let lines = screen(&view, 80, 24);
-        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of  67 ┃"));
-        assert!(row(&lines, "┃ Signature ").ends_with("1 of 132 ┃"));
-        assert!(lines[23].ends_with("2/307 Unique PQC Seen"));
+        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 140 ┃"));
+        assert!(row(&lines, "┃ Signature ").ends_with("1 of 395 ┃"));
+        assert!(lines[23].ends_with("2/935 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && frozen[23].contains("p resume"));
-        assert!(frozen[23].ends_with("2/307 Unique PQC Seen"));
+        assert!(frozen[23].ends_with("2/935 Unique PQC Seen"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
 
@@ -2271,6 +2293,22 @@ mod tests {
         assert!(colored.contains("\x1b[1;92;40m") && colored.contains("\x1b[91;40m"));
         // Without colors, the theme is only its characters.
         assert!(!view.frame(79, 24, &MATRIX).iter().any(|l| l.render(79, false).contains('\x1b')));
+    }
+
+    #[test]
+    fn escape_backs_out_one_step_at_a_time() {
+        let mut view = filled(true);
+        view.key(Key::Layer(3));
+        view.key(Key::ToggleDetail);
+        view.key(Key::Help);
+        view.key(Key::Back);
+        assert!(!view.help && view.detail && view.layer == Some(3));
+        view.key(Key::Back);
+        assert!(!view.detail && view.layer == Some(3));
+        view.key(Key::Back);
+        assert_eq!(view.layer, None);
+        view.key(Key::Back);
+        assert_eq!((view.layer, view.help, view.detail), (None, false, false));
     }
 
     #[test]

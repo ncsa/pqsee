@@ -285,6 +285,60 @@ fn public_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, st
     }
 }
 
+/// How the printed PQC adoption summary counts one algorithm field of a record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SummaryVerdict {
+    /// Missing, empty or a failed negotiation: left out of the share.
+    Unnamed,
+    /// A post-quantum or hybrid label.
+    Pqc,
+    /// A listed label that is not post-quantum.
+    Classical,
+    /// A value that the labels do not list: counted, but not as PQC.
+    Unlisted,
+}
+
+/// The verdict of the summary on the value of `field`, with the label rules of
+/// the archive scan and the counting of `report::daily_row`.
+pub fn summary_verdict(field: &str, value: Option<&str>) -> SummaryVerdict {
+    let Some(labels) = CATALOG.field(field) else { return SummaryVerdict::Unnamed };
+    let value = value.map(|text| Val::Str(Cow::Borrowed(text)));
+    let label = if field == "curve" { tls_label(&value, labels) } else { public_label(&value, labels) };
+    match label.as_deref() {
+        Err(_) | Ok(MISSING | FAILED) => SummaryVerdict::Unnamed,
+        Ok(label) if labels.get(label) == Some(&true) => SummaryVerdict::Pqc,
+        Ok(label) if label == UNLISTED || label.starts_with("unknown-") => SummaryVerdict::Unlisted,
+        Ok(_) => SummaryVerdict::Classical,
+    }
+}
+
+/// The summary's fields of one log record with their verdicts, or `None` for a
+/// record whose fields are not JSON text.
+pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, SummaryVerdict)>> {
+    fn text<'a>(value: &'a Option<Val>) -> Result<Option<&'a str>, ()> {
+        match value {
+            None | Some(Val::Null) => Ok(None),
+            Some(Val::Str(text)) => Ok(Some(text)),
+            Some(_) => Err(()),
+        }
+    }
+    let fields: &[&'static str] = match proto {
+        Proto::Ssl => {
+            let [curve] = parse_row(line, &["curve"]).ok()?;
+            return Some(vec![("curve", summary_verdict("curve", text(&curve).ok()?))]);
+        }
+        Proto::Ssh => &["kex_alg", "host_key_alg"],
+        Proto::X509 => &["certificate.key_alg", "certificate.sig_alg"],
+        Proto::Dnssec => return Some(Vec::new()),
+    };
+    let values = parse_row(line, &[fields[0], fields[1]]).ok()?;
+    let mut verdicts = Vec::with_capacity(2);
+    for (field, value) in fields.iter().zip(&values) {
+        verdicts.push((*field, summary_verdict(field, text(value).ok()?)));
+    }
+    Some(verdicts)
+}
+
 static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TLS_SCREEN).unwrap());
 static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
 
@@ -397,13 +451,23 @@ fn py_path_str(path: &Path) -> String {
     }
 }
 
+/// `pqsee-results`, `pqsee-results-2`, `pqsee-results-3`, ...
+fn results_names() -> impl Iterator<Item = PathBuf> {
+    (1u64..).map(|number| PathBuf::from(if number == 1 { "pqsee-results".to_string() } else { format!("pqsee-results-{number}") }))
+}
+
+/// The directory that a run without an output path will publish to, for the
+/// live view to name in advance. A concurrent run can still take it first.
+pub fn default_output() -> PathBuf {
+    results_names().find(|candidate| candidate.symlink_metadata().is_err()).unwrap_or_default()
+}
+
 fn publish_directory(tables: &Path, output: Option<&Path>) -> io::Result<PathBuf> {
     if let Some(output) = output {
         fs::rename(tables, output)?;
         return Ok(output.to_path_buf());
     }
-    for number in 1.. {
-        let candidate = PathBuf::from(if number == 1 { "pqsee-results".to_string() } else { format!("pqsee-results-{number}") });
+    for candidate in results_names() {
         if candidate.symlink_metadata().is_ok() {
             continue;
         }
@@ -450,7 +514,9 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
             jobs: options.jobs,
             ..enrich::Options::default()
         };
-        enrich::enrich_archives(&options.input, &product, &enrich_options).map_err(|_| Failure::General)?;
+        // The same archives as the other tables: the ones in --start/--end.
+        let files: Vec<(PathBuf, Proto)> = archives.iter().map(|archive| (archive.path.clone(), archive.proto)).collect();
+        enrich::enrich_files(&files, &product, &enrich_options).map_err(|_| Failure::General)?;
     }
     let mut extended_summary = None;
     if let Some(catalog) = options.extended {

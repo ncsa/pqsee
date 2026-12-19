@@ -4,7 +4,7 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 1. [Install PQSee and run the sample](#1-install-pqsee-and-run-the-sample)
 2. [Capture live traffic](#2-live-capture)
-3. [Analyze captures or Zeek logs](#3-analyze-captures-or-zeek-logs)
+3. [Analyze captures or Zeek logs](#3-analyze-packet-captures-or-zeek-logs)
 
 ## 1. Install PQSee and run the sample
 

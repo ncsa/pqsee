@@ -8,12 +8,13 @@
 #   run.sh --profile extended <tier|pcap...>
 #
 # Environment:
-#   PQSEE_BIN   pqsee binary (default: ../../target/release/pqsee, built
-#               with cargo when missing)
+#   PQSEE_BIN   existing pqsee binary (defaults to Cargo's release build)
+#   TOOLS_BIN   existing pqsee-tools binary, the comparator (defaults to
+#               Cargo's release build of src/pqsee-tools)
 #   ZEEK_BIN    zeek binary (default: zeek from PATH)
 #   WORKDIR     scratch root (default: mktemp -d, removed on success
 #               only when KEEP_WORKDIR is unset; reports always kept
-#               under zeek-match/results/<tier>-<timestamp>/)
+#               under zeek-match/results/<profile>-<tier>-<timestamp>/)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
@@ -39,10 +40,11 @@ case "$ZEEK_VERSION" in
     *) echo "warning: reference must be Zeek 9.x, got: $ZEEK_VERSION" >&2 ;;
 esac
 
-PQSEE_BIN=${PQSEE_BIN:-"$ROOT/src/pqsee-rs/target/release/pqsee"}
-if [ ! -x "$PQSEE_BIN" ]; then
-    echo "building pqsee..." >&2
-    cargo build --release --quiet --manifest-path "$ROOT/src/pqsee-rs/Cargo.toml"
+if [ -z "${PQSEE_BIN:-}" ]; then
+    PQSEE_BIN=$("$ROOT/scripts/build-pqsee.sh")
+fi
+if [ -z "${TOOLS_BIN:-}" ]; then
+    TOOLS_BIN=$("$ROOT/scripts/build-pqsee.sh" pqsee-tools)
 fi
 
 if [ -z "$FILES" ]; then
@@ -105,7 +107,7 @@ for rel in $FILES; do
     timeout 600 "$PQSEE_BIN" capture --zeek 9 $EXTENDED -o "$work/pqsee" "$f" >/dev/null 2>&1 \
         || echo "warning: pqsee exited nonzero for $rel" >&2
     name=$(echo "$rel" | tr '/' '_')
-    if python3 "$HERE/compare.py" --zeek-dir "$work/zeek" --pqsee-dir "$work/pqsee" \
+    if "$TOOLS_BIN" zeek-compare --zeek-dir "$work/zeek" --pqsee-dir "$work/pqsee" \
             --register "$HERE/known-differences.json" --profile "$PROFILE" \
             --report "$RESULTS/$name.json" > "$work/out.txt" 2>&1; then
         echo "PASS $rel"
@@ -123,21 +125,7 @@ echo "$PROFILE/$TIER: $passed/$total captures passed; reports in $RESULTS"
 
 # Tier-level register hygiene: every profile-applicable entry must have
 # suppressed at least one diff somewhere in this tier, else it is stale.
-STALE=$(python3 - "$RESULTS" "$HERE/known-differences.json" "$PROFILE" "$TIER" <<'PYEOF'
-import glob, json, sys
-results, register_path, profile, tier = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-with open(register_path) as fh:
-    entries = json.load(fh)["entries"]
-applicable = {e["id"] for e in entries
-              if ("profiles" not in e or profile in e["profiles"])
-              and ("tiers" not in e or tier in e["tiers"])}
-used = set()
-for path in glob.glob(results + "/*.json"):
-    with open(path) as fh:
-        used.update(json.load(fh).get("used_register_entries", []))
-print(" ".join(sorted(applicable - used)))
-PYEOF
-)
+STALE=$("$TOOLS_BIN" zeek-stale "$RESULTS" "$HERE/known-differences.json" "$PROFILE" "$TIER")
 if [ -n "$STALE" ]; then
     echo "FAIL: stale register entries (used nowhere in tier): $STALE" >&2
     fail=1

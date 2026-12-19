@@ -1,9 +1,11 @@
 # Testing PQSee locally
 
-Run these commands from the root of the repository. Build first:
+Run these commands from the root of the repository in the same shell.
+The build script builds the release and saves the executable path Cargo reports in `bin`.
 
 ```sh
-cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
+bin=$(scripts/build-pqsee.sh)
+"$bin" --version
 ```
 
 Each command below writes its results to a new folder in `/tmp`. Remove the folder before a second run, or choose another name, because `pqsee` refuses an existing output folder.
@@ -13,7 +15,7 @@ Each command below writes its results to a new folder in `/tmp`. Remove the fold
 A replay needs no `sudo`. `--speed 0.05` slows the replay so you have time to press keys.
 
 ```sh
-src/pqsee-rs/target/release/pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended --speed 0.05 /tmp/sov-test
+"$bin" analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended --speed 0.05 /tmp/sov-test
 ```
 
 - The `Sovereign PQC` row, below a rule, turns bold orange and reads `2 of 60`.
@@ -25,8 +27,8 @@ src/pqsee-rs/target/release/pqsee analyze data/pqc-pcaps/profiles/02-tls-soverei
 ## Automatic theme
 
 ```sh
-src/pqsee-rs/target/release/pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --tui --extended /tmp/theme-test
-TERM=linux src/pqsee-rs/target/release/pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --tui --extended /tmp/theme-test2
+"$bin" analyze data/pqc-pcaps/real/real-handshakes.pcap --live --tui --extended /tmp/theme-test
+TERM=linux "$bin" analyze data/pqc-pcaps/real/real-handshakes.pcap --live --tui --extended /tmp/theme-test2
 ```
 
 The first command opens in NEON, with rounded corners. The second opens in the classic theme. To force a theme, put `PQSEE_THEME=classic`, `neon` or `matrix` before the command. `v` cycles through the themes.
@@ -34,7 +36,7 @@ The first command opens in NEON, with rounded corners. The second opens in the c
 ## Summary after Ctrl+C or the end of the duration
 
 ```sh
-sudo src/pqsee-rs/target/release/pqsee analyze -i auto --live --tui --extended --duration 300 /tmp/live-test
+sudo "$bin" analyze -i auto --live --tui --extended --duration 300 /tmp/live-test
 ```
 
 Open a website, then press Ctrl+C. The report and the summary table follow. Without Ctrl+C, the same summary appears after 300 seconds. Leave out `--tui` to test the printed view.
@@ -52,7 +54,19 @@ The capture stops after 300 seconds. The script still downloads the released bin
 
 ```sh
 (cd src/pqsee-rs && env -u RUSTFLAGS cargo test && env -u RUSTFLAGS cargo clippy --all-targets)
-python3 scripts/bump-version.py --check && python3 -m unittest scripts/test_bump_version.py
+(cd src/pqsee-tools && env -u RUSTFLAGS cargo test && env -u RUSTFLAGS cargo clippy --all-targets)
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version --check
 ```
 
-`env -u RUSTFLAGS` drops a `RUSTFLAGS` such as `-Awarnings` from the shell, so the compiler and clippy report every warning.
+The second crate, [`src/pqsee-tools`](src/pqsee-tools), holds the repository tools: the community report checks, the bump script, the Zeek comparator and the catalog page and figure generators. It is not published. `env -u RUSTFLAGS` drops a `RUSTFLAGS` such as `-Awarnings` from the shell, so the compiler and clippy report every warning.
+
+## The catalog page and figure
+
+[`CATALOG.md`](CATALOG.md) and the figure `pqc-catalog.tex`, `.pdf` and `.png` are generated from [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv). Rebuild them after the catalog changes:
+
+```sh
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-figure   # needs pdflatex; the PNG needs ImageMagick
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-page     # --check fails when CATALOG.md is stale
+```
+
+`catalog-page` keeps the hand-written paragraph between the page title and the generated part. Run `catalog-figure` first, so the page links the PNG. The pqsee-tools tests fail when `CATALOG.md` is stale. Some pqsee tests pin catalog counts, such as `PQC catalog 935 identifiers` in the live view, so update them with the catalog.

@@ -1,0 +1,18 @@
+[package]
+name = "pqsee-tools"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Repository tools for PQSee: community report checks, release version pins and the Zeek comparison"
+publish = false
+
+[[bin]]
+name = "pqsee-tools"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+regex = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }

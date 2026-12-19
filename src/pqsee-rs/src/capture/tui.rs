@@ -4,9 +4,19 @@
 //! dependencies pqsee already has: no new crate, so the binary stays small.
 //! The reader thread turns stdin bytes into [`Key`] events; arrow keys
 //! arrive as escape sequences on Unix and as 0xE0-prefixed codes on Windows.
+//! A control sequence is read whole (ECMA-48), so a modified key such as
+//! Shift+Right leaves no stray bytes, and Esc alone is the Escape key once
+//! no sequence follows it within [`ESCAPE_TIMEOUT`].
 
-use std::io::Read;
 use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
+
+/// How long the rest of an escape sequence may take to arrive. Terminals send
+/// a sequence in one write; a pause this long after Esc means the Escape key.
+const ESCAPE_TIMEOUT: Duration = Duration::from_millis(50);
+
+/// The longest control sequence kept; longer input is dropped.
+const MAX_SEQUENCE: usize = 32;
 
 /// One key of the live view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +59,8 @@ pub enum Key {
     Redact,
     /// v: cycle through the classic, NEON and MATRIX themes.
     Theme,
+    /// Esc: close the help or the details, else leave the selected layer.
+    Back,
 }
 
 /// Decodes one key at the head of `bytes`, returning it and the bytes it
@@ -76,19 +88,17 @@ pub fn parse_key(bytes: &[u8]) -> (Option<Key>, usize) {
         Some(b'v') | Some(b'V') => (Some(Key::Theme), 1),
         Some(b'k') => (Some(Key::ScrollUp), 1),
         Some(b'j') => (Some(Key::ScrollDown), 1),
+        // Esc alone waits: a sequence may follow, else the reader times out to Back.
         Some(b'\x1b') => match bytes.get(1) {
             None => (None, 0),
-            Some(b'[') | Some(b'O') => match bytes.get(2) {
+            Some(b'[') => control_sequence(bytes),
+            // SS3: one final byte, as arrow keys send in application mode.
+            Some(b'O') => match bytes.get(2) {
                 None => (None, 0),
-                Some(b'A') => (Some(Key::ScrollUp), 3),
-                Some(b'B') => (Some(Key::ScrollDown), 3),
-                Some(b'C') => (Some(Key::NextLayer), 3),
-                Some(b'D') => (Some(Key::PreviousLayer), 3),
-                Some(b'5' | b'6') if bytes.len() < 4 => (None, 0),
-                Some(b'5' | b'6') if bytes[3] == b'~' => (Some(if bytes[2] == b'5' { Key::PageUp } else { Key::PageDown }), 4),
-                Some(_) => (None, 3),
+                Some(&last) => (cursor_key(last, &[]), 3),
             },
-            Some(_) => (Some(Key::Help), 1),
+            // Esc, then another key: the Escape key, and that key on its own.
+            Some(_) => (Some(Key::Back), 1),
         },
         // Windows console arrow keys: a 0xE0 or 0x00 prefix, then a code.
         Some(0xe0) | Some(0x00) => match bytes.get(1) {
@@ -105,19 +115,115 @@ pub fn parse_key(bytes: &[u8]) -> (Option<Key>, usize) {
     }
 }
 
+/// A control sequence (ECMA-48): `ESC [`, parameter bytes 0x30–0x3F,
+/// intermediate bytes 0x20–0x2F, then one final byte 0x40–0x7E. The whole
+/// sequence is one key, whatever modifiers its parameters carry.
+fn control_sequence(bytes: &[u8]) -> (Option<Key>, usize) {
+    for (end, &byte) in bytes.iter().enumerate().skip(2) {
+        match byte {
+            0x20..=0x3f if end < MAX_SEQUENCE => {}
+            0x40..=0x7e => return (cursor_key(byte, &bytes[2..end]), end + 1),
+            // Not a control sequence, or too long: drop what was read.
+            _ => return (None, end),
+        }
+    }
+    (None, 0)
+}
+
+/// The key of a cursor or editing sequence: its final byte and parameters.
+fn cursor_key(last: u8, parameters: &[u8]) -> Option<Key> {
+    let first = parameters.split(|&b| b == b';').next().unwrap_or_default();
+    match (last, first) {
+        (b'A', _) => Some(Key::ScrollUp),
+        (b'B', _) => Some(Key::ScrollDown),
+        (b'C', _) => Some(Key::NextLayer),
+        (b'D', _) => Some(Key::PreviousLayer),
+        (b'~', b"5") => Some(Key::PageUp),
+        (b'~', b"6") => Some(Key::PageDown),
+        _ => None,
+    }
+}
+
+/// Reads what stdin has, at least one byte. On Unix the reader bypasses the
+/// buffer of `std::io::stdin`, so that [`input_ready`] sees every unread byte.
+fn read_input(buffer: &mut [u8]) -> std::io::Result<usize> {
+    #[cfg(unix)]
+    {
+        // SAFETY: read writes at most buffer.len() bytes into buffer.
+        let n = unsafe { libc::read(libc::STDIN_FILENO, buffer.as_mut_ptr().cast(), buffer.len()) };
+        if n < 0 { Err(std::io::Error::last_os_error()) } else { Ok(n as usize) }
+    }
+    #[cfg(not(unix))]
+    {
+        std::io::Read::read(&mut std::io::stdin(), buffer)
+    }
+}
+
+/// Whether a key arrives within `timeout`. True when the platform cannot tell,
+/// so that the reader blocks as before.
+fn input_ready(timeout: Duration) -> bool {
+    #[cfg(unix)]
+    {
+        let mut fd = libc::pollfd { fd: libc::STDIN_FILENO, events: libc::POLLIN, revents: 0 };
+        // SAFETY: poll reads and writes the one pollfd above.
+        unsafe { libc::poll(&mut fd, 1, timeout.as_millis() as libc::c_int) != 0 }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::*;
+        let handle = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            // SAFETY: an all-zero INPUT_RECORD is valid, and PeekConsoleInputW
+            // writes at most records.len() of them.
+            let mut records: [INPUT_RECORD; 16] = unsafe { std::mem::zeroed() };
+            let mut count = 0u32;
+            if unsafe { PeekConsoleInputW(handle, records.as_mut_ptr(), records.len() as u32, &mut count) } == 0 {
+                return true;
+            }
+            // Key releases and focus events queue too, but give no byte to read.
+            let typed = records[..count as usize].iter().any(|record| {
+                u32::from(record.EventType) == KEY_EVENT
+                    // SAFETY: EventType says that the union holds a KeyEvent.
+                    && unsafe { record.Event.KeyEvent.bKeyDown != 0 && record.Event.KeyEvent.uChar.UnicodeChar != 0 }
+            });
+            if typed {
+                return true;
+            }
+            if std::time::Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = timeout;
+        true
+    }
+}
+
 /// Starts the stdin reader thread and returns its channel. The thread is
 /// detached (it blocks on stdin) and ends with the process.
 pub fn spawn_keys() -> Receiver<Key> {
     let (tx, rx) = channel();
     std::thread::spawn(move || {
-        let mut stdin = std::io::stdin().lock();
         let mut pending: Vec<u8> = Vec::new();
-        let mut byte = [0u8; 1];
+        let mut buffer = [0u8; 64];
         loop {
-            match stdin.read(&mut byte) {
-                Ok(0) | Err(_) => return,
-                Ok(_) => {
-                    pending.push(byte[0]);
+            // A sequence cut short: Esc on its own is the Escape key, and the rest is dropped.
+            if !pending.is_empty() && !input_ready(ESCAPE_TIMEOUT) {
+                if pending[0] == b'\x1b' && tx.send(Key::Back).is_err() {
+                    return;
+                }
+                pending.clear();
+            }
+            match read_input(&mut buffer) {
+                Ok(0) => return,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => return,
+                Ok(n) => {
+                    pending.extend_from_slice(&buffer[..n]);
                     loop {
                         let (key, used) = parse_key(&pending);
                         if used == 0 {
@@ -262,10 +368,29 @@ mod tests {
         assert_eq!(parse_key(b"\x1bOB"), (Some(Key::ScrollDown), 3));
         assert_eq!(parse_key(b"\x1b["), (None, 0));
         assert_eq!(parse_key(b"\x1b"), (None, 0));
-        assert_eq!(parse_key(b"\x1bx"), (Some(Key::Help), 1));
+        assert_eq!(parse_key(b"\x1bx"), (Some(Key::Back), 1));
+        assert_eq!(parse_key(b"\x1b\x1b"), (Some(Key::Back), 1));
         assert_eq!(parse_key(b"\xe0H"), (Some(Key::ScrollUp), 2));
         assert_eq!(parse_key(b"\xe0"), (None, 0));
         assert_eq!(parse_key(b"z"), (None, 1));
         assert_eq!(parse_key(b""), (None, 0));
+    }
+
+    #[test]
+    fn control_sequences_are_read_whole() {
+        // Shift+Right and Ctrl+Up carry modifiers; none of their bytes is a key of its own.
+        assert_eq!(parse_key(b"\x1b[1;2C"), (Some(Key::NextLayer), 6));
+        assert_eq!(parse_key(b"\x1b[1;5A"), (Some(Key::ScrollUp), 6));
+        assert_eq!(parse_key(b"\x1b[5;2~"), (Some(Key::PageUp), 6));
+        assert_eq!(parse_key(b"\x1b[1;2"), (None, 0));
+        // Keys without a binding: Home, End, F5, Delete.
+        assert_eq!(parse_key(b"\x1b[H"), (None, 3));
+        assert_eq!(parse_key(b"\x1bOF"), (None, 3));
+        assert_eq!(parse_key(b"\x1b[15~"), (None, 5));
+        assert_eq!(parse_key(b"\x1b[3~q"), (None, 4));
+        // A byte that cannot be part of a sequence ends it.
+        assert_eq!(parse_key(b"\x1b[1\x03"), (None, 3));
+        let long = [b"\x1b[".as_slice(), &[b'1'; 40]].concat();
+        assert_eq!(parse_key(&long).1, MAX_SEQUENCE);
     }
 }

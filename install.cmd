@@ -51,11 +51,15 @@ goto done
 :sample
 call :download pqsee-sample.zip || goto fail
 tar.exe -xf "%stage%\pqsee-sample.zip" || goto fail
-.\pqsee.exe analyze sample --summary%args%
+set "options="
+call :default --summary
+.\pqsee.exe analyze sample%options%%args%
 goto finish
 
 :analyze
-.\pqsee.exe analyze%args% --summary
+set "options="
+call :default --summary
+.\pqsee.exe analyze%args%%options%
 goto finish
 
 :live
@@ -66,13 +70,15 @@ if errorlevel 1 (
     goto fail
 )
 rem The default options, minus any the caller passes: pqsee rejects a
-rem repeated option, and --packets replaces the 300-second limit.
+rem repeated option. The caller's interface replaces -i auto, and
+rem --packets replaces the 300-second limit.
 set "options="
 for %%f in (--live --extended --system-info) do call :default %%f
 if /i "%mode%"=="live" call :default --tui
 if /i "%mode%"=="community" call :default --community-pqc-adoption
+echo(%args% | findstr.exe /c:" -i" /c:" --interface" >nul || set "options=%options% -i auto"
 echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 300"
-.\pqsee.exe analyze -i auto%options%%args%
+.\pqsee.exe analyze%options%%args%
 goto finish
 
 rem Add FLAG to the options unless the caller passed it.

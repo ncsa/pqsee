@@ -3,36 +3,35 @@
 # interface, while a few HTTPS, HTTP/3 and SSH requests run in the background
 # so that the dashboard and its upgrade targets (press t) have traffic to show.
 #
-#   scripts/live.sh [--neon | --matrix] [--no-traffic] [PQSEE OPTIONS...]
+#   scripts/live.sh [--classic | --neon | --matrix] [--no-traffic] [PQSEE OPTIONS...]
 #
 # Examples
 #   scripts/live.sh                      300 seconds on the default interface
-#   scripts/live.sh --neon               the same in the NEON theme (v cycles themes)
+#   scripts/live.sh --classic            the same in the classic theme (v cycles themes)
 #   scripts/live.sh --matrix             green on black, with digital rain
 #   scripts/live.sh --duration 120 -i en0
 #   scripts/live.sh --no-traffic         only your own browsing
 #
 # Capture needs root, so pqsee runs with sudo. Under `sudo scripts/live.sh`,
-# the build still runs as you, so target/ stays yours.
+# the build still runs as you and uses your Cargo configuration.
 # PQSEE_SITES, PQSEE_QUIC_SITES and PQSEE_SSH_HOSTS replace the default
 # targets (space-separated). Each run writes a new local-live-TIME-results
 # folder in the repository root, which .gitignore covers.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-crate=$repo/src/pqsee-rs
-bin=$crate/target/release/pqsee
 
 sites=${PQSEE_SITES:-"https://www.cloudflare.com https://www.google.com https://github.com https://www.wikipedia.org https://www.apple.com https://www.amazon.com https://www.microsoft.com"}
 quic_sites=${PQSEE_QUIC_SITES:-"https://www.cloudflare.com https://www.google.com https://www.youtube.com"}
 ssh_hosts=${PQSEE_SSH_HOSTS:-"github.com gitlab.com"}
 
 traffic=1
-theme=${PQSEE_THEME:-classic}
+theme=${PQSEE_THEME-}
 args=()
 for arg in ${1+"$@"}; do
     case "$arg" in
         --no-traffic) traffic=0 ;;
+        --classic) theme=classic ;;
         --neon) theme=neon ;;
         --matrix) theme=matrix ;;
         -h | --help) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 0 ;;
@@ -43,18 +42,18 @@ done
 # Defaults that the caller's options replace; pqsee rejects a repeated option.
 given=" ${args[*]-} "
 options=(--live --tui --extended --system-info)
-case "$given" in *" -i "* | *" --interface "* | *" --interface="*) ;; *) options=(-i auto "${options[@]}") ;; esac
-case "$given" in *" --duration "* | *" --packets "*) ;; *) options+=(--duration 300) ;; esac
+case "$given" in *" -i"* | *" --interface"*) ;; *) options=(-i auto "${options[@]}") ;; esac
+case "$given" in *" --duration"* | *" --packets"*) ;; *) options+=(--duration 300) ;; esac
 for flag in --live --tui --extended --system-info; do
     case "$given" in *" $flag "*) options=("${options[@]/$flag}") ;; esac
 done
 
-# Build as the invoking user, not root.
-as_user=()
+# Build with the invoking user's home directory and Cargo configuration.
 if [[ $(id -u) -eq 0 && -n ${SUDO_USER-} && $SUDO_USER != root ]]; then
-    as_user=(sudo -u "$SUDO_USER" env "PATH=$PATH")
+    bin=$(sudo -H -u "$SUDO_USER" env "PATH=$PATH" "$repo/scripts/build-pqsee.sh")
+else
+    bin=$("$repo/scripts/build-pqsee.sh")
 fi
-${as_user[@]+"${as_user[@]}"} cargo build --locked --release --quiet --manifest-path "$crate/Cargo.toml"
 "$bin" --version
 out=$repo/local-live-$(date +%Y%m%d-%H%M%S)-results
 
