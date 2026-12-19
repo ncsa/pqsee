@@ -4,11 +4,11 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 1. [Install PQSee and run the sample](#1-install-pqsee-and-run-the-sample)
 2. [Capture live traffic](#2-live-capture)
-3. [Analyze captures or Zeek logs](#3-analyze-captures-or-zeek-logs)
+3. [Analyze captures or Zeek logs](#3-analyze-packet-captures-or-zeek-logs)
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust, Python or Zeek.
+Run this in an empty folder. It downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
