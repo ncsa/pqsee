@@ -42,12 +42,7 @@ No existing Zeek deployment is required.
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report.
 
-<p align="center">
-  <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC."></a>
-  <br>
-  <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><strong>Register for the webinar: Thursday, December 17, 12:00 p.m. CT</strong></a>
-</p>
-
+**[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](PQSee%20tutorial.pdf)**
 ## Getting started
 
 Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:

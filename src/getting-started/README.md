@@ -47,10 +47,20 @@ Each run also saves CSV files in `pqsee-results`, then `pqsee-results-2`, and so
 
 ## 2. Live capture
 
-This opens the dashboard on your default interface for five minutes. On Windows, use a terminal opened **as Administrator**.
+This opens the dashboard on your default interface for five minutes. It needs administrator rights.
+
+**macOS, Linux and WSL 2**
 
 ```sh
 sudo ./pqsee analyze -i auto --live --tui --extended --duration 300
+```
+
+**Windows CMD or PowerShell** (x64)
+
+On Windows, you do not need `sudo`. Open the Start menu, type **PowerShell**, right-click it and choose **Run as administrator**. Use `cd` to go to the folder that contains `pqsee.exe`, then run:
+
+```cmd
+.\pqsee.exe analyze -i auto --live --tui --extended --duration 300
 ```
 
 **Start a new connection while it runs.** PQSee only sees connections that begin during the capture. Open a website, or run `curl -I https://github.com` in a second terminal.
@@ -148,7 +158,7 @@ Neither file contains IP addresses or raw packets.
 
 **Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address even if you don't share the report.
 
-On Windows, use a terminal opened **as Administrator**.
+**Windows CMD or PowerShell** (x64), opened with **Run as administrator** in the folder that contains `pqsee.exe`
 
 ```sh
 sudo ./pqsee analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption
