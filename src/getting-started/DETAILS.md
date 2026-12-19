@@ -161,7 +161,7 @@ During the capture, the second terminal shows the live view. After ten seconds, 
 $ sudo pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
 PQSee 0.3.9 live · post-quantum cryptography on lo0 · 190 packets · 2 records                00:00:10 elapsed
-Started 2026-12-15 16:50:43 CST · 1 PQC record · 1/307 unique PQC identifier used
+Started 2026-12-15 16:50:43 CST · 1 PQC record · 1/935 unique PQC identifier used
 Client offers            TCP/IP layers      share   part/all     Server Accepted Algo
                        ┏━ 4 APPLICATION ━━ kex ███░░░  50.0% ┓
                        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1
@@ -184,7 +184,7 @@ WIRE      latest fields┗━━━━━━━━━━━━━━━━━━
   0000  11 ec 04 c0                                                               │....                    │
 
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-Settings  PQC catalog 307 identifiers · stop after 10 s · refresh 1 s · output live-results
+Settings  PQC catalog 935 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
 Captured 190 packets on lo0.
 Parsed the live capture: 190 packets (177 TCP, 13 UDP, 0 tunneled, 0 other), 10 connections; wrote 3 ssl, 0 ssh and 0 x509 records to 1 hourly files
@@ -303,14 +303,14 @@ The view of a replay differs from the view of an interface in three places. The 
 ```text
 PQSee 0.3.9 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
                        ┃ capture file                    3/s ┃   4.7 kbit/s · replay at 4x
-Settings  PQC catalog 307 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
+Settings  PQC catalog 935 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
 The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 336 entries, which covers experimental code points and the algorithms of national programs outside NIST.
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 970 entries (935 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST.
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -325,18 +325,18 @@ PQC adoption, 2025-12-11 (UTC):
   X.509 certificate signature   2 of 3 certificates         66.7%  ML-DSA-65 2
 Counts include only records that name an algorithm; certificates count once per day.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 336 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 970 entries):
 Signatures in use:
   TLS 1.2 server signature             1 of 5 handshakes             20.0%  haetae2 (KpqC oqs-provider fork) 1
   X.509 certificate signature          8 of 10 certificates          80.0%  ML-DSA-65 2, HAETAE (Bouncy Castle) 2, AIMer (Bouncy Castle) 2, +2 more
   X.509 certificate key                8 of 10 certificates          80.0%  HAETAE (Bouncy Castle) 2, QR-UOV (OQS) 1, AIMer (Bouncy Castle) 1, +4 more
 Signatures offered:
-  TLS client signature schemes         3 of 10 handshakes            30.0%  haetae2 (KpqC oqs-provider fork) 2, aimer128f (KpqC oqs-provider fork) 2, QR-UOV (OQS) 1
+  TLS client signature schemes         3 of 10 handshakes            30.0%  haetae2 (KpqC oqs-provider fork) 2, aimer128f (KpqC oqs-provider fork) 2, qruov1q31l10shake (OQS) 1
 Key exchange in use:
-  TLS key exchange                     4 of 9 handshakes             44.4%  X25519MLKEM768 1, curveSM2MLKEM768 1, eFrodoKEM and hybrids (OQS) 1, +1 more
+  TLS key exchange                     4 of 9 handshakes             44.4%  X25519MLKEM768 1, curveSM2MLKEM768 1, x25519_efrodo640aes (OQS) 1, +1 more
 Key exchange offered:
-  TLS client groups                    4 of 10 handshakes            40.0%  X25519MLKEM768 1, curveSM2MLKEM768 1, eFrodoKEM and hybrids (OQS) 1, +1 more
-  TLS client key shares                4 of 4 handshakes            100.0%  X25519MLKEM768 1, curveSM2MLKEM768 1, eFrodoKEM and hybrids (OQS) 1, +1 more
+  TLS client groups                    4 of 10 handshakes            40.0%  X25519MLKEM768 1, curveSM2MLKEM768 1, x25519_efrodo640aes (OQS) 1, +1 more
+  TLS client key shares                4 of 4 handshakes            100.0%  X25519MLKEM768 1, curveSM2MLKEM768 1, x25519_efrodo640aes (OQS) 1, +1 more
 National algorithms that are not post-quantum:
   sm2sig_sm3 2 (TLS client signature schemes), GOST R 34.10-2012 curves 1 (TLS client groups), TLS_GOSTR341112_256 suites 1 (TLS cipher suite), TLS_GOSTR341112_256 suites 1 (TLS client cipher suites), gost2012_256 1 (X.509 certificate key), gostr34102012 1 (TLS client signature schemes), +2 more
 By origin (post-quantum records; a record counts once in each measure):
@@ -381,7 +381,7 @@ Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections
 Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 336 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 970 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 7 answers                42.9%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 4 answers                50.0%  MLDSA44 2
@@ -410,7 +410,7 @@ Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connectio
 Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 336 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 970 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 16 answers               18.8%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 8 answers                25.0%  MLDSA44 2

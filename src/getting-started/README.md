@@ -119,7 +119,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 - Client offers never count as PQC in use.
 - Each percentage divides PQC records by the records that name an algorithm. A dash means there are none yet.
 - The APPLICATION row combines TLS and SSH key exchanges. QUIC has its own row.
-- **Unique PQC Seen** counts different algorithms, out of the 307 identifiers in the [catalog](../../CATALOG.md).
+- **Unique PQC Seen** counts different algorithms, out of the 935 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 970 identifiers; the other 35 are classical.
 - With Encrypted Client Hello, PQSee shows the server’s address instead of its name.
 
 </details>
