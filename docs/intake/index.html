@@ -1,138 +1,265 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-US">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PQSee Community PQC Adoption – CSV Intake</title>
+  <meta name="theme-color" content="#13294B" />
+  <title>PQSee Community PQC Adoption – CSV Intake | NCSA, University of Illinois</title>
+  <meta name="description" content="Submit PQSee post-quantum cryptography (PQC) network measurement CSV data to NCSA, University of Illinois Urbana-Champaign." />
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #f6f7f9;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #4b5563;
-      --border: #d1d5db;
-      --primary: #13294b;
-      --primary-hover: #0d1e36;
-      --accent: #e84a27;
-      --ok-bg: #ecfdf5;
-      --ok-border: #10b981;
-      --ok-text: #065f46;
+      --illinois-navy: #13294B;
+      --illinois-navy-dark: #002145;
+      --illinois-orange: #FF5F05;
+      --illinois-orange-deep: #E84A27;
+      --paper: #f1f3f6;
+      --surface: #ffffff;
+      --ink: #1c1d1f;
+      --soft: #3d4551;
+      --muted: #565c65;
+      --line: #dfe1e2;
+      --line-strong: #c6cace;
+      --link: #005ea2;
+      --ok-border: #218748;
+      --ok-bg: #ecf3ec;
+      --ok-text: #14532d;
+      --err-border: #b91c1c;
       --err-bg: #fef2f2;
-      --err-border: #ef4444;
-      --err-text: #991b1b;
+      --err-text: #7f1d1d;
+      --sans: 'Helvetica Neue', Helvetica, Arial, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0f172a;
-        --card: #1e293b;
-        --text: #f1f5f9;
-        --muted: #94a3b8;
-        --border: #334155;
-        --primary: #3b82f6;
-        --primary-hover: #2563eb;
-        --ok-bg: #064e3b;
-        --ok-border: #34d399;
-        --ok-text: #d1fae5;
-        --err-bg: #7f1d1d;
-        --err-border: #f87171;
-        --err-text: #fee2e2;
-      }
-    }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
       display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 2rem 1rem;
+      flex-direction: column;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink);
+      background-color: var(--paper);
+      -webkit-font-smoothing: antialiased;
     }
-    .card {
+
+    a {
+      color: var(--link);
+      text-decoration: none;
+    }
+    a:hover, a:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Top institutional navigation bar (matches pcao3.web.engr.illinois.edu) */
+    .topnav {
+      background-color: var(--illinois-navy);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .topnav-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0.7rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .brand:hover {
+      text-decoration: none;
+      opacity: 0.92;
+    }
+    .brand-mark {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      background-color: var(--illinois-orange-deep);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border-radius: 2px;
+    }
+    .brand-divider {
+      color: rgba(255, 255, 255, 0.4);
+      font-weight: 400;
+    }
+    .brand-sub {
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 400;
+      font-size: 0.86rem;
+    }
+    .topnav-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1.15rem;
+      font-size: 0.86rem;
+    }
+    .topnav-links a {
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .topnav-links a:hover {
+      color: #ffffff;
+    }
+
+    /* Full-width navy hero holding the zoom banner */
+    .hero-band {
+      background-color: var(--illinois-navy);
+      border-bottom: 4px solid var(--illinois-orange);
+    }
+    .hero-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0;
+    }
+    .hero-banner {
+      display: block;
       width: 100%;
-      max-width: 760px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-top: 4px solid var(--accent);
-      border-radius: 10px;
-      padding: 1.5rem 1.75rem;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+      height: auto;
+    }
+
+    /* Main content container */
+    main {
+      flex: 1 0 auto;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 2.75rem;
+    }
+
+    .page-header {
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .eyebrow {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--illinois-orange-deep);
+      margin-bottom: 0.35rem;
     }
     h1 {
-      margin: 0 0 0.4rem;
-      font-size: 1.4rem;
-      line-height: 1.25;
+      font-family: var(--serif);
+      font-size: 1.95rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--illinois-navy);
+      margin: 0 0 0.55rem;
     }
-    p.desc {
-      margin: 0 0 1.15rem;
-      color: var(--muted);
-      font-size: 0.95rem;
-      line-height: 1.45;
+    .lead {
+      margin: 0;
+      color: var(--soft);
+      font-size: 0.98rem;
+      max-width: 72ch;
+    }
+
+    /* Intake card */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--illinois-navy);
+      border-radius: 3px;
+      padding: 1.5rem 1.75rem;
+      box-shadow: 0 1px 3px rgba(19, 41, 75, 0.06);
     }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
-      margin-bottom: 0.6rem;
+      margin-bottom: 0.65rem;
     }
     label {
-      font-weight: 600;
       font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--illinois-navy);
       margin-right: auto;
     }
+    label span {
+      color: var(--illinois-orange-deep);
+      margin-left: 0.15rem;
+    }
+
     button {
       font: inherit;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
-      padding: 0.45rem 0.9rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
+      padding: 0.45rem 0.95rem;
+      border-radius: 3px;
+      border: 1px solid var(--line-strong);
+      background-color: #ffffff;
+      color: var(--illinois-navy);
       cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
     }
     button:hover:not(:disabled) {
-      filter: brightness(0.95);
+      background-color: var(--paper);
+      border-color: var(--illinois-navy);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--link);
+      outline-offset: 2px;
     }
     button:disabled {
       opacity: 0.6;
       cursor: not-allowed;
     }
+    button.btn-paste {
+      border-color: var(--illinois-navy);
+      color: var(--illinois-navy);
+    }
     button.primary {
-      background: var(--primary);
-      border-color: var(--primary);
+      background-color: var(--illinois-navy);
+      border-color: var(--illinois-navy);
       color: #ffffff;
-      padding: 0.6rem 1.25rem;
-      font-size: 0.95rem;
+      padding: 0.58rem 1.4rem;
+      font-size: 0.94rem;
     }
     button.primary:hover:not(:disabled) {
-      background: var(--primary-hover);
-      filter: none;
+      background-color: var(--illinois-navy-dark);
+      border-color: var(--illinois-navy-dark);
     }
+
     textarea {
       width: 100%;
-      min-height: 260px;
+      min-height: 270px;
       resize: vertical;
-      padding: 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: transparent;
-      color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.85rem;
-      line-height: 1.4;
+      padding: 0.85rem;
+      border: 1px solid var(--line-strong);
+      border-radius: 3px;
+      background-color: #fafbfc;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      line-height: 1.45;
       white-space: pre;
       overflow-x: auto;
     }
     textarea:focus {
-      outline: 2px solid var(--primary);
+      outline: 2px solid var(--illinois-navy);
       outline-offset: 1px;
+      background-color: #ffffff;
     }
-    .footer {
+
+    .footer-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -140,75 +267,156 @@
       gap: 0.75rem;
       margin-top: 0.9rem;
     }
-    .meta {
-      font-size: 0.85rem;
+    .stats {
+      font-size: 0.84rem;
       color: var(--muted);
+      font-family: var(--mono);
     }
+
     .status {
-      margin-top: 1rem;
-      padding: 0.7rem 0.9rem;
-      border-radius: 6px;
-      font-size: 0.92rem;
       display: none;
+      margin-top: 1.1rem;
+      padding: 0.85rem 1rem;
+      border-left: 6px solid transparent;
+      font-size: 0.93rem;
     }
     .status.ok {
       display: block;
-      background: var(--ok-bg);
-      border: 1px solid var(--ok-border);
+      background-color: var(--ok-bg);
+      border-left-color: var(--ok-border);
       color: var(--ok-text);
     }
     .status.err {
       display: block;
-      background: var(--err-bg);
-      border: 1px solid var(--err-border);
+      background-color: var(--err-bg);
+      border-left-color: var(--err-border);
       color: var(--err-text);
     }
-    .fallback {
-      margin-top: 1.1rem;
-      font-size: 0.85rem;
+
+    .notes {
+      margin-top: 1.25rem;
+      padding-top: 0.95rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.86rem;
       color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem 1.25rem;
     }
-    .fallback a {
-      color: var(--primary);
+
+    /* Institutional footer */
+    .site-footer {
+      background-color: var(--illinois-navy);
+      color: rgba(255, 255, 255, 0.85);
+      border-top: 3px solid var(--illinois-orange);
+      font-size: 0.85rem;
+    }
+    .site-footer-inner {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.15rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem 1.5rem;
+    }
+    .site-footer a {
+      color: #ffffff;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    @media (max-width: 640px) {
+      h1 { font-size: 1.55rem; }
+      .card { padding: 1.15rem; }
+      .brand-divider, .brand-sub { display: none; }
     }
   </style>
 </head>
 <body>
-  <main class="card">
-    <h1>PQSee Community PQC Adoption – CSV Intake</h1>
-    <p class="desc">
-      Paste your PQSee community PQC adoption CSV output below. Participation is optional —
-      only submit measurements you have permission to publish. Do not include secrets, IP
-      addresses, or packet captures.
-    </p>
+  <header class="topnav">
+    <div class="topnav-inner">
+      <a class="brand" href="https://github.com/ncsa/pqsee" target="_blank" rel="noopener">
+        <span class="brand-mark">PQSee</span>
+        <span class="brand-divider">|</span>
+        <span class="brand-sub">NCSA · University of Illinois Urbana-Champaign</span>
+      </a>
+      <nav class="topnav-links" aria-label="Primary links">
+        <a href="https://github.com/ncsa/pqsee" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption" target="_blank" rel="noopener">Community Dataset</a>
+        <a href="https://pcao3.web.engr.illinois.edu/" target="_blank" rel="noopener">PI Profile</a>
+      </nav>
+    </div>
+  </header>
 
-    <form id="intake-form">
-      <div class="toolbar">
-        <label for="csv-input">CSV data</label>
-        <button type="button" id="paste-btn">Paste from clipboard</button>
-        <button type="button" id="clear-btn">Clear</button>
+  <section class="hero-band" aria-label="PQSee Banner">
+    <div class="hero-inner">
+      <img
+        class="hero-banner"
+        src="./banner.png"
+        alt="PQSee / Hands-On Tutorial — Measuring Post-Quantum Cryptography (PQC) Adoption on the Network — Anita Nikolich and Phuong Cao · December 17, 2026 · Illinois NCSA · FABRIC"
+      />
+    </div>
+  </section>
+
+  <main>
+    <div class="page-header">
+      <div class="eyebrow">NSF Award 2430244 · Post-Quantum Cryptography Network Instrument</div>
+      <h1>Community PQC Adoption — CSV Intake</h1>
+      <p class="lead">
+        Paste your PQSee community PQC adoption CSV output below to contribute a live network
+        observation to the NCSA study. Participation is optional — submit only measurements you
+        have permission to publish, and exclude secrets, IP addresses, or packet captures.
+      </p>
+    </div>
+
+    <section class="card" aria-label="CSV Submission Form">
+      <form id="intake-form">
+        <div class="toolbar">
+          <label for="csv-input">Report CSV<span>*</span></label>
+          <button type="button" class="btn-paste" id="paste-btn">Paste from clipboard</button>
+          <button type="button" id="clear-btn">Clear</button>
+        </div>
+
+        <textarea
+          id="csv-input"
+          name="entry.411271876"
+          placeholder="Click 'Paste from clipboard' or press Ctrl+V / Cmd+V to paste your community-pqc-adoption CSV..."
+          required
+          spellcheck="false"
+        ></textarea>
+
+        <div class="footer-row">
+          <span class="stats" id="stats">0 lines · 0 characters</span>
+          <button type="submit" class="primary" id="submit-btn">Submit CSV</button>
+        </div>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="notes">
+        <span>Data is recorded directly in the University of Illinois Google Form &amp; Sheet.</span>
+        <span>
+          Fallback:
+          <a href="https://docs.google.com/forms/d/e/1FAIpQLScutVvfH-YF5De5o138BjlxvVxxcp3uxW-emnesRhEEqA1O3g/viewform" target="_blank" rel="noopener">Open Google Form directly</a>
+        </span>
       </div>
-
-      <textarea
-        id="csv-input"
-        name="entry.411271876"
-        placeholder="Click 'Paste from clipboard' or press Ctrl+V / Cmd+V to paste your CSV..."
-        required
-      ></textarea>
-
-      <div class="footer">
-        <span class="meta" id="stats">0 lines · 0 characters</span>
-        <button type="submit" class="primary" id="submit-btn">Submit CSV</button>
-      </div>
-    </form>
-
-    <div id="status" class="status" role="status" aria-live="polite"></div>
-
-    <p class="fallback">
-      Trouble submitting? You can also use the
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLScutVvfH-YF5De5o138BjlxvVxxcp3uxW-emnesRhEEqA1O3g/viewform" target="_blank" rel="noopener">Google Form directly</a>.
-    </p>
+    </section>
   </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>National Center for Supercomputing Applications (NCSA) · University of Illinois Urbana-Champaign</span>
+      <span>
+        Principal Investigator:
+        <a href="https://pcao3.web.engr.illinois.edu/" target="_blank" rel="noopener">Phuong Cao</a>
+        ·
+        <a href="https://www.nsf.gov/awardsearch/showAward?AWD_ID=2430244" target="_blank" rel="noopener">NSF Award 2430244</a>
+      </span>
+    </div>
+  </footer>
 
   <script>
     const FORM_ACTION =
@@ -243,12 +451,12 @@
         }
         textarea.value = text;
         updateStats();
-        setStatus("ok", "Pasted from clipboard. Review and click Submit CSV.");
+        setStatus("ok", "Pasted from clipboard. Review the CSV above and click Submit CSV.");
       } catch {
         textarea.focus();
         setStatus(
           "err",
-          "Browser blocked clipboard access. Click the box and press Ctrl+V / Cmd+V."
+          "Browser blocked clipboard access. Click inside the box and press Ctrl+V / Cmd+V."
         );
       }
     });
@@ -285,11 +493,11 @@
         });
         textarea.value = "";
         updateStats();
-        setStatus("ok", "Submitted! Thank you for contributing.");
+        setStatus("ok", "Submission recorded. Thank you for contributing to the PQSee community PQC study.");
       } catch {
         setStatus(
           "err",
-          "Submission failed. Please check your connection or use the Google Form link below."
+          "Submission failed. Please check your network connection or use the Google Form link below."
         );
       } finally {
         submitBtn.disabled = false;
