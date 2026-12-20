@@ -466,7 +466,7 @@
       <img
         class="hero-banner"
         src="./banner.png"
-        alt="PQSee / Hands-On Tutorial — Measuring Post-Quantum Cryptography (PQC) Adoption on the Network — Anita Nikolich and Phuong Cao · December 17, 2026 · Illinois NCSA · FABRIC"
+        alt="PQSee / Hands-On Tutorial — Measuring Post-Quantum Cryptography (PQC) Adoption on the Network — Anita Nikolich and Phuong Cao · Illinois NCSA · FABRIC"
       />
     </div>
   </section>
@@ -635,6 +635,17 @@
     });
 
     textarea.addEventListener("input", updateStats);
+
+    // `pqsee live contribute` opens this page with the report in the fragment
+    // (#csv=...). Browsers do not send the fragment to the server, so the report
+    // leaves the machine only when the contributor selects Submit CSV.
+    const prefill = new URLSearchParams(window.location.hash.slice(1)).get("csv");
+    if (prefill) {
+      textarea.value = prefill;
+      updateStats();
+      setStatus("ok", "PQSee filled in your report and its metadata. Review them, delete anything you do not want to share, then select Submit CSV.");
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
 
     document.getElementById("back-to-top-btn").addEventListener("click", () => {
       window.scrollTo({ top: 0, behavior: "smooth" });
