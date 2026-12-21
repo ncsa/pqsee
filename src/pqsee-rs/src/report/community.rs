@@ -4,9 +4,11 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::{io, path::Path};
 
-#[derive(Default, Deserialize)]
+/// The coarse location of a community report, from IPinfo: city, region,
+/// country and AS number. Never the IP address or host name.
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-struct Location {
+pub struct Location {
     city: String,
     region: String,
     country: String,
@@ -35,7 +37,8 @@ impl Location {
         Some(geo)
     }
 
-    fn lookup() -> Option<Self> {
+    /// Ask IPinfo, which sees the public IP address, for the location.
+    pub fn lookup() -> Option<Self> {
         #[cfg(windows)]
         let curl =
             std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/curl.exe");
@@ -79,6 +82,37 @@ pub struct Capture {
     pub traffic: Option<crate::capture::Summary>,
     /// The contributor's own note, for example the kind of network.
     pub note: String,
+    /// A location looked up before the capture, so that the live view shows
+    /// what the report says. Without one, the report looks it up itself.
+    pub location: Option<Location>,
+}
+
+/// What a community report says about the machine and its network, as the
+/// report writes it: OS, kernel, AS number, location, CPU and link speed.
+pub fn host_fields(capture: &Capture) -> crate::capture::ReportedHost {
+    let location = capture.location.clone().unwrap_or_default();
+    let place = [&location.city, &location.region, &location.country]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    crate::capture::ReportedHost {
+        os: os_version(&capture.os_version),
+        kernel: tidy(&capture.kernel, KERNEL_CHARS, 120),
+        asn: location.asn,
+        location: place,
+        cpu: tidy(&capture.cpu, KERNEL_CHARS, 120),
+        link: link_speed(capture).map(|speed| format!("{speed} Mbit/s")).unwrap_or_default(),
+    }
+}
+
+/// The characters the community validator accepts in the kernel and CPU.
+const KERNEL_CHARS: &str = " ._()/;:+@-";
+
+/// The link speed in Mbit/s, when it is plausible.
+fn link_speed(capture: &Capture) -> Option<u64> {
+    capture.link_speed_mbps.filter(|&n| (1..100_000_000).contains(&n))
 }
 
 /// The saved report and its metadata, with their contents for review.
@@ -235,7 +269,7 @@ fn breakdown(directory: &Path, protocol: &str, measure: &str) -> io::Result<Brea
 }
 
 pub fn export(directory: &Path, capture: &Capture) -> io::Result<Option<Exported>> {
-    write_report(directory, capture, Location::lookup)
+    write_report(directory, capture, || capture.location.clone().or_else(Location::lookup))
 }
 
 fn write_report(
@@ -317,7 +351,7 @@ fn write_report(
         "algorithm_records,algorithm_percentage\n"
     ));
     let version = os_version(&capture.os_version);
-    let speed = capture.link_speed_mbps.filter(|&n| (1..100_000_000).contains(&n)).map(|n| n.to_string()).unwrap_or_default();
+    let speed = link_speed(capture).map(|n| n.to_string()).unwrap_or_default();
     for row in rows {
         csv.push_str(&format!(
             "{},{},{version},{seconds},{},{},{},{},{speed},{row}\n",
@@ -350,8 +384,8 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
         ("pqsee_version", env!("CARGO_PKG_VERSION").to_string()),
         ("os", std::env::consts::OS.to_string()),
         ("os_version", version.to_string()),
-        ("kernel", tidy(&capture.kernel, " ._()/;:+@-", 120)),
-        ("cpu", tidy(&capture.cpu, " ._()/;:+@-", 120)),
+        ("kernel", tidy(&capture.kernel, KERNEL_CHARS, 120)),
+        ("cpu", tidy(&capture.cpu, KERNEL_CHARS, 120)),
         ("link_speed_mbps", speed.to_string()),
         ("asn", asn.to_string()),
         ("duration_seconds", capture.seconds.to_string()),
@@ -362,6 +396,8 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
     if let Some(t) = &capture.traffic {
         for (field, value) in [
             ("packets", t.packets),
+            ("bytes", t.bytes),
+            ("parsed_bytes", t.parsed_bytes),
             ("tcp_segments", t.tcp_segments),
             ("udp_datagrams", t.udp_datagrams),
             ("tunneled", t.tunneled),
@@ -434,8 +470,9 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
         cpu: "aarch64, 12 logical CPUs, Apple M4 Pro".into(),
         link_speed_mbps: Some(1000),
         seconds: 30,
-        traffic: Some(crate::capture::Summary { packets: 2119, tcp_segments: 1992, connections: 103, ssl: 52, ..Default::default() }),
+        traffic: Some(crate::capture::Summary { packets: 2119, bytes: 1_840_200, parsed_bytes: 61_440, tcp_segments: 1992, connections: 103, ssl: 52, ..Default::default() }),
         note: "=campus Wi-Fi, building 2\nsecond line".into(),
+        location: None,
     };
     let exported = write_report(dir.path(), &capture, || Location::parse(
         r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret","org":"AS38 University of Illinois"}"#.as_bytes()
@@ -458,7 +495,7 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
     for line in [
         "section,field,value", "capture,os_version,macOS 26.7.3", "capture,kernel,Darwin 25.6.0",
         "capture,cpu,aarch64; 12 logical CPUs; Apple M4 Pro", "capture,link_speed_mbps,1000", "capture,asn,AS38",
-        "capture,duration_seconds,30", "traffic,packets,2119", "traffic,connections,103", "traffic,ssl_records,52",
+        "capture,duration_seconds,30", "traffic,packets,2119", "traffic,bytes,1840200", "traffic,parsed_bytes,61440", "traffic,connections,103", "traffic,ssl_records,52",
         "note,note,campus Wi-Fi; building 2 second line",
     ] {
         assert!(meta.lines().any(|l| l == line), "{line}\n{meta}");
@@ -582,4 +619,48 @@ fn metadata_sums_extended_shares_and_keeps_known_fields_only() {
     }
     assert!(!meta.contains("Secret") && !meta.contains("DNSSEC") && !meta.contains("China") && !meta.contains("kind,"), "{meta}");
     assert!(!meta.contains("traffic,"), "{meta}");
+}
+
+#[test]
+fn the_live_view_shows_the_host_fields_the_report_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("daily-adoption.csv"), "header\nTOTAL,1,TLS,hybrid_key_exchange,3,2,1,secret,secret\n").unwrap();
+    std::fs::write(
+        dir.path().join("algorithm-totals.csv"),
+        "protocol_log,field,value,records\nssl,curve,X25519MLKEM768,1\nssl,curve,x25519,1\n",
+    )
+    .unwrap();
+    let location = Location::parse(
+        r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret","org":"AS38 University of Illinois"}"#
+            .as_bytes(),
+    );
+    let capture = Capture {
+        os_version: "macOS 26.7.3".into(),
+        kernel: "Darwin 25.6.0".into(),
+        cpu: "aarch64, 12 logical CPUs, Apple M4 Pro".into(),
+        link_speed_mbps: Some(1000),
+        seconds: 30,
+        location,
+        ..Capture::default()
+    };
+    let fields = host_fields(&capture);
+    let expected = crate::capture::ReportedHost {
+        os: "macOS 26.7.3".into(),
+        kernel: "Darwin 25.6.0".into(),
+        asn: "AS38".into(),
+        location: "Montréal, Quebec, CA".into(),
+        cpu: "aarch64; 12 logical CPUs; Apple M4 Pro".into(),
+        link: "1000 Mbit/s".into(),
+    };
+    assert_eq!(fields, expected);
+    // The report uses the location looked up before the capture, without asking IPinfo again.
+    let exported = export(dir.path(), &capture).unwrap().unwrap();
+    let both = format!("{}{}", exported.csv, exported.metadata_csv);
+    for field in ["macOS 26.7.3", "Darwin 25.6.0", "AS38", "Montréal,Quebec,CA", "aarch64; 12 logical CPUs; Apple M4 Pro", ",1000,"] {
+        assert!(both.contains(field), "{field}");
+    }
+    assert!(!both.contains("192.0.2.1") && !both.contains("secret"));
+    // A failed lookup leaves the location blank in the view and the report alike.
+    let blank = Capture { location: Some(Location::default()), ..capture };
+    assert_eq!(host_fields(&blank), crate::capture::ReportedHost { asn: String::new(), location: String::new(), ..expected });
 }

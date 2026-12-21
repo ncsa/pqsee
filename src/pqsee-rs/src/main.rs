@@ -14,24 +14,62 @@ use pqsee::{catalog, enrich, report};
 #[command(
     name = "pqsee",
     version,
-    about = "Measure post-quantum adoption in TLS, SSH and X.509 traffic, from Zeek logs or packet captures"
+    about = "Measure post-quantum adoption in TLS, SSH and X.509 traffic, from Zeek logs or packet captures",
+    args_conflicts_with_subcommands = true,
+    arg_required_else_help = true
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
+    /// Same as `pqsee live`: watch PQC on your network until you press q or Ctrl-C
+    #[arg(short = 'l', long = "live", conflicts_with = "contribute")]
+    live: bool,
+    /// Same as `pqsee contribute`: measure for 300 seconds and send a community report
+    #[arg(short = 'c', long = "contribute")]
+    contribute: bool,
+}
+
+impl Cli {
+    /// The command to run, with `-l`, `-c`, `live` and `contribute` expanded into `analyze`.
+    fn into_command(self) -> Command {
+        let command = match self.command {
+            Some(command) => command,
+            None if self.contribute => Command::Contribute(ContributeArgs::default()),
+            None => Command::Live { contribute: None, view: LiveView::default(), duration: None },
+        };
+        command.expand_live()
+    }
 }
 
 #[derive(Subcommand)]
 enum Command {
-    /// Open a prefilled GitHub PR for a report already committed to your fork. No files are uploaded.
-    CommunityPr {
-        /// GitHub owner and fork branch, for example octocat:community-report
-        #[arg(value_name = "OWNER:BRANCH", value_parser = community::compare_url)]
-        url: String,
-        /// Print the link without launching a browser
-        #[arg(long)]
-        print_only: bool,
+    /// Watch PQC on your network until you press q or Ctrl-C (short: `pqsee -l`).
+    #[command(
+        args_conflicts_with_subcommands = true,
+        after_help = "Needs root or the right to capture packets, for example `sudo pqsee live`. \
+                      Short for `pqsee analyze -i auto --live --tui --extended --system-info`. \
+                      The results go to a new pqsee-results directory. \
+                      `pqsee live contribute` is the same as `pqsee contribute`. \
+                      The results stay on this computer and nothing is uploaded; only `pqsee contribute` sends a report."
+    )]
+    Live {
+        #[command(subcommand)]
+        contribute: Option<LiveCommand>,
+        #[command(flatten)]
+        view: LiveView,
+        /// Stop after this many seconds (default: when you press q or Ctrl-C)
+        #[arg(long, value_name = "SECONDS", value_parser = parse_duration)]
+        duration: Option<f64>,
     },
+    /// Measure for 300 seconds or until q or Ctrl-C, then send a community report to the PQSee intake service (short: `pqsee -c`).
+    #[command(after_help = "Needs root or the right to capture packets, for example `sudo pqsee contribute`. \
+                      Stopping early with q or Ctrl-C still sends the report of the traffic so far. \
+                      The report holds algorithm counts, your approximate location and network from IPinfo \
+                      (which sees your public IP), and the machine's OS, kernel and CPU. It never holds addresses, \
+                      names or packets. Both files stay in the results directory. If the upload fails, PQSee opens \
+                      the intake page with the report filled in. \
+                      This is the only command that sends anything; `pqsee live` and `pqsee analyze` keep their results local.")]
+    Contribute(ContributeArgs),
     /// Measure PQC adoption in Zeek logs or packet captures and publish aggregate CSVs.
     #[command(after_help = "INPUT can be a capture file, a directory of rotated captures, `-` for a \
                       capture on standard input (for example `tcpdump -w - | pqsee analyze -`), a \
@@ -78,6 +116,9 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
+        /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
+        #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
+        cidr: Vec<Network>,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
@@ -87,18 +128,13 @@ enum Command {
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
-        /// Save a local aggregate CSV with city, region, country and ASN from IPinfo (sees your public IP), and a metadata CSV about the machine and the traffic. Review both before sharing.
-        #[arg(long, requires = "interface")]
-        community_pqc_adoption: bool,
-        /// With --community-pqc-adoption: a short note for the metadata, such as the kind of network
-        #[arg(long, value_name = "TEXT", requires = "community_pqc_adoption")]
-        community_note: Option<String>,
-        /// With --community-pqc-adoption: open this Box upload link (for example a File Request) and the folder with both files, instead of the GitHub prompt
-        #[arg(long, value_name = "URL", value_parser = community::box_url, requires = "community_pqc_adoption")]
-        share_box: Option<String>,
-        /// With --community-pqc-adoption: open an email draft to this address with both files, instead of the GitHub prompt
-        #[arg(long, value_name = "ADDRESS", value_parser = community::email_address, requires = "community_pqc_adoption")]
-        share_email: Option<String>,
+        /// Set by `pqsee contribute`, not an option: save a community report and
+        /// its metadata, and send both to the PQSee intake service.
+        #[arg(skip)]
+        contribute: bool,
+        /// With `contribute`: the note for the metadata.
+        #[arg(skip)]
+        note: Option<String>,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live", value_parser = parse_refresh)]
         refresh: f64,
@@ -139,6 +175,9 @@ enum Command {
         /// With --interface: capture only the traffic of this host, not all frames the interface sees
         #[arg(long, requires = "interface")]
         no_promiscuous: bool,
+        /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
+        #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
+        cidr: Vec<Network>,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
@@ -205,6 +244,96 @@ enum Command {
     Catalog,
 }
 
+#[derive(Subcommand)]
+enum LiveCommand {
+    /// Same as `pqsee contribute`
+    Contribute(ContributeArgs),
+}
+
+/// Seconds that a contribution measures by default. Long enough for an idle
+/// machine, which renews its background connections every few minutes, to
+/// show a few dozen handshakes.
+const CONTRIBUTE_SECONDS: f64 = 300.0;
+
+#[derive(clap::Args)]
+struct ContributeArgs {
+    #[command(flatten)]
+    view: LiveView,
+    /// Measure for this many seconds. 300 seconds also catches the background traffic of an idle machine, which renews its connections every few minutes
+    #[arg(long, value_name = "SECONDS", default_value_t = CONTRIBUTE_SECONDS, value_parser = parse_duration)]
+    duration: f64,
+    /// A short note for the metadata, such as the kind of network
+    #[arg(long, value_name = "TEXT")]
+    note: Option<String>,
+}
+
+impl Default for ContributeArgs {
+    fn default() -> Self {
+        ContributeArgs { view: LiveView::default(), duration: CONTRIBUTE_SECONDS, note: None }
+    }
+}
+
+#[derive(clap::Args)]
+struct LiveView {
+    /// Interface to capture on; auto picks the interface of the default route
+    #[arg(short = 'i', long, value_name = "INTERFACE", default_value = "auto")]
+    interface: String,
+    /// Print updates instead of the full-screen view
+    #[arg(long)]
+    plain: bool,
+    /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
+    #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
+    cidr: Vec<Network>,
+    /// New CSV directory (default: pqsee-results, numbered if it exists)
+    #[arg(short, long, value_name = "DIR")]
+    output: Option<PathBuf>,
+}
+
+impl Default for LiveView {
+    fn default() -> Self {
+        LiveView { interface: "auto".to_string(), plain: false, cidr: Vec::new(), output: None }
+    }
+}
+
+impl Command {
+    /// `pqsee live` and `pqsee contribute` as the `pqsee analyze` command they stand for.
+    fn expand_live(self) -> Command {
+        let (view, duration, contribute, note) = match self {
+            Command::Live { contribute: None, view, duration } => (view, duration, false, None),
+            Command::Live { contribute: Some(LiveCommand::Contribute(args)), .. } | Command::Contribute(args) => {
+                (args.view, Some(args.duration), true, args.note)
+            }
+            other => return other,
+        };
+        Command::Analyze {
+            input: None,
+            output: view.output,
+            start: None,
+            end: None,
+            jobs: 1,
+            enrich: false,
+            min_count: 50,
+            asn_tsv: None,
+            interface: Some(view.interface),
+            duration,
+            packets: None,
+            no_promiscuous: false,
+            cidr: view.cidr,
+            live: true,
+            tui: !view.plain,
+            system_info: true,
+            contribute,
+            note,
+            refresh: 1.0,
+            speed: 1.0,
+            zeek: ZeekVersion::Native,
+            summary: false,
+            extended: true,
+            catalog: None,
+        }
+    }
+}
+
 /// `--duration`: a positive number of seconds.
 fn parse_duration(text: &str) -> Result<f64, String> {
     match text.parse::<f64>() {
@@ -255,10 +384,22 @@ fn warn_damaged(summary: &capture::Summary) {
     for damage in &summary.damaged {
         eprintln!("Warning: stopped reading at a damaged or cut-off packet ({damage}); kept the packets before it.");
     }
+    if summary.closed_early > 0 {
+        eprintln!(
+            "Note: tracked so many connections at once that {} of the least recently active ones ended early; a handshake still going on in them was cut short.",
+            summary.closed_early
+        );
+    }
+    if summary.streams_cut > 0 {
+        eprintln!(
+            "Note: gave up {} TCP streams that waited for missing packets, to bound memory; dropped or one-sided capture usually causes this.",
+            summary.streams_cut
+        );
+    }
 }
 
 fn main() -> ExitCode {
-    let mut command = Cli::parse().command;
+    let mut command = Cli::parse().into_command();
     match &mut command {
         Command::Analyze { interface: Some(name), .. } | Command::Capture { interface: Some(name), .. } if name == "auto" => {
             let Some(selected) = capture::live::default_interface() else {
@@ -269,7 +410,7 @@ fn main() -> ExitCode {
         }
         _ => {}
     }
-    let info = match &command {
+    let mut info = match &command {
         Command::Analyze { system_info: true, interface, .. } | Command::Capture { system_info: true, interface, .. } => {
             Some(capture::SystemInfo::collect(interface.as_deref()))
         }
@@ -278,12 +419,6 @@ fn main() -> ExitCode {
     let mut community_csv = None;
     let mut footer = None;
     match command {
-        Command::CommunityPr { url, print_only } => {
-            println!("{url}");
-            if !print_only {
-                community::open(&url);
-            }
-        }
         Command::Analyze {
             input,
             output,
@@ -297,13 +432,12 @@ fn main() -> ExitCode {
             duration,
             packets,
             no_promiscuous,
+            cidr,
             live: live_stats,
             tui,
             system_info: _,
-            community_pqc_adoption,
-            community_note,
-            share_box,
-            share_email,
+            contribute,
+            note,
             refresh,
             speed,
             zeek,
@@ -372,6 +506,9 @@ fn main() -> ExitCode {
                     }
                 },
             };
+            if !cidr.is_empty() && live.is_none() && captures.is_none() {
+                usage_error("--cidr filters packets, so it needs a capture or --interface, not Zeek logs.");
+            }
             if live_stats && live.is_none() && captures.is_none() {
                 usage_error("--live needs a capture file, a directory of captures, or --interface.");
             }
@@ -379,13 +516,33 @@ fn main() -> ExitCode {
             let mut capture_seconds = 0;
             let mut traffic = None;
             let _scratch;
+            // The host details of a community report, with the location looked up
+            // before the capture, so that the live view shows what the report says.
+            let community_host = contribute.then(|| {
+                let host = capture::SystemInfo::collect(None);
+                let location = report::CommunityLocation::lookup();
+                if location.is_none() {
+                    eprintln!("IPinfo lookup unavailable. Leaving city, state, country and ASN blank.");
+                }
+                report::CommunityCapture {
+                    os_version: capture::os_version(),
+                    kernel: host.kernel().to_string(),
+                    cpu: host.cpu().to_string(),
+                    link_speed_mbps: live.as_ref().and_then(|config| capture::link_speed_mbps(&config.interface)),
+                    location: Some(location.unwrap_or_default()),
+                    ..Default::default()
+                }
+            });
+            if let Some(details) = &community_host {
+                info = info.map(|system| system.with_report(report::community_host_fields(details)));
+            }
             let archive_dir = if let Some(config) = &live {
                 let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-capture").tempdir() else {
                     eprintln!("Could not create a temporary directory for the capture.");
                     return ExitCode::FAILURE;
                 };
                 let features = if extended { capture::Features::extended() } else { capture::Features::default() };
-                let options = capture::Options { zeek, local_networks: Vec::new(), features };
+                let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr.clone(), features };
                 let started = std::time::Instant::now();
                 match capture::run_live_with_info(config, scratch.path(), &options, info.as_ref()) {
                     Ok(parsed) => {
@@ -413,7 +570,7 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 };
                 let features = if extended { capture::Features::extended() } else { capture::Features::default() };
-                let options = capture::Options { zeek, local_networks: Vec::new(), features };
+                let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr.clone(), features };
                 let replay = live_stats.then(|| capture::Replay {
                     refresh,
                     speed,
@@ -491,25 +648,21 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            if community_pqc_adoption {
-                let host = capture::SystemInfo::collect(None);
+            if let Some(host) = community_host {
                 let details = report::CommunityCapture {
-                    os_version: capture::os_version(),
-                    kernel: host.kernel().to_string(),
-                    cpu: host.cpu().to_string(),
-                    link_speed_mbps: live.as_ref().and_then(|config| capture::link_speed_mbps(&config.interface)),
                     seconds: capture_seconds,
                     traffic: traffic.take(),
-                    note: community_note.unwrap_or_default(),
+                    note: note.unwrap_or_default(),
+                    ..host
                 };
                 match report::write_community_pqc_adoption(&published.directory, &details) {
                     Ok(Some(exported)) => {
                         println!(
-                            "Local community report saved to {} with metadata in {}. Review both before sharing. Nothing uploaded.",
+                            "Community report saved to {} with metadata in {}. Sending both below.",
                             exported.report.display(),
-                            exported.metadata.display()
+                            exported.metadata.display(),
                         );
-                        community_csv = Some((exported, share_box, share_email));
+                        community_csv = Some(exported);
                     }
                     Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
                     Err(error) => {
@@ -559,7 +712,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, cidr, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -567,7 +720,7 @@ fn main() -> ExitCode {
                 usage_error("Output already exists. Choose a new directory.");
             }
             let features = capture::Features { ssl_log_ext: ssl_log_ext || extended, extended };
-            let options = capture::Options { zeek, local_networks: local_nets, features };
+            let options = capture::Options { zeek, local_networks: local_nets, only: cidr, features };
             let result = match interface {
                 Some(interface) => {
                     let config = capture::live::Config {
@@ -606,25 +759,15 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Command::Live { .. } | Command::Contribute(_) => unreachable!("expanded into Analyze"),
         Command::Catalog => println!("{}", serde_json::to_string_pretty(&catalog::to_json()).expect("JSON")),
     }
     if let Some(text) = footer {
         println!("\n{text}");
     }
     print_live_summary();
-    if let Some((exported, share_box, share_email)) = community_csv {
-        let files = [exported.report.as_path(), exported.metadata.as_path()];
-        if share_box.is_none() && share_email.is_none() {
-            community::offer_issue(&exported.csv, &exported.metadata_csv);
-        } else {
-            println!("\nReview the community report before sharing:\n{}\nand its metadata:\n{}", exported.csv, exported.metadata_csv);
-        }
-        if let Some(url) = share_box {
-            community::share_box(&url, &files);
-        }
-        if let Some(address) = share_email {
-            community::share_email(&address, &exported.csv, &exported.metadata_csv, &files);
-        }
+    if let Some(exported) = community_csv {
+        community::share_intake(&exported.csv, &exported.metadata_csv);
     }
     ExitCode::SUCCESS
 }
@@ -641,24 +784,89 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sharing_options_need_the_community_report_and_valid_targets() {
-        let base = ["pqsee", "analyze", "-i", "auto", "--community-pqc-adoption"];
-        for extra in [&["--share-box", "https://app.box.com/f/0123abcd"][..], &["--share-email", "pqc@example.org"],
-                      &["--community-note", "campus Wi-Fi"]] {
-            assert!(Cli::try_parse_from(base.iter().chain(extra)).is_ok(), "{extra:?}");
+    fn manual_sharing_options_are_gone() {
+        for extra in [&["--community-pqc-adoption"][..], &["--share-intake"], &["--share-box", "https://app.box.com/f/0123abcd"],
+                      &["--share-email", "pqc@example.org"], &["--community-note", "campus Wi-Fi"]] {
             assert!(Cli::try_parse_from(["pqsee", "analyze", "-i", "auto"].iter().chain(extra)).is_err(), "{extra:?}");
         }
-        assert!(Cli::try_parse_from(base.iter().chain(&["--share-box", "https://evil.org/f/1"])).is_err());
-        assert!(Cli::try_parse_from(base.iter().chain(&["--share-email", "a@b?cc=c@d.org"])).is_err());
+        assert!(Cli::try_parse_from(["pqsee", "community-pr", "octocat:report"]).is_err());
+        assert!(matches!(expanded(&["pqsee", "analyze", "-i", "auto"]), Command::Analyze { contribute: false, note: None, .. }));
+    }
+
+    fn expanded(args: &[&str]) -> Command {
+        Cli::try_parse_from(args).unwrap().into_command()
     }
 
     #[test]
-    fn community_pqc_adoption_requires_a_live_interface_and_defaults_off() {
-        assert!(Cli::try_parse_from(["pqsee", "analyze", "sample", "--community-pqc-adoption"]).is_err());
-        for enabled in [false, true] {
-            let mut args = vec!["pqsee", "analyze", "-i", "auto"];
-            if enabled { args.push("--community-pqc-adoption"); }
-            assert!(matches!(Cli::try_parse_from(args).unwrap().command, Command::Analyze { community_pqc_adoption, .. } if community_pqc_adoption == enabled));
+    fn cidr_takes_a_comma_separated_or_repeated_list() {
+        let networks = |command: Command| match command {
+            Command::Analyze { cidr, .. } | Command::Capture { cidr, .. } => cidr.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            _ => unreachable!(),
+        };
+        let expected = ["141.142.0.0/16", "192.17.0.0/16", "10.0.0.0/8"];
+        for args in [
+            &["pqsee", "analyze", "in.pcap", "--cidr", "141.142.0.0/16,192.17.0.0/16", "--cidr", "10.0.0.0/8"][..],
+            &["pqsee", "live", "--cidr", "141.142.0.0/16,192.17.0.0/16,10.0.0.0/8"],
+            &["pqsee", "contribute", "--cidr", "141.142.0.0/16", "--cidr", "192.17.0.0/16,10.0.0.0/8"],
+            &["pqsee", "capture", "in.pcap", "-o", "out", "--cidr", "141.142.0.0/16,192.17.0.0/16,10.0.0.0/8"],
+        ] {
+            assert_eq!(networks(expanded(args)), expected, "{args:?}");
+        }
+        assert!(networks(expanded(&["pqsee", "live"])).is_empty());
+        assert!(Cli::try_parse_from(["pqsee", "live", "--cidr", "141.142.0.0/40"]).is_err());
+    }
+
+    #[test]
+    fn live_watches_the_default_interface_until_stopped() {
+        let Command::Analyze { interface, duration, live, tui, extended, system_info, contribute, output, .. } =
+            expanded(&["pqsee", "live"])
+        else { unreachable!() };
+        assert_eq!(interface.as_deref(), Some("auto"));
+        assert_eq!(duration, None);
+        assert!(live && tui && extended && system_info);
+        assert!(!contribute && output.is_none());
+        let Command::Analyze { interface, duration, tui, output, .. } =
+            expanded(&["pqsee", "live", "-i", "en0", "--duration", "60", "--plain", "-o", "out"])
+        else { unreachable!() };
+        assert_eq!((interface.as_deref(), duration, tui), (Some("en0"), Some(60.0), false));
+        assert_eq!(output, Some(PathBuf::from("out")));
+    }
+
+    #[test]
+    fn contribute_measures_300_seconds_and_opens_the_intake_page() {
+        for args in [&["pqsee", "contribute"][..], &["pqsee", "-c"], &["pqsee", "--contribute"], &["pqsee", "live", "contribute"]] {
+            let Command::Analyze { interface, duration, tui, extended, contribute, note, .. } = expanded(args) else { unreachable!() };
+            assert_eq!((interface.as_deref(), duration), (Some("auto"), Some(300.0)), "{args:?}");
+            assert!(tui && extended && contribute && note.is_none(), "{args:?}");
+        }
+        for args in [&["pqsee", "contribute", "--duration", "120", "--note", "campus Wi-Fi"][..],
+                     &["pqsee", "live", "contribute", "--duration", "120", "--note", "campus Wi-Fi"]] {
+            let Command::Analyze { duration, note, .. } = expanded(args) else { unreachable!() };
+            assert_eq!((duration, note.as_deref()), (Some(120.0), Some("campus Wi-Fi")));
+        }
+        // Options go after the command, and a contribution has an end.
+        for bad in [&["pqsee", "live", "-i", "en0", "contribute"][..], &["pqsee", "contribute", "--duration", "0"],
+                    &["pqsee", "contribute", "extra"], &["pqsee", "-c", "--duration", "60"], &["pqsee", "-c", "live"],
+                    &["pqsee", "-l", "-c"], &["pqsee"]] {
+            assert!(Cli::try_parse_from(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn short_flags_match_their_commands() {
+        let shown = |args: &[&str]| format!("{:?}", DebugAnalyze(expanded(args)));
+        assert_eq!(shown(&["pqsee", "-l"]), shown(&["pqsee", "live"]));
+        assert_eq!(shown(&["pqsee", "--live"]), shown(&["pqsee", "live"]));
+        assert_eq!(shown(&["pqsee", "-c"]), shown(&["pqsee", "contribute"]));
+    }
+
+    /// The fields of an expanded command that `live` and `contribute` set.
+    struct DebugAnalyze(Command);
+    impl std::fmt::Debug for DebugAnalyze {
+        fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            let Command::Analyze { interface, duration, live, tui, system_info, extended, contribute, note, output, .. } = &self.0
+            else { unreachable!() };
+            write!(f, "{interface:?} {duration:?} {live} {tui} {system_info} {extended} {contribute} {note:?} {output:?}")
         }
     }
 
@@ -668,7 +876,7 @@ mod tests {
             let parse = |extra: &[&str]| Cli::try_parse_from(args.iter().chain(extra));
             assert!(parse(&["--tui"]).is_err());
             for (extra, expected) in [(vec!["--live"], false), (vec!["--live", "--tui"], true)] {
-                match parse(&extra).unwrap().command {
+                match parse(&extra).unwrap().into_command() {
                     Command::Analyze { tui, .. } | Command::Capture { tui, .. } => assert_eq!(tui, expected),
                     _ => unreachable!(),
                 }
@@ -682,7 +890,7 @@ mod tests {
             let parse = |extra: &[&str]| Cli::try_parse_from(args.iter().chain(extra));
             assert!(parse(&["--system-info"]).is_err());
             for (extra, expected) in [(vec!["--live"], false), (vec!["--live", "--system-info"], true)] {
-                match parse(&extra).unwrap().command {
+                match parse(&extra).unwrap().into_command() {
                     Command::Analyze { system_info, .. } | Command::Capture { system_info, .. } => assert_eq!(system_info, expected),
                     _ => unreachable!(),
                 }

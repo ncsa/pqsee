@@ -34,6 +34,9 @@ use super::tls::Tls;
 use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
 
 const INACTIVITY_TIMEOUT: f64 = 60.0;
+/// The most QUIC connections tracked at once; past this, the least recently
+/// active one ends early, as if it had timed out.
+const MAX_FLOWS: usize = 1_000_000;
 const QUIC_PORTS: [u16; 3] = [443, 784, 853];
 /// UDP `likely_server_ports` of Zeek 8.0 and 9.0 with their default scripts.
 const LIKELY_SERVER_PORTS_V8: &[u16] =
@@ -373,6 +376,11 @@ pub(crate) struct QuicTable {
     deadlines: BinaryHeap<Reverse<(i64, Key)>>,
     created: u64,
     now: f64,
+    max_flows: usize,
+    /// Connections ended early to stay under `max_flows`.
+    evicted: u64,
+    /// Datagram bytes handed to the QUIC parser.
+    parsed: u64,
 }
 
 fn micros(t: f64) -> i64 {
@@ -381,11 +389,37 @@ fn micros(t: f64) -> i64 {
 
 impl QuicTable {
     pub fn new(zeek: ZeekVersion, features: Features) -> Self {
-        QuicTable { zeek, features, flows: HashMap::new(), deadlines: BinaryHeap::new(), created: 0, now: f64::NEG_INFINITY }
+        QuicTable { zeek, features, flows: HashMap::new(), deadlines: BinaryHeap::new(), created: 0, now: f64::NEG_INFINITY, max_flows: MAX_FLOWS, evicted: 0, parsed: 0 }
     }
 
     pub fn connections(&self) -> u64 {
         self.created
+    }
+
+    /// Datagram bytes handed to the QUIC parser.
+    pub fn parsed(&self) -> u64 {
+        self.parsed
+    }
+
+    /// Connections ended early to stay under the limit.
+    pub fn evicted(&self) -> u64 {
+        self.evicted
+    }
+
+    /// Ends the least recently active connection, as its timeout would.
+    fn evict(&mut self, sink: &mut Sink) -> io::Result<()> {
+        while let Some(Reverse((at, key))) = self.deadlines.pop() {
+            let Some(flow) = self.flows.get(&key) else { continue };
+            let due = micros(flow.last + INACTIVITY_TIMEOUT);
+            if due > at {
+                self.deadlines.push(Reverse((due, key)));
+                continue;
+            }
+            let flow = self.flows.remove(&key).expect("flow");
+            self.evicted += 1;
+            return end(flow, self.now, sink);
+        }
+        Ok(())
     }
 
     /// Advances network time, ending connections idle for 60 s.
@@ -433,6 +467,9 @@ impl QuicTable {
             if !QUIC_PORTS.contains(&resp_p) && !(signatures && dpd_signature(seg.payload)) {
                 return Ok(());
             }
+            if self.flows.len() >= self.max_flows {
+                self.evict(sink)?;
+            }
             let info = ConnInfo { uid: uid(self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
             let flow = Flow { info, last: now, size: 0, quic: Quic::new(self.zeek), tls: Tls::quic(self.zeek, self.features) };
@@ -445,6 +482,7 @@ impl QuicTable {
         if flow.quic.disabled {
             return Ok(());
         }
+        self.parsed += seg.payload.len() as u64;
         let is_orig = (seg.src, seg.sport) == (flow.info.orig_h, flow.info.orig_p);
         let Flow { info, size, quic, tls, .. } = flow;
         let mut ctx = Ctx { now, conn: info, sink, size: *size };
@@ -469,6 +507,37 @@ fn end(mut flow: Flow, now: f64, sink: &mut Sink) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_table_ends_its_least_recently_active_quic_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = Sink {
+            local: Vec::new(),
+            writer: super::super::writer::HourlyWriter::new(dir.path()),
+            known_certs: HashMap::new(),
+            summary: Default::default(),
+            live: None,
+        };
+        let datagram = |port: u16| Segment {
+            src: [10, 0, 0, 1].into(),
+            dst: [10, 0, 0, 2].into(),
+            sport: port,
+            dport: 443,
+            seq: 0,
+            flags: 0,
+            payload: b"not quic",
+            tunnel_depth: 0,
+            udp: true,
+        };
+        let mut table = QuicTable::new(ZeekVersion::V9, Features::default());
+        table.max_flows = 2;
+        for (ts, port) in [(1.0, 1000), (2.0, 1001), (3.0, 1000), (4.0, 1002)] {
+            table.packet(ts, &datagram(port), &mut sink).unwrap();
+        }
+        let mut ports: Vec<u16> = table.flows.values().map(|f| f.info.orig_p).collect();
+        ports.sort();
+        assert_eq!((ports, table.evicted()), (vec![1000, 1002], 1));
+    }
 
     fn written(sink: &mut CryptoSink, offset: u64, data: &[u8]) -> (Result<(), ()>, Vec<u8>) {
         let mut out = Vec::new();

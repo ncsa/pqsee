@@ -83,10 +83,9 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           test "$("$exe" --version)" = "pqsee $version"
-          "$exe" analyze --help > analyze-help.txt
-          grep -Fq -- '--community-pqc-adoption' analyze-help.txt
-          "$exe" community-pr octocat:report --print-only > pr-link.txt
-          grep -Fq 'template=community-pqc-adoption.md' pr-link.txt
+          "$exe" contribute --help > contribute-help.txt
+          grep -Fq -- 'PQSee intake service' contribute-help.txt
+          if "$exe" analyze --help | grep -Fq -- '--community-pqc-adoption'; then exit 1; fi
           "$exe" analyze ../../data/sample --summary > report.txt
           grep -Eq 'TLS key exchange +2 of 3' report.txt
           grep -Eq 'SSH key exchange +2 of 4' report.txt
@@ -105,9 +104,56 @@ jobs:
           path: out/pqsee-*
           if-no-files-found: error
 
+  # The image that node-agent-image.yml publishes once the release is out,
+  # built here from this run's Linux binary and run the way daemonset.yaml runs it.
+  node-agent:
+    name: Test the Kubernetes node agent image
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-Linux-x86_64
+          path: assets
+      - name: Build the image with this run's binary
+        shell: bash
+        run: |
+          cp assets/pqsee-*-Linux-x86_64 deploy/k8s/pqsee
+          docker build --build-arg PQSEE_SOURCE=local -t pqsee-node-agent:test deploy/k8s
+      - name: Run one cycle and stop one capture early
+        shell: bash
+        run: |
+          agent=(docker run --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN
+            --security-opt no-new-privileges --read-only --tmpfs /tmp:size=64m
+            -v /etc/os-release:/etc/os-release:ro -e DRY_RUN=true -e CLUSTER_LABEL=ci)
+          traffic() { sleep 3; for _ in 1 2 3; do curl -fsS -o /dev/null https://github.com; done; }
+          # DRY_RUN runs `pqsee live`, which sends nothing.
+          traffic &
+          "${agent[@]}" --rm -e RUN_ONCE=true -e DURATION_SECONDS=10 pqsee-node-agent:test > cycle.txt 2>&1
+          cat cycle.txt
+          grep -q '^PQSee live session summary: ' cycle.txt
+          grep -q '^System .*Ubuntu' cycle.txt
+          grep -q '^\[pqsee-agent\] exited$' cycle.txt
+          if grep -q 'pqsee exited with status' cycle.txt; then exit 1; fi
+          # A pod stop: the capture ends and the report is still written.
+          "${agent[@]}" -d --name stop-test -e DURATION_SECONDS=300 pqsee-node-agent:test
+          traffic
+          start=$SECONDS
+          docker stop -t 60 stop-test
+          test $((SECONDS - start)) -lt 30
+          docker logs stop-test > stop.txt 2>&1
+          cat stop.txt
+          grep -q 'received shutdown signal' stop.txt
+          grep -q '^PQSee live session summary: ' stop.txt
+          test "$(docker inspect stop-test --format '{{.State.ExitCode}}')" = 0
+
   draft:
     name: Prepare unpublished release
-    needs: build
+    needs: [build, node-agent]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

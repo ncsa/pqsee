@@ -36,6 +36,8 @@ pub struct Counters {
     /// Datagrams completed from fragments.
     pub reassembled: u64,
     pub undecoded: u64,
+    /// Packets skipped because neither address is in the `--cidr` networks.
+    pub outside: u64,
 }
 
 pub struct Segment<'a> {

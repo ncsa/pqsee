@@ -1,57 +1,6 @@
-//! Browser handoff for a reviewed community issue or a PR from a fork, and
-//! handoffs to a Box upload page or an email draft.
-use std::path::Path;
+//! Sending a community report to the PQSee intake service, or, when that
+//! fails, opening the intake page with the report filled in.
 use std::process::Command;
-
-pub fn compare_url(head: &str) -> Result<String, &'static str> {
-    let invalid = "Expected OWNER:BRANCH, for example octocat:community-report";
-    let (owner, branch) = head.split_once(':').ok_or(invalid)?;
-    // Accept common GitHub names without allowing URL query or fragment injection.
-    if owner.is_empty()
-        || owner.starts_with('-')
-        || owner.ends_with('-')
-        || !owner
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-        || branch.starts_with('-')
-        || branch.ends_with('.')
-        || branch.contains("..")
-        || branch
-            .split('/')
-            .any(|part| part.is_empty() || part.starts_with('.') || part.ends_with(".lock"))
-        || !branch
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c))
-    {
-        return Err(invalid);
-    }
-    Ok(format!(
-        "https://github.com/ncsa/pqsee/compare/main...{owner}:{branch}?quick_pull=1&title=Add+community+PQC+adoption+report&template=community-pqc-adoption.md"
-    ))
-}
-
-/// A Box link to share reports through: an https URL on box.com, such as a
-/// File Request link, with nothing a shell or browser could misread.
-pub fn box_url(url: &str) -> Result<String, &'static str> {
-    let invalid = "Expected a Box link such as https://app.box.com/f/0123abcd";
-    let rest = url.strip_prefix("https://").ok_or(invalid)?;
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default().to_ascii_lowercase();
-    let on_box = host == "box.com" || host.ends_with(".box.com");
-    let plain = url.bytes().all(|c| c.is_ascii_graphic() && !b"\"'<>\\`{}|^".contains(&c));
-    if !on_box || !plain || host.contains('@') || host.contains(':') || url.len() > 300 {
-        return Err(invalid);
-    }
-    Ok(url.to_string())
-}
-
-/// An email address to send reports to, plain enough for a mailto link.
-pub fn email_address(address: &str) -> Result<String, &'static str> {
-    let pattern = regex::Regex::new(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$").unwrap();
-    if address.len() > 254 || !pattern.is_match(address) {
-        return Err("Expected an email address such as pqc-reports@example.org");
-    }
-    Ok(address.to_string())
-}
 
 fn encode(text: &str) -> String {
     use std::fmt::Write;
@@ -66,74 +15,100 @@ fn encode(text: &str) -> String {
     out
 }
 
-/// The report and its metadata, as two CSV code blocks.
-fn blocks(csv: &str, metadata: &str) -> String {
-    format!("```csv\n{csv}```\n\n```csv\n{metadata}```")
+/// The community intake page on GitHub Pages (docs/intake in the repository).
+pub const INTAKE_URL: &str = "https://ncsa.github.io/pqsee/intake/";
+
+/// The intake page with the report and its metadata in the fragment. The
+/// browser keeps a fragment to itself, and the page fills its form from it.
+/// None when the link is too long to hand to the browser (Windows passes it
+/// on a command line of at most 32,767 characters).
+fn intake_url(csv: &str, metadata: &str) -> Option<String> {
+    let url = format!("{INTAKE_URL}#csv={}", encode(&format!("{csv}\n{metadata}")));
+    (url.len() <= 24_000).then_some(url)
 }
 
-/// A draft email with the report and its metadata in the body; a draft too
-/// long for a mailto link asks to attach the files instead.
-fn mailto(address: &str, csv: &str, metadata: &str, files: &[&Path]) -> String {
-    let subject = encode("Community PQC adoption report");
-    let mut body = format!("PQSee community PQC adoption report and metadata.\n\n{}\n", blocks(csv, metadata));
-    let mut url = format!("mailto:{address}?subject={subject}&body={}", encode(&body));
-    if url.len() > 8000 {
-        body = String::from("Please find the PQSee community PQC adoption report and its metadata attached:\n");
-        for file in files {
-            body.push_str(&format!("{}\n", file.file_name().unwrap_or_default().to_string_lossy()));
+/// The PQSee intake service: a Cloudflare Worker that keeps reports in a D1
+/// database without the sender's IP address.
+pub const INTAKE_API: &str = "https://pqsee-intake.phuong-m-cao.workers.dev/v1/report";
+
+/// The body the intake service accepts: the report and its metadata as JSON.
+fn intake_body(csv: &str, metadata: &str) -> String {
+    serde_json::json!({
+        "report_csv": csv,
+        "metadata_csv": metadata,
+        "pqsee_version": env!("CARGO_PKG_VERSION"),
+    })
+    .to_string()
+}
+
+/// POST the report to `endpoint` with the system curl, the body on standard
+/// input so it never shows on a command line. The service's answer, such as
+/// "accepted, id 0123456789abcdef", or why the upload failed.
+fn upload(endpoint: &str, csv: &str, metadata: &str) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    #[cfg(windows)]
+    let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or("SystemRoot is not set")?).join("System32/curl.exe");
+    #[cfg(not(windows))]
+    let curl = "/usr/bin/curl";
+    let mut child = Command::new(curl)
+        .args(["-q", "--silent", "--show-error", "--max-time", "30", "--max-filesize", "16384", "--write-out", "\n%{http_code}"])
+        .args(["-X", "POST", "-H", "Content-Type: application/json"])
+        .arg("-H")
+        .arg(format!("X-PQSee-Version: {}", env!("CARGO_PKG_VERSION")))
+        .args(["--data-binary", "@-", endpoint])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("could not run curl: {error}"))?;
+    let body = intake_body(csv, metadata);
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(body.as_bytes()).map_err(|error| format!("could not hand the report to curl: {error}"))?;
+    }
+    let output = child.wait_with_output().map_err(|error| format!("curl failed: {error}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let (answer, code) = text.rsplit_once('\n').unwrap_or(("", &text));
+    let answer: serde_json::Value = serde_json::from_str(answer).unwrap_or_default();
+    let field = |name: &str| answer.get(name).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    match code.trim() {
+        "200" | "201" => Ok(format!("{}, id {}", field("status"), field("id"))),
+        code => Err(format!("the service answered HTTP {code}: {}", field("error"))),
+    }
+}
+
+/// Send the report and its metadata to the PQSee intake service. If that
+/// fails, open the intake page with the report filled in instead.
+pub fn share_intake(csv: &str, metadata: &str) {
+    println!("\nCommunity report:\n{csv}\nand its metadata:\n{metadata}");
+    match upload(INTAKE_API, csv, metadata) {
+        Ok(answer) => println!("Sent the report and its metadata to the PQSee intake service ({answer}). Thank you for contributing."),
+        Err(why) => {
+            eprintln!("Could not send the report to the PQSee intake service: {why}");
+            open_intake_page(csv, metadata);
         }
-        url = format!("mailto:{address}?subject={subject}&body={}", encode(&body));
-    }
-    url
-}
-
-/// Open the Box upload page and show the two files to drop on it.
-pub fn share_box(url: &str, files: &[&Path]) {
-    println!("\nUpload these files on the Box page:");
-    for file in files {
-        println!("  {}", file.display());
-    }
-    println!("{url}");
-    if !launch(url) {
-        eprintln!("Could not launch the browser. Open the Box link above in your browser.");
-    }
-    if let Some(folder) = files.first().and_then(|file| file.parent()) {
-        reveal(folder);
     }
 }
 
-/// Open an email draft to `address` with the report and its metadata.
-pub fn share_email(address: &str, csv: &str, metadata: &str, files: &[&Path]) {
-    let url = mailto(address, csv, metadata, files);
-    println!("\nOpening an email draft to {address}. Review it, then send it from your mail app.");
-    let attach = |why: &str| {
-        println!("{why} Attach these files:");
-        for file in files {
-            println!("  {}", file.display());
-        }
+/// Open the intake page with the report filled in, for the contributor to
+/// submit. Nothing is sent until they select Submit CSV there.
+fn open_intake_page(csv: &str, metadata: &str) {
+    let paste = format!("Open {INTAKE_URL} and paste the report and its metadata above.");
+    let Some(url) = intake_url(csv, metadata) else {
+        println!("This report is too long for a link. {paste}");
+        launch(INTAKE_URL);
+        return;
     };
-    if !url.contains("%60%60%60csv") {
-        attach("The report is too long for the draft body.");
-    }
+    println!("Opening the PQSee intake page with this report filled in. Select Submit CSV there to send it.");
     if !launch(&url) {
-        attach(&format!("Could not open a mail app. Email {address} yourself."));
+        println!("Could not launch the browser. {paste}");
     }
 }
 
-/// Show a folder in the file manager.
-fn reveal(folder: &Path) {
-    if folder.to_str().is_some_and(|folder| !launch(folder)) {
-        eprintln!("Could not open the folder. Find the files at the printed paths.");
-    }
-}
-
-pub fn open(url: &str) {
-    if !launch(url) {
-        eprintln!("Could not launch the browser. Open the printed link on a device signed in to GitHub.");
-    }
-}
-
-/// Open a link or folder with the desktop handler. False if nothing opened it.
+/// Open a link with the desktop handler. False if nothing opened it.
 fn launch(url: &str) -> bool {
     // Pass the URL as a single argument, without a shell. Always leave a copyable link.
     #[cfg(target_os = "macos")]
@@ -173,99 +148,61 @@ fn launch(url: &str) -> bool {
 }
 
 #[test]
-fn link_selects_the_report_template_and_fork() {
-    let url = compare_url("octo-cat:reports/2026-12_01.csv").unwrap();
-    assert!(url.starts_with(
-        "https://github.com/ncsa/pqsee/compare/main...octo-cat:reports/2026-12_01.csv?quick_pull=1&"
-    ));
-    assert!(url.ends_with("&template=community-pqc-adoption.md"));
+fn intake_link_carries_both_csvs_in_the_fragment() {
+    let url = intake_url("city,pqc\nMontréal,1\n", "section,field,value\n").unwrap();
+    assert_eq!(url, format!("{INTAKE_URL}#csv=city%2Cpqc%0AMontr%C3%A9al%2C1%0A%0Asection%2Cfield%2Cvalue%0A"));
+    // Nothing of the report goes before the fragment, where the server would see it.
+    assert!(!url.split('#').next().unwrap().contains("csv"));
+    assert!(intake_url(&"x,".repeat(9000), "").is_none());
+}
+
+/// A one-request HTTP server on localhost that answers `status` and `body`,
+/// and hands back the request it read.
+#[cfg(test)]
+fn answer_once(status: &'static str, body: &'static str) -> (String, std::thread::JoinHandle<String>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1/report", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = Vec::new();
+        let mut buffer = [0; 4096];
+        // Read the headers, then as many body bytes as Content-Length says.
+        loop {
+            let n = stream.read(&mut buffer).unwrap();
+            request.extend_from_slice(&buffer[..n]);
+            let text = String::from_utf8_lossy(&request);
+            if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                let length = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()));
+                if body.len() >= length.unwrap_or(0) { break; }
+            }
+            if n == 0 { break; }
+        }
+        write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        String::from_utf8_lossy(&request).into_owned()
+    });
+    (url, server)
 }
 
 #[test]
-fn rejects_ambiguous_heads_and_query_injection() {
-    for bad in [
-        "", "abc", ":name", "abc:", "abc:a..b", "a:b?x", "a:b&x", "a:b#x", "a:b:c", "a:../x",
-        "a:b c",
-    ] {
-        assert!(compare_url(bad).is_err());
-    }
-}
-
-fn issue_url(csv: &str, metadata: &str) -> String {
-    format!(
-        "https://github.com/ncsa/pqsee/issues/new?title=Community+PQC+adoption+report&body={}",
-        encode(&blocks(csv, metadata))
-    )
-}
-
-pub fn offer_issue(csv: &str, metadata: &str) {
-    use std::io::{self, IsTerminal, Write};
-    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        println!(
-            "To share later, see https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption"
-        );
-        return;
-    }
-    println!("\nReview the community report before sharing:\n{csv}\nand its metadata:\n{metadata}");
-    println!(
-        "Opening the link sends the CSV, including location, to GitHub and may save it in browser history."
-    );
-    println!("Creating the issue makes the report and your GitHub identity public.");
-    print!("Open the prefilled issue? [y/N] (p = print link only) ");
-    let mut answer = String::new();
-    if io::stdout().flush().is_err() || io::stdin().read_line(&mut answer).is_err() {
-        return;
-    }
-    let launch = match answer.trim().to_ascii_lowercase().as_str() {
-        "y" | "yes" => true,
-        "p" => false,
-        _ => return,
-    };
-    let url = issue_url(csv, metadata);
-    if url.len() > 8000 {
-        println!(
-            "This report is too long for a prefilled link. Use the manual submission instructions at https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption"
-        );
-        return;
-    }
-    println!("{url}");
-    if launch {
-        open(&url);
-    }
+fn upload_posts_both_csvs_as_json_and_reads_the_answer() {
+    let (url, server) = answer_once("201 Created", r#"{"id":"0123456789abcdef","status":"accepted","bytes":20}"#);
+    let answer = upload(&url, "protocol,pqc\nTLS,1\n", "section,field,value\n");
+    let request = server.join().unwrap();
+    assert_eq!(answer, Ok("accepted, id 0123456789abcdef".to_string()));
+    assert!(request.starts_with("POST /v1/report "), "{request}");
+    assert!(request.contains("Content-Type: application/json"));
+    assert!(request.contains(&format!("X-PQSee-Version: {}", env!("CARGO_PKG_VERSION"))));
+    let body: serde_json::Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(body["report_csv"], "protocol,pqc\nTLS,1\n");
+    assert_eq!(body["metadata_csv"], "section,field,value\n");
 }
 
 #[test]
-fn issue_body_is_two_encoded_csv_blocks() {
-    let url = issue_url("Montréal,US & #?+\n", "section,field,value\n");
-    assert!(url.ends_with(
-        "&body=%60%60%60csv%0AMontr%C3%A9al%2CUS%20%26%20%23%3F%2B%0A%60%60%60%0A%0A%60%60%60csv%0Asection%2Cfield%2Cvalue%0A%60%60%60"
-    ));
-    assert_eq!(url.matches('&').count(), 1);
-}
-
-#[test]
-fn box_links_and_addresses_are_plain() {
-    assert!(box_url("https://app.box.com/f/0123abcd").is_ok());
-    assert!(box_url("https://illinois.app.box.com/f/0123abcd").is_ok());
-    for bad in ["http://app.box.com/f/1", "https://box.com.evil.org/f/1", "https://evil.org/box.com",
-                "https://user@app.box.com/f/1", "https://app.box.com:8443/f/1", "https://app.box.com/f/a b",
-                "https://app.box.com/f/\"x", "file:///etc/passwd"] {
-        assert!(box_url(bad).is_err(), "{bad}");
-    }
-    assert!(email_address("pqc-reports@example.org").is_ok());
-    for bad in ["", "a@b", "a b@example.org", "a@example.org?cc=x@y.org", "a@example.org&body=x", "@example.org"] {
-        assert!(email_address(bad).is_err(), "{bad}");
-    }
-}
-
-#[test]
-fn mailto_carries_the_files_or_asks_for_attachments() {
-    let files = [Path::new("/tmp/community-pqc-adoption-0123.csv"), Path::new("/tmp/community-pqc-adoption-0123-metadata.csv")];
-    let url = mailto("a@example.org", "h\nr\n", "section,field,value\n", &files);
-    assert!(url.starts_with("mailto:a@example.org?subject=Community%20PQC%20adoption%20report&body="));
-    assert!(url.contains("%60%60%60csv%0Ah%0Ar%0A%60%60%60") && url.contains("section%2Cfield%2Cvalue"));
-    assert_eq!(url.matches('&').count(), 1);
-    let long = "x".repeat(9000);
-    let url = mailto("a@example.org", &long, "", &files);
-    assert!(url.len() < 1000 && url.contains("community-pqc-adoption-0123-metadata.csv") && !url.contains("/tmp"));
+fn upload_reports_a_rejection_or_no_service() {
+    let (url, server) = answer_once("400 Bad Request", r#"{"error":"Empty CSV payload."}"#);
+    assert_eq!(upload(&url, "", ""), Err("the service answered HTTP 400: Empty CSV payload.".to_string()));
+    server.join().unwrap();
+    // Nothing listens on port 9 of localhost.
+    assert!(upload("http://127.0.0.1:9/v1/report", "a,b\n", "").is_err());
 }

@@ -51,14 +51,14 @@ Try PQSee on sample data first. It takes one command, and you do not need admini
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd sample"
 ```
 
 **Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
@@ -66,57 +66,63 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 <details>
 <summary><strong>All commands</strong></summary>
 
-Each command downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+Each command downloads [PQSee 0.3.11](https://github.com/ncsa/pqsee/releases/tag/v0.3.11), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.11/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
 
 **Install only**
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh
 ```
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd"
 ```
 
 **Analyze a packet capture or Zeek logs** (JSON format)
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 **Capture live traffic** (needs administrator rights)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh live --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd live --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd live --duration 300"
 ```
 
-**Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
+**Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, looks up your approximate location through [IPinfo](https://ipinfo.io/), and sends the report to the PQSee intake service)
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh community --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh community --duration 300
 ```
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd community --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 </details>
+
+## Does reporting stay local or go to the cloud?
+
+Reporting stays local. PQSee writes its results to a folder on your computer and uploads nothing.
+
+Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
 
 ## What PQSee Measures
 

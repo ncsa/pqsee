@@ -8,7 +8,7 @@
 #![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
 
 use std::io::{self, Read};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 mod auto;
@@ -36,6 +36,22 @@ pub struct Config {
 
 /// Set by the first SIGINT or SIGTERM.
 static STOP: AtomicBool = AtomicBool::new(false);
+
+/// Packets the kernel dropped so far in the live capture, refreshed every second.
+static DROPPED: AtomicU64 = AtomicU64::new(0);
+
+/// How often the drop count is asked of the kernel.
+const DROP_CHECK: Duration = Duration::from_secs(1);
+
+/// Packets the kernel dropped so far because they arrived faster than PQSee
+/// read them. Zero for a capture file.
+pub fn dropped() -> u64 {
+    DROPPED.load(Ordering::Relaxed)
+}
+
+/// The share of packets dropped from which the live view warns and the
+/// counts may miss handshakes.
+pub const DROP_WARNING: f64 = 0.01;
 
 /// pcap link types of the interfaces a live capture reads.
 const LINKTYPE_NULL: u32 = 0;
@@ -74,7 +90,8 @@ trait Source {
     /// Appends at most `max` packets that arrive within [`POLL`] to `out` as pcap
     /// records and returns how many there were. Zero means none arrived.
     fn receive(&mut self, out: &mut Vec<u8>, max: u64) -> io::Result<u64>;
-    /// Packets the kernel dropped because the program read too slowly, if it says.
+    /// Packets the kernel dropped since the capture began because the program
+    /// read too slowly, if it says.
     fn dropped(&mut self) -> Option<u64>;
 }
 
@@ -87,15 +104,29 @@ struct Stream<S: Source> {
     packet_limit: Option<u64>,
     deadline: Option<Instant>,
     finished: bool,
+    /// When the drop count was last asked of the kernel.
+    drops_checked: Instant,
 }
 
 impl<S: Source> Stream<S> {
+    fn check_drops(&mut self) -> u64 {
+        self.drops_checked = Instant::now();
+        let dropped = self.source.dropped().unwrap_or(0);
+        DROPPED.store(dropped, Ordering::Relaxed);
+        dropped
+    }
+
     fn finish(&mut self) {
         if !self.finished {
             self.finished = true;
-            let dropped = match self.source.dropped() {
-                Some(0) | None => String::new(),
-                Some(n) => format!("; capture dropped {n} packets that arrived faster than they were read"),
+            let n = self.check_drops();
+            let dropped = match super::livestats::drop_share(n, self.packets) {
+                None => String::new(),
+                Some((share, warn)) => format!(
+                    "; capture dropped {} packets ({share}) that arrived faster than they were read{}",
+                    super::livestats::grouped(n),
+                    if warn { ", so the counts may miss handshakes" } else { "" }
+                ),
             };
             super::livestats::message(&format!("Captured {} packets on {}{dropped}.", self.packets, self.interface));
         }
@@ -120,6 +151,9 @@ impl<S: Source> Read for Stream<S> {
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
+            if self.drops_checked.elapsed() >= DROP_CHECK {
+                self.check_drops();
+            }
         }
         let count = buf.len().min(self.pending.len() - self.position);
         buf[..count].copy_from_slice(&self.pending[self.position..self.position + count]);
@@ -142,7 +176,15 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             LINKTYPE_NULL => "loopback",
             _ => "raw IP",
         };
-        eprintln!("Listening on {} ({name}). Stop with Ctrl-C.", config.interface);
+        // Wi-Fi or Ethernet as the system reports it, with the negotiated speed.
+        let link = super::Link::of(&config.interface);
+        let kind = match link.medium {
+            Some(medium) if cfg!(windows) => format!("{} via {name}", medium.name()),
+            Some(medium) if linktype == LINKTYPE_ETHERNET => medium.name().to_string(),
+            _ => name.to_string(),
+        };
+        let speed = link.bits.map_or(String::new(), |bits| format!(", {} link", super::livestats::rate_text(bits as f64)));
+        eprintln!("Listening on {} ({kind}{speed}). Stop with Ctrl-C.", config.interface);
         Ok(Box::new(Stream {
             source,
             interface: config.interface.clone(),
@@ -153,6 +195,7 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             // A limit too far away to represent means no limit.
             deadline: config.seconds.and_then(|seconds| Instant::now().checked_add(Duration::try_from_secs_f64(seconds.max(0.0)).ok()?)),
             finished: false,
+            drops_checked: Instant::now(),
         }))
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
@@ -180,6 +223,49 @@ fn explain(interface: &str, error: io::Error) -> io::Error {
     io::Error::new(error.kind(), message)
 }
 
+/// Where the TPACKET_V3 block header (`tpacket_hdr_v1`) starts in a block.
+#[cfg(any(target_os = "linux", test))]
+const BLOCK_HEADER: usize = 8;
+/// A packet's `tpacket3_hdr`, aligned to 16 bytes; its `sockaddr_ll` follows.
+#[cfg(any(target_os = "linux", test))]
+const PACKET_HEADER: usize = 48;
+/// Where `sll_pkttype` is in a `sockaddr_ll`.
+#[cfg(any(target_os = "linux", test))]
+const SLL_PKTTYPE: usize = 10;
+/// `sll_pkttype` of a packet the host sent.
+#[cfg(any(target_os = "linux", test))]
+const PACKET_OUTGOING: u8 = 4;
+
+/// Appends at most `max` packets of a TPACKET_V3 block to `out` as pcap
+/// records and returns how many there were. On loopback, only the incoming
+/// copy of each packet is kept. A packet that does not fit the block is skipped.
+#[cfg(any(target_os = "linux", test))]
+fn ring_block(block: &[u8], out: &mut Vec<u8>, max: u64, loopback: bool) -> u64 {
+    let word = |at: usize| block.get(at..at + 4).map_or(0, |b| u32::from_ne_bytes(b.try_into().expect("4 bytes")) as usize);
+    // tpacket_hdr_v1: status, packets, offset of the first packet.
+    let (packets, first) = (word(BLOCK_HEADER + 4), word(BLOCK_HEADER + 8));
+    let (mut at, mut count) = (first, 0);
+    for _ in 0..packets {
+        if at == 0 || at + PACKET_HEADER + SLL_PKTTYPE >= block.len() || count >= max {
+            break;
+        }
+        // tpacket3_hdr: next offset, seconds, nanoseconds, captured and wire length, status, MAC offset.
+        let (next, seconds, nanos, captured, wire) = (word(at), word(at + 4), word(at + 8), word(at + 12), word(at + 16));
+        let mac = usize::from(u16::from_ne_bytes([block[at + 24], block[at + 25]]));
+        let outgoing = block[at + PACKET_HEADER + SLL_PKTTYPE] == PACKET_OUTGOING;
+        // The loopback interface shows every packet twice: going out and coming in.
+        if let Some(packet) = block.get(at + mac..at + mac + captured).filter(|_| !(loopback && outgoing)) {
+            pcap_record(out, seconds as u64, (nanos / 1000) as u32, wire, packet);
+            count += 1;
+        }
+        if next == 0 {
+            break;
+        }
+        at += next;
+    }
+    count
+}
+
 #[cfg(any(windows, test))]
 mod pktmon;
 
@@ -194,7 +280,7 @@ mod platform {
     use std::mem;
 
     const ETH_P_ALL: u16 = 0x0003;
-    const PACKET_OUTGOING: u8 = 4;
+    const PACKET_OUTGOING: u8 = libc::PACKET_OUTGOING;
     const ARPHRD_ETHER: u16 = 1;
     const ARPHRD_LOOPBACK: u16 = 772;
     const ARPHRD_NONE: u16 = 0xFFFE;
@@ -209,6 +295,97 @@ mod platform {
         linktype: u32,
         loopback: bool,
         buffer: Vec<u8>,
+        /// Drops counted so far: each PACKET_STATISTICS read resets the kernel's count.
+        drops: u64,
+        /// The shared packet ring; without one, each packet is a recvfrom call.
+        ring: Option<Ring>,
+    }
+
+    /// A TPACKET_V3 receive ring: the kernel fills blocks of packets in memory
+    /// it shares with PQSee, so a busy link costs no system call and no copy
+    /// per packet, and a burst waits in the ring instead of being dropped.
+    struct Ring {
+        map: *mut u8,
+        block_size: usize,
+        blocks: usize,
+        /// The next block to read, in the order the kernel fills them.
+        current: usize,
+    }
+
+    /// One block holds the longest frame that segmentation offload hands over.
+    const BLOCK_SIZE: u32 = 4 << 20;
+    /// 128 MiB, about 0.1 s of a full 10 Gbit/s link; fewer blocks if the kernel refuses that.
+    const BLOCK_COUNTS: [u32; 3] = [32, 8, 2];
+    /// The kernel hands over a block that is not full after this many milliseconds.
+    const BLOCK_TIMEOUT_MS: u32 = 50;
+
+    impl Ring {
+        fn new(fd: libc::c_int) -> io::Result<Ring> {
+            let version = libc::tpacket_versions::TPACKET_V3 as libc::c_int;
+            set(fd, libc::SOL_PACKET, libc::PACKET_VERSION, &version)?;
+            let mut last = io::Error::from(io::ErrorKind::OutOfMemory);
+            for blocks in BLOCK_COUNTS {
+                let request = libc::tpacket_req3 {
+                    tp_block_size: BLOCK_SIZE,
+                    tp_block_nr: blocks,
+                    tp_frame_size: 2048,
+                    tp_frame_nr: BLOCK_SIZE / 2048 * blocks,
+                    tp_retire_blk_tov: BLOCK_TIMEOUT_MS,
+                    tp_sizeof_priv: 0,
+                    tp_feature_req_word: 0,
+                };
+                if let Err(error) = set(fd, libc::SOL_PACKET, libc::PACKET_RX_RING, &request) {
+                    last = error;
+                    continue;
+                }
+                let size = BLOCK_SIZE as usize * blocks as usize;
+                // SAFETY: maps the ring the kernel just made for this socket.
+                let map = unsafe { libc::mmap(std::ptr::null_mut(), size, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd, 0) };
+                if map == libc::MAP_FAILED {
+                    return Err(io::Error::last_os_error());
+                }
+                return Ok(Ring { map: map.cast(), block_size: BLOCK_SIZE as usize, blocks: blocks as usize, current: 0 });
+            }
+            Err(last)
+        }
+
+        /// The status word of the current block, which the kernel and PQSee hand back and forth.
+        fn status(&self) -> &std::sync::atomic::AtomicU32 {
+            // SAFETY: the block lies in the mapping, and its status word, the
+            // first of the header after two 32-bit fields, is 4-byte aligned.
+            unsafe { &*(self.map.add(self.current * self.block_size + mem::offset_of!(libc::tpacket_block_desc, hdr)) as *const std::sync::atomic::AtomicU32) }
+        }
+
+        /// Appends the packets of the current block, if the kernel handed it
+        /// over, to `out` and gives the block back.
+        fn read_block(&mut self, out: &mut Vec<u8>, max: u64, loopback: bool) -> u64 {
+            if self.status().load(Ordering::Acquire) & libc::TP_STATUS_USER == 0 {
+                return 0;
+            }
+            // SAFETY: the kernel handed the block to PQSee, and it stays put
+            // until the status word gives it back.
+            let block = unsafe { std::slice::from_raw_parts(self.map.add(self.current * self.block_size), self.block_size) };
+            let count = super::ring_block(block, out, max, loopback);
+            self.status().store(libc::TP_STATUS_KERNEL, Ordering::Release);
+            self.current = (self.current + 1) % self.blocks;
+            count
+        }
+    }
+
+    // The layouts ring_block reads, as <linux/if_packet.h> gives them.
+    const _: () = {
+        assert!(mem::offset_of!(libc::tpacket_block_desc, hdr) == super::BLOCK_HEADER);
+        assert!((mem::size_of::<libc::tpacket3_hdr>() + 15) & !15 == super::PACKET_HEADER);
+        assert!(mem::offset_of!(libc::tpacket3_hdr, tp_mac) == 24);
+        assert!(mem::offset_of!(libc::sockaddr_ll, sll_pkttype) == super::SLL_PKTTYPE);
+        assert!(PACKET_OUTGOING == super::PACKET_OUTGOING);
+    };
+
+    impl Drop for Ring {
+        fn drop(&mut self) {
+            // SAFETY: the mapping is ours and is unmapped once.
+            unsafe { libc::munmap(self.map.cast(), self.block_size * self.blocks) };
+        }
     }
 
     fn check(result: libc::c_int) -> io::Result<libc::c_int> {
@@ -231,9 +408,12 @@ mod platform {
             if index == 0 {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "no such interface"));
             }
+            // Protocol 0 receives nothing until the bind picks the interface
+            // and ETH_P_ALL; otherwise frames of every interface would arrive
+            // while the ring is set up, as libpcap also avoids.
             // SAFETY: plain system call.
-            let fd = check(unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW | libc::SOCK_CLOEXEC, i32::from(ETH_P_ALL.to_be())) })?;
-            let capture = Capture { fd, linktype: LINKTYPE_ETHERNET, loopback: false, buffer: vec![0; SNAPLEN] };
+            let fd = check(unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW | libc::SOCK_CLOEXEC, 0) })?;
+            let capture = Capture { fd, linktype: LINKTYPE_ETHERNET, loopback: false, buffer: Vec::new(), drops: 0, ring: None };
             capture.configure(&name, index as libc::c_int, promiscuous)
         }
 
@@ -254,6 +434,12 @@ mod platform {
                 ARPHRD_NONE => (LINKTYPE_RAW, false),
                 other => return Err(io::Error::new(io::ErrorKind::Unsupported, format!("link type {other} is not supported"))),
             };
+            // The ring comes before the bind, so that no packet waits outside it.
+            // A kernel without TPACKET_V3, or without the memory, leaves recvfrom.
+            self.ring = Ring::new(self.fd).ok();
+            if self.ring.is_none() {
+                self.buffer = vec![0; SNAPLEN];
+            }
             // SAFETY: an all-zero sockaddr_ll is valid.
             let mut address: libc::sockaddr_ll = unsafe { mem::zeroed() };
             address.sll_family = libc::AF_PACKET as libc::c_ushort;
@@ -283,6 +469,20 @@ mod platform {
         }
 
         fn receive(&mut self, out: &mut Vec<u8>, max: u64) -> io::Result<u64> {
+            if let Some(ring) = &mut self.ring {
+                let count = ring.read_block(out, max, self.loopback);
+                if count > 0 || ring.status().load(Ordering::Acquire) & libc::TP_STATUS_USER != 0 {
+                    return Ok(count);
+                }
+                // Wait for the kernel to hand over the next block.
+                let mut wait = libc::pollfd { fd: self.fd, events: libc::POLLIN | libc::POLLERR, revents: 0 };
+                // SAFETY: one live pollfd.
+                if unsafe { libc::poll(&mut wait, 1, POLL.as_millis() as libc::c_int) } < 0 {
+                    let error = io::Error::last_os_error();
+                    return if error.kind() == io::ErrorKind::Interrupted { Ok(0) } else { Err(error) };
+                }
+                return Ok(ring.read_block(out, max, self.loopback));
+            }
             let mut count = 0;
             let mut flags = libc::MSG_TRUNC;
             // After the first packet, take what is already queued without waiting.
@@ -320,7 +520,9 @@ mod platform {
             let mut stats: libc::tpacket_stats = unsafe { mem::zeroed() };
             let mut length = mem::size_of::<libc::tpacket_stats>() as libc::socklen_t;
             let result = unsafe { libc::getsockopt(self.fd, libc::SOL_PACKET, libc::PACKET_STATISTICS, (&mut stats as *mut libc::tpacket_stats).cast(), &mut length) };
-            (result == 0).then_some(u64::from(stats.tp_drops))
+            // The kernel counts from the last read, so the total adds up here.
+            self.drops += u64::from(stats.tp_drops);
+            (result == 0).then_some(self.drops)
         }
     }
 
@@ -535,6 +737,55 @@ mod tests {
         }
     }
 
+    /// A TPACKET_V3 block as the kernel fills it: (seconds, nanoseconds, wire length, data, outgoing).
+    fn block(packets: &[(u32, u32, u32, &[u8], bool)]) -> Vec<u8> {
+        let mut block = vec![0u8; 4096];
+        let put = |block: &mut Vec<u8>, at: usize, value: u32| block[at..at + 4].copy_from_slice(&value.to_ne_bytes());
+        put(&mut block, BLOCK_HEADER, 1); // TP_STATUS_USER
+        put(&mut block, BLOCK_HEADER + 4, packets.len() as u32);
+        put(&mut block, BLOCK_HEADER + 8, 48);
+        let mut at = 48;
+        for (i, &(seconds, nanos, wire, data, outgoing)) in packets.iter().enumerate() {
+            let mac = PACKET_HEADER + 32; // the sockaddr_ll, then padding
+            let next = (mac + data.len() + 15) & !15;
+            put(&mut block, at, if i + 1 == packets.len() { 0 } else { next as u32 });
+            put(&mut block, at + 4, seconds);
+            put(&mut block, at + 8, nanos);
+            put(&mut block, at + 12, data.len() as u32);
+            put(&mut block, at + 16, wire);
+            block[at + 24..at + 26].copy_from_slice(&(mac as u16).to_ne_bytes());
+            block[at + PACKET_HEADER + SLL_PKTTYPE] = if outgoing { PACKET_OUTGOING } else { 0 };
+            block[at + mac..at + mac + data.len()].copy_from_slice(data);
+            at += next;
+        }
+        block
+    }
+
+    #[test]
+    fn a_ring_block_becomes_pcap_records_with_kernel_timestamps() {
+        let block = block(&[(1_700_000_000, 123_456_789, 60, &[7; 60], false), (1_700_000_001, 5_000, 9000, &[8; 100], true), (1_700_000_002, 0, 40, &[9; 40], false)]);
+        let mut out = Vec::new();
+        assert_eq!(ring_block(&block, &mut out, u64::MAX, false), 3);
+        let field = |at: usize| u32::from_le_bytes(out[at..at + 4].try_into().unwrap());
+        assert_eq!((field(0), field(4), field(8), field(12)), (1_700_000_000, 123_456, 60, 60));
+        assert_eq!(out[16..76], [7; 60]);
+        // Captured 100 of 9,000 bytes on the wire.
+        assert_eq!((field(76), field(80), field(84), field(88)), (1_700_000_001, 5, 100, 9000));
+        assert_eq!(out.len(), 3 * 16 + 60 + 100 + 40);
+        // On loopback the outgoing copy is skipped, and the limit ends the block early.
+        out.clear();
+        assert_eq!(ring_block(&block, &mut out, u64::MAX, true), 2);
+        assert_eq!(out.len(), 2 * 16 + 60 + 40);
+        out.clear();
+        assert_eq!(ring_block(&block, &mut out, 1, false), 1);
+        // A packet that claims more than the block holds is skipped; a cut-off block yields nothing.
+        let mut broken = block.clone();
+        broken[48 + 12..48 + 16].copy_from_slice(&100_000u32.to_ne_bytes());
+        out.clear();
+        assert_eq!(ring_block(&broken, &mut out, u64::MAX, false), 2);
+        assert_eq!(ring_block(&broken[..60], &mut out, u64::MAX, false), 0);
+    }
+
     #[test]
     fn packets_become_a_pcap_stream_that_ends_at_the_limit() {
         let source = Fixed(vec![vec![3; 60], vec![2; 60], vec![1; 60]]);
@@ -547,6 +798,7 @@ mod tests {
             packet_limit: Some(2),
             deadline: None,
             finished: false,
+            drops_checked: Instant::now(),
         };
         let mut bytes = Vec::new();
         stream.read_to_end(&mut bytes).unwrap();

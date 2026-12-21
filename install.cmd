@@ -10,7 +10,8 @@ rem   sample             install, then analyze the bundled synthetic Zeek logs
 rem   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 rem   live ...           install, then open the live dashboard on the default
 rem                      interface for 300 seconds (needs Administrator)
-rem   community ...      print live updates for 300 seconds, then review a report
+rem   community ...      run pqsee contribute: measure for 300 seconds, then send
+rem                      a community report to the PQSee intake service
 rem
 rem Extra ARGS go to pqsee, for example "live --duration 120".
 setlocal EnableExtensions DisableDelayedExpansion
@@ -30,7 +31,7 @@ set args=%args% %1
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.10"
+set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.11"
 set "asset=pqsee-Windows-x86_64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
 mkdir "%stage%" || exit /b 1
@@ -69,16 +70,21 @@ if errorlevel 1 (
     echo Live capture needs Command Prompt or PowerShell opened as Administrator. 1>&2
     goto fail
 )
+if /i "%mode%"=="community" goto contribute
 rem The default options, minus any the caller passes: pqsee rejects a
 rem repeated option. The caller's interface replaces -i auto, and
 rem --packets replaces the 300-second limit.
 set "options="
-for %%f in (--live --extended --system-info) do call :default %%f
-if /i "%mode%"=="live" call :default --tui
-if /i "%mode%"=="community" call :default --community-pqc-adoption
+for %%f in (--live --extended --system-info --tui) do call :default %%f
 echo(%args% | findstr.exe /c:" -i" /c:" --interface" >nul || set "options=%options% -i auto"
 echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 300"
 .\pqsee.exe analyze%options%%args%
+goto finish
+
+rem A community report: pqsee contribute measures for 300 seconds on the
+rem default interface and sends the report to the PQSee intake service.
+:contribute
+.\pqsee.exe contribute%args%
 goto finish
 
 rem Add FLAG to the options unless the caller passed it.

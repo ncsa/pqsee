@@ -1,3 +1,33 @@
+# PQSee 0.3.11
+
+## pqsee live, pqsee contribute, --cidr and a Kubernetes node agent
+
+- `pqsee live` (short: `pqsee -l`) watches PQC on the interface of the default route until you press `q` or Ctrl-C. It is short for `pqsee analyze -i auto --live --tui --extended --system-info`, and its results stay on your computer.
+- `pqsee contribute` (short: `pqsee -c`) measures for 300 seconds and sends the community report and its metadata to the PQSee intake service. Stopping early with `q` or Ctrl-C still sends the report of the traffic so far. If the upload fails, PQSee opens the [intake page](https://ncsa.github.io/pqsee/intake/) with the report filled in. It is the only command that sends anything.
+- `--community-pqc-adoption`, `--share-box`, `--share-email` and `pqsee community-pr` are gone; `pqsee contribute` replaces them. The installers' `community` mode runs `pqsee contribute`.
+- The live view shows a HOST row with the kernel, CPU model, and, with `contribute`, the network and city-level location that the report will carry, and a LINK row with the link type and its negotiated speed. The columns stay aligned at 10 and 100 Gbit/s rates.
+- `--cidr 141.142.0.0/16,192.17.0.0/16` parses only packets to or from those networks. The others are counted and skipped before TCP reassembly.
+- On Linux, PQSee reads packets from a 128 MiB TPACKET_V3 ring shared with the kernel, as Zeek's AF_PACKET plugin does, and the live view counts the packets the kernel dropped. PQSee tracks at most 1,000,000 TCP and 1,000,000 QUIC connections and 256 MiB of out-of-order data, for busy SPAN ports.
+- The metadata records `bytes` (all captured bytes) and `parsed_bytes` (bytes passed to the TLS, SSH, QUIC and DNS parsers).
+- [PQSee limits on busy links](https://github.com/ncsa/pqsee/blob/v0.3.11/docs/LIMITS.md) covers the capture path, memory limits, `--cidr`, and a kernel filter with tcpdump for high-volume interfaces.
+- [The Kubernetes node agent](https://github.com/ncsa/pqsee/blob/v0.3.11/deploy/k8s/README.md) runs `pqsee contribute` on each node from a DaemonSet. Each release publishes its image as `ghcr.io/ncsa/pqsee-node-agent`.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.11/src/getting-started/README.md) · [PQSee 0.3.11 on crates.io](https://crates.io/crates/pqsee/0.3.11)
+
+## Download PQSee 0.3.11
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.11/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-0.3.11-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.11/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.10
 
 ## Sovereign PQC, QUIC servers and a session summary

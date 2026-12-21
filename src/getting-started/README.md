@@ -8,20 +8,20 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
+Run this in an empty folder. It downloads [PQSee 0.3.11](https://github.com/ncsa/pqsee/releases/tag/v0.3.11), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.11/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd sample"
 ```
 
 You should see:
@@ -100,14 +100,14 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.10/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.11/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.10/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.11/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 </details>
@@ -147,7 +147,9 @@ The logs must be in JSON format. If PQSee rejects them, [change Zeek’s log for
 To name the results folder, add it after the input path. See [what each CSV file contains](DETAILS.md#7-output-files) and [published rates to compare with](DETAILS.md#9-published-baselines-for-comparison).
 ## Share your PQC adoption data (optional)
 
-You can contribute a short measurement to help show how PQC use is growing. This command captures five minutes of traffic, saves two CSV files on your computer, and then asks whether you want to share them. **Nothing is submitted automatically.**
+PQSee keeps all results on your computer. It sends data only when you run `pqsee contribute`.
+
+You can contribute a short measurement to help show how PQC use is growing. This command captures five minutes of traffic, saves two CSV files on your computer, and sends them to the PQSee intake service when the capture ends. Share only measurements you have permission to publish.
 
 **What the files contain**
 
@@ -156,28 +158,28 @@ You can contribute a short measurement to help show how PQC use is growing. This
 
 Neither file contains IP addresses or raw packets.
 
-**Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address even if you don't share the report.
+**Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address.
+
+**macOS, Linux and WSL 2**
+
+```sh
+sudo ./pqsee contribute
+```
 
 **Windows CMD or PowerShell** (x64), opened with **Run as administrator** in the folder that contains `pqsee.exe`
 
-```sh
-sudo ./pqsee analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption
+```cmd
+.\pqsee.exe contribute
 ```
 
-Start a new connection while it runs. When it finishes:
-
-1. Review both files in your terminal. Share only measurements you have permission to publish.
-2. Press **Enter** to keep them private, **y** to open a prefilled GitHub issue, or **p** to print the link. **The link contains both files**, so opening it sends them to GitHub.
-3. On GitHub, select **Create issue**. Your GitHub name and both files become public.
-
-You can also [share by Box or email](../../community-pqc-adoption/README.md#share-by-box-or-email) or [submit saved files later](../../community-pqc-adoption/README.md#submit-a-saved-csv).
+Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; the report of the traffic so far is still sent. If the upload fails, PQSee opens the intake page with the report filled in, and nothing is sent until you select **Submit CSV** there. See the [community guide](../../community-pqc-adoption/README.md#submit-a-report) for the options.
 
 ## Build from Source
 
 With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-cargo install --locked --version 0.3.10 pqsee
+cargo install --locked --version 0.3.11 pqsee
 ```
 
 ## Troubleshooting and details

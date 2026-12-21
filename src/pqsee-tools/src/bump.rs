@@ -13,6 +13,8 @@ const DOCS: [&str; 5] = [
     "src/getting-started/DETAILS.md",
     "src/pqsee-rs/README.md",
 ];
+/// The Kubernetes node agent: the release it packages and the image tag.
+const DEPLOY: [&str; 3] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/README.md"];
 const DOWNLOAD: &str = "https://github.com/ncsa/pqsee/releases/download/v";
 const NUMBER: &str = r"[0-9]+\.[0-9]+\.[0-9]+";
 pub const COMMAND: &str = "cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version";
@@ -29,7 +31,7 @@ static BLOCK: LazyLock<Regex> =
 // historical release notes have their own versions.
 static PIN: LazyLock<Regex> = LazyLock::new(|| {
     regex(&format!(
-        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee-|`pqsee ){NUMBER}"
+        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee-|pqsee-node-agent:|PQSEE_VERSION=v|`pqsee ){NUMBER}"
     ))
 });
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
@@ -139,7 +141,7 @@ pub fn bump(root: &Path, version: Option<&str>, check: bool) -> Result<(String, 
         return Err("Releases before 0.3.6 do not include pinned installers.".into());
     }
     let mut changes = Vec::new();
-    for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(["install.sh", "install.cmd"]) {
+    for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(["install.sh", "install.cmd"]) {
         // Bytes in, bytes out: install.cmd keeps its CRLF endings on every platform.
         let text = read(name)?;
         let result = update(name, &text, &version).map_err(|error| format!("{name}: {error}"))?;
@@ -170,7 +172,7 @@ mod tests {
             static NEXT: AtomicUsize = AtomicUsize::new(0);
             let name = format!("pqsee-bump-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
             let root = std::env::temp_dir().join(name);
-            for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(["install.sh", "install.cmd"]) {
+            for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(["install.sh", "install.cmd"]) {
                 std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
                 std::fs::copy(default_root().join(name), root.join(name)).unwrap();
             }
@@ -222,7 +224,7 @@ mod tests {
         let copy = Copy::new();
         let block = regex("<!-- pqsee:(\\w+) -->\n```(sh|cmd)\n([^\n]+)");
         let live = "analyze -i auto --live --tui --extended --system-info --duration 300";
-        let community = "analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption";
+        let community = "contribute";
         for version in [None, Some("9.87.65")] {
             if version.is_some() {
                 assert!(copy.bump(version, false));
@@ -267,7 +269,7 @@ mod tests {
         assert!(copy.bump(None, true));
         for doc in copy.docs() {
             let text = std::fs::read_to_string(&doc).unwrap();
-            if doc != copy.path(COMMUNITY_GUIDE) {
+            if doc != copy.path(COMMUNITY_GUIDE) && !doc.starts_with(copy.path("deploy")) {
                 assert!(text.contains("/releases/download/v9.87.65/"), "{doc:?}");
             }
             assert!(!text.contains("/releases/latest/download"));
@@ -282,6 +284,10 @@ mod tests {
         assert!(text.contains("/pqsee/v9.87.65/data/pqc-pcaps/"));
         assert!(text.contains(historical));
         assert!(std::fs::read(copy.path("install.cmd")).unwrap().windows(2).any(|pair| pair == b"\r\n"));
+        assert!(copy.read("deploy/k8s/Dockerfile").contains("ARG PQSEE_VERSION=v9.87.65\n"));
+        for name in ["deploy/k8s/daemonset.yaml", "deploy/k8s/README.md"] {
+            assert!(copy.read(name).contains("ghcr.io/ncsa/pqsee-node-agent:9.87.65"), "{name}");
+        }
         assert!(copy.bump(Some("9.87.66"), false));
         assert!(copy.bump(None, true));
         for doc in copy.docs() {

@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pqsee-system
+  labels:
+    app.kubernetes.io/name: pqsee-node-agent
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pqsee-agent-config
+  namespace: pqsee-system
+data:
+  INTERFACE: "auto"
+  DURATION_SECONDS: "300"
+  INTERVAL_SECONDS: "3600"
+  CLUSTER_LABEL: "k8s-prototype"
+  CIDR: ""
+  DRY_RUN: "false"
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: pqsee-node-agent
+  namespace: pqsee-system
+  labels:
+    app.kubernetes.io/name: pqsee-node-agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pqsee-node-agent
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pqsee-node-agent
+    spec:
+      # Observe node traffic without touching or modifying application pods
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # On SIGTERM pqsee ends the capture, then writes and sends the report;
+      # the upload alone may take up to 30 seconds.
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      tolerations:
+        # Optional: uncomment to also run on control-plane nodes
+        # - key: node-role.kubernetes.io/control-plane
+        #   operator: Exists
+        #   effect: NoSchedule
+        - operator: Exists
+          effect: NoExecute
+      containers:
+        - name: pqsee-agent
+          # Published by .github/workflows/node-agent-image.yml for each release
+          image: ghcr.io/ncsa/pqsee-node-agent:0.3.11
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: pqsee-agent-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - NET_RAW   # packet socket
+                - NET_ADMIN # promiscuous mode
+          # pqsee holds up to 256 MiB of out-of-order TCP data on a busy node.
+          # A low CPU limit throttles it, and the kernel then drops packets.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            # The report names the node's OS, not the image's Debian.
+            - name: os-release
+              mountPath: /etc/os-release
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: os-release
+          hostPath:
+            path: /etc/os-release
+            type: File

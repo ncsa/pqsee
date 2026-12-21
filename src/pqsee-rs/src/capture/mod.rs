@@ -17,7 +17,9 @@ pub mod live;
 pub mod livestats;
 pub mod tui;
 mod system_info;
-pub use system_info::{SystemInfo, link_speed_mbps, os_version};
+pub use system_info::{Host, Link, Medium, ReportedHost, SystemInfo, link_speed_mbps, os_version};
+#[cfg(test)]
+use system_info::short_model as system_info_short_model;
 pub mod json;
 mod oid_names;
 pub mod pcap;
@@ -133,6 +135,7 @@ pub struct Network {
 
 impl Network {
     pub fn parse(text: &str) -> Result<Self, String> {
+        let text = text.trim();
         let (address, prefix) = text.split_once('/').unwrap_or((text, ""));
         let address: IpAddr = address.parse().map_err(|_| format!("invalid network {text:?}"))?;
         let max = if address.is_ipv4() { 32 } else { 128 };
@@ -151,6 +154,17 @@ impl Network {
         };
         let shift = max - u32::from(self.prefix);
         shift >= max || (a >> shift) == (b >> shift)
+    }
+
+    /// True when `networks` is empty or holds either address.
+    pub(crate) fn wanted(networks: &[Network], src: IpAddr, dst: IpAddr) -> bool {
+        networks.is_empty() || networks.iter().any(|n| n.contains(src) || n.contains(dst))
+    }
+}
+
+impl fmt::Display for Network {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.address, self.prefix)
     }
 }
 
@@ -171,6 +185,9 @@ pub struct Options {
     /// Networks that count as local for ssh.log's `direction`, in addition
     /// to the private address space.
     pub local_networks: Vec<Network>,
+    /// `--cidr`: when not empty, only packets to or from these networks reach
+    /// TCP reassembly and the parsers. The others are counted and skipped.
+    pub only: Vec<Network>,
     pub features: Features,
 }
 
@@ -208,6 +225,18 @@ pub struct Summary {
     /// Extended mode: DNSSEC records (`dnssec` log).
     pub dnssec: u64,
     pub files: u64,
+    /// Captured bytes of all packets.
+    pub bytes: u64,
+    /// Bytes handed to the TLS, SSH, QUIC and DNS parsers, after reassembly:
+    /// handshakes and the first bytes of connections read to find them.
+    pub parsed_bytes: u64,
+    /// Connections ended before their timeout to stay under the limit of
+    /// connections tracked at once.
+    pub closed_early: u64,
+    /// TCP streams given up to stay under the memory budget for out-of-order data.
+    pub streams_cut: u64,
+    /// Packets skipped because neither address is in the `--cidr` networks.
+    pub outside: u64,
     /// Captures that ended in a damaged or cut-off packet, with the reason.
     /// Their packets up to that point are kept, as Zeek does.
     pub damaged: Vec<String>,
@@ -222,9 +251,10 @@ impl fmt::Display for Summary {
             String::new()
         };
         let dnssec = if self.dnssec > 0 { format!(", {} dnssec", self.dnssec) } else { String::new() };
+        let outside = if self.outside > 0 { format!(", {} of them outside --cidr and skipped", self.outside) } else { String::new() };
         write!(
             f,
-            "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other), {} connections; \
+            "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other){outside}, {} connections; \
              wrote {} ssl, {} ssh{dnssec} and {} x509 records to {} hourly files",
             self.packets,
             self.tcp_segments,
@@ -576,6 +606,11 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut table = tcp::Table::new(options.zeek, options.features);
     let mut quic = udp::QuicTable::new(options.zeek, options.features);
     let mut dns = dns::DnsUdp::default();
+    // Bytes of DNS datagrams handed to the DNSSEC parser.
+    let mut dns_parsed = 0u64;
+    // Packets outside the --cidr networks.
+    let mut outside = 0u64;
+    let only = options.only.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     let extended = options.features.extended;
     let mut decoder = decode::PacketDecoder::new(true);
     // The live view of a replay covers every file and ends after the last one.
@@ -592,6 +627,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             output: replay.output.clone(),
             replay: Some(replay.speed),
             tui: replay.tui,
+            only: only.clone(),
         }, info);
         sink.live = Some(std::sync::Arc::clone(&stats));
         live::stop_on_signals();
@@ -625,6 +661,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     output: config.output.clone(),
                     replay: None,
                     tui: config.tui,
+                    only: only.clone(),
                 }, info);
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
@@ -653,10 +690,17 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 }
             }
             match decoder.decode(ts, packet.linktype, packet.data) {
+                // Outside --cidr: no reassembly and no parsing, only the clocks of the tables move.
+                Some(segment) if !Network::wanted(&options.only, segment.src, segment.dst) => {
+                    outside += 1;
+                    table.advance(ts, &mut sink)?;
+                    quic.advance(ts, &mut sink)?;
+                }
                 Some(segment) if segment.udp => {
                     table.advance(ts, &mut sink)?;
                     if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
                         quic.advance(ts, &mut sink)?;
+                        dns_parsed += segment.payload.len() as u64;
                         dns.datagram(ts, &segment, &mut sink)?;
                     } else {
                         quic.packet(ts, &segment, &mut sink)?;
@@ -671,8 +715,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     quic.advance(ts, &mut sink)?;
                 }
             }
+            decoder.counters.outside = outside;
             if let Some(live) = &sink.live {
-                live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections());
+                live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections(), live::dropped());
             }
         }
     }
@@ -696,12 +741,36 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     summary.reassembled = counters.reassembled;
     summary.undecoded = counters.undecoded;
     summary.connections = table.connections() + quic.connections();
+    summary.bytes = counters.bytes;
+    summary.parsed_bytes = table.parsed() + quic.parsed() + dns_parsed;
+    let (evicted, cut) = table.shed();
+    summary.closed_early = evicted + quic.evicted();
+    summary.streams_cut = cut;
+    summary.outside = outside;
     Ok(summary)
 }
 
 #[cfg(test)]
 mod plain_log_tests {
     use super::*;
+
+    #[test]
+    fn cidr_networks_keep_packets_with_either_address_inside() {
+        let ip = |text: &str| text.parse::<IpAddr>().unwrap();
+        let only: Vec<Network> = [" 141.142.0.0/16", "192.17.0.0/16 ", "2620:0:e00::/48", "8.8.4.4"].iter().map(|n| Network::parse(n).unwrap()).collect();
+        assert_eq!(only.iter().map(ToString::to_string).collect::<Vec<_>>(), ["141.142.0.0/16", "192.17.0.0/16", "2620:0:e00::/48", "8.8.4.4/32"]);
+        assert!(Network::wanted(&only, ip("141.142.9.1"), ip("1.1.1.1")));
+        assert!(Network::wanted(&only, ip("1.1.1.1"), ip("192.17.255.255")));
+        assert!(Network::wanted(&only, ip("2620:0:e00:1::5"), ip("2001:db8::1")));
+        assert!(Network::wanted(&only, ip("8.8.4.4"), ip("1.1.1.1")));
+        assert!(!Network::wanted(&only, ip("141.143.0.1"), ip("8.8.8.8")));
+        assert!(!Network::wanted(&only, ip("2620:0:e01::1"), ip("::ffff:141.142.0.1")));
+        // Without --cidr every packet is parsed.
+        assert!(Network::wanted(&[], ip("1.1.1.1"), ip("8.8.8.8")));
+        for bad in ["141.142.0.0/33", "141.142.0/16", "", "::/129"] {
+            assert!(Network::parse(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn a_replay_keeps_the_pace_of_the_capture() {

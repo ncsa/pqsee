@@ -178,6 +178,8 @@ pub struct Setup {
     pub replay: Option<f64>,
     /// Interactive full-screen view: keyboard control, alternate screen.
     pub tui: bool,
+    /// The `--cidr` networks, comma separated; empty when every packet is parsed.
+    pub only: String,
 }
 
 /// The handshake field that a hexdump shows.
@@ -594,6 +596,8 @@ struct Traffic {
     linktype: u32,
     tcp_connections: u64,
     quic_connections: u64,
+    /// Packets the kernel dropped before PQSee read them.
+    dropped: u64,
 }
 
 #[derive(Default)]
@@ -695,6 +699,8 @@ impl Counts {
 pub struct LiveStats {
     setup: Setup,
     system: Option<super::SystemInfo>,
+    /// Wi-Fi or Ethernet and the negotiated speed of a live capture's interface.
+    link: super::Link,
     started: Instant,
     local_start: String,
     /// The time in the capture files of a replay, in seconds, as the bits of an `f64`.
@@ -778,7 +784,7 @@ fn utf8() -> bool {
 }
 
 /// A count with thousands separators.
-fn grouped(n: u64) -> String {
+pub(super) fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, digit) in digits.chars().enumerate() {
@@ -878,27 +884,54 @@ fn share(part: u64, all: u64) -> String {
     }
 }
 
+/// The share of packets the kernel dropped, of those it had, and whether it
+/// is high enough to warn about: "1.2%", or "<0.1%" for a few.
+pub(super) fn drop_share(dropped: u64, packets: u64) -> Option<(String, bool)> {
+    if dropped == 0 {
+        return None;
+    }
+    let fraction = dropped as f64 / dropped.saturating_add(packets) as f64;
+    let text = if fraction < 0.001 { "<0.1%".to_string() } else { format!("{:.1}%", 100.0 * fraction) };
+    Some((text, fraction >= super::live::DROP_WARNING))
+}
+
 fn plural(n: u64, noun: &str) -> String {
     format!("{} {noun}{}", grouped(n), if n == 1 { "" } else { "s" })
 }
 
 fn bytes_text(bytes: u64) -> String {
-    match bytes {
-        0..=999 => format!("{bytes} B"),
-        1_000..=999_999 => format!("{:.1} kB", bytes as f64 / 1e3),
-        1_000_000..=999_999_999 => format!("{:.1} MB", bytes as f64 / 1e6),
-        _ => format!("{:.1} GB", bytes as f64 / 1e9),
+    if bytes < 1_000 {
+        return format!("{bytes} B");
+    }
+    // A data center link fills terabytes: at most 8 columns up to 18.4 EB.
+    scaled(bytes as f64, &["kB", "MB", "GB", "TB", "PB", "EB"])
+}
+
+/// `value` with one decimal in the largest of the 1,000-fold `units`, from
+/// 1e3 up, that keeps it under 1,000 after rounding: 999,960 is "1.0 MB",
+/// not "1000.0 kB".
+pub(super) fn scaled(value: f64, units: &[&str]) -> String {
+    let mut scaled = value / 1e3;
+    for unit in &units[..units.len() - 1] {
+        if scaled < 999.95 {
+            return format!("{scaled:.1} {unit}");
+        }
+        scaled /= 1e3;
+    }
+    format!("{scaled:.1} {}", units[units.len() - 1])
+}
+
+/// The rate against the negotiated speed of the link, when the system
+/// reports one: "1.0 Mbit/s of 239.0 Mbit/s link".
+fn link_rate_text(bits: f64, link: &super::Link) -> String {
+    match link.bits {
+        Some(max) => format!("{} of {} link", rate_text(bits), rate_text(max as f64)),
+        None => rate_text(bits),
     }
 }
 
-fn rate_text(bits: f64) -> String {
-    if bits >= 1e9 {
-        format!("{:.1} Gbit/s", bits / 1e9)
-    } else if bits >= 1e6 {
-        format!("{:.1} Mbit/s", bits / 1e6)
-    } else {
-        format!("{:.1} kbit/s", bits / 1e3)
-    }
+pub(super) fn rate_text(bits: f64) -> String {
+    scaled(bits, &["kbit/s", "Mbit/s", "Gbit/s", "Tbit/s"])
 }
 
 /// `text` cut or padded to `width` columns.
@@ -1034,9 +1067,11 @@ impl LiveStats {
 
     pub(super) fn with_info(setup: Setup, info: Option<&super::SystemInfo>) -> Arc<Self> {
         let tally = LiveTally::new(setup.catalog, !setup.extended);
+        let link = if setup.replay.is_none() { super::Link::of(&setup.interface) } else { super::Link::default() };
         Arc::new(LiveStats {
             setup,
             system: info.cloned(),
+            link,
             started: Instant::now(),
             local_start: local_time(&jiff::Zoned::now()),
             capture_clock: AtomicU64::new(0f64.to_bits()),
@@ -1066,8 +1101,9 @@ impl LiveStats {
     }
 
     /// The packet counters of the parser, after each packet.
-    pub fn progress(&self, counters: &Counters, linktype: u32, tcp_connections: u64, quic_connections: u64) {
+    pub fn progress(&self, counters: &Counters, linktype: u32, tcp_connections: u64, quic_connections: u64, dropped: u64) {
         let mut t = lock(&self.traffic);
+        t.dropped = dropped;
         t.counters = *counters;
         t.linktype = linktype;
         t.tcp_connections = tcp_connections;
@@ -1341,7 +1377,11 @@ impl LiveStats {
                     Some(speed) => Self::replay_text(speed),
                     None => format!("promiscuous {}", if self.setup.promiscuous { "on" } else { "off" }),
                 };
-                let detail = format!("{}{dot}{mode}", rate_text(counts.bit_rate));
+                let medium = self.link.medium.map(|medium| format!("{dot}{}", medium.name())).unwrap_or_default();
+                let drops = drop_share(traffic.dropped, traffic.counters.packets)
+                    .map(|(share, _)| format!("{dot}dropped {} ({share})", grouped(traffic.dropped)))
+                    .unwrap_or_default();
+                let detail = format!("{}{drops}{medium}{dot}{mode}", link_rate_text(counts.bit_rate, &self.link));
                 Lane {
                     client: Runs::new(),
                     title: if self.setup.replay.is_some() { "capture file".to_string() } else { self.setup.interface.clone() },
@@ -1488,6 +1528,9 @@ impl LiveStats {
         ];
         if self.setup.extended {
             settings.push(dim("extended fields".into()));
+        }
+        if !self.setup.only.is_empty() {
+            settings.push(dim(format!("only {} ({} packets outside skipped)", self.setup.only, grouped(traffic.counters.outside))));
         }
         settings.push(dim(format!("output {}", self.setup.output)));
         settings.push(dim(format!("unlisted identifiers that may be PQC {}", counts.tally.unlisted())));
@@ -1708,6 +1751,7 @@ mod tests {
             output: "out".to_string(),
             replay: None,
             tui: false,
+            only: String::new(),
         })
     }
 
@@ -1733,7 +1777,7 @@ mod tests {
     }
 
     pub(super) fn fill(stats: &LiveStats) {
-        stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2);
+        stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2, 0);
         stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","established":true,"pqsee.transport":"tcp","client_curves":[4588,29]}"#);
         stats.record(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic","client_curves":[29,23]}"#);
         stats.record(Kind::Ssl, r#"{"version":"TLSv13"}"#);
@@ -1998,6 +2042,7 @@ mod tests {
             output: "out".to_string(),
             replay: Some(4.0),
             tui: false,
+            only: String::new(),
         });
         fill(&replay);
         replay.clock(75.4);

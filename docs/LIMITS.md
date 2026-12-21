@@ -1,0 +1,213 @@
+# PQSee limits on busy links
+
+This page covers what happens when PQSee watches a link carrying gigabits per
+second: a 10 or 100 Gbit/s data center link, or a switch SPAN (mirror) port
+carrying the traffic of many hosts. PQSee was built for the traffic of one
+machine. At these rates the capture path matters more than the display. The
+limits below are what the code does today. The one measurement, under
+[Measured on loopback](#measured-on-loopback), is a loopback test on one
+machine, not a benchmark of a network card.
+
+## Display
+
+The live view keeps its columns at data center rates.
+
+| Field | Range |
+|---|---|
+| Rate | kbit/s to Tbit/s, one decimal: `100.0 Gbit/s`, `1.6 Tbit/s` |
+| Bytes | B to EB, at most 8 characters: `12.3 TB`, `18.4 EB` |
+| Frames | exact up to 99,999,999, then one decimal: `123.5M frames`, `12.3G frames` |
+| Link speed | the negotiated speed, such as `of 100.0 Gbit/s link` |
+
+A value just under a unit boundary rounds into the next unit, so the view
+shows `1.0 MB`, never `1000.0 kB`. On macOS the link speed comes from the
+64-bit interface data, so a 10 or 100 Gbit/s Mac adapter reports its full
+speed. The older 32-bit field stops at about 4.29 Gbit/s.
+
+## Capture
+
+| System | How PQSee reads packets | Buffer |
+|---|---|---|
+| Linux | a TPACKET_V3 ring shared with the kernel | 128 MiB (32 blocks of 4 MiB) |
+| macOS | BPF device | 1 MiB asked; `debug.bpf_maxbufsize` caps it, 512 KiB by default |
+| Windows | Packet Monitor (ETW) | set by Packet Monitor |
+
+On Linux the kernel writes packets straight into memory it shares with PQSee,
+the TPACKET_V3 ring that Zeek's AF_PACKET plugin and libpcap also use. This
+costs no system call or copy per packet, and the kernel timestamps each
+packet. If the kernel refuses 128 MiB, PQSee asks for 32 MiB, then 8 MiB. A
+kernel without TPACKET_V3 falls back to one `recvfrom` call per packet, with a
+32 MiB socket buffer that `net.core.rmem_max` may lower; Rocky Linux 9 sets
+that limit to 208 KiB.
+
+One thread decodes packets, reassembles TCP streams and parses TLS, SSH and
+QUIC handshakes. PQSee does not spread work across cores (no `PACKET_FANOUT`),
+filter in the kernel, or use AF_XDP, PF_RING or DPDK. For scale, a 10 Gbit/s
+link at line rate carries 0.8 million packets per second with 1,500-byte
+frames, and 14.9 million with 64-byte frames. Expect drops on a busy
+multi-gigabit link.
+
+The snapshot length is 256 KiB. That is large because segmentation offload
+(GRO, TSO) can hand over frames far longer than the MTU, and one of those
+frames can carry a whole certificate chain. A shorter snapshot would not speed
+up an ordinary mirror port: the kernel copies only a packet's real length.
+
+### Measured on loopback
+
+On a 4-core Intel Core i5-3470 with Rocky Linux 9.9 (kernel 5.14), four
+processes flooded the loopback interface with 18-byte UDP datagrams for 10
+seconds, about 440,000 packets per second, while `curl` made 20 TLS
+handshakes with X25519MLKEM768. Each capture ran for 14 seconds.
+
+| Capture | Packets read | Dropped | PQC handshakes counted |
+|---|---|---|---|
+| TPACKET_V3 ring | 4,458,364 | 0 | 20 of 20 |
+| `recvfrom`, 208 KiB buffer | 1,243,278 | 83.6% | 9 of 20 |
+
+With the ring, PQSee kept up and the drop counter stayed at zero. A 3-second
+pause of PQSee during the flood filled the ring; the kernel then dropped
+packets, PQSee reported them, and the capture recovered. On loopback the
+kernel's drop count includes the outgoing copy of each packet, which PQSee
+skips, so the share overstates drops there.
+
+## Dropped packets
+
+When packets arrive faster than PQSee reads them, the kernel drops them and
+counts the drops. PQSee asks for the count every second and shows it three
+ways:
+
+- The live view's top border shows `DROPPED 1,234 (0.4%)`, or `DROP 0.4%` in
+  a narrow window. It is dim below 1% and a warning from 1%.
+- The `--plain` view adds `dropped 1,234 (0.4%)` to the interface row.
+- The final message gives the total. From 1% it adds that the counts may miss
+  handshakes.
+
+The share is the drops among all packets the kernel had: dropped plus read.
+A dropped handshake packet means a missing ClientHello, ServerHello or
+certificate. That handshake then drops out of both the PQC count and the
+total, so the PQC share can move either way. Treat results from a capture with
+more than 1% drops as a sample of unknown bias.
+
+## Memory
+
+PQSee bounds what it keeps per connection and in total.
+
+| What | Limit | When it is reached |
+|---|---|---|
+| TCP connections tracked at once | 1,000,000 | the least recently active connection ends early |
+| QUIC connections tracked at once | 1,000,000 | the least recently active connection ends early |
+| Out-of-order bytes per TCP direction | 4 MiB | that direction counts as lost |
+| Out-of-order bytes across all connections | 256 MiB | the connection that goes over gives up the streams it holds back |
+
+A TCP connection ends 5 seconds after a RST or both FINs, or after 5 minutes
+without packets. A QUIC connection ends after 60 seconds without packets. A
+connection ended early is logged as one that timed out, so a handshake still
+going on in it is cut short.
+
+Out-of-order bytes pile up behind a hole, a missing packet that holds back
+every later byte of the stream. On a capture that drops packets, holes are
+common. TLS analysis stops at the end of the handshake, and PQSee stops
+reassembling a connection once no analyzer wants its data. Only connections
+still in their handshake, or in the first bytes PQSee inspects to find one,
+hold data back.
+
+At the end of a run PQSee prints a note if it ended connections early or gave
+up streams.
+
+## SPAN and mirror ports
+
+- **Oversubscription.** Mirroring both directions of a busy 10 Gbit/s link can
+  exceed what the mirror port can send, so the switch drops packets before
+  PQSee sees them. The kernel's drop count does not include these.
+- **One direction.** A mirror of one direction shows the ClientHello but not
+  the ServerHello, so PQSee cannot tell which key exchange group the server
+  chose.
+- **Duplicates.** Mirroring the same traffic at two ports sends each packet
+  twice. TCP reassembly ignores the repeated bytes, but the frame and byte
+  counts double.
+- **Encapsulation.** PQSee decodes 802.1Q and QinQ VLAN tags, MPLS, PPPoE,
+  GRE (including ERSPAN types I to III), VXLAN, Geneve, GTP-U and Teredo. A
+  network card that strips VLAN tags in hardware hides them from PQSee, which
+  makes no difference to the counts.
+- **Promiscuous mode.** On Linux and macOS, PQSee asks the interface for
+  frames addressed to other hosts, which a mirror port needs;
+  `--no-promiscuous` turns this off. On Windows, PQSee captures through Packet
+  Monitor without promiscuous mode, so a Windows machine cannot watch a
+  mirror port.
+
+## Parsing only some networks
+
+`--cidr` limits parsing to packets to or from the networks it lists, for
+example the campus networks on a mirror port:
+
+```sh
+sudo pqsee live -i eth1 --cidr 141.142.0.0/16,192.17.0.0/16
+```
+
+The list takes IPv4 and IPv6 networks, separated by commas, or repeated
+`--cidr` options. A packet is kept when its source or its destination is in
+one of the networks. In a tunnel, the addresses of the innermost packet
+count. The other packets are counted and dropped right after their headers
+are read. They never reach TCP reassembly, the connection tables or the
+parsers. The run's summary line, the CIDR FILTER row of the live view, and
+the settings line of the printed view show how many were skipped.
+
+The filter runs in PQSee, not in the kernel. The kernel still copies every
+packet into the ring, and PQSee still reads each packet's headers, so
+`--cidr` does not lower the packet rate that the ring must keep up with. It
+lowers the work after the headers, which is most of the cost: reassembly,
+memory for connections, and parsing. The frame, byte and rate counts of the
+live view still cover every packet on the interface.
+
+`--cidr` works on captures and live interfaces, not on Zeek logs.
+
+### Filtering in the kernel on a high-volume interface
+
+When the interface carries more than PQSee can read, filter in the kernel
+with tcpdump and pipe the capture into PQSee. tcpdump hands its filter to
+the kernel, so packets outside the networks are never copied to user
+space:
+
+```sh
+sudo tcpdump -i eth1 -B 131072 -U -w - \
+  '(net 141.142.0.0/16 or net 192.17.0.0/16) or (vlan and (net 141.142.0.0/16 or net 192.17.0.0/16))' \
+  | pqsee analyze - --live --speed 0 --extended
+```
+
+- `-B 131072` asks for a 128 MiB kernel buffer, in KiB.
+- `-U` writes each packet to the pipe as soon as it arrives.
+- The `vlan and` half matches mirrored traffic that keeps its VLAN tags.
+- Ctrl-C stops both programs. PQSee then writes its report of the packets
+  so far, and tcpdump prints how many packets the kernel dropped.
+
+Tested on Rocky Linux 9 with traffic to two servers and a filter for one:
+PQSee parsed only the connections of the filtered server, and tcpdump
+reported no kernel drops.
+
+The kernel filter differs from `--cidr` in three ways:
+
+- In GRE, ERSPAN, VXLAN and other tunnels it matches the outer addresses,
+  the tunnel's endpoints. `--cidr` matches the inner ones. Add `--cidr` with
+  the same networks to filter tunneled traffic on its inner addresses.
+- Standard input carries the capture, so the full-screen view falls back
+  to printed updates. The view shows no link speed and no PQSee drop count.
+- `pqsee contribute` reads an interface itself and cannot read the pipe.
+
+PQSee does not set kernel filters itself.
+
+## Contributing from a mirror port
+
+`pqsee -c` sends a community report describing the traffic PQSee saw, along
+with the operating system, kernel, CPU, link speed, network (ASN) and city
+of the machine running it. On a mirror port, that traffic belongs to many hosts. The report
+then mixes a whole network's traffic with one capture machine's details.
+Contribute from a mirror port only with permission to share a summary of that
+network's traffic. With `--cidr`, the report covers only the listed networks,
+but its `packets` and `bytes` still count everything the interface carried.
+
+## Not done
+
+- Spreading packet analysis across cores.
+- A setting for the ring size.
+- A kernel filter that skips connections already classified.
+- Putting stripped VLAN tags back into the capture.

@@ -9,7 +9,8 @@
 #   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 #   live ...           install, then open the live dashboard on the default
 #                      interface for 300 seconds (needs sudo)
-#   community ...      print live updates for 300 seconds, then review a report
+#   community ...      run `pqsee contribute`: measure for 300 seconds, then send
+#                      a community report to the PQSee intake service (needs sudo)
 #
 # Extra ARGS go to pqsee, for example `live --duration 120`.
 # Everything runs inside main, so a partial download runs nothing.
@@ -62,8 +63,8 @@ ensure_binary() {
     ./pqsee --version
 }
 
-# Live capture needs root. The dashboard (and the consent prompt of a
-# community report) reads the terminal, not the pipe that carried this script.
+# Live capture needs root. The dashboard reads the terminal, not the pipe
+# that carried this script.
 capture() {
     local view=$1 runner=()
     shift
@@ -127,7 +128,7 @@ main() {
         -h | --help | help) usage ;;
         *) usage ;;
     esac
-    base=https://github.com/ncsa/pqsee/releases/download/v0.3.10
+    base=https://github.com/ncsa/pqsee/releases/download/v0.3.11
     stamp=$(date +%s)
     stage=$(mktemp -d ./.pqsee.XXXXXXXX)
     trap 'rm -rf "$stage"' EXIT
@@ -153,8 +154,7 @@ main() {
             capture tui analyze ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         community)
-            live_options "--live --extended --system-info --community-pqc-adoption" ${1+"$@"}
-            capture printed analyze ${options[@]+"${options[@]}"} ${1+"$@"}
+            capture printed contribute ${1+"$@"}
             ;;
     esac
 }

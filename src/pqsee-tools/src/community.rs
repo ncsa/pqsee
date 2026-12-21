@@ -64,6 +64,10 @@ pub const TRAFFIC_FIELDS: [&str; 10] = [
     "x509_records",
     "dnssec_records",
 ];
+/// Byte counts that newer reports add: every captured byte, and the bytes
+/// that reached a TLS, SSH, QUIC or DNS parser. A report without them is
+/// still complete.
+pub const TRAFFIC_BYTES: [&str; 2] = ["bytes", "parsed_bytes"];
 const NOTE: &str = r"([A-Za-z0-9][A-Za-z0-9 ._()/;:'?!+@-]{0,199})?";
 
 pub type Check<T> = Result<T, String>;
@@ -238,7 +242,8 @@ pub fn validate_metadata(path: &str, raw: &[u8], report: Option<(&str, &[u8])>) 
                 require(pattern.is_some_and(|pattern| matches(pattern, value)), "Invalid capture metadata")?;
             }
             "traffic" => {
-                require(TRAFFIC_FIELDS.contains(&field) && matches(r"0|[1-9][0-9]{0,19}", value), "Invalid traffic metadata")?;
+                let known = TRAFFIC_FIELDS.contains(&field) || TRAFFIC_BYTES.contains(&field);
+                require(known && matches(r"0|[1-9][0-9]{0,19}", value), "Invalid traffic metadata")?;
             }
             "extended" => {
                 let ratio = value
@@ -748,7 +753,10 @@ pub(crate) mod tests {
         validate(&report_path, &report_raw, None).unwrap();
         let seen = validate_metadata(&path, &raw, Some((&report_path, &report_raw))).unwrap();
         assert_eq!(seen[&("capture".to_string(), "asn".to_string())], "AS38");
-        let cases: [&[(&str, &str, Option<&str>)]; 14] = [
+        // The byte counts of newer reports are optional, and numbers like the rest.
+        let ((report_path, report_raw), (path, raw)) = metadata_pair(&[("traffic", "bytes", Some("2119000")), ("traffic", "parsed_bytes", Some("51200"))]);
+        validate_metadata(&path, &raw, Some((&report_path, &report_raw))).unwrap();
+        let cases: [&[(&str, &str, Option<&str>)]; 16] = [
             &[("capture", "asn", Some("AS39"))],
             &[("capture", "os_version", Some("Linux"))],
             &[("capture", "link_speed_mbps", Some("10"))],
@@ -757,6 +765,8 @@ pub(crate) mod tests {
             &[("capture", "cpu", None)],
             &[("traffic", "packets", None)],
             &[("traffic", "packets", Some("-1"))],
+            &[("traffic", "parsed_bytes", Some("many"))],
+            &[("traffic", "frames", Some("5"))],
             &[("extended", "TLS.key_exchange.in_use", Some("53/52"))],
             &[("extended", "HTTP.get.in_use", Some("1/2"))],
             &[("origin", "NIST.TLS.key_exchange.in_use", Some("0"))],

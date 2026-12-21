@@ -19,6 +19,26 @@ const MAX_WIDTH: usize = 110;
 const SPLIT_MIN: usize = 72;
 /// Columns of the layer table, each with the space before it.
 const LABEL: usize = 20;
+/// A frame count that fits its column: exact up to 99,999,999, then with one
+/// decimal, as a 10 or 100 Gbit/s link passes that in seconds: "123.5M", "4.2G".
+fn frame_count(n: u64) -> String {
+    if n <= 99_999_999 {
+        return grouped(n);
+    }
+    super::scaled(n as f64, &["k", "M", "G", "T", "P", "E"]).replace(' ', "")
+}
+
+/// The lower two layers, which share one row.
+const INTERNET: u8 = 2;
+const LINK: u8 = 1;
+/// The columns that INTERNET + LINK and HOST share after the label, so that
+/// their separators line up: the kind of network, a count, bytes and a rate.
+const KIND_COL: usize = 8;
+const COUNT_COL: usize = 17;
+const BYTES_COL: usize = 8;
+const RATE_COL: usize = 12;
+/// The kernel or OS of HOST spans the kind and count columns.
+const SYSTEM_COL: usize = KIND_COL + 3 + COUNT_COL;
 const OFFERED: usize = 10;
 const BAR: usize = BAR_WIDTH + 1;
 const PERCENT: usize = 7;
@@ -211,7 +231,6 @@ struct Sample {
     elapsed: u64,
     records: u64,
     pqc_records: u64,
-    packet_rate: u64,
     client_offers: (u64, u64),
     application_kex: (u64, u64),
     events: VecDeque<PqcEvent>,
@@ -250,7 +269,6 @@ impl Sample {
             elapsed: now as u64,
             records,
             pqc_records,
-            packet_rate: counts.packet_rate.round() as u64,
             client_offers: counts.tally.client_offers(),
             application_kex: stats
                 .gauge(APPLICATION, &counts)
@@ -295,6 +313,13 @@ struct Dashboard {
     theme: Theme,
     /// Frames drawn so far: the clock of the MATRIX rain.
     tick: u64,
+    /// The machine below the layers: the host fields of the community report
+    /// and true, or the OS, kernel and CPU and false. None without --system-info.
+    host: Option<crate::capture::Host>,
+    /// Wi-Fi or Ethernet and the negotiated speed, when the system reports them.
+    link: crate::capture::Link,
+    /// The `--cidr` networks, comma separated, or empty.
+    only: String,
 }
 
 /// The themes of the dashboard. NEON keeps the classic colors; MATRIX is
@@ -377,6 +402,9 @@ impl Dashboard {
             redact: false,
             theme: Theme::from_env(),
             tick: 0,
+            host: stats.system.as_ref().map(|info| info.host()),
+            link: stats.link,
+            only: stats.setup.only.clone(),
         }
     }
 
@@ -424,10 +452,17 @@ impl Dashboard {
                 self.refresh = (self.refresh * factor).clamp(0.1, 3600.);
                 self.notice = Some(format!("Refresh {}s", self.refresh));
             }
-            Key::Layer(n) => self.select(n),
+            // INTERNET shares the row of LINK, so the cursor passes over it.
+            Key::Layer(n) => self.select(if n == INTERNET { LINK } else { n }),
             // The table lists Application first, so "next" moves down.
-            Key::PreviousLayer => self.select(current % APPLICATION + 1),
-            Key::NextLayer => self.select(if current == 1 { APPLICATION } else { current - 1 }),
+            Key::PreviousLayer => self.select(match current % APPLICATION + 1 {
+                INTERNET => TRANSPORT,
+                layer => layer,
+            }),
+            Key::NextLayer => self.select(match current {
+                LINK => APPLICATION,
+                TRANSPORT => LINK,
+                layer => layer - 1 }),
             // Esc backs out one step: the help, then the details, then the selected layer.
             Key::Back => {
                 if self.help {
@@ -464,14 +499,17 @@ impl Dashboard {
                     if inside && self.measure + 1 < count {
                         self.measure += 1;
                     } else {
-                        self.select(if layer == 1 { APPLICATION } else { layer - 1 });
+                        self.select(match layer {
+                            LINK => APPLICATION,
+                            TRANSPORT => LINK,
+                            layer => layer - 1 });
                     }
                 } else if inside && self.measure > 0 {
                     self.measure -= 1;
                 } else if inside {
-                    self.select(1);
+                    self.select(LINK);
                 } else {
-                    self.select(layer + 1);
+                    self.select(if layer == LINK { TRANSPORT } else { layer + 1 });
                     if layer + 1 == APPLICATION {
                         self.measure = count - 1;
                     }
@@ -558,6 +596,16 @@ impl Dashboard {
             if level >= 1 {
                 left.push((Style::Dim, g.dot.into()));
                 left.push((Style::Bold, clock(s.elapsed)));
+            }
+            // Packets the kernel dropped: dim while few, a warning from 1%.
+            if let Some((share, warn)) = drop_share(s.traffic.dropped, s.traffic.counters.packets) {
+                left.push((Style::Dim, g.dot.into()));
+                let text = match level {
+                    3 => format!("DROPPED {} ({share})", number(s.traffic.dropped)),
+                    2 => format!("DROPPED {share}"),
+                    _ => format!("DROP {share}"),
+                };
+                left.push((if warn { Style::Warn } else { Style::Dim }, text));
             }
             if let Some(marker) = marker(level) {
                 left.push((Style::Dim, g.dot.into()));
@@ -888,9 +936,13 @@ impl Dashboard {
         let traffic = &self.sample.traffic;
         let c = &traffic.counters;
         for (n, name, _) in LAYERS {
+            // INTERNET shares the row of LINK: its IP packets and rate repeat the frames and bit rate.
+            if n == INTERNET {
+                continue;
+            }
             let highlight = self.layer == Some(n);
             let cursor = highlight && n != APPLICATION;
-            let label = Self::label(name, true, highlight, cursor, g);
+            let label = Self::label(if n == LINK { "INTERNET + LINK" } else { name }, true, highlight, cursor, g);
             let row = match n {
                 APPLICATION => {
                     let caption = ["TLS + SSH key exchanges", "key exchanges"]
@@ -913,26 +965,26 @@ impl Dashboard {
                     }
                     None => Self::text_row(label, Line::of(Style::Dim, "QUIC needs --extended")),
                 },
-                2 => {
-                    let rate = format!("{} pkt/s", compact(self.sample.packet_rate));
-                    let full = format!("{} IP packets{}{rate}", grouped(c.ipv4 + c.ipv6), g.dot);
-                    let text = if LABEL + full.len() <= inner { full } else { rate };
-                    Self::text_row(label, Line::of(Style::Plain, text))
-                }
                 _ => {
-                    let text = if c.packets == 0 {
-                        format!("Idle{}{}", g.dot, self.sample.rate)
-                    } else {
-                        let link = link_name(traffic.linktype);
-                        [
-                            format!("{link}{d}{} frames{d}{}{d}{}", grouped(c.packets), bytes_text(c.bytes), self.sample.rate, d = g.dot),
-                            format!("{link}{d}{} frames{d}{}", compact(c.packets), self.sample.rate, d = g.dot),
-                            format!("{link} {}", self.sample.rate),
+                    let d = g.dot;
+                    // Wi-Fi or Ethernet as the system reports it, else the frame format.
+                    let medium = self.link.medium.map_or_else(|| link_name(traffic.linktype), |medium| medium.name());
+                    let max = self.link.bits.map(|bits| format!(" of {} link", rate_text(bits as f64))).unwrap_or_default();
+                    let rate = &self.sample.rate;
+                    let idle = c.packets == 0;
+                    let frames = if idle { "Idle".to_string() } else { format!("{} frames", frame_count(c.packets)) };
+                    let short = if idle { "Idle".to_string() } else { format!("{} frames", compact(c.packets)) };
+                    // Fixed columns, so that the numbers stay in place as they grow:
+                    // up to 99,999,999 frames, 999.9 GB and 999.9 Mbit/s.
+                    let text = [
+                        format!(
+                            "{medium:<KIND_COL$}{d}{frames:>COUNT_COL$}{d}{:>BYTES_COL$}{d}{rate:>RATE_COL$}{max}", bytes_text(c.bytes)),
+                            format!("{medium}{d}{short}{d}{rate}"),
+                            format!("{medium} {rate}"),
                         ]
                         .into_iter()
-                        .find(|text| LABEL + text.len() <= inner)
-                        .unwrap_or_else(|| link.to_string())
-                    };
+                        .find(|text| LABEL + text.chars().count() <= inner)
+                        .unwrap_or_else(|| medium.to_string());
                     Self::text_row(label, Line::of(Style::Plain, text))
                 }
             };
@@ -961,13 +1013,76 @@ impl Dashboard {
                 details(&mut lines, &mut extra);
             }
             if self.hex {
-                for event in self.sample.wire.iter().filter(|e| e.source.layer() == n).take(extra) {
+                let shown = |layer: u8| layer == n || (n == LINK && layer == INTERNET);
+                for event in self.sample.wire.iter().filter(|e| shown(e.source.layer())).take(extra) {
                     lines.push(boxed(g, vec![(self.wire_line(event, inner), inner)]));
                     extra -= 1;
                 }
             }
         }
+        for row in self.host_rows(g) {
+            lines.push(boxed(g, vec![(row, inner)]));
+        }
         lines
+    }
+
+    /// The rows below the layers: the --cidr filter, then the machine.
+    fn host_rows(&self, g: &Glyphs) -> Vec<Line> {
+        let mut rows = self.filter_row(g).into_iter().collect::<Vec<_>>();
+        rows.extend(self.machine_rows(g));
+        rows
+    }
+
+    /// With --cidr: the networks whose packets are parsed, and the packets
+    /// skipped. Many networks give way to their number.
+    fn filter_row(&self, g: &Glyphs) -> Option<Line> {
+        if self.only.is_empty() {
+            return None;
+        }
+        let d = g.dot;
+        let skipped = format!("{d}{} packets outside skipped", frame_count(self.sample.traffic.counters.outside));
+        let count = self.only.split(", ").count();
+        let networks = if LABEL + self.only.chars().count() + skipped.chars().count() <= MAX_WIDTH - 4 {
+            self.only.clone()
+        } else {
+            format!("{count} networks")
+        };
+        let label = Self::label("CIDR FILTER", true, false, false, g);
+        Some(Self::text_row(label, Line::of(Style::Plain, networks).add(Style::Dim, skipped)))
+    }
+
+    /// The machine below the layers, in fixed columns: the kernel and CPU
+    /// model first. Without a community report, a faded hint follows that the
+    /// ASN and city come only with -c. A contribution adds the ASN and city its
+    /// report sends; the OS is in the kernel, and the link speed in the row
+    /// above. A field the report leaves blank shows as "-".
+    fn machine_rows(&self, g: &Glyphs) -> Vec<Line> {
+        use crate::capture::Host;
+        // The kernel ends where the frame count ends, and the ASN where the bytes end.
+        const KERNEL: usize = SYSTEM_COL;
+        const ASN: usize = BYTES_COL;
+        // "Apple M4 Pro"; a longer model moves the hint, which is cut first.
+        const MODEL: usize = 12;
+        let col = |text: &str, width: usize| format!("{:<width$}", if text.is_empty() { "-" } else { text });
+        let d = g.dot;
+        match &self.host {
+            None => Vec::new(),
+            Some(Host::Local { kernel, model }) => {
+                let label = Self::label("HOST", true, false, false, g);
+                let machine = format!("{}{d}{}", col(kernel, KERNEL), col(model, MODEL));
+                // A long CPU model leaves room for the short hint only.
+                let room = MAX_WIDTH - 4 - LABEL - machine.chars().count();
+                let hint = ["ASN and city level location only with -c", "ASN and city only with -c"]
+                    .into_iter()
+                    .find(|hint| d.chars().count() + hint.len() <= room)
+                    .unwrap_or("ASN and city only with -c");
+                vec![Self::text_row(label, Line::of(Style::Plain, machine).add(Style::Dim, format!("{d}{hint}")))]
+            }
+            Some(Host::Reported { report, model }) => {
+                let text = format!("{}{d}{}{d}{}{d}{}", col(&report.kernel, KERNEL), col(model, MODEL), col(&report.asn, ASN), col(&report.location, 0));
+                vec![Self::text_row(Self::label("REPORT SENDS", true, false, false, g), Line::of(Style::Plain, text))]
+            }
+        }
     }
 
     /// The most recent events, newest first: time, server, type and algorithm.
@@ -1280,7 +1395,8 @@ impl Dashboard {
         // Layer headings first, then their measures, the frame, the keys and
         // the column titles. Requested details come before the panels and the chart.
         let mut left = rows;
-        take(&mut left, LAYERS.len());
+        // INTERNET and LINK share one row.
+        take(&mut left, LAYERS.len() - 1 + self.host_rows(&ASCII).len());
         let shown = take(&mut left, self.measures(APPLICATION).count());
         let framed = take(&mut left, 2) == 2;
         let controls = framed && take(&mut left, 1) == 1;
@@ -1545,7 +1661,7 @@ mod tests {
         for title in ["OFFERED", "PQC IN USE", "TOP ALGORITHM"] {
             assert!(lines[4].contains(title), "{}", lines[4]);
         }
-        for (line, start) in lines[5..17].iter().zip([
+        for (line, start) in lines[5..16].iter().zip([
             "┃  APPLICATION",
             "┃    TLS key exchange",
             "┃    TLS 1.2 signature",
@@ -1556,8 +1672,7 @@ mod tests {
             "┃    DNSSEC RRSIG",
             "┃    DNSSEC DNSKEY",
             "┃  TRANSPORT (QUIC)",
-            "┃  INTERNET",
-            "┃  LINK",
+            "┃  INTERNET + LINK",
         ]) {
             assert!(line.starts_with(start), "{line}");
             assert_eq!(line.chars().count(), 79);
@@ -1565,23 +1680,24 @@ mod tests {
         }
         assert!(lines[6].contains("1/2 ███░░░  50.0%       1/2 ✓X25519MLKEM768    1"), "{}", lines[6]);
         assert!(lines[5].contains("key exchanges"));
-        assert!(lines[15].contains("4,180 IP packets · 0 pkt/s"));
-        assert!(lines[16].contains("Ethernet · 4,200 frames · 4.2 MB"));
-        assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ Unique PQC Seen ━"));
-        for (line, (event, catalog)) in lines[18..22].iter().zip([
+        assert!(lines[15].contains("INTERNET + LINK    Ethernet ·      4,200 frames ·   4.2 MB ·   0.0 kbit/s"), "{}", lines[15]);
+        assert!(lines[16].starts_with("┣━ RECENT PQC EVENTS ━") && lines[16].contains("┳━ Unique PQC Seen ━"), "{}", lines[16]);
+        // The row that INTERNET gave up shows one more event.
+        for (line, (event, catalog)) in lines[17..22].iter().zip([
             // The newest event comes first.
             ("Signature    MLDSA44", "All KEMs       2 of 235"),
             ("Signature    ML-DSA-65", "All sigs.      2 of 700"),
-            ("Signature    MLDSA44", "───────────────────────"),
-            ("Signature    ML-DSA-65", "Sovereign PQC  0 of 126"),
+            ("Signature    MLDSA44", "Total          4 of 935"),
+            ("Signature    ML-DSA-65", "───────────────────────"),
+            ("Hybrid KEM   X25519 + ML-KEM-768", "Sovereign PQC  0 of 126"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"));
         assert!(lines[23].ends_with("4/935 Unique PQC Seen"), "{}", lines[23]);
-        let divider = lines[17].chars().position(|c| c == '┳');
-        for line in &lines[18..22] {
+        let divider = lines[16].chars().position(|c| c == '┳');
+        for line in &lines[17..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
         }
         assert!(
@@ -1731,11 +1847,12 @@ mod tests {
         );
         stats.record(
             Kind::Ssl,
-            r#"{"client_curves":[29],"sigalgs":[5],"hashalgs":[9],"pqsee.transport":"quic"}"#,
-        );
-        stats.record(Kind::Ssh, r#"{"pqsee.client_kex_algorithms":["curve25519-sha256"],"pqsee.server_kex_algorithms":["mlkem768x25519-sha256"]}"#);
+            r#"{"client_curves":[29],"sigalgs":[5],"hashalgs":[9],"pqsee.transport":"quic"}"#);
         stats.record(
             Kind::Ssh,
+            r#"{"pqsee.client_kex_algorithms":["curve25519-sha256"],"pqsee.server_kex_algorithms":["mlkem768x25519-sha256"]}"#,
+        );
+        stats.record(Kind::Ssh,
             r#"{"pqsee.server_kex_algorithms":["mlkem768x25519-sha256"]}"#,
         );
         stats.record(
@@ -1794,7 +1911,7 @@ mod tests {
         assert!(view.history.is_empty());
         assert!(screen(&view, 80, 24)[2].contains("Waiting for protocol records"));
         assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("Unique PQC Seen"));
-        assert!(screen(&view, 80, 24)[18].contains("Waiting for PQC use"));
+        assert!(screen(&view, 80, 24)[17].contains("Waiting for PQC use"));
         stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
         view.refresh_sample(&stats);
         assert_eq!(view.history[0], 0.);
@@ -1820,6 +1937,202 @@ mod tests {
         assert!(lines[1].contains('/'));
         assert!(lines[2].ends_with("* ┃") && lines[2].contains("||"));
         assert!(lines[3].contains("\\-"));
+    }
+
+    #[test]
+    fn dropped_packets_show_on_the_top_border_and_the_interface_row() {
+        assert_eq!(drop_share(0, 4200), None);
+        assert_eq!(drop_share(1, 4200), Some(("<0.1%".to_string(), false)));
+        assert_eq!(drop_share(10, 4200), Some(("0.2%".to_string(), false)));
+        assert_eq!(drop_share(100, 4200), Some(("2.3%".to_string(), true)));
+        let stats = stats(true);
+        fill(&stats);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        assert!(!screen(&view, 121, 34)[0].contains("DROP"));
+        stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2, 100);
+        view.refresh_sample(&stats);
+        let top = &screen(&view, 121, 34)[0];
+        assert!(top.contains("LIVE test0 · 00:00:00 · DROPPED 100 (2.3%) ━"), "{top}");
+        // A narrow frame keeps the share.
+        assert!(screen(&view, 60, 24)[0].contains("DROP 2.3%"), "{}", screen(&view, 60, 24)[0]);
+        let text = stats.text(110);
+        let interface = text.iter().find(|line| line.contains("┃ test0 ")).unwrap();
+        assert!(interface.contains("┃   0.0 kbit/s · dropped 100 (2.3%) · "), "{interface}");
+    }
+
+    #[test]
+    fn data_center_counts_and_speeds_keep_their_columns() {
+        for n in [99_999_999, 100_000_000, 999_949_999, 999_950_000, 12_345_678_901, 999_949_999_999_999, u64::MAX] {
+            assert!(format!("{} frames", frame_count(n)).chars().count() <= COUNT_COL, "{n}: {}", frame_count(n));
+        }
+        assert_eq!(frame_count(123_456_789), "123.5M");
+        assert_eq!(frame_count(999_950_000), "1.0G");
+        assert_eq!(frame_count(4_200_000_000), "4.2G");
+        for bytes in [999_999_999_999, 1_000_000_000_000, 12_345_678_901_234, u64::MAX] {
+            assert!(bytes_text(bytes).chars().count() <= BYTES_COL, "{}", bytes_text(bytes));
+        }
+        assert_eq!(bytes_text(12_345_678_901_234), "12.3 TB");
+        // A value just under a unit rounds up into the next one.
+        assert_eq!(bytes_text(999_950), "1.0 MB");
+        assert_eq!(bytes_text(999_960_000_000), "1.0 TB");
+        assert_eq!(bytes_text(u64::MAX), "18.4 EB");
+        assert_eq!(rate_text(999_960_000.0), "1.0 Gbit/s");
+        assert_eq!(frame_count(u64::MAX), "18.4E");
+        // 10, 100 and 400 Gbit/s links and rates.
+        for (bits, text) in [(1e10, "10.0 Gbit/s"), (1e11, "100.0 Gbit/s"), (4e11, "400.0 Gbit/s"), (1.6e12, "1.6 Tbit/s")] {
+            assert_eq!(rate_text(bits), text);
+            assert!(text.chars().count() <= RATE_COL);
+        }
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().link =
+            crate::capture::Link { medium: Some(crate::capture::Medium::Ethernet), bits: Some(100_000_000_000) };
+        stats.progress(&counters(12_345_678_901, 12_000_000_000, 345_678_901, 12_345_678_901, 0), 1, 2, 1, 0);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        let lines = screen(&view, 121, 34);
+        let link = row(&lines, "INTERNET + LINK");
+        assert!(link.contains("Ethernet ·      12.3G frames ·  12.3 TB ·"), "{link}");
+        assert!(link.contains(" of 100.0 Gbit/s link"), "{link}");
+    }
+
+    #[test]
+    fn link_row_names_wifi_or_ethernet_and_the_link_speed() {
+        for (medium, name) in
+            [(Some(crate::capture::Medium::WiFi), "Wi-Fi"), (Some(crate::capture::Medium::Ethernet), "Ethernet"), (None, "Ethernet")]
+        {
+            let mut stats = stats(true);
+            Arc::get_mut(&mut stats).unwrap().link = crate::capture::Link { medium, bits: Some(239_040_000) };
+            fill(&stats);
+            let mut view = Dashboard::new(&stats);
+            view.refresh_sample(&stats);
+            let lines = screen(&view, 121, 34);
+            let link = row(&lines, "LINK");
+            assert!(link.contains(&format!("INTERNET + LINK    {name:<8} · ")), "{link}");
+            assert!(link.contains(" of 239.0 Mbit/s link"), "{link}");
+        }
+        // The columns stay in place as the counts grow.
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().link =
+            crate::capture::Link { medium: Some(crate::capture::Medium::WiFi), bits: Some(239_040_000) };
+        let mut view = Dashboard::new(&stats);
+        let column = |view: &Dashboard, text: &str| {
+            let lines = screen(view, 121, 34);
+            let link = row(&lines, "LINK").to_string();
+            link.find(text).map(|byte| link[..byte].chars().count()).unwrap_or_else(|| panic!("{text} in {link}"))
+        };
+        let (idle_frames, idle_rate) = (column(&view, "Idle"), column(&view, " of 239.0"));
+        fill(&stats);
+        view.refresh_sample(&stats);
+        assert_eq!(column(&view, " frames") + " frames".len(), idle_frames + "Idle".len());
+        assert_eq!(column(&view, " of 239.0"), idle_rate);
+        // Without a reported speed, the rate stands alone.
+        let lines = screen(&filled(true), 121, 34);
+        assert!(!row(&lines, "LINK").contains(" link"));
+    }
+
+    #[test]
+    fn the_cidr_filter_shows_its_networks_and_the_packets_it_skipped() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.only = "141.142.0.0/16, 192.17.0.0/16".into();
+        fill(&stats);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        view.sample.traffic.counters.outside = 1_234_567;
+        let lines = screen(&view, 120, 34);
+        assert!(row(&lines, "CIDR FILTER").contains("CIDR FILTER        141.142.0.0/16, 192.17.0.0/16 · 1,234,567 packets outside skipped"));
+        // A long list gives way to its number, and no filter means no row.
+        view.only = (0..12).map(|i| format!("10.{i}.0.0/16")).collect::<Vec<_>>().join(", ");
+        assert!(row(&screen(&view, 120, 34), "CIDR FILTER").contains("CIDR FILTER        12 networks · 1,234,567 packets outside skipped"));
+        view.only.clear();
+        assert!(!screen(&view, 120, 34).iter().any(|line| line.contains("CIDR FILTER")));
+    }
+
+    #[test]
+    fn link_and_host_share_their_columns() {
+        use crate::capture::{Link, Medium, ReportedHost, SystemInfo};
+        let mut stats = stats(true);
+        let report = ReportedHost { os: "macOS 26.7.3".into(), kernel: "Darwin 25.6.0".into(), asn: "AS38".into(), ..Default::default() };
+        Arc::get_mut(&mut stats).unwrap().system = Some(SystemInfo::fixed("Darwin 25.6.0", "Apple M4 Pro").with_report(report));
+        Arc::get_mut(&mut stats).unwrap().link = Link { medium: Some(Medium::WiFi), bits: Some(239_040_000) };
+        fill(&stats);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        let lines = screen(&view, 121, 34);
+        // The columns of each row's separators and the end of each rate.
+        let marks = |name: &str| {
+            let line = row(&lines, name);
+            let chars: Vec<char> = line.chars().collect();
+            let separators: Vec<usize> = (0..chars.len().saturating_sub(2)).filter(|&i| chars[i..i + 3] == [' ', '·', ' ']).collect();
+            let rate_end = line.find("/s").map(|byte| line[..byte].chars().count() + 2);
+            (separators, rate_end)
+        };
+        // One row for INTERNET and LINK, without the IP packets and packet rate that repeat it.
+        assert!(!lines.iter().any(|line| line.contains("pkt/s") || line.contains("IP packets")));
+        assert_eq!(lines.iter().filter(|line| line.contains("INTERNET")).count(), 1);
+        let (link, rate_end) = marks("INTERNET + LINK");
+        let (host, _) = marks("REPORT SENDS");
+        assert_eq!(host[0], link[1], "the kernel ends where the frame count ends");
+        assert_eq!(Some(host[2]), rate_end, "the ASN ends where the rate ends");
+    }
+
+    #[test]
+    fn host_rows_show_what_a_contribution_sends_in_fixed_columns() {
+        use crate::capture::{ReportedHost, SystemInfo};
+        let view = |model: &str, report: Option<ReportedHost>| {
+            let mut stats = stats(true);
+            let info = SystemInfo::fixed("Darwin 25.6.0", model);
+            Arc::get_mut(&mut stats).unwrap().system = Some(match report {
+                Some(report) => info.with_report(report),
+                None => info,
+            });
+            fill(&stats);
+            Dashboard::new(&stats)
+        };
+        let sent = ReportedHost {
+            os: "macOS 26.7.3".into(),
+            kernel: "Darwin 25.6.0".into(),
+            asn: "AS38".into(),
+            location: "Montréal, Quebec, CA".into(),
+            cpu: "aarch64; 12 logical CPUs; Apple M4 Pro".into(),
+            link: "1000 Mbit/s".into(),
+        };
+        let local = screen(&view("Apple M4 Pro", None), 121, 34);
+        let report = screen(&view("Apple M4 Pro", Some(sent.clone())), 121, 34);
+        let host = row(&local, "HOST");
+        let sends = row(&report, "REPORT SENDS");
+        // Below the four layers, inside the frame, one row each.
+        for (lines, text) in [(&local, "HOST"), (&report, "REPORT SENDS")] {
+            assert!(lines.iter().position(|line| line.contains("LINK")) < lines.iter().position(|line| line.contains(text)));
+            assert_eq!(lines.iter().filter(|line| line.contains("Darwin")).count(), 1);
+        }
+        for line in [host, sends] {
+            assert_eq!(line.chars().count(), row(&local, "LINK").chars().count(), "{line}");
+        }
+        // The kernel and CPU model, then the hint or what the report adds:
+        // no OS version, architecture, core count or link speed.
+        assert!(host.contains("HOST               Darwin 25.6.0                · Apple M4 Pro · ASN and city level location only with -c ┃"), "{host}");
+        assert!(sends.contains("REPORT SENDS       Darwin 25.6.0                · Apple M4 Pro · AS38     · Montréal, Quebec, CA"), "{sends}");
+        assert!(!sends.contains("macOS") && !sends.contains("Mbit/s") && !sends.contains("logical CPU"), "{sends}");
+        // A long model keeps the short hint whole.
+        let intel = screen(&view("Intel Core i7-12700KF", None), 121, 34);
+        assert!(row(&intel, "HOST").contains("· Intel Core i7-12700KF · ASN and city only with -c"), "{}", row(&intel, "HOST"));
+        // A blank field shows as "-".
+        let blank = screen(&view("", Some(ReportedHost { asn: String::new(), location: String::new(), ..sent })), 121, 34);
+        assert!(row(&blank, "REPORT SENDS").contains("Darwin 25.6.0                · -            · -        · -"), "{}", row(&blank, "REPORT SENDS"));
+        // Without --system-info, no machine rows.
+        let lines = screen(&filled(true), 121, 34);
+        assert!(!lines.iter().any(|line| line.contains("HOST") || line.contains("REPORT SENDS")));
+    }
+
+    #[test]
+    fn cpu_models_lose_trademarks_clock_and_generic_words() {
+        use crate::capture::system_info_short_model as short;
+        assert_eq!(short("Intel(R) Core(TM) i5-3470 CPU @ 3.20GHz"), "Intel Core i5-3470");
+        assert_eq!(short("Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz"), "Intel Xeon E5-2680 v4");
+        assert_eq!(short("AMD EPYC 7763 64-Core Processor"), "AMD EPYC 7763");
+        assert_eq!(short("Apple M4 Pro"), "Apple M4 Pro");
+        assert_eq!(short(""), "");
     }
 
     #[test]
@@ -2032,8 +2345,11 @@ mod tests {
                         assert!(screen.contains(name), "{screen}");
                         assert!(!screen.contains(&format!("{n} {name}")), "{screen}");
                     }
+                    // No rows for these; INTERNET may name the IP version in its text.
                     for hidden in ["TCP", "UDP", "IPv4", "IPv6", "App Trans"] {
-                        assert!(!screen.contains(hidden), "{screen}");
+                        let labels = screen.lines().map(|line| line.chars().take(LABEL + 2).collect::<String>());
+                        assert!(!labels.clone().any(|label| label.contains(hidden)), "{screen}");
+                        assert!(!screen.contains(&format!("{hidden} packets")), "{screen}");
                     }
                     if rows >= 17 {
                         assert!(screen.contains("SSH host key") && screen.contains("Ethernet"));
@@ -2090,13 +2406,25 @@ mod tests {
         view.key(Key::ScrollDown);
         assert_eq!(view.layer, Some(TRANSPORT));
         assert!(row(&screen(&view, 80, 34), "TRANSPORT").contains("┃ ▸TRANSPORT"));
+        // INTERNET shares the row of LINK, so one step reaches it.
         view.key(Key::ScrollDown);
-        view.key(Key::ScrollDown);
-        assert_eq!(view.layer, Some(1));
+        assert_eq!(view.layer, Some(LINK));
+        assert!(row(&screen(&view, 80, 34), "INTERNET + LINK").contains("┃ ▸INTERNET + LINK"));
         view.key(Key::ScrollDown);
         assert_eq!((view.layer, view.measure), (Some(APPLICATION), 0));
         view.key(Key::ScrollUp);
-        assert_eq!(view.layer, Some(1));
+        assert_eq!(view.layer, Some(LINK));
+        view.key(Key::ScrollUp);
+        assert_eq!(view.layer, Some(TRANSPORT));
+        view.key(Key::Layer(2));
+        assert_eq!(view.layer, Some(LINK));
+        view.key(Key::NextLayer);
+        assert_eq!(view.layer, Some(APPLICATION));
+        view.key(Key::Layer(3));
+        view.key(Key::NextLayer);
+        assert_eq!(view.layer, Some(LINK));
+        view.key(Key::PreviousLayer);
+        assert_eq!(view.layer, Some(TRANSPORT));
         view.key(Key::Layer(3));
         view.key(Key::ScrollUp);
         assert_eq!((view.layer, view.measure), (Some(APPLICATION), 7));
@@ -2330,11 +2658,11 @@ mod tests {
     #[test]
     fn large_counts_fit_the_table() {
         let stats = stats(true);
-        stats.progress(&counters(2_000_000, 1_400_000, 600_000, 2_000_000, 0), 1, 2, 1);
+        stats.progress(&counters(2_000_000, 1_400_000, 600_000, 2_000_000, 0), 1, 2, 1, 0);
         let mut view = Dashboard::new(&stats);
         view.sample.measures[0].1.used = (u64::MAX - 1, u64::MAX);
         let lines = screen(&view, 80, 24);
         assert!(row(&lines, "TLS key exchange").contains("18E/18E"));
-        assert!(row(&lines, "INTERNET").contains("2,000,000 IP packets"));
+        assert!(row(&lines, "INTERNET + LINK").contains("2,000,000 frames ·   2.0 GB"), "{}", row(&lines, "INTERNET + LINK"));
     }
 }
