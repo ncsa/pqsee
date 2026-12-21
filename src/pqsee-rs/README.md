@@ -14,23 +14,23 @@
 Use [Cargo](https://rustup.rs) to install the CLI from crates.io.
 
 ```sh
-cargo install --locked --version 0.3.11 pqsee
+cargo install --locked --version 0.3.12 pqsee
 pqsee --version
 pqsee --help
 ```
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
-Without Rust, use the command for your platform in an empty, writable folder. It downloads [PQSee 0.3.11](https://github.com/ncsa/pqsee/releases/tag/v0.3.11), verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.11/SHA256SUMS) and opens the live dashboard for five minutes.
+Without Rust, use the command for your platform in an empty, writable folder. It downloads [PQSee 0.3.12](https://github.com/ncsa/pqsee/releases/tag/v0.3.12), verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.12/SHA256SUMS) and opens the live dashboard for five minutes.
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.sh && bash install.sh live --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.11/install.cmd && call .\install.cmd live --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 The Windows command works in Command Prompt and PowerShell. Live capture needs `sudo` or an Administrator window.
@@ -43,7 +43,7 @@ Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording i
 
 ## Optional community reports
 
-[PQSee 0.3.11](https://github.com/ncsa/pqsee/releases/tag/v0.3.11) writes a 31-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee contribute` (short: `pqsee -c`). It watches live traffic for 300 seconds, then sends the CSV and a second metadata CSV, which describes the machine and the traffic, to the PQSee intake service. `--note` adds a short note to the metadata. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, network number (ASN), OS family and version, link speed, PQSee version, duration and aggregate counts. Neither file contains IP addresses or raw packets.
+[PQSee 0.3.12](https://github.com/ncsa/pqsee/releases/tag/v0.3.12) writes a 31-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee contribute` (short: `pqsee -c`). It watches live traffic for 300 seconds, then sends the CSV and a second metadata CSV, which describes the machine and the traffic, to the PQSee intake service. `--note` adds a short note to the metadata. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, network number (ASN), OS family and version, link speed, PQSee version, duration and aggregate counts. Neither file contains IP addresses or raw packets.
 
 `pqsee contribute` is the only command that sends anything. Every other command keeps its results local. If the upload fails, PQSee opens the [intake page](https://ncsa.github.io/pqsee/intake/) with the report filled in. See the [submission guide](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption) for details.
 
@@ -52,7 +52,7 @@ Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording i
 `pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. The crate uses the Rust 2024 edition. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
 
 ```sh
-git clone --branch v0.3.11 https://github.com/ncsa/pqsee
+git clone --branch v0.3.12 https://github.com/ncsa/pqsee
 cd pqsee/src/pqsee-rs
 cargo build --release
 export PATH="$PWD/target/release:$PATH"

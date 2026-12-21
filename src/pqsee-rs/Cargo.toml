@@ -1,12 +1,12 @@
 [package]
 name = "pqsee"
-version = "0.3.11"
+version = "0.3.12"
 edition = "2024"
 license = "Apache-2.0"
 description = "Measure post-quantum cryptography adoption in packet captures, live network traffic, and Zeek logs"
 repository = "https://github.com/ncsa/pqsee"
 readme = "README.md"
-keywords = ["pqc", "tls", "ssh", "pcap", "zeek"]
+keywords = ["post-quantum", "pqc", "tls", "quic", "ml-kem"]
 categories = ["command-line-utilities", "network-programming", "cryptography"]
 include = ["src/**/*.rs", "data/pqc-identifiers.csv", "data/pqc-sizes.csv", "data/community-classical.csv", "Cargo.lock", "README.md", "LICENSE"]
 publish = ["crates-io"]
