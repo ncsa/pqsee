@@ -84,7 +84,7 @@ For live capture, open **Command Prompt or PowerShell as Administrator** in the 
 .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 300
 ```
 
-Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait five minutes for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 300` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+`.\pqsee.exe live --duration 300` is the same command. Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait five minutes for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 300` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
@@ -135,9 +135,9 @@ The folder `capture-results` holds six files of comma-separated values (CSV). Th
 
 ## 2. A live PQC handshake on a network interface
 
-Both `pqsee analyze` and `pqsee capture` accept `-i auto` to select the default IPv4 interface or, if unavailable, the default IPv6 interface. To choose a specific interface, use `-i NAME`. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee` uses a packet socket on Linux, a BPF device on macOS, and [Packet Monitor on Windows](#windows).
+Both `pqsee analyze` and `pqsee capture` accept `-i auto` to select the default IPv4 interface or, if unavailable, the default IPv6 interface. To choose a specific interface, use `-i NAME`. It captures until the time limit (`--duration`, in seconds), the packet limit (`--packets`), or Ctrl-C, and then prints the same report as in step 1. With `--live`, it also shows a live view during the capture: the PQC of each network layer, between the clients and the servers. `pqsee live` (short: `pqsee -l`) is short for `pqsee analyze -i auto --live --tui --extended --system-info`. `pqsee` reads a TPACKET_V3 ring of a packet socket on Linux, a BPF device on macOS, and [Packet Monitor on Windows](#windows). `--cidr` limits the parsing to packets to or from the networks it names, as in [a SPAN port or network tap](#a-span-port-or-network-tap).
 
-Add `--system-info` to `analyze --live` or `capture --live` to show the local OS, kernel, CPU, interface, and TCP and UDP counts below the printed live view and in the final report. The interactive stack stays centered when system information is enabled. During replay, the machine details describe the computer running PQSee and the network counts come from the recording. PQSee leaves system information out of the CSV files.
+Add `--system-info` to `analyze --live` or `capture --live` to show the local OS, kernel, CPU, interface, and TCP and UDP counts below the printed live view and in the final report. The interactive stack stays centered when system information is enabled. During replay, the machine details describe the computer running PQSee and the network counts come from the recording. PQSee leaves system information out of the CSV files, except the metadata that [`pqsee contribute`](#community-reports) writes.
 
 This step makes one post-quantum handshake and one classical handshake on the loopback interface, and `pqsee` captures both. The handshakes need OpenSSL 3.5 or newer, the first release with the hybrid group `X25519MLKEM768`. In the first terminal, create a test certificate and start a TLS server.
 
@@ -278,15 +278,18 @@ Promiscuous mode is on by default on Linux and macOS, so the interface keeps fra
 
 - **Mirror both directions.** The client's offer and the server's choice travel in opposite directions. Configure the SPAN session to copy both received and transmitted traffic. Otherwise, key exchanges appear incomplete.
 - **Use Linux or macOS.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.
-- **Busy links.** `pqsee` reads packets one at a time in a single process, which suits an access port. For a busy uplink, write rotating captures with `tcpdump` and analyze the folder, or pipe `tcpdump` into `pqsee`.
+- **Busy links.** `pqsee` parses packets in a single process. On Linux it reads them from a 128 MiB ring that it shares with the kernel, and the live view shows how many packets the kernel dropped. It tracks at most 1,000,000 TCP and 1,000,000 QUIC connections. [PQSee limits on busy links](../../docs/LIMITS.md) gives the numbers.
+- **Only your networks.** `--cidr 141.142.0.0/16,192.17.0.0/16` parses only packets to or from those networks and counts the others as skipped. To keep the other packets in the kernel, pipe a filtered `tcpdump` into `pqsee`, as [LIMITS.md](../../docs/LIMITS.md#filtering-in-the-kernel-on-a-high-volume-interface) shows.
+- **Faster than PQSee reads.** Write rotating captures with `tcpdump` and analyze the folder, or pipe `tcpdump` into `pqsee`.
 
 ```sh
+sudo pqsee analyze -i eth1 --live --cidr 141.142.0.0/16,192.17.0.0/16 span-results
 sudo tcpdump -i eth1 -w '/data/span-%Y%m%d%H%M.pcap' -G 300
 pqsee analyze /data/ span-results
 sudo tcpdump -i eth1 -w - | pqsee analyze - span-results
 ```
 
-A SPAN port carries other people's traffic. Contribute a [community report](../../community-pqc-adoption/README.md) only if you may publish measurements of that network. The report's link speed is that of the mirror interface, not that of the mirrored link.
+A SPAN port carries other people's traffic. Contribute a [community report](#community-reports) only if you may publish measurements of that network. The report's link speed is that of the mirror interface, not that of the mirrored link.
 
 ### A capture file in the live view
 
@@ -551,6 +554,10 @@ SSH uses a hybrid key exchange in 50% (2/4) of the records, and 25% (1/4) of the
 | `tls-handshake-outcomes.csv` | Completed and incomplete TLS handshakes by cipher suite and key exchange group |
 
 The files hold dates, algorithm names, and counts. They hold no addresses and no host names.
+
+### Community reports
+
+PQSee keeps every result on your computer. Only `pqsee contribute` (short: `pqsee -c`) sends anything: it measures for 300 seconds, adds `community-pqc-adoption-<id>.csv` and `community-pqc-adoption-<id>-metadata.csv` to the output folder, and sends both to the PQSee intake service. Besides the algorithm counts, the two files hold the OS, kernel, CPU, link speed, and the network (ASN) and city-level location from IPinfo, which sees your public IP address. They hold no addresses, host names or packets. Stopping early with `q` or Ctrl-C still sends the report of the traffic so far. If the upload fails, PQSee opens the [intake page](https://ncsa.github.io/pqsee/intake/) with the report filled in. The [community guide](../../community-pqc-adoption/README.md) lists every column. To contribute from each node of a Kubernetes cluster, use the [node agent](../../deploy/k8s/README.md).
 
 ## 8. Your own captures and logs
 
