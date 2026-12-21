@@ -215,6 +215,10 @@ fn link_speed(interface: &str) -> Option<u64> {
 #[cfg(windows)]
 fn link_speed(interface: &str) -> Option<u64> {
     use windows_sys::Win32::NetworkManagement::IpHelper::{ConvertInterfaceAliasToLuid, GetIfEntry2, MIB_IF_ROW2};
+    // An empty alias resolves to LUID 0, which GetIfEntry2 reads as the first interface.
+    if interface.is_empty() {
+        return None;
+    }
     let alias: Vec<u16> = interface.encode_utf16().chain([0]).collect();
     // SAFETY: MIB_IF_ROW2 is plain data; the alias is NUL terminated and the
     // row is writable, keyed by the LUID that the alias names.
@@ -323,6 +327,10 @@ fn medium(interface: &str) -> Option<Medium> {
     // IANA ifType values: ethernetCsmacd and ieee80211.
     const ETHERNET: u32 = 6;
     const IEEE80211: u32 = 71;
+    // An empty alias resolves to LUID 0, which GetIfEntry2 reads as the first interface.
+    if interface.is_empty() {
+        return None;
+    }
     let alias: Vec<u16> = interface.encode_utf16().chain([0]).collect();
     // SAFETY: as in link_speed.
     unsafe {
@@ -444,4 +452,5 @@ fn os_version_and_link_speed_are_plain() {
     assert_eq!(Link::of("../etc").medium, None);
     assert_eq!(Link::of("").medium, None);
     assert_eq!(link_speed_mbps("../etc"), None);
+    assert_eq!(link_speed_mbps(""), None);
 }

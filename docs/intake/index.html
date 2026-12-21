@@ -455,7 +455,7 @@
       </a>
       <nav class="topnav-links" aria-label="Primary links">
         <a href="https://github.com/ncsa/pqsee" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/ncsa/pqsee/blob/main/PQSee%20tutorial.pdf" target="_blank" rel="noopener">PDF Tutorial</a>
+        <a href="../pdf/pqsee-tutorial.pdf" target="_blank" rel="noopener">PDF Tutorial</a>
         <a href="https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption" target="_blank" rel="noopener">Community Dataset</a>
         <a href="https://pcao3.web.engr.illinois.edu/" target="_blank" rel="noopener">PI Profile</a>
       </nav>
@@ -481,7 +481,7 @@
         observation to the NCSA study. Participation is optional — submit only measurements you
         have permission to publish, and exclude secrets, IP addresses, or packet captures.
         New to PQSee? View the
-        <a href="https://github.com/ncsa/pqsee/blob/main/PQSee%20tutorial.pdf" target="_blank" rel="noopener"><strong>PDF tutorial</strong></a>.
+        <a href="../pdf/pqsee-tutorial.pdf" target="_blank" rel="noopener"><strong>PDF tutorial</strong></a>.
       </p>
     </div>
 
@@ -495,7 +495,7 @@
 
         <textarea
           id="csv-input"
-          name="entry.411271876"
+          name="csv"
           placeholder="Click 'Paste from clipboard' or press Ctrl+V / Cmd+V to paste your community-pqc-adoption CSV..."
           required
           spellcheck="false"
@@ -510,10 +510,9 @@
       <div id="status" class="status" role="status" aria-live="polite"></div>
 
       <div class="notes">
-        <span>Data is recorded directly in the University of Illinois Google Form &amp; Sheet.</span>
+        <span>Submit CSV sends the report and its metadata to the PQSee intake service, which keeps them without your IP address.</span>
         <span>
-          Fallback:
-          <a href="https://docs.google.com/forms/d/e/1FAIpQLScutVvfH-YF5De5o138BjlxvVxxcp3uxW-emnesRhEEqA1O3g/viewform" target="_blank" rel="noopener">Open Google Form directly</a>
+          If it fails, the files stay in your PQSee results folder; paste them here again later.
         </span>
       </div>
     </section>
@@ -587,9 +586,21 @@
   </footer>
 
   <script>
-    const FORM_ACTION =
-      "https://docs.google.com/forms/d/e/1FAIpQLScutVvfH-YF5De5o138BjlxvVxxcp3uxW-emnesRhEEqA1O3g/formResponse";
-    const ENTRY_FIELD = "entry.411271876";
+    // The PQSee intake service, the same endpoint `pqsee contribute` sends to.
+    const INTAKE_API = "https://pqsee-intake.phuong-m-cao.workers.dev/v1/report";
+    const METADATA_HEADER = "section,field,value";
+
+    // The pasted text holds the report and, from its "section,field,value"
+    // header on, the metadata. The report's first column is pqsee_version.
+    function splitReport(text) {
+      const lines = text.split(/\r\n|\r|\n/);
+      const start = lines.findIndex((line) => line.trim() === METADATA_HEADER);
+      const report = (start < 0 ? lines : lines.slice(0, start)).join("\n").trim();
+      const metadata = start < 0 ? null : lines.slice(start).join("\n").trim();
+      const rows = report.split("\n");
+      const version = rows.length > 1 && rows[0].startsWith("pqsee_version,") ? rows[1].split(",")[0] : null;
+      return { report, metadata, version };
+    }
 
     const form = document.getElementById("intake-form");
     const textarea = document.getElementById("csv-input");
@@ -639,7 +650,7 @@
 
     textarea.addEventListener("input", updateStats);
 
-    // `pqsee live contribute` opens this page with the report in the fragment
+    // `pqsee contribute` opens this page, when its upload fails, with the report in the fragment
     // (#csv=...). Browsers do not send the fragment to the server, so the report
     // leaves the machine only when the contributor selects Submit CSV.
     const prefill = new URLSearchParams(window.location.hash.slice(1)).get("csv");
@@ -666,21 +677,31 @@
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting…";
 
+      const { report, metadata, version } = splitReport(csv);
       try {
-        const body = new FormData();
-        body.append(ENTRY_FIELD, csv);
-        await fetch(FORM_ACTION, {
+        const response = await fetch(INTAKE_API, {
           method: "POST",
-          mode: "no-cors",
-          body,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ report_csv: report, metadata_csv: metadata, pqsee_version: version }),
         });
+        const answer = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setStatus("err", `The intake service did not accept the report (HTTP ${response.status}): ${answer.error || "no reason given"}`);
+          return;
+        }
         textarea.value = "";
         updateStats();
-        setStatus("ok", "Submission recorded. Thank you for contributing to the PQSee community PQC study.");
+        const id = answer.id ? ` (id ${answer.id})` : "";
+        setStatus(
+          "ok",
+          answer.status === "duplicate"
+            ? `This report was already received${id}. Thank you.`
+            : `Report received${id}. Thank you for contributing to the PQSee community PQC study.`
+        );
       } catch {
         setStatus(
           "err",
-          "Submission failed. Please check your network connection or use the Google Form link below."
+          "Could not reach the PQSee intake service. Check your network connection and try again; the files stay in your PQSee results folder."
         );
       } finally {
         submitBtn.disabled = false;

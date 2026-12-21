@@ -11,6 +11,7 @@
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/d/pqsee?logo=rust&amp;logoColor=white&amp;label=downloads&amp;cacheSeconds=3600" alt="crates.io downloads"></a>
   <a href="ReFlex.md"><img src="https://img.shields.io/badge/formal%20verification-ReFlex-blue" alt="Formal verification with ReFlex"></a>
   <a href="https://pcao3.web.engr.illinois.edu/files/ieee-qce-camera.pdf"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202024-00629B" alt="IEEE QCE 2024 paper (PDF)"></a>
+  <a href="https://arxiv.org/abs/2604.24869"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202026-00629B" alt="IEEE QCE 2026 paper (arXiv)"></a>
 </p>
 
 <p align="center">
@@ -42,7 +43,7 @@ No existing Zeek deployment is required.
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report.
 
-**[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](PQSee%20tutorial.pdf)**
+**[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](docs/pdf/pqsee-tutorial.pdf)**
 ## Getting started
 
 Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
@@ -196,7 +197,24 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 }
 ```
 
-[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](pipeline_v2.pdf)
+For the network cost of post-quantum certificate chains, please cite:
+
+Chou, Matthew, and Phuong Cao. "*Network Impact of Post-Quantum Certificate
+Chain Sizes on Time to First Byte in TLS Deployments.*" In IEEE International
+Conference on Quantum Computing and Engineering (QCE), 2026. arXiv [2604.24869](https://arxiv.org/abs/2604.24869)
+
+```bibtex
+@inproceedings{chou2026network,
+  title={Network Impact of Post-Quantum Certificate Chain Sizes on Time to First Byte in {TLS} Deployments},
+  author={Chou, Matthew and Cao, Phuong},
+  booktitle={IEEE International Conference on Quantum Computing and Engineering (QCE)},
+  year={2026},
+  eprint={2604.24869},
+  archivePrefix={arXiv}
+}
+```
+
+[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
 
 [PQSee][project] grew out of [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
 

@@ -15,6 +15,8 @@ use std::process::Command;
 
 pub const PAGE_COMMAND: &str = "cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-page";
 pub const FIGURE: &str = "pqc-catalog";
+/// Where the figure's PDF goes, with the other PDFs.
+pub const PDF_DIR: &str = "docs/pdf";
 const CATALOG: &str = "src/pqsee-rs/data/pqc-identifiers.csv";
 const SIZES: &str = "src/pqsee-rs/data/pqc-sizes.csv";
 const OID_NAMES: &str = "src/pqsee-rs/src/capture/oid_names.rs";
@@ -655,9 +657,9 @@ fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
     if figure {
         let _ = write!(
             out,
-            "[![The PQSee catalog by protocol, type, algorithm family, origin and status]({FIGURE}.png)]({FIGURE}.pdf)\n\n\
+            "[![The PQSee catalog by protocol, type, algorithm family, origin and status]({FIGURE}.png)]({PDF_DIR}/{FIGURE}.pdf)\n\n\
              *Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status \
-             of its identifiers. [`{FIGURE}.pdf`]({FIGURE}.pdf) is the same figure as a PDF.*\n"
+             of its identifiers. [`{FIGURE}.pdf`]({PDF_DIR}/{FIGURE}.pdf) is the same figure as a PDF.*\n"
         );
     }
     out + &section(catalog) + "\n"
@@ -1090,7 +1092,7 @@ pub fn write_figure(root: &Path, tex_only: bool) -> Result<Vec<PathBuf>, String>
         let tail: String = log.chars().rev().take(3000).collect::<Vec<_>>().into_iter().rev().collect();
         return Err(format!("pdflatex failed:\n{tail}"));
     }
-    let pdf = root.join(format!("{FIGURE}.pdf"));
+    let pdf = root.join(PDF_DIR).join(format!("{FIGURE}.pdf"));
     std::fs::copy(work.join(format!("{FIGURE}.pdf")), &pdf).map_err(|error| format!("{}: {error}", pdf.display()))?;
     let _ = std::fs::remove_dir_all(&work);
     written.push(pdf.clone());

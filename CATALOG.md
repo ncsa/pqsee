@@ -6,9 +6,9 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 The PQSee catalog names 970 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
-[![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](pqc-catalog.pdf)
+[![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)
 
-*Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status of its identifiers. [`pqc-catalog.pdf`](pqc-catalog.pdf) is the same figure as a PDF.*
+*Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status of its identifiers. [`pqc-catalog.pdf`](docs/pdf/pqc-catalog.pdf) is the same figure as a PDF.*
 <!-- pqc-signatures:start -->
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
