@@ -1,16 +1,19 @@
 # PQSee Kubernetes Node Agent (Prototype)
 
 A node agent that runs beside your Kubernetes workloads in its own namespace
-(`pqsee-system`) without changing application pods. On each node it runs
-`pqsee contribute` for a few minutes every hour. pqsee captures on the node's
-interface, writes the community report and its metadata, and sends both to the
-PQSee intake service over outbound HTTPS (`443`). Nothing stays on the node
-between captures.
+(`pqsee-system`) without changing application pods. On each node it captures on
+the node's interface for a few minutes every hour. Nothing stays on the node
+between captures. There are two versions, with the same image:
+
+| Version | Manifest | Runs | Results |
+|---|---|---|---|
+| Community report | `daemonset.yaml` | `pqsee contribute` | sent to the PQSee intake service over outbound HTTPS (`443`), after looking up the approximate location through IPinfo |
+| No report | `daemonset-local.yaml` | `pqsee live` | printed to the pod log; nothing is sent |
 
 ## Files
 - `Dockerfile`: Debian slim with the static `pqsee` release binary (`amd64` / `arm64`), checked against the release's `SHA256SUMS`, and `agent.sh`.
-- `agent.sh`: the loop that runs `pqsee contribute`, deletes the results, and sleeps.
-- `daemonset.yaml`: the `pqsee-system` Namespace, a `ConfigMap`, and the `DaemonSet` (capabilities `NET_RAW` and `NET_ADMIN` only, read-only root filesystem, no Kubernetes API token).
+- `agent.sh`: the loop that runs `pqsee contribute` or `pqsee live`, deletes the results, and sleeps.
+- `daemonset.yaml` and `daemonset-local.yaml`: the two versions, each with the `pqsee-system` Namespace, a `ConfigMap`, and the `DaemonSet` (capabilities `NET_RAW` and `NET_ADMIN` only, read-only root filesystem, no Kubernetes API token).
 
 ## 1. Get the image
 
@@ -18,7 +21,7 @@ Each published PQSee release triggers `.github/workflows/node-agent-image.yml`,
 which pushes `ghcr.io/ncsa/pqsee-node-agent:<version>` and `:latest` for
 `amd64` and `arm64`. Before the draft release, `.github/workflows/release.yml`
 builds the image with the new Linux binary and runs it the way the DaemonSet
-does. `bump-version` keeps the image tag in `daemonset.yaml` and the release in
+does. `bump-version` keeps the image tag in both manifests and the release in
 the `Dockerfile` at the current version.
 
 To build it yourself:
@@ -40,15 +43,30 @@ docker run --rm --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_AD
 
 ## 2. Deploy (EKS, GKE, AKS, k3s, kind)
 
-The default manifest sends community reports. To try the agent without
-uploading a report, use the [single-node K3s test](#single-node-k3s-test).
-Run these commands in `deploy/k8s`.
+Run these commands in `deploy/k8s`. Apply one of the two versions.
+
+**Community report**
 
 ```sh
 kubectl apply -f daemonset.yaml
+```
+
+**No report**
+
+```sh
+kubectl apply -f daemonset-local.yaml
+```
+
+Then watch the agents. Without a report, this log is where the results are.
+
+```sh
 kubectl -n pqsee-system get pods -o wide
 kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max-log-requests 20
 ```
+
+To change versions, apply the other file; it replaces the first and restarts the
+agents. A capture that is running then ends early, and the community version
+still sends its report.
 
 ## 3. Configuration (`ConfigMap/pqsee-agent-config`)
 | Key | Default | Purpose |
@@ -56,12 +74,12 @@ kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max
 | `INTERFACE` | `auto` | Interface name, or `auto` for the interface of the default route |
 | `DURATION_SECONDS` | `300` | Capture length per cycle |
 | `INTERVAL_SECONDS` | `3600` | Sleep between captures |
-| `CLUSTER_LABEL` | `k8s-prototype` | The `--note` in the metadata |
+| `CLUSTER_LABEL` | `k8s-prototype` | The `--note` in the metadata (community report only) |
 | `COMMUNITY_NOTE` | (unset) | A note to use instead of `CLUSTER_LABEL` |
 | `CIDR` | (empty) | Parse only these networks, comma separated (`--cidr`) |
 | `MAX_CONNECTIONS` | `50000` | Connections tracked at once, TCP and QUIC each (`--max-connections`); raise the memory limit with it |
-| `START_DELAY_SECONDS` | `600` | Each node waits a random time up to this before its first capture, so that a cluster does not upload all at once; `0` starts right away |
-| `DRY_RUN` | `false` | Run `pqsee live` instead, which sends nothing |
+| `START_DELAY_SECONDS` | `600` | Each node waits a random time up to this before its first capture, so that a cluster does not upload all at once; `0`, the default without a report, starts right away |
+| `DRY_RUN` | `false` | Run `pqsee live` instead, which sends nothing. `daemonset-local.yaml` sets it to `true` in the pod, which overrides the `ConfigMap` |
 | `RUN_ONCE` | `false` | Exit after one cycle |
 
 `MAX_CONNECTIONS` and `START_DELAY_SECONDS` need agent image 0.3.13 or
@@ -73,15 +91,17 @@ kubectl -n pqsee-system rollout restart daemonset/pqsee-node-agent
 ```
 
 ## 4. Remove
+This removes either version, with its namespace.
+
 ```sh
 kubectl delete -f daemonset.yaml
 ```
 
 ## Notes
 - Application pods are untouched. The agent runs in `pqsee-system` with `automountServiceAccountToken: false` and no inbound ports.
-- The report holds algorithm counts, the approximate location and network from IPinfo, and the node's OS, kernel and CPU; it never holds addresses, host names or packets. See [what the CSV contains](../../community-pqc-adoption/README.md#what-the-csv-contains). The DaemonSet mounts the node's `/etc/os-release` so the report names the node's OS rather than the image's Debian.
+- The community report holds algorithm counts, the approximate location and network from IPinfo, and the node's OS, kernel and CPU; it never holds addresses, host names or packets. See [what the CSV contains](../../community-pqc-adoption/README.md#what-the-csv-contains). The DaemonSet mounts the node's `/etc/os-release` so the report names the node's OS rather than the image's Debian.
 - The note goes into the metadata as written. Node names such as `ip-10-0-1-23.ec2.internal` carry internal addresses, so keep them out of `CLUSTER_LABEL` and `COMMUNITY_NOTE`.
-- When a pod stops, pqsee ends the capture and still sends the report of the traffic so far, as `pqsee contribute` does after Ctrl-C. The grace period is 120 seconds, enough for three upload attempts.
+- When a pod stops, pqsee ends the capture and still sends the report of the traffic so far, as `pqsee contribute` does after Ctrl-C, or prints the results in the version without a report. The grace period is 120 seconds with a report, enough for three upload attempts, and 60 seconds without.
 - If all upload attempts fail, pqsee exits with status 3 and the agent logs `the report was not sent`. The report and its metadata are in the pod log above that line; the agent does not send them again. (Agent image 0.3.13 or later.)
 - The memory limit is 768Mi because pqsee may hold up to 256 MiB of out-of-order TCP data, and 50,000 TCP and 50,000 QUIC connections of up to about 130 MiB each. On a busy node the 250m CPU limit throttles pqsee and the kernel drops packets; raise it there. See [docs/LIMITS.md](../../docs/LIMITS.md).
 - **Load balancers:** when TLS ends at an Ingress, ALB or cloud load balancer, the nodes see only the traffic behind it. Run the agent on nodes whose outbound traffic you want to measure.

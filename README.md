@@ -125,15 +125,16 @@ These packages install `pqsee` for every user of the machine. After that, type `
 
 | System | Package | Processors |
 |---|---|---|
-| macOS | [Homebrew](#macos-homebrew) | Apple silicon, Intel |
-| RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#rhel-dnf) (`.rpm`) | x86-64, ARM64 |
-| Ubuntu and Debian | [DEB](#ubuntu-deb) (`.deb`) | x86-64, ARM64 |
-| Arch Linux | [PKGBUILD](#arch-linux) | x86-64, ARM64 |
-| Alpine Linux | [APK](#alpine-linux) (`.apk`) | x86-64, ARM64 |
-| NixOS and Nix | [Flake](#nix) | x86-64, ARM64, Apple silicon, Intel Mac |
-| FreeBSD 14 and later | [pkg](#freebsd) (`.pkg`) | x86-64 |
+| macOS | [Homebrew](#user-content-macos-homebrew) | Apple silicon, Intel |
+| RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#user-content-rhel-dnf) (`.rpm`) | x86-64, ARM64 |
+| Ubuntu and Debian | [DEB](#user-content-ubuntu-deb) (`.deb`) | x86-64, ARM64 |
+| Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64 |
+| Arch Linux | [PKGBUILD](#user-content-arch-linux) | x86-64, ARM64 |
+| Alpine Linux | [APK](#user-content-alpine-linux) (`.apk`) | x86-64, ARM64 |
+| NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
+| FreeBSD 14 and later | [pkg](#user-content-freebsd) (`.pkg`) | x86-64 |
 | OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
-| Kubernetes | [Node agent](deploy/k8s/README.md), sends community reports by default | x86-64, ARM64 |
+| Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)) | x86-64, ARM64 |
 
 <details>
 <summary><strong>Install commands for each system</strong></summary>
@@ -165,6 +166,14 @@ sudo apt install pqsee
 ```
 
 The file adds the PQSee repository and its signing key. `sudo apt upgrade` installs newer releases.
+
+### Windows (winget)
+
+```cmd
+winget install --id NCSA.PQSee --exact
+```
+
+This works once Microsoft accepts PQSee into the winget catalog. Until then, use the [Windows command](#getting-started) above.
 
 ### Arch Linux
 

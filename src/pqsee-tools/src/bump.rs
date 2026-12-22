@@ -15,7 +15,7 @@ const DOCS: [&str; 6] = [
     "src/pqsee-rs/README.md",
 ];
 /// The Kubernetes node agent: the release it packages and the image tag.
-const DEPLOY: [&str; 3] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/README.md"];
+const DEPLOY: [&str; 4] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/daemonset-local.yaml", "deploy/k8s/README.md"];
 const INSTALLERS: [&str; 3] = ["install.sh", "install.cmd", "install-router.sh"];
 const DOWNLOAD: &str = "https://github.com/ncsa/pqsee/releases/download/v";
 const NUMBER: &str = r"[0-9]+\.[0-9]+\.[0-9]+";
@@ -289,7 +289,7 @@ mod tests {
         assert!(text.contains(historical));
         assert!(std::fs::read(copy.path("install.cmd")).unwrap().windows(2).any(|pair| pair == b"\r\n"));
         assert!(copy.read("deploy/k8s/Dockerfile").contains("ARG PQSEE_VERSION=v9.87.65\n"));
-        for name in ["deploy/k8s/daemonset.yaml", "deploy/k8s/README.md"] {
+        for name in ["deploy/k8s/daemonset.yaml", "deploy/k8s/daemonset-local.yaml", "deploy/k8s/README.md"] {
             assert!(copy.read(name).contains("ghcr.io/ncsa/pqsee-node-agent:9.87.65"), "{name}");
         }
         assert!(copy.bump(Some("9.87.66"), false));

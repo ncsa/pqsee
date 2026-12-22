@@ -1,3 +1,5 @@
+# PQSee node agent, community report: each node sends its report to the PQSee
+# intake service. daemonset-local.yaml is the version that sends nothing.
 apiVersion: v1
 kind: Namespace
 metadata:

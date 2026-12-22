@@ -2,7 +2,7 @@
 # PQSee node agent: every INTERVAL_SECONDS, run `pqsee contribute` for
 # DURATION_SECONDS. pqsee captures, writes the community report and its
 # metadata, and sends both to the PQSee intake service itself. With
-# DRY_RUN=true the agent runs `pqsee live` instead, which sends nothing.
+# DRY_RUN=true (daemonset-local.yaml) the agent runs `pqsee live` instead, which sends nothing.
 set -uo pipefail
 
 # Configuration from the environment (the ConfigMap in daemonset.yaml).

@@ -42,7 +42,7 @@ tar xzf /tmp/pqsee-rpm-repodata.tar.gz -C docs/rpm
 Two package lists live elsewhere and need an account:
 
 - **Arch User Repository.** Push `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO` to `ssh://aur@aur.archlinux.org/pqsee-bin.git`.
-- **winget.** Open a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that adds the three files of `packaging/winget` under `manifests/n/NCSA/PQSee/X.Y.Z/`. The first one asks you to accept Microsoft's contributor agreement.
+- **winget.** Open a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that adds the three files of `packaging/winget` under `manifests/n/NCSA/PQSee/X.Y.Z/`. The first one asks you to accept Microsoft's contributor agreement. Once it is merged, remove the two notes in the README that say winget is waiting for approval.
 
 The Nix flake builds the current `main` branch and needs no step.
 
