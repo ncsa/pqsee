@@ -329,7 +329,7 @@ Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c
 
 The principal investigator, Phuong Cao, carefully designed PQSee, directed the [PQC catalog](CATALOG.md), checked facts against PQC implementations and specifications, defined the Zeek-compatible protocol parsers, and directed their cross-verification with formal proofs in [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md).
 
-AI gave significant support in DevOps and in building the release packages for each distribution.
+AI gave significant support in writing code, tests, proofs and documentation, in DevOps, and in building the release packages for each distribution. The principal investigator directed and reviewed this work.
 
 ## Architecture
 
