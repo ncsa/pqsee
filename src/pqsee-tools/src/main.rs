@@ -4,7 +4,8 @@
 //!   pqsee-tools community-summary                 summarize the accepted reports (Markdown)
 //!   pqsee-tools community-import                  import the report of $GITHUB_EVENT_PATH's issue
 //!   pqsee-tools bump-version [VERSION] [--check] [--root DIR]
-//!                            pin a release in the manifest, installers and docs
+//!                            pin a release in the manifest, installers and docs,
+//!                            and start its section of the release notes
 //!   pqsee-tools package-recipes SHA256SUMS [--root DIR]
 //!                            write the Homebrew, Arch and winget recipes of a published release
 //!   pqsee-tools zeek-compare --zeek-dir DIR --pqsee-dir DIR [--register FILE]
@@ -89,6 +90,12 @@ fn main() -> ExitCode {
                     if check && !changes.is_empty() {
                         eprintln!("Run `{}` and commit the updated files.", bump::COMMAND);
                         return ExitCode::FAILURE;
+                    }
+                    if !bump::notes_written(&root, &version) {
+                        eprintln!("RELEASE_NOTES.md: replace each TODO of PQSee {version} with the changes.");
+                        if check {
+                            return ExitCode::FAILURE;
+                        }
                     }
                     println!("PQSee {version} release instructions are in sync.");
                     ExitCode::SUCCESS

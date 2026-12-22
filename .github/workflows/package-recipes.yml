@@ -1,0 +1,91 @@
+name: Package recipes
+
+# Install the published release from the recipes of `package-recipes`, which
+# `scripts/release.sh recipes` commits after a release.
+on:
+  push:
+    branches: [main]
+    paths: [Formula/**, packaging/aur/**, packaging/winget/**, .github/workflows/package-recipes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate, install, run and uninstall
+        shell: pwsh
+        run: |
+          $manifest = 'packaging\winget'
+          $version = (Select-String -Path "$manifest\NCSA.PQSee.yaml" -Pattern '^PackageVersion: (.+)$').Matches[0].Groups[1].Value
+          "winget $(winget --version)"
+          winget settings --enable LocalManifestFiles
+          # Warnings about the schema header set an exit code, so read the text.
+          $result = winget validate --manifest $manifest | Out-String
+          $result
+          if ($result -notmatch 'validation succeeded') { throw 'winget validate failed' }
+          winget install --manifest $manifest --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget install exited with $LASTEXITCODE" }
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          $found = pqsee --version
+          if ($found -ne "pqsee $version") { throw "expected pqsee $version, found $found" }
+          $report = pqsee analyze data\sample out --summary | Out-String
+          $report
+          if ($report -notmatch 'TLS key exchange +2 of 3') { throw 'wrong sample report' }
+          winget uninstall --manifest $manifest --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget uninstall exited with $LASTEXITCODE" }
+
+  homebrew:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and test the formula
+        run: |
+          brew tap ncsa/pqsee "$GITHUB_WORKSPACE"
+          brew install ncsa/pqsee/pqsee
+          brew test ncsa/pqsee/pqsee
+
+  arch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and install the Arch package
+        run: |
+          docker run --rm -v "$PWD:/src:ro" archlinux:base-devel bash -ec '
+            useradd -m build
+            install -o build -d /work
+            install -o build -m 644 /src/packaging/aur/PKGBUILD /work
+            cd /work
+            su build -c "makepkg --printsrcinfo" | diff /src/packaging/aur/.SRCINFO -
+            su build -c makepkg
+            pacman -U --noconfirm pqsee-bin-*.pkg.tar.zst
+            . ./PKGBUILD
+            pqsee --version | grep -Fx "pqsee $pkgver"
+            pqsee analyze /src/data/sample /tmp/results --summary | grep -E "TLS key exchange +2 of 3"'
+
+  nix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the flake
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
+          docker run --rm -v "$PWD:/src:ro" nixos/nix sh -ec '
+            nix --extra-experimental-features "nix-command flakes" build path:/src --out-link /tmp/pqsee
+            /tmp/pqsee/bin/pqsee --version' | tee nix.txt
+          grep -Fx "pqsee $version" nix.txt

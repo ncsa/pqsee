@@ -17,6 +17,7 @@ const DOCS: [&str; 6] = [
 /// The Kubernetes node agent: the release it packages and the image tag.
 const DEPLOY: [&str; 4] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/daemonset-local.yaml", "deploy/k8s/README.md"];
 const INSTALLERS: [&str; 3] = ["install.sh", "install.cmd", "install-router.sh"];
+const NOTES: &str = "RELEASE_NOTES.md";
 const DOWNLOAD: &str = "https://github.com/ncsa/pqsee/releases/download/v";
 const NUMBER: &str = r"[0-9]+\.[0-9]+\.[0-9]+";
 pub const COMMAND: &str = "cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version";
@@ -117,6 +118,37 @@ pub fn update(path: &str, text: &str, version: &str) -> Result<String, String> {
     Ok(result)
 }
 
+/// The release notes of `version`, without the heading.
+fn notes_of<'a>(text: &'a str, version: &str) -> Option<&'a str> {
+    let heading = format!("# PQSee {version}\n");
+    let start = if text.starts_with(&heading) { 0 } else { text.find(&format!("\n{heading}"))? + 1 } + heading.len();
+    let rest = &text[start..];
+    Some(rest.find("\n# PQSee ").map_or(rest, |end| &rest[..end + 1]))
+}
+
+/// `text` of the release notes with a section for `version`. A new section has
+/// the download table of the previous release and TODO where the changes go.
+fn add_notes(text: &str, version: &str) -> Result<String, String> {
+    if notes_of(text, version).is_some() {
+        return Ok(text.to_string());
+    }
+    let previous = text.strip_prefix("# PQSee ").and_then(|rest| rest.lines().next()).ok_or("no release on the first line")?;
+    let section = notes_of(text, previous).ok_or("no previous section")?;
+    let table = section.find("## Download PQSee ").ok_or("no download table in the previous section")?;
+    let table = section[table..].replace(previous, version);
+    Ok(format!(
+        "# PQSee {version}\n\n## TODO: name the main changes\n\n- TODO: describe each change for users.\n\n\
+         [Getting Started](https://github.com/ncsa/pqsee/blob/v{version}/src/getting-started/README.md) · \
+         [PQSee {version} on crates.io](https://crates.io/crates/pqsee/{version})\n\n{table}{text}"
+    ))
+}
+
+/// Whether the release notes of `version` are written: no TODO is left.
+pub fn notes_written(root: &Path, version: &str) -> bool {
+    let text = std::fs::read_to_string(root.join(NOTES)).unwrap_or_default();
+    notes_of(&text, version).is_some_and(|notes| !notes.contains("TODO"))
+}
+
 /// The repository that this tool was built from.
 pub fn default_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -153,6 +185,11 @@ pub fn bump(root: &Path, version: Option<&str>, check: bool) -> Result<(String, 
             changes.push((name, result));
         }
     }
+    let text = read(NOTES)?;
+    let result = add_notes(&text, &version).map_err(|error| format!("{NOTES}: {error}"))?;
+    if text != result {
+        changes.push((NOTES, result));
+    }
     if !check {
         for (name, result) in &changes {
             std::fs::write(root.join(name), result).map_err(|error| format!("{name}: {error}"))?;
@@ -180,6 +217,7 @@ mod tests {
                 std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
                 std::fs::copy(default_root().join(name), root.join(name)).unwrap();
             }
+            std::fs::copy(default_root().join(NOTES), root.join(NOTES)).unwrap();
             Copy(root)
         }
 
@@ -206,7 +244,7 @@ mod tests {
                     let path = entry.unwrap().path();
                     if path.is_dir() {
                         walk(&path, out);
-                    } else if path.extension().is_some_and(|ext| ext == "md") {
+                    } else if path.extension().is_some_and(|ext| ext == "md") && !path.ends_with(NOTES) {
                         out.push(path);
                     }
                 }
@@ -297,6 +335,25 @@ mod tests {
         for doc in copy.docs() {
             assert!(!std::fs::read_to_string(&doc).unwrap().contains("9.87.65"), "{doc:?}");
         }
+    }
+
+    #[test]
+    fn starts_the_release_notes_once() {
+        let copy = Copy::new();
+        let old = copy.read(NOTES);
+        assert!(copy.bump(Some("9.87.65"), false));
+        let new = copy.read(NOTES);
+        assert!(new.starts_with("# PQSee 9.87.65\n\n## TODO") && new.ends_with(&old));
+        let notes = notes_of(&new, "9.87.65").unwrap();
+        assert!(notes.contains("/v9.87.65/pqsee-9.87.65-Windows-x86_64.exe") && !notes.contains("\n# PQSee "));
+        let previous = old["# PQSee ".len()..].lines().next().unwrap();
+        assert!(!notes.contains(previous), "{notes}");
+        assert!(!notes_written(&copy.0, "9.87.65") && notes_written(&copy.0, previous));
+        copy.write(NOTES, &new.replacen("TODO", "Done", 2));
+        assert!(notes_written(&copy.0, "9.87.65"));
+        assert!(copy.bump(Some("9.87.65"), false));
+        assert_eq!(copy.read(NOTES), new.replacen("TODO", "Done", 2));
+        assert!(!notes_written(&copy.0, "9.87.66"));
     }
 
     #[test]

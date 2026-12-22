@@ -1,23 +1,47 @@
-# Updating the PQSee release
+# Releasing PQSee
 
-From the repository root, pass the new version to the bump script. For example, to prepare 0.3.16, run
+[`scripts/release.sh`](scripts/release.sh) does each step of a release. Run the steps in this order from the repository root, on a commit that will become `main`. A step that fails can run again.
+
+| Step | What it does |
+|---|---|
+| `scripts/release.sh prepare X.Y.Z` | Sets the version everywhere and starts the release notes |
+| `scripts/release.sh check` | Tests the committed source and packs the crate without uploading it |
+| `scripts/release.sh build` | Builds and tests every target on GitHub, and leaves a draft release |
+| `scripts/release.sh publish` | Publishes the crate and the draft. A crate version cannot be replaced |
+| `scripts/release.sh recipes` | Updates Homebrew, DNF, Arch and winget, pushes them, and waits for their install tests |
+| `scripts/release.sh winget` | Opens or updates the pull request to Microsoft's winget catalog |
+| `scripts/release.sh verify` | Checks what each channel serves |
+
+You need `git`, `cargo`, `curl`, and `gh` with a login that may write to `ncsa/pqsee`. `publish` also needs a crates.io token for `cargo`.
+
+## Prepare
+
+`prepare` runs the bump tool, which you can also run alone:
 
 ```sh
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.16
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version X.Y.Z
 ```
 
-The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router guide](docs/ROUTERS.md), and the Kubernetes node agent in `deploy/k8s`. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
+The tool updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router guide](docs/ROUTERS.md), and the Kubernetes node agent in `deploy/k8s`. It adds a section to [RELEASE_NOTES.md](RELEASE_NOTES.md) with the download table and a `TODO` for the changes. It leaves historical examples, submitted CSVs and older release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
 
-Add a `# PQSee X.Y.Z` section for the new version to [RELEASE_NOTES.md](RELEASE_NOTES.md). Review the diff and check it before committing.
+Write the changes in place of each `TODO`, review `git diff`, commit, run `check`, then push to `main`. GitHub Actions runs `bump-version --check` on pull requests, on pushes to `main` and before a release build. It fails while a file has another version or a `TODO` is left in the notes of the current version.
 
-```sh
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version --check
-git diff
-```
+If parser code changed since the last proof run, run [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md) again before the build.
 
-GitHub Actions runs the same check on pull requests, on pushes to `main`, and before the manual **Release builds** workflow builds the binaries. The release workflow creates a draft. The download links work once you publish the corresponding GitHub release. The Cargo commands require the matching version on crates.io.
+## Build
 
-The release workflow also runs these scripts and tests their results before it creates the draft.
+`build` starts the **Release builds** workflow on `main` and waits for it. The workflow tests and builds these targets:
+
+| Target | Files |
+|---|---|
+| Windows x86-64 | program |
+| macOS on Apple silicon and Intel | programs |
+| Linux x86-64 and ARM64 | programs, `.deb`, `.rpm` and `.apk` packages, signed APT and DNF indexes |
+| Routers: x86-64, ARM64, ARMv7, MIPS and MIPSel | small programs |
+| FreeBSD x86-64 | program and `.pkg` |
+| Kubernetes node agent | tests the image, which another workflow publishes after the release |
+
+The workflow then creates a draft. `build` compares the draft with the previous release and fails if a file is missing. The workflow uses these scripts:
 
 | Script | Result |
 |---|---|
@@ -28,24 +52,21 @@ The release workflow also runs these scripts and tests their results before it c
 
 The repository secret `PQSEE_SIGNING_KEY` holds the private signing key. Its public half is in [`docs/pqsee.asc`](docs/pqsee.asc) and [`docs/pqsee.sources`](docs/pqsee.sources). It expires on December 21, 2031.
 
-## After publishing
+## Publish
 
-APT reads its index from the assets of the latest release, so Ubuntu and Debian get the new version at once. The others need a commit. This repository is also the Homebrew tap, and GitHub Pages serves the DNF index from `docs/rpm`. Until the commit, they install the previous release. Write the formula, the Arch and winget recipes and the DNF index, then commit `Formula`, `packaging` and `docs/rpm`:
+Read the draft, then run `publish`. It takes the crate from the commit that the draft was built from. The download links and the APT repository work once the release is out, and the **Publish pqsee-node-agent image** workflow uploads the Kubernetes image.
 
-```sh
-gh release download --repo ncsa/pqsee --pattern SHA256SUMS --pattern pqsee-rpm-repodata.tar.gz --dir /tmp --clobber
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- package-recipes /tmp/SHA256SUMS
-rm -rf docs/rpm/repodata
-tar xzf /tmp/pqsee-rpm-repodata.tar.gz -C docs/rpm
-git add -f docs/rpm/repodata
-```
+Homebrew and DNF install the previous release until you run `recipes`. This repository is also the Homebrew tap, and GitHub Pages serves the DNF index from `docs/rpm`. `recipes` writes both, with the Arch and winget recipes, from the release's `SHA256SUMS`, commits them and pushes to `main`. The [Package recipes](.github/workflows/package-recipes.yml) workflow then installs the release with winget, Homebrew, `makepkg` and Nix. The Nix flake builds the current `main` branch and needs no step of its own.
 
-Two package lists live elsewhere and need an account:
+## Microsoft's winget catalog
 
-- **Arch User Repository.** Push `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO` to `ssh://aur@aur.archlinux.org/pqsee-bin.git`.
-- **winget.** Open a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that adds the three files of `packaging/winget` under `manifests/n/NCSA/PQSee/X.Y.Z/`. The first one asks you to accept Microsoft's contributor agreement. Once it is merged, remove the two notes in the README that say winget is waiting for approval.
+`winget` sends the files of `packaging/winget` to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) as `manifests/n/NCSA/PQSee/X.Y.Z/`. It works from a fork in your GitHub account, and only after the winget job of **Package recipes** has passed with the same files. If your earlier PQSee pull request is still open, the step replaces its version with the new one, because Microsoft accepts one version per pull request.
 
-The Nix flake builds the current `main` branch and needs no step.
+Before your first pull request, read and accept Microsoft's contributor agreement; the checklist in the pull request says that you did. Microsoft's checks and review can take days. Once the first pull request is merged, remove the two notes in the README that say winget is waiting for approval.
+
+## Arch User Repository
+
+This step needs an AUR account and stays manual. Push `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO` to `ssh://aur@aur.archlinux.org/pqsee-bin.git`.
 
 ## Maintaining the examples
 
