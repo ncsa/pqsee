@@ -1,6 +1,6 @@
 pkgbase = pqsee-bin
 	pkgdesc = Measure post-quantum cryptography in network traffic
-	pkgver = 0.3.16
+	pkgver = 0.3.17
 	pkgrel = 1
 	url = https://github.com/ncsa/pqsee
 	arch = x86_64
@@ -11,9 +11,9 @@ pkgbase = pqsee-bin
 	conflicts = pqsee
 	options = !strip
 	options = !debug
-	source_x86_64 = https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-x86_64
-	sha256sums_x86_64 = f7d701d3a75ba74f93fb4c601a122e710997ed1776bb9fd1ba9dd0101ea74f73
-	source_aarch64 = https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-aarch64
-	sha256sums_aarch64 = 93a04832a87fc00229062909034dc3580bb1efb9d26dc57aa87abb362a4efa6c
+	source_x86_64 = https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64
+	sha256sums_x86_64 = 826e9fdae3afa6f3acc8f557e4401ea71f5095e313a26e82d8555d333651d21a
+	source_aarch64 = https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-aarch64
+	sha256sums_aarch64 = d56e5ff0325f631153a5ffc87f2f1908e8e97469fb3c358aeb2222aa6bf01cf8
 
 pkgname = pqsee-bin
