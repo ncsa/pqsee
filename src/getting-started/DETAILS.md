@@ -2,7 +2,6 @@
 
 This page continues [Getting started](README.md), which shows the installer, the sample Zeek logs and the live view of `pqsee`. This page covers the rest: the installation on each system, packet captures, the live view line by line, the extended report, DNSSEC, Zeek logs, the output files, and the error messages. Each section gives a command and the output that it prints.
 
-
 `pqsee` is one Rust program, and it is the main program of PQSee. It parses packets itself, so it runs on a raw packet capture or a live interface with no Zeek installed.
 
 `pqsee` reads Transport Layer Security (TLS), QUIC, X.509 certificates, Secure Shell (SSH), and DNS Security Extensions (DNSSEC). It accepts four inputs, and none of them requires Zeek on the machine that runs `pqsee`.
@@ -70,7 +69,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 
 ### Windows
 
-The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
+The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. Since version 0.3.16, that program contains the Visual C++ runtime, so it starts on a PC without the Visual C++ Redistributable. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
 curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-source.zip -o pqsee.zip
@@ -87,7 +86,7 @@ For live capture, open **Command Prompt or PowerShell as Administrator** in the 
 
 `.\pqsee.exe live --duration 300` is the same command. Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait five minutes for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 300` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
-PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
+PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi and Ethernet on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
 With a VPN such as Tailscale, `-i auto` can choose the VPN adapter, where Packet Monitor sees no packets. Choose the physical adapter instead, for example `-i Ethernet`. Traffic inside the VPN stays encrypted there.
 
@@ -158,13 +157,13 @@ $ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/
 Negotiated TLS1.3 group: X25519MLKEM768
 ```
 
-During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view, then the session summary. We recorded this trace with PQSee 0.3.9 on macOS 26 with OpenSSL 4.1.1.
+During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view, then the session summary. We recorded this trace with PQSee 0.3.16 on macOS 27 with OpenSSL 4.1.1.
 
 ```text
 $ sudo pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-PQSee 0.3.9 live · post-quantum cryptography on lo0 · 190 packets · 2 records                00:00:10 elapsed
-Started 2026-12-15 16:50:43 CST · 1 PQC record · 1/937 unique PQC identifier used
+PQSee 0.3.16 live · post-quantum cryptography on lo0 · 134 packets · 2 records                         00:00:10 elapsed
+Started 2026-12-22 12:38:03 CST · 1 PQC record · 1/937 unique PQC identifier used
 Client offers            TCP/IP layers      share   part/all     Server Accepted Algo
                        ┏━ 4 APPLICATION ━━ kex ███░░░  50.0% ┓
                        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1
@@ -174,43 +173,43 @@ Client offers            TCP/IP layers      share   part/all     Server Accepted
                        ┃ SSH key exchange       -        0/0 ┃   no record yet
                        ┃ SSH host key           -        0/0 ┃   no record yet
                        ┣━ 3 TRANSPORT ━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ TCP packets        93.2%    177/190 ┃   177 segments · 10 connections
-                       ┃ UDP packets         6.8%     13/190 ┃   13 datagrams · 0 QUIC connections
+                       ┃ TCP packets        98.5%    132/134 ┃   132 segments · 12 connections
+                       ┃ UDP packets         1.5%      2/134 ┃   2 datagrams · 0 QUIC connections
                        ┣━ 2 INTERNET ━━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ IPv4 packets                177/190 ┃   177 packets
-                       ┃ IPv6 packets                 13/190 ┃   13 packets
+                       ┃ IPv4 packets                134/134 ┃   134 packets
+                       ┃ IPv6 packets                  0/134 ┃   0 packets
                        ┣━ 1 LINK ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ Loopback frames             190/190 ┃   190 frames · 51.1 kB · 0 without IP
-                       ┃ lo0                            22/s ┃   50.3 kbit/s · promiscuous on
+                       ┃ Loopback frames             134/134 ┃   134 frames · 52.3 kB · 0 without IP
+                       ┃ lo0                             8/s ┃   21.4 kbit/s · promiscuous on
 WIRE      latest fields┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   hex of algorithm headers only, no keys or payload
-00:00:09 L4 TLS ClientHello key_share  [pqc] X25519MLKEM768 (0x11ec)  1,220 bytes  127.0.0.1:8444
-  0000  11 ec 04 c0                                                               │....                    │
+00:00:06 L4 TLS ServerHello key_share  [pqc] X25519MLKEM768 (0x11ec)  1,124 bytes  127.0.0.1:4433
+  0000  11 ec 04 60                                                               │...`                    │
 
-─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Settings  PQC catalog 937 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
-Captured 190 packets on lo0.
-Parsed the live capture: 190 packets (177 TCP, 13 UDP, 0 tunneled, 0 other), 10 connections; wrote 3 ssl, 0 ssh and 0 x509 records to 1 hourly files
+Captured 134 packets on lo0.
+Parsed the live capture: 134 packets (132 TCP, 2 UDP, 0 tunneled, 0 other), 12 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
 Published aggregate CSVs in live-results. Hourly archives analyzed: 1.
-PQC adoption, 2026-12-15 (UTC):
+PQC adoption, 2026-12-22 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
     completed handshakes only   1 of 2 connections          50.0%
 Counts include only records that name an algorithm; certificates count once per day.
 
-PQSee live session summary: lo0 · 00:00:10 · 190 packets · 51.1 kB · 10 TCP and 0 QUIC connections
+PQSee live session summary: lo0 · 00:00:10 · 134 packets · 52.3 kB · 12 TCP and 0 QUIC connections
 ┌──────────────────┬─────────┬───────┬─────────────────────────┐
 │ Measure          │ PQC/all │ Share │ Top algorithm in use    │
 ├──────────────────┼─────────┼───────┼─────────────────────────┤
 │ TLS key exchange │     1/2 │ 50.0% │ [pqc] X25519MLKEM768 1  │
 ├──────────────────┼─────────┼───────┼─────────────────────────┤
-│ All records      │     1/3 │ 33.3% │ 1 unique PQC identifier │
+│ All records      │     1/2 │ 50.0% │ 1 unique PQC identifier │
 └──────────────────┴─────────┴───────┴─────────────────────────┘
 $ cat live-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 X25519MLKEM768,0,0,1,0,0
 ```
 
-`pqsee` read 190 packets in ten connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. A browser on the machine of this trace also opened TLS connections to a local service on port 8444. The `WIRE` line shows the latest of its client key shares, and the third TLS record is one of its connections that had not finished a handshake, so it names no key exchange. The summary counts every record in its last row, so it shows 1 of 3. Your counts will differ, because other programs also use the loopback interface.
+`pqsee` read 134 packets in 12 connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. The `WIRE` line shows the server's key share in the hybrid handshake. Your counts will differ, because other programs also use the loopback interface.
 
 Each row summarizes one field across the capture. Client offers and observed algorithms have independent totals. For example, a TLS client can advertise PQC signature schemes even when the server signature is encrypted or uses a classical scheme. The TLS 1.2 signature row counts all visible client signature offers on the left and only visible TLS 1.2 server signatures in the middle.
 
@@ -225,19 +224,20 @@ The printed view and wire headers use the layer numbers below. In the [interacti
 
 Application rows show the PQC share and the count as `part/all`. The numerator counts records with a PQC algorithm. The denominator counts all records that name an algorithm. The right column lists algorithms and their counts. The tag `[pqc]` marks a post-quantum or hybrid algorithm of the catalog, and `[classical]` marks every other named algorithm. The tag `[unlisted]` marks a code point that no table names. With `--extended`, the left column counts offers that include PQC. The QUIC row counts individual key shares. TCP and UDP show their share of all packets. The Internet and Link rows show counts and rates.
 
-`WIRE` shows algorithm headers, and each line ends with the server. For TLS, it displays the group and key length only. In the trace above, `11 ec` identifies `X25519MLKEM768` and `04 c0` specifies a key share of 1,216 bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
+`WIRE` shows algorithm headers, and each line ends with the server. For TLS, it displays the group and key length only. In the trace above, `11 ec` identifies `X25519MLKEM768` and `04 60` specifies a key share of 1,120 bytes; the 1,124 bytes on the line above it include these four header bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
 
 A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The full printed view needs a terminal of 110 columns and 40 rows. A narrower terminal clips the right column, and a shorter terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
 
 With `--extended`, the view adds the client side, the TLS 1.2 server signatures, the QUIC line, and the DNSSEC keys and signatures. The QUIC line counts the key shares of the QUIC Initial packets as they pass. The TLS lines count a QUIC handshake when its connection ends, as the report does. The recording above step 1 shows these measurements in the [interactive dashboard](README.md#interactive-dashboard).
 
-When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second run of this step with `2> live.log`.
+When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second, five-second run of this step with `2> live.log`.
 
 ```text
-[00:00:02] 22 packets
-[00:00:03] 60 packets; TLS key exchange 1 of 1
-[00:00:04] 96 packets; TLS key exchange 1 of 1
-[00:00:05] 146 packets; TLS key exchange 1 of 2
+[00:00:01] 4 packets
+[00:00:02] 54 packets; TLS key exchange 1 of 1
+[00:00:03] 68 packets; TLS key exchange 1 of 1
+[00:00:04] 74 packets; TLS key exchange 1 of 1
+[00:00:05] 123 packets; TLS key exchange 1 of 2
 ```
 
 A live capture needs the right to read packets, as the install section describes for each system. This trace uses `sudo`. An account that can read `/dev/bpf*` on macOS, or a binary with `cap_net_raw` on Linux, needs no `sudo`.
@@ -253,7 +253,7 @@ The dashboard opens in the NEON theme when the terminal is a modern emulator wit
 
 The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan and Korea that the traffic uses, of the 124 in the catalog. The row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, and again to list each sovereign PQC algorithm with its origin, type and record count. A third press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
-We recorded the 30-second demo above step 1 with PQSee 0.3.13 in the NEON theme on the Mac’s loopback interface.
+We recorded the 30-second demo above step 1 with PQSee 0.3.13 in the NEON theme on the Mac’s loopback interface. The catalog of that version had 935 PQC identifiers, so the recording shows that number.
 
 ```sh
 sudo env PQSEE_THEME=neon pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
@@ -309,8 +309,8 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --extended --speed
 The view of a replay differs from the view of an interface in three places. The lines below are from the command above.
 
 ```text
-PQSee 0.3.9 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
-                       ┃ capture file                    3/s ┃   4.7 kbit/s · replay at 4x
+PQSee 0.3.16 live · replay of real-handshakes.pcap · 2,294 packets · 115 records        00:04:25 capture time
+                       ┃ capture file                    3/s ┃   4.8 kbit/s · replay at 4x
 Settings  PQC catalog 937 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
@@ -318,7 +318,7 @@ The title line gives the file name, and its clock shows the time in the capture:
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC on unusual ports and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 972 entries (937 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST.
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC on unusual ports and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 972 entries (937 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -375,7 +375,7 @@ The `By origin` lines count the post-quantum records by the program that defined
 
 The `Unlisted identifiers` lines report code points that no catalog entry covers. For each one, `pqsee` reports the sizes of its keys and signatures and the known algorithms with the same sizes. A size match is evidence only, because two algorithms can share a size.
 
-The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog.
+The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog, with its [limitations and assumptions](../../CATALOG.md#limitations-and-assumptions).
 
 ## 4. PQC in DNSSEC
 
@@ -559,6 +559,25 @@ SSH uses a hybrid key exchange in 50% (2/4) of the records, and 25% (1/4) of the
 | `tls-handshake-outcomes.csv` | Completed and incomplete TLS handshakes by cipher suite and key exchange group |
 
 The files hold dates, algorithm names, and counts. They hold no addresses and no host names.
+
+### Tables by network, domain and port
+
+`pqsee analyze` with `--enrich` writes six more tables. `pqsee enrich INPUT OUTPUT` writes only these tables from a Zeek archive.
+
+```sh
+pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
+```
+
+| File | Records by |
+|---|---|
+| `network-prefixes.csv` | /16 network prefix of the clients and servers |
+| `domains.csv` | registered domain, such as `example.org` |
+| `asn-adoption.csv` | network number (ASN); for full coverage, give an offline [ip2asn](https://iptoasn.com/) table with `--asn-tsv FILE` |
+| `ports-services.csv` | port and service |
+| `ssh-versions.csv` | SSH software version |
+| `tls-readiness.csv` | certificate size and session resumption, by domain |
+
+These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 
 ### Community reports
 
