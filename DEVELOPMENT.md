@@ -69,4 +69,4 @@ cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-figure   # ne
 cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- catalog-page     # --check fails when CATALOG.md is stale
 ```
 
-`catalog-page` keeps the hand-written paragraph between the page title and the generated part. Run `catalog-figure` first, so the page links the PNG. The pqsee-tools tests fail when `CATALOG.md` is stale. Some pqsee tests pin catalog counts, such as `PQC catalog 935 identifiers` in the live view, so update them with the catalog.
+`catalog-page` keeps the hand-written paragraph between the page title and the generated part. Run `catalog-figure` first, so the page links the PNG. The pqsee-tools tests fail when `CATALOG.md` is stale. Some pqsee tests pin catalog counts, such as `PQC catalog 937 identifiers` in the live view, so update them with the catalog.

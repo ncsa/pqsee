@@ -1841,7 +1841,7 @@ mod tests {
         assert!(find("Ethernet frames").ends_with("4.2k/4.2k ┃   4,200 frames · 4.2 MB · 20 without IP"));
         assert!(find("┃ test0 ").ends_with("0/s ┃   0.0 kbit/s · promiscuous on"));
         let settings = text[text.iter().position(|line| line.starts_with("Settings")).unwrap()..].join(" ");
-        assert!(settings.starts_with("Settings  PQC catalog 935 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
+        assert!(settings.starts_with("Settings  PQC catalog 937 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
@@ -1851,13 +1851,13 @@ mod tests {
     fn header_counts_catalog_ids_and_records_independently() {
         let view = stats(true);
         view.record(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
-        assert!(view.text(110)[1].ends_with("0 PQC records · 0/935 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("0 PQC records · 0/937 unique PQC identifiers used"));
         let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
         view.record(Kind::X509, cert);
-        assert!(view.text(110)[1].ends_with("1 PQC record · 1/935 unique PQC identifier used"));
+        assert!(view.text(110)[1].ends_with("1 PQC record · 1/937 unique PQC identifier used"));
         view.record(Kind::X509, cert);
         view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
-        assert!(view.text(110)[1].ends_with("3 PQC records · 2/935 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("3 PQC records · 2/937 unique PQC identifiers used"));
     }
 
     #[test]
@@ -2050,7 +2050,7 @@ mod tests {
         let text = replay.text(110);
         assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
         assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 935 identifiers · replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 937 identifiers · replay at 4x")), "{text:#?}");
         assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);

@@ -81,74 +81,71 @@ const GENERATED: &str = "<!-- Generated from the PQSee identifier catalog. Do no
 const PROGRAMS: [[&str; 5]; 9] = [
     [
         "China",
-        "[ICCS][cn-iccs] [NGCC program][cn-ngcc], [CACR competition][cn-cacr] ([results][cn-competition])",
+        "[ICCS][cn-iccs] [NGCC program][cn-ngcc]; earlier [CACR competition][cn-cacr] ([results][cn-competition])",
         "[Aigis-enc][cn-aigis-enc], [Aigis-sig][cn-aigis-sig], [LAC][cn-lac], [SCloud+][cn-scloud], [HuFu][cn-hufu] and [84 NGCC public-key candidates][cn-candidates]",
-        "China evaluates domestic algorithms. ICCS expects to [complete the first NGCC round by June 2027][cn-candidates]. [Tongsuo supports hybrid SM2 and ML-KEM key exchange][cn-hybrids].",
-        "[`curveSM2MLKEM768`][cn-tls], the [SCloud+ SSH key exchange names][cn-ssh], and OIDs in [Tongsuo][cn-tongsuo] and [tlcp-pqc][cn-tlcp] under [`1.2.156`][cn-oid]. PQSee also checks the sizes of [Aigis][cn-aigis], [LAC][cn-lac], [PolarLAC][cn-polarlac], [SCloud+][cn-scloud] and [HuFu][cn-hufu]. It reports [SM2][cn-sm2], [SM3][cn-sm3] and [SM4][cn-sm4] as national classical algorithms.",
+        "China evaluates domestic candidates separately from the earlier CACR competition. ICCS expects to [complete the first NGCC round by June 2027][cn-candidates]. Independently, [Tongsuo implements hybrid SM2 and ML-KEM key exchange][cn-hybrids].",
+        "[`curveSM2MLKEM768`][cn-tls], the [SCloud+ SSH key exchange names][cn-ssh] (levels 192 and 256), and fork/library OIDs in [Tongsuo][cn-tongsuo] and `tlcp-pqc` ([ML-DSA/ML-KEM][cn-tlcp], [Aigis][cn-tlcp-aigis]) under [`1.2.156`][cn-oid] (and unlisted OIDs below `1.2.156` and `2.16.156`, which do not prove the algorithm or origin). PQSee also checks the sizes of [Aigis][cn-aigis], [LAC][cn-lac], [PolarLAC][cn-polarlac], [SCloud+][cn-scloud] and [HuFu][cn-hufu]. It reports [SM2][cn-sm2], [SM3][cn-sm3] and [SM4][cn-sm4] as national classical algorithms.",
     ],
     [
         "South Korea",
         "[KpqC](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html)",
         "SMAUG-T, NTRU+ (KEMs); HAETAE, AIMer (signatures)",
-        "Domestic algorithms next to NIST; finalized in 2025-2026; Korean Standard (KS) adoption and sector pilots",
-        "the Bouncy Castle OIDs, the code points and OIDs of the KpqC oqs-provider forks, the sizes of all four algorithms, and unlisted OIDs below `1.2.410`",
+        "Domestic algorithms next to NIST; selected in January 2025 with specifications published in January 2026. As of [22 April 2026][kr-update], KS proposals were submitted for NTRU+ and SMAUG-T; AIMer and HAETAE remain under review for future proposals.",
+        "the Bouncy Castle OIDs, the non-colliding code points and OIDs of the KpqC oqs-provider forks, the sizes of all four algorithms, and unlisted OIDs below `1.2.410` and `2.16.410`",
     ],
     [
         "Japan",
-        "[CRYPTREC](https://www.cryptrec.go.jp/en/tech_guidelines.html); academic and telecom R&D, hybrid QKD-PQC",
+        "[CRYPTREC](https://www.cryptrec.go.jp/en/method.html); academic and telecom R&D, hybrid QKD-PQC",
         "QR-UOV (signature); NEC-IBM QKD-PQC TLS proxy",
-        "Aligned with NIST; QR-UOV is in NIST's additional signatures round 3; enterprise proxies are live",
-        "the QR-UOV code points and OIDs of oqs-provider and Bouncy Castle, the QR-UOV sizes, and unlisted OIDs below `1.2.392`. The QKD-PQC proxy has no published identifier",
+        "Aligned with NIST (CRYPTREC's published list includes ML-KEM and does not list QR-UOV as a recommended signature). QR-UOV is in [NIST's additional signatures round 3][us-r3]. [NEC and IBM Japan reported a hybrid QKD-PQC TLS proxy demonstration on 17 November 2026][jp-demo].",
+        "the QR-UOV code points of oqs-provider, the Bouncy Castle QR-UOV OIDs (reused by oqs-provider for SHAKE variants; round-2 `.1.2`-`.12.2` fall under the `.*` arc) and oqs-provider's hybrid OIDs, the QR-UOV sizes, and unlisted OIDs below `1.2.392` and `2.16.392`. The QKD-PQC proxy has no identifier in the catalog",
     ],
     [
         "Russia",
         "[Rosstandart TC 26, Working Group 2.5](https://tc26.ru/about/structure/) (GOST R 34)",
-        "Hypericum, Shipovnik (paired with the Streebog hash)",
-        "Full algorithmic independence; a GOST standard track outside NIST",
-        "the sizes of Hypericum and Shipovnik, which have no published identifier; unlisted OIDs below `1.2.643`; GOST R 34.10-2012 is named as a national classical algorithm",
+        "Hypericum, Shipovnik (paired with the Streebog hash; [Fireblocks published a forgery attack on Shipovnik][ru-forgery] on 28 September 2026)",
+        "Domestic PQC candidates under consideration on a GOST standard track outside NIST",
+        "the sizes of Hypericum and Shipovnik, which have no identifier in the catalog; unlisted OIDs below `1.2.643` and `2.16.643`; GOST R 34.10-2012 is named as a national classical algorithm",
     ],
     [
         "Germany",
-        "BSI (TR-02102-1)",
-        "FrodoKEM, with mandatory classical-PQC hybrids",
-        "Approves conservative primitives outside the NIST selection; strict hybrid mandate",
-        "the FrodoKEM and Classic McEliece identifiers and sizes, alone and as hybrids; unlisted OIDs below the \
-         German arcs",
+        "BSI ([TR-02102-1][de-tr], version 2026-01)",
+        "ML-KEM, FrodoKEM-976/-1344, and selected Classic McEliece variants (hybrid key agreement)",
+        "TR-02102-1 §2.4 recommends hybrid key agreement with a classical component within its scope. On [29 September 2026][de-cmce], BSI advised against Classic McEliece for new designs following new cryptanalysis.",
+        "the FrodoKEM and Classic McEliece identifiers and sizes (Classic McEliece retained for legacy deployments), alone and as hybrids; unlisted OIDs below the German arcs (`1.2.276`, `2.16.276` and BSI's `0.4.0.127.0.7`)",
     ],
     [
         "France",
         "ANSSI",
-        "FrodoKEM, with mandatory hybrid KEMs and signatures",
-        "A conservative backup outside NIST; rules tied to the 2027 product qualification",
-        "the FrodoKEM identifiers and sizes, composite and hybrid signatures, and unlisted OIDs below `1.2.250`",
+        "FrodoKEM (in conditional hybrid examples), with hybrid recommendations for KEMs and signatures (SLH-DSA, XMSS and LMS are [exempt][fr-faq])",
+        "A conservative backup outside NIST; ANSSI's [qualification timetable][fr-news] introduces quantum-risk requirements in 2027 for the most critical products and 2028 for other products",
+        "the FrodoKEM identifiers and sizes, composite and hybrid signatures, and unlisted OIDs below `1.2.250` and `2.16.250`",
     ],
     [
         "Netherlands and Czechia",
         "NLNCSA, NÚKIB",
-        "FrodoKEM, Classic McEliece, and the NIST suite",
-        "Hedging across assumptions with conservative KEMs outside NIST",
+        "FrodoKEM, Classic McEliece, and the NIST suite (each agency specifies its own hybrid profiles and parameter sets)",
+        "Hedging across assumptions with conservative KEMs outside NIST; national requirements are not identical and do not approve every listed size",
         "the FrodoKEM and Classic McEliece identifiers and sizes",
     ],
     [
         "India",
-        "DST (NQM), TEC, RBI Q-SAFE",
-        "Indigenous PQC hardware and PKI; composite PQC-QKD",
-        "Aligned with NIST for interoperability; domestic stacks first",
-        "no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; \
-         unlisted OIDs below India's arcs are flagged",
+        "DST (NQM), TEC, [RBI Q-SAFE][in-rbi] (financial-sector committee)",
+        "Indigenous PQC hardware and PKI development plans",
+        "Aligned with NIST for interoperability while evaluating domestic stacks",
+        "no India-specific PQC identifiers are in PQSee, so NIST identifiers apply; unlisted OIDs below India's arcs are flagged (without identifying which NIST algorithm, if any, was used)",
     ],
     [
         "United Arab Emirates",
-        "UAE Cyber Security Council and National Crypto Center",
-        "A controlled sovereign migration pathway",
-        "A dual-track framework that separates sovereign critical infrastructure",
-        "no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; \
-         unlisted OIDs below the UAE's arcs are flagged",
+        "UAE Cyber Security Council and National Cryptography Centre",
+        "Sovereign and risk-based migration pathways; TII [international submissions][ae-tii]",
+        "A dual-track framework separating sovereign critical infrastructure from other sectors",
+        "no UAE-specific PQC identifiers are in PQSee, so NIST identifiers apply; unlisted OIDs below the UAE's arcs are flagged (without identifying which NIST algorithm, if any, was used)",
     ],
 ];
 
 // Reference links of the program table.
-const PROGRAM_LINKS: [&str; 21] = [
+const PROGRAM_LINKS: [&str; 32] = [
     "[cn-iccs]: https://www.niccs.org.cn/en/",
     "[cn-ngcc]: https://www.niccs.org.cn/niccs/Round1Additional/pc/list.html",
     "[cn-cacr]: https://www.cacrnet.org.cn/site/content/838.html",
@@ -160,16 +157,27 @@ const PROGRAM_LINKS: [&str; 21] = [
     "[cn-hufu]: https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/spec-files/HuFu-spec-web.pdf",
     "[cn-candidates]: https://www.niccs.org.cn/niccs/Notice/pc/content/content_2100875480644800512.html",
     "[cn-hybrids]: https://www.tongsuo.net/en/docs/features/pqc/",
-    "[cn-tls]: https://www.ietf.org/archive/id/draft-yang-tls-hybrid-sm2-mlkem-03.html#section-1",
+    "[cn-tls]: https://datatracker.ietf.org/doc/html/draft-yang-tls-hybrid-sm2-mlkem-04#section-3",
     "[cn-ssh]: https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.html#section-3.3",
     "[cn-tongsuo]: https://github.com/Tongsuo-Project/Tongsuo/blob/OSPP2025/crypto/objects/objects.txt#L382-L383",
     "[cn-tlcp]: https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/Tongsuo/crypto/objects/objects.txt#L390-L413",
+    "[cn-tlcp-aigis]: https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/aigis-provider/include/aigis_cert.h",
     "[cn-oid]: https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=%2Fzxd%2F2024005092%2F20_%E6%A0%87%E5%87%86%E8%B5%B7%E8%8D%89%2F20_WD_2024005092_%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF+%E5%AF%86%E7%A0%81%E5%BA%94%E7%94%A8%E6%A0%87%E8%AF%86.pdf#page=23",
     "[cn-aigis]: https://pqcrypto.cn/algorithm/",
     "[cn-polarlac]: https://www.niccs.org.cn/niccs/Proposal/Public-Key%20Cryptographic%20Algorithms/Round%201%20candidates/PolarLAC.zip",
     "[cn-sm2]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3EE2FD47B962578070541ED468497C5B",
     "[cn-sm3]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=45B1A67F20F3BF339211C391E9278F5E",
     "[cn-sm4]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=7803DE42D3BC5E80B0C3E5D8E873D56A",
+    "[kr-update]: https://www.kpqc.or.kr/contents/03_exhibit/board.html?board_id=board_competition&mode=view&no=12",
+    "[us-r3]: https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures",
+    "[jp-demo]: https://www.nec.com/en/press/202611/global_20261117_01.html",
+    "[ru-forgery]: https://www.fireblocks.com/blog/shipovnik-signature-forgery-discovered",
+    "[de-tr]: https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf?__blob=publicationFile#page=37",
+    "[de-cmce]: https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Hinweis_Classic_McEliece.pdf?__blob=publicationFile&v=2",
+    "[fr-news]: https://cyber.gouv.fr/actualites/avis-de-lanssi-sur-avancees-permises-par-lia-et-leur-impact-sur-la-cryptographie/",
+    "[fr-faq]: https://cyber.gouv.fr/enjeux-technologiques/cryptographie-post-quantique/faq-pqc/",
+    "[in-rbi]: https://www.rbi.org.in/SCRIPTs/BS_PressReleaseDisplay.aspx?prid=64154",
+    "[ae-tii]: https://pqcnist.tii.ae/candidate.html",
 ];
 
 fn text(value: &str) -> String {
@@ -184,10 +192,58 @@ fn kind_label(kind: &str) -> &'static str {
     SIGNATURE_KINDS.iter().find(|(k, _)| *k == kind).map_or("", |(_, label)| label)
 }
 
-fn common(row: &Row) -> Vec<String> {
+fn is_mixed_range(rows: &[Row], row: &Row) -> bool {
+    let protocol = get(row, "protocol");
+    let value = get(row, "value");
+    let mut kinds: HashSet<&str> = HashSet::new();
+    if let Some(arc) = value.strip_suffix(".*") {
+        let prefix = format!("{arc}.");
+        for other in rows {
+            let ov = get(other, "value");
+            if get(other, "protocol") == protocol && ov != value && ov.starts_with(&prefix) {
+                kinds.insert(get(other, "kind"));
+            }
+        }
+    } else if matches!(protocol, "tls-group" | "tls-sigscheme" | "tls-cipher" | "dnssec-alg")
+        && let Some((lo, hi)) = value.split_once('-')
+    {
+        let parse = |s: &str| {
+            if protocol == "dnssec-alg" {
+                s.parse::<u32>().ok()
+            } else {
+                s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")).and_then(|h| u32::from_str_radix(h, 16).ok())
+            }
+        };
+        if let (Some(lo), Some(hi)) = (parse(lo), parse(hi)) {
+            for other in rows {
+                let ov = get(other, "value");
+                if get(other, "protocol") == protocol && !ov.contains('-') && parse(ov).is_some_and(|n| (lo..=hi).contains(&n)) {
+                    kinds.insert(get(other, "kind"));
+                }
+            }
+        }
+    }
+    kinds.len() > 1
+}
+
+fn sig_type(rows: &[Row], row: &Row) -> &'static str {
+    if is_mixed_range(rows, row) { "mixed" } else { kind_label(get(row, "kind")) }
+}
+
+fn kem_type(rows: &[Row], row: &Row) -> &'static str {
+    if is_mixed_range(rows, row) {
+        "mixed"
+    } else if get(row, "kind") == "hybrid-kem" {
+        "hybrid"
+    } else {
+        "pure"
+    }
+}
+
+fn common(rows: &[Row], row: &Row) -> Vec<String> {
     vec![
         text(get(row, "family")),
-        kind_label(get(row, "kind")).to_string(),
+        sig_type(rows, row).to_string(),
         text(get(row, "origin")),
         get(row, "status").to_string(),
     ]
@@ -290,11 +346,18 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
     let mut parts = vec![
         "### Sovereign PQC signatures".to_string(),
         String::new(),
-        "Several countries select or approve post-quantum algorithms outside the NIST standards. None of these \
-         algorithms has an IANA-assigned TLS code point. Where identifiers exist, they are OIDs of one library, \
-         private-use code points of research forks, or values of an IETF draft; the rest have no identifier at \
-         all. Zeek cannot name such traffic: an unknown signature OID is logged as an empty `certificate.sig_alg`, \
-         and an unknown TLS code point appears only as a number in a client's offer."
+        "These tables cover national programs, research proposals and algorithms that national agencies recommend. \
+         Some have registered identifiers: IANA assigned TLS group `4590` (`0x11EE`) to `curveSM2MLKEM768` (combining \
+         classical SM2 with NIST ML-KEM-768; IANA cites expired revision `-03` with `Recommended=N` and `DTLS-OK=N`, \
+         while active revision `-04`, dated 21 December 2026, requests `DTLS-OK=Y`), and ISO/IEC 18033-2:2006/Amd \
+         2:2026 assigns `1.0.18033.2.2.7.*` to FrodoKEM. None of the other non-NIST primitives listed here has an \
+         IANA-assigned TLS code point; they use draft names, library-specific OIDs, private-use TLS values that \
+         implementations can reuse, or no identifier in this catalog. At runtime, `pqsee` treats `China`, `Japan`, \
+         `Korea` and `Russia` as sovereign origins; this documentation section also groups FrodoKEM and Classic \
+         McEliece under European agency recommendations. Keep algorithm origin, library assignment, agency \
+         recommendation and observed network location separate. Zeek 9.0.2 names group `4590` (`curveSM2MLKEM768`), \
+         logs an unfamiliar selected TLS group as `unknown-<number>`, logs unknown client signature offers as numbers \
+         with `policy/protocols/ssl/ssl-log-ext`, and logs unknown certificate signature OIDs as empty strings."
             .to_string(),
         String::new(),
         table(
@@ -308,18 +371,23 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
         String::new(),
         "1. **By identifier**, for the identifiers that exist. They are listed below.".to_string(),
         format!(
-            "2. **By size**, for everything else. `pqsee capture --extended` records the size of every public key, \
-             signature and key share. `pqsee analyze --extended` then writes {unlisted}: every identifier that is in no \
-             catalog and is not a known classical algorithm, with a verdict. The verdict says whether it is a \
-             private-use code point (TLS SignatureScheme `0xFE00-0xFFFF`, TLS group `0xFE00-0xFEFF`, DNSSEC 253 and 254), \
-             whether its OID is below a national arc (`1.2.<n>` or `2.16.<n>` for China 156, Korea 410, Japan 392, \
-             Russia 643, Germany 276, France 250, the Netherlands 528, Czechia 203, India 356 and the UAE 784), and \
-             whether it is *post-quantum sized* (larger than any elliptic-curve key or signature). It also names the \
-             parameter sets of the PQSee size table whose key and signature sizes match."
+            "2. **By size**, for everything else. `pqsee capture --extended` records key, signature and key-share \
+             sizes where visible and parsed (TLS 1.3 encrypts server certificates and CertificateVerify, ECH can hide \
+             inner offers, and TLS 1.3's 16-bit `key_exchange` length limit of 65,535 bytes cannot carry even the \
+             smallest Classic McEliece public key of 261,120 bytes in one share). `pqsee analyze --extended` then \
+             writes {unlisted}: every identifier that is in no catalog and is not a known classical algorithm, with a \
+             verdict. The verdict says whether it is a private-use code point (TLS SignatureScheme `0xFE00-0xFFFF`, \
+             TLS group `0x01FC-0x01FF` and `0xFE00-0xFEFF`, DNSSEC 253 and 254), whether its OID is below a national \
+             arc (`1.2.<n>` or `2.16.<n>` for China 156, Korea 410, Japan 392, Russia 643, Germany 276, France 250, \
+             the Netherlands 528, Czechia 203, India 356 and the UAE 784, or Germany's BSI arc `0.4.0.127.0.7.*`), \
+             and whether it is *post-quantum sized* (above the P-521 cutoffs: 133-byte key/share, 141-byte DER \
+             signature — a heuristic, not an upper bound for every curve, since RFC 5480 also includes 571-bit curves \
+             with 145-byte uncompressed keys). It also names the parameter sets of the PQSee size table whose key and \
+             signature sizes match."
         ),
         String::new(),
-        "Identifiers named *fork* come from research forks that use private-use code points. Other software can use \
-         the same value for another algorithm, so check the sizes too."
+        "Identifiers named *fork* come from research forks that use private-use code points or implementation-specific \
+         OIDs. Other software can reuse the same value or OID for another algorithm, so check the sizes too."
             .to_string(),
         String::new(),
     ];
@@ -334,7 +402,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                     protocol_label(protocol).unwrap_or_default().to_string(),
                     code(r),
                     text(get(r, "name")),
-                    kind_label(get(r, "kind")).to_string(),
+                    sig_type(&catalog.all, r).to_string(),
                     get(r, "status").to_string(),
                     zeek(protocol, r),
                     "yes".to_string(),
@@ -359,20 +427,38 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                     protocol_label(get(r, "protocol")).unwrap_or_default().to_string(),
                     code(r),
                     text(get(r, "name")),
-                    if get(r, "kind") == "hybrid-kem" { "hybrid" } else { "pure" }.to_string(),
+                    kem_type(&catalog.all, r).to_string(),
                     get(r, "status").to_string(),
                 ]
             }),
         ));
         parts.push(String::new());
+        parts.push(
+            "Notes on colliding and shared identifiers (the catalog keeps one row per value): in `oqs-provider`, \
+             `0xFE30`-`0xFE32` (`p521_frodo1344aes`, `frodo1344shake`, `p521_frodo1344shake`) share rows with \
+             Cloudflare's Kyber drafts; in `oqs-provider` <= 0.6, `0x0200`-`0x0202` collided with IANA's later \
+             ML-KEM assignments; in `minjoo97/oqs-provider_KpqC`, `0xFE45` (`smaug_t1`) collides with upstream OQS \
+             `p521_hqc5`, and `1.3.9999.11.*` (AIMer), `1.3.9999.13.*` (SMAUG-T) and `1.3.9999.14.*` (HAETAE) \
+             collide with upstream OQS MQOM, SDitH and SQIsign OIDs. In `NorthAdb/tlcp-pqc`, the fork-assigned \
+             `1.2.156.10197.1.303.1`, `.304.1` and `.505`-`.508` OIDs carry NIST ML-KEM/ML-DSA (alone or paired with \
+             SM2/SM3), and `.505`, `.506` and `.507` collide with GM/T OIDs (`SM2Sign-with-SHA224`, \
+             `SM2Sign-with-SHA384` and `SM2Sign-with-RMD160`). Several referenced Internet-Drafts have expired \
+             (`draft-yang-tls-hybrid-sm2-mlkem-03`, May 2026 — superseded by active revision `-04`, 21 December 2026; \
+             `draft-josefsson-ssh-frodokem-00`, September 2025; `draft-josefsson-ssh-mceliece-02`, April 2026)."
+                .to_string(),
+        );
+        parts.push(String::new());
     }
     if !sized.is_empty() {
         parts.push(
-            "Sovereign algorithms that PQSee recognizes by size. *Identifier* says whether the catalog has an \
-             identifier for the algorithm; where it says *none*, the size match is the only way to name it. \
-             KEM rows match the key shares of TLS and SSH key exchanges, alone or next to an X25519, X448, P-256, \
-             P-384 or P-521 share. *Largest* marks a signature size that is the maximum of a reference \
-             implementation; shorter signatures down to 80% of it also match."
+            "Sovereign algorithms that PQSee recognizes by size. *Family in catalog* checks whether the catalog has \
+             any identifier for that algorithm family, not for every individual parameter set (for example, \
+             `tlcp-pqc` defines `Aigis-sig1` only, and `draft-prabel-ssh-scloudplus-kex-00` names `SCloud+` levels \
+             192 and 256 only); where it says *none cataloged*, the size match is the only way to name it. KEM rows \
+             match the key shares of TLS and SSH key exchanges, alone or next to an X25519, X448, P-256, P-384 or \
+             P-521 share. *Largest* marks a reference implementation buffer bound; shorter signatures down to 80% of \
+             it also match as a tolerance (exact matches displace looser candidates), though a buffer bound alone \
+             does not establish variable-length encoding."
                 .to_string(),
         );
         parts.push(String::new());
@@ -384,7 +470,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                 "Type",
                 "Public key (bytes)",
                 "Signature or ciphertext (bytes)",
-                "Identifier",
+                "Family in catalog",
                 "Zeek",
                 "Rust parser",
             ],
@@ -403,7 +489,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                     get(r, "kind").to_string(),
                     get(r, "public_key_bytes").to_string(),
                     format!("{}{largest}", get(r, "signature_or_ciphertext_bytes")),
-                    if families.contains(&get(r, "algorithm").to_lowercase()) { "yes" } else { "none" }.to_string(),
+                    if families.contains(&get(r, "algorithm").to_lowercase()) { "yes" } else { "none cataloged" }.to_string(),
                     "not named".to_string(),
                     format!("by size, in {unlisted}"),
                 ]
@@ -411,10 +497,22 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
         ));
         parts.push(String::new());
     }
+    parts.push("### Limitations and assumptions".to_string());
+    parts.push(String::new());
     parts.push(
-        "Limits: TLS 1.3 encrypts the server's certificate and CertificateVerify, so in TLS 1.3 only the client's \
-         offers and the key shares are visible. A size match is evidence, not proof: two algorithms can share a \
-         size (ML-DSA-44 and Aigis-sig-2 both have 1312-byte keys)."
+        "- **TLS 1.3.** It encrypts the server's certificate and CertificateVerify, so only the client's offers and \
+         the key shares are visible.\n\
+         - **Size matches.** A size match is evidence, not proof: two algorithms can share a size (ML-DSA-44 and \
+         Aigis-sig-2 both have 1312-byte keys).\n\
+         - **France and Japan.** The ANSSI and CRYPTREC pages could not be read during the check of 22 December 2026. \
+         The statements about ANSSI's recommendations and timetable, and about CRYPTREC's list, were not confirmed \
+         in that check. Consult the linked pages before relying on them.\n\
+         - **Shipovnik.** The forgery is [reported by Fireblocks][ru-forgery], which says that both published \
+         implementations accept it. The PQSee project has not reproduced the attack. PQSee names algorithms; it does not \
+         check signatures.\n\
+         - **Classic McEliece.** BSI [states][de-cmce] that ISO/IEC standardized Classic McEliece in June 2026. The \
+         catalog has no ISO object identifier for it, because no public source for the number was found. PQSee does \
+         not name a certificate or key by that identifier."
             .to_string(),
     );
     parts
@@ -449,7 +547,8 @@ fn section(catalog: &Catalog) -> String {
         "The other columns:".to_string(),
         String::new(),
         "- **Type**: *pure* is a post-quantum signature on its own. *Composite* and *hybrid* combine it with RSA, \
-         ECDSA or EdDSA. *Stateful hash-based* is XMSS or LMS."
+         ECDSA or EdDSA. *Mixed* marks a code range or OID arc that covers both pure and hybrid entries. *Stateful \
+         hash-based* is XMSS or LMS."
             .to_string(),
         "- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* \
          (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends)."
@@ -517,7 +616,7 @@ fn section(catalog: &Catalog) -> String {
             &["Code point", "Signature scheme", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
             tls.iter().map(|r| {
                 let mut cells = vec![code(r), text(get(r, "name"))];
-                cells.extend(common(r));
+                cells.extend(common(&catalog.all, r));
                 cells.extend(["offers only".to_string(), "yes".to_string()]);
                 cells
             }),
@@ -556,7 +655,7 @@ fn section(catalog: &Catalog) -> String {
             &["OID", "Algorithm", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
             x509.iter().map(|r| {
                 let mut cells = vec![code(r), text(get(r, "name"))];
-                cells.extend(common(r));
+                cells.extend(common(&catalog.all, r));
                 let zeek = if catalog.named.contains(get(r, "value")) { "yes" } else { "key only" };
                 cells.extend([zeek.to_string(), "yes".to_string()]);
                 cells
@@ -592,7 +691,7 @@ fn section(catalog: &Catalog) -> String {
             &["Host key algorithm", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
             ssh.iter().map(|r| {
                 let mut cells = vec![code(r)];
-                cells.extend(common(r));
+                cells.extend(common(&catalog.all, r));
                 cells.extend(["yes".to_string(), "yes".to_string()]);
                 cells
             }),
@@ -618,7 +717,7 @@ fn section(catalog: &Catalog) -> String {
             &["Algorithm number", "Mnemonic", "Family", "Type", "Origin", "Status", "Zeek", "Rust parser"],
             dns.iter().map(|r| {
                 let mut cells = vec![code(r), text(get(r, "name"))];
-                cells.extend(common(r));
+                cells.extend(common(&catalog.all, r));
                 cells.extend(["DNSKEY and DS only".to_string(), "yes: DNSKEY, DS and RRSIG".to_string()]);
                 cells
             }),
@@ -1150,6 +1249,18 @@ mod tests {
         let current = std::fs::read_to_string(root().join("CATALOG.md")).expect("CATALOG.md");
         assert!(preface(&current).starts_with("The [**sovereign PQC** tables]"));
         assert!(write_page(&root(), true).expect("page"), "CATALOG.md is stale; run {PAGE_COMMAND}");
+    }
+
+    #[test]
+    fn mixed_ranges_are_labeled_mixed() {
+        let rows = csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv"));
+        let find = |proto: &str, val: &str| rows.iter().find(|r| get(r, "protocol") == proto && get(r, "value") == val).unwrap();
+        assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE1B-0xFE20")), "mixed");
+        assert_eq!(sig_type(&rows, find("x509-oid", "1.3.9999.15.*")), "mixed");
+        assert_eq!(kem_type(&rows, find("tls-group", "0xFE00-0xFE0F")), "mixed");
+        assert_eq!(kem_type(&rows, find("tls-group", "0xFE23-0xFE2F")), "mixed");
+        assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE1B")), "pure");
+        assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE1C")), "hybrid");
     }
 
     #[test]

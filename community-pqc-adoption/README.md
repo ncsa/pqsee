@@ -73,12 +73,12 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) defines 970 identifiers: 935 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
+The [identifier catalog](../CATALOG.md) defines 972 identifiers: 937 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
 
 | Counter | Catalog entries | Example |
 |---|---:|---|
 | `kem` | 95 | MLKEM768 |
-| `hybrid_kem` | 140 | X25519MLKEM768, mlkem768x25519-sha256 |
+| `hybrid_kem` | 142 | X25519MLKEM768, mlkem768x25519-sha256 |
 | `signature` | 395 | ML-DSA-44, SLH-DSA |
 | `hybrid_signature` | 260 | OQS hybrid signatures |
 | `composite_signature` | 37 | ssh-mldsa44-ed25519 |
@@ -87,6 +87,6 @@ The [identifier catalog](../CATALOG.md) defines 970 identifiers: 935 PQC and 35 
 | `classical` | 35 | Catalog entries such as SM2, plus standard classical labels such as X25519, RSA and ECDSA |
 | `unclassified` | — | Observed value without a recognized classification |
 
-The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 935 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
+The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 937 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
 
 Run `cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- community-summary` at the repository root to reproduce the summary locally.

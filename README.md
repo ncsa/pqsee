@@ -213,7 +213,7 @@ After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 
-PQSee recognizes [970 identifiers across 48 algorithm families](CATALOG.md). Of these, 935 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
+PQSee recognizes [972 identifiers across 48 algorithm families](CATALOG.md). Of these, 937 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
 
 The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in China, South Korea and Japan.
 
