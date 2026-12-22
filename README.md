@@ -119,12 +119,6 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 
 </details>
 
-## Does reporting stay local or go to the cloud?
-
-Reporting stays local. PQSee writes its results to a folder on your computer and uploads nothing.
-
-Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
-
 ## What PQSee Measures
 
 PQSee recognizes [970 identifiers across 48 algorithm families](CATALOG.md). Of these, 935 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
@@ -230,6 +224,14 @@ material are those of the author(s) and do not necessarily reflect the views of
 the National Science Foundation.
 
 ![NSF Logo](https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png "NSF Logo")
+
+## FAQ
+
+### Does reporting stay local or go to the cloud?
+
+Reporting stays local. PQSee writes its results to a folder on your computer and uploads nothing.
+
+Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
 
 [project]: https://pqsee.com/
 [nsf-award]: https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244
