@@ -248,19 +248,20 @@ sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 
 The dashboard opens in the NEON theme when the terminal is a modern emulator with UTF-8, such as one that sets `TERM=xterm-256color` or `COLORTERM=truecolor`. Other terminals, such as the Linux console, get the classic theme. Press `v` to cycle through the classic, NEON and MATRIX themes, or start with `PQSEE_THEME=classic`, `neon` or `matrix`.
 
-The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan, Korea and Russia that the traffic uses, of the 60 in the catalog. The row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, and again to list each sovereign PQC algorithm with its origin, type and record count. A third press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
+The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan, Korea and Russia that the traffic uses, of the 126 in the catalog. The row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, and again to list each sovereign PQC algorithm with its origin, type and record count. A third press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
-We recorded the 30-second demo above step 1 with PQSee 0.3.7 in the NEON theme on the Mac’s loopback interface.
+We recorded the 30-second demo above step 1 with PQSee 0.3.13 in the NEON theme on the Mac’s loopback interface.
 
 ```sh
 sudo env PQSEE_THEME=neon pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
 ```
 
-Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md), ML-DSA-44 DNSSEC answers from the sample captures, and QUIC handshakes that we had recorded with public web servers. The last dashboard refresh shows PQC in 48 of 124 records (38.7%). These counts reflect the mix we chose for the test.
+Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md), ML-DSA-44 DNSSEC answers from the sample captures, one [SMAUG-T5 handshake](../../data/pqc-pcaps/tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap), and QUIC handshakes that we had recorded with public web servers. The final view shows PQC in 60 of 139 records (43.2%). These counts reflect the mix we chose for the test.
 
 - Four of seven SSH key exchanges were hybrid: ML-KEM-768 with X25519 (two) or P-256 (one), and sntrup761 with X25519 (one). The other three used Curve25519, ECDH P-256 and Diffie-Hellman group 14.
-- Three of 12 DNSSEC signatures used ML-DSA-44, and the rest were classical. The DNSKEY row counts individual keys, so its total differs from the signature count.
-- The final live view shows 16 TLS key exchanges using X25519MLKEM768 and 45 using x25519 or secp384r1. In many classical ones, the client offered X25519MLKEM768 and the server chose x25519, so **UPGRADE TARGETS** names those servers.
+- Eight of 17 DNSSEC signatures used ML-DSA-44, and the rest were classical. The DNSKEY row counts individual keys, so its total differs from the signature count.
+- The final live view shows 17 TLS key exchanges using X25519MLKEM768, one using SMAUG-T5 and 48 using x25519 or secp384r1. In many classical ones, the client offered X25519MLKEM768 and the server chose x25519, so **UPGRADE TARGETS** names those servers.
+- SMAUG-T5 is one of the algorithms that South Korea's KpqC competition selected. It turns on the orange `SOVEREIGN PQC` marker, and the second press of `d` lists it with its origin.
 - Seven of 15 QUIC connections used X25519MLKEM768 and eight used X25519. The QUIC row shows 46.7% PQC use.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
