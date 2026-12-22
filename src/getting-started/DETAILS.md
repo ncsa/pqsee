@@ -37,10 +37,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.16 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.17 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -73,7 +73,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. Since version 0.3.16, that program contains the Visual C++ runtime, so it starts on a PC without the Visual C++ Redistributable. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml

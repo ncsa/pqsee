@@ -17,7 +17,7 @@ monitor.
 | [OpenBSD 8.0](#openbsd-and-netbsd) | program | live capture |
 | [NetBSD 11](#openbsd-and-netbsd) | program | live capture on NetBSD 11.1 |
 | [Raspberry Pi](#raspberry-pi) | Debian package or router program | not on a Raspberry Pi; both programs run on other ARM devices or emulators |
-| [Windows on ARM](#windows-on-arm) | program | not tested yet |
+| [Windows on ARM](#windows-on-arm) | program | capture files on GitHub's Windows 11 ARM machine; not live capture |
 | [Linux on RISC-V, IBM Power and IBM Z](#linux-on-risc-v-ibm-power-and-ibm-z) | programs | capture files in an emulator; not live capture |
 | [SONiC, Arista EOS](#network-switches) | Linux program | not tested |
 | [AWS, Google Cloud, Azure](#cloud-traffic-mirroring) | Linux program on a virtual machine | VXLAN and Geneve capture files; not in a cloud |
@@ -110,7 +110,7 @@ image from a file instead of the registry.
 Both are FreeBSD. Log in as root, open the shell (option 8), then:
 
 ```sh
-pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-FreeBSD-x86_64.pkg
+pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-FreeBSD-x86_64.pkg
 pqsee live --lite -i vtnet0
 ```
 
@@ -120,13 +120,13 @@ needs FreeBSD 14 or later. A firmware update may remove it.
 ## VyOS
 
 ```sh
-curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee_0.3.16_amd64.deb
-sudo dpkg -i pqsee_0.3.16_amd64.deb
+curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee_0.3.17_amd64.deb
+sudo dpkg -i pqsee_0.3.17_amd64.deb
 sudo pqsee live --lite -i eth0
 ```
 
 An image update removes the package. To keep PQSee, copy the
-[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-x86_64)
+[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64)
 to `/config`.
 
 ## OpenBSD and NetBSD
@@ -136,7 +136,7 @@ The programs are for x86-64. Run these commands as root.
 **OpenBSD 8.0**
 
 ```sh
-ftp -o /usr/local/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-OpenBSD-8.0-x86_64
+ftp -o /usr/local/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-OpenBSD-8.0-x86_64
 chmod 755 /usr/local/bin/pqsee
 pqsee live
 ```
@@ -147,12 +147,12 @@ OpenBSD 8.0.
 **NetBSD 11**
 
 ```sh
-ftp -o /usr/pkg/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-NetBSD-x86_64
+ftp -o /usr/pkg/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-NetBSD-x86_64
 chmod 755 /usr/pkg/bin/pqsee
 pqsee live
 ```
 
-Compare the output of `sha256` with [SHA256SUMS](https://github.com/ncsa/pqsee/releases/download/v0.3.16/SHA256SUMS).
+Compare the output of `sha256` with [SHA256SUMS](https://github.com/ncsa/pqsee/releases/download/v0.3.17/SHA256SUMS).
 `pqsee contribute` also needs `curl`: `pkg_add curl` on OpenBSD, `pkgin install curl`
 on NetBSD.
 
@@ -162,7 +162,7 @@ With a 64-bit system, follow the [Ubuntu and Debian](../README.md#ubuntu-deb)
 steps. With a 32-bit system on a Raspberry Pi 2 or later, use the router program:
 
 ```sh
-curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.16/install-router.sh
+curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh
 sudo sh install-router.sh /usr/local/bin
 ```
 
@@ -172,8 +172,8 @@ A Raspberry Pi sees only its own traffic unless you connect it to a
 ## Windows on ARM
 
 The [Windows installer](../README.md#getting-started) picks the ARM64 program.
-PQSee captures through Packet Monitor, as on other Windows machines. We have not
-tested it on an ARM device yet.
+PQSee captures through Packet Monitor, as on other Windows machines, but we have
+not tried live capture on an ARM device.
 
 ## Linux on RISC-V, IBM Power and IBM Z
 
@@ -184,7 +184,7 @@ are static, so they run on any distribution. The commands are the same as on
 ## Network switches
 
 Switches that run Linux, such as SONiC and Arista EOS, can run the static
-[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-x86_64)
+[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64)
 from their shell. PQSee then sees only packets that reach the switch's own
 processor: management traffic, not the traffic that the switch chip forwards. To
 measure that traffic, configure a [mirror port](LIMITS.md#span-and-mirror-ports)

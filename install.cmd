@@ -31,7 +31,7 @@ set args=%args% %1
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.16"
+set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.17"
 set "asset=pqsee-Windows-x86_64.exe"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"
 if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"

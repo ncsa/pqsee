@@ -1,3 +1,45 @@
+# PQSee 0.3.17
+
+## More platforms
+
+- PQSee runs on OpenBSD 8.0 and NetBSD 11, with live capture.
+- New programs for Windows on ARM and for Linux on RISC-V, IBM Power and IBM Z. We have not tried live capture on these.
+- A small container image, `ghcr.io/ncsa/pqsee`, for Docker, Podman, Apptainer and MikroTik routers, on six kinds of processors.
+- A [Helm chart](https://github.com/ncsa/pqsee/blob/v0.3.17/docs/PLATFORMS.md#helm-chart) for Kubernetes, with an option for OpenShift. It sends no community report unless you turn that on.
+- PQSee unpacks TZSP, the format in which MikroTik routers stream a copy of their traffic.
+- A [platform guide](https://github.com/ncsa/pqsee/blob/v0.3.17/docs/PLATFORMS.md) for these systems and for OPNsense, pfSense, VyOS, Raspberry Pi, network switches, and traffic mirroring on AWS, Google Cloud and Azure. It says what we tested on each and what we did not.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.17/src/getting-started/README.md) · [PQSee 0.3.17 on crates.io](https://crates.io/crates/pqsee/0.3.17)
+
+## Download PQSee 0.3.17
+
+Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Windows-x86_64.exe) |
+| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Windows-aarch64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-aarch64) |
+| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-riscv64) |
+| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-ppc64le) |
+| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-s390x) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee_0.3.17_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee_0.3.17_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-FreeBSD-x86_64.pkg) |
+| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-OpenBSD-8.0-x86_64) |
+| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-NetBSD-x86_64) |
+| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v0.3.17/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v0.3.17/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.17/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.16
 
 ## Windows fix and catalog corrections
