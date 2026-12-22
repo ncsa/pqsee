@@ -38,7 +38,7 @@ jobs:
           $report = pqsee analyze data\sample out --summary | Out-String
           $report
           if ($report -notmatch 'TLS key exchange +2 of 3') { throw 'wrong sample report' }
-          winget uninstall --manifest $manifest --disable-interactivity
+          winget uninstall --manifest $manifest --accept-source-agreements --disable-interactivity
           if ($LASTEXITCODE -ne 0) { throw "winget uninstall exited with $LASTEXITCODE" }
 
   homebrew:
