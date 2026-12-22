@@ -325,6 +325,12 @@ Reporting stays local. PQSee writes its results to a folder on your computer and
 
 Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
 
+## Architecture
+
+[![PQSee architecture: traffic, packet parser, analysis, local results, and the optional community report](architecture.png)](docs/pdf/architecture.pdf)
+
+**PQSee keeps every step on your machine; only `pqsee contribute` sends data.** (1) PQSee reads a network interface, capture files or Zeek logs. (2) The parser decodes packets, rebuilds streams and reads the handshakes. (3) The analysis matches the logged algorithms against the PQC catalog and counts them. (4) The dashboard and the CSV reports show the results. The thick arrow marks the one path off your machine: `pqsee contribute` looks up your approximate location through IPinfo, then sends the community report. [ReFlex.md](ReFlex.md) lists the parts that we verified and the parts that we did not.
+
 [project]: https://pqsee.com/
 [nsf-award]: https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244
 [ncsa]: https://www.ncsa.illinois.edu/

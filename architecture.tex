@@ -1,0 +1,82 @@
+\documentclass[tikz,border=6pt]{standalone}
+% Keep rebuilds of the published PDF independent of the build time and path.
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\usepackage{zi4}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,backgrounds}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+\definecolor{pb1}{HTML}{F1EEF6}
+\definecolor{pb3}{HTML}{A6BDDB}
+\definecolor{pb7}{HTML}{034E7B}
+
+\newcommand{\panel}[4]{% lower left, upper right, number, title
+  \begin{scope}[on background layer]
+    \fill[pb3!18!white] (#1) rectangle (#2);
+  \end{scope}
+  \path (#1 |- #2) ++(0.32,-0.33) node[badge] {#3} ++(0.22,0) node[ptitle] {\vphantom{Ap}#4};
+}
+
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  every node/.style={font=\sffamily\scriptsize},
+  ibox/.style={draw=black, line width=0.8pt, fill=white, inner sep=2.5pt, align=center,
+    text width=2.75cm, minimum height=1.25cm},
+  badge/.style={circle, fill=pb7, text=white, font=\sffamily\bfseries\scriptsize,
+    minimum size=10pt, inner sep=0.5pt},
+  ptitle/.style={font=\sffamily\bfseries\footnotesize, inner sep=1.5pt, anchor=west},
+  flow/.style={-{Latex[length=2mm,width=1.6mm]}, line width=0.9pt, rounded corners=3pt},
+  epct/.style={-{Latex[length=2.8mm,width=2.4mm]}, line width=2pt, draw=pb7},
+  elabel/.style={inner sep=1.5pt, align=left},
+]
+% Panels
+\panel{0,0}{3.6,6.5}{1}{Traffic}
+\panel{4.2,4.05}{14.4,6.5}{2}{Packet parser}
+\panel{4.2,0}{14.4,3.05}{3}{Analysis}
+\panel{15,0}{18.6,6.5}{4}{Local results}
+
+% 1: sources
+\node[ibox] (live) at (1.8,5.05) {\textbf{Network interface}\\Linux, macOS,\\FreeBSD, Windows};
+\node[ibox] (pcap) at (1.8,3.15) {\textbf{Capture files}\\pcap, pcapng,\\standard input};
+\node[ibox] (zeek) at (1.8,1.25) {\textbf{Zeek logs}\\JSON, plain or gzip};
+
+% 2: parser
+\node[ibox] (decode) at (6.05,5.05) {\textbf{Decode packets}\\link layers, tunnels,\\IP fragments};
+\node[ibox] (stream) at (9.3,5.05) {\textbf{Rebuild streams}\\TCP and QUIC, with\\verified memory limits};
+\node[ibox] (parse) at (12.55,5.05) {\textbf{Read handshakes}\\TLS, QUIC, SSH,\\X.509, DNSSEC};
+
+% 3: analysis
+\node[ibox] (logs) at (6.05,1.25) {\textbf{Hourly logs}\\\texttt{ssl}, \texttt{ssh}, \texttt{x509},\\\texttt{dnssec}};
+\node[ibox] (count) at (9.3,1.25) {\textbf{Count algorithms}\\offered, negotiated,\\and signed};
+\node[ibox] (catalog) at (12.55,1.25) {\textbf{PQC catalog}\\970 identifiers in\\48 families};
+
+% 4: results
+\node[ibox] (tui) at (16.8,5.05) {\textbf{Live dashboard}\\PQC share over time};
+\node[ibox] (csv) at (16.8,3.15) {\textbf{CSV reports}\\daily counts and\\percentages};
+\node[ibox] (report) at (16.8,1.25) {\textbf{Community report}\\counts and machine\\details};
+
+% The one path off the machine
+\node[ibox, fill=pb1, line width=1.3pt, draw=pb7, text width=3.1cm] (intake) at (16.8,-1.55)
+  {\textbf{PQSee intake service}\\receives the report};
+\draw[epct] (report) -- (intake);
+\node[elabel, anchor=east] at (16.55,-0.45) {only \texttt{pqsee contribute} sends data};
+
+% Flows
+\draw[flow] (live) -- (decode);
+\draw[flow] (pcap.east) -- (3.9,3.15) |- (decode.190);
+\draw[flow] (decode) -- (stream);
+\draw[flow] (stream) -- (parse);
+\draw[flow] (parse) -- (tui);
+\draw[flow] (parse.south) -- (12.55,3.55) -| (logs.north);
+\draw[flow] (zeek) -- (logs);
+\draw[flow] (logs) -- (count);
+\draw[flow] (catalog) -- (count);
+\draw[flow] (count.south) -- (9.3,0.28) -| (14.7,3.15) -- (csv.west);
+\draw[flow] (csv) -- (report);
+\end{tikzpicture}
+\end{document}
