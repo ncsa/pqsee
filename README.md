@@ -261,7 +261,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
 
-*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
+*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples. It includes sovereign PQC from South Korea: **SMAUG-T** (shown as SMAUG-T5), a key exchange algorithm selected in the country's [KpqC competition](https://www.kpqc.or.kr/), which PQSee marks in orange as `SOVEREIGN PQC`.*
 
 To run it on your own traffic, follow [Live capture](src/getting-started/README.md#2-live-capture) in the Getting Started guide.
 
