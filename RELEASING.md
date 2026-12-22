@@ -37,6 +37,7 @@ gh release download --repo ncsa/pqsee --pattern SHA256SUMS --pattern pqsee-rpm-r
 cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- package-recipes /tmp/SHA256SUMS
 rm -rf docs/rpm/repodata
 tar xzf /tmp/pqsee-rpm-repodata.tar.gz -C docs/rpm
+git add -f docs/rpm/repodata
 ```
 
 Two package lists live elsewhere and need an account:
