@@ -264,6 +264,17 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 To run it on your own traffic, follow [Live capture](src/getting-started/README.md#2-live-capture) in the Getting Started guide.
 
 ## Publications, Citations, and Acknowledgements
+
+### Project team
+
+- **Principal investigator:** [Phuong Cao](https://pcao3.web.engr.illinois.edu/)
+- **Co-principal investigators:**
+  - [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich)
+  - [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/), Lead Quantum HPC Scientist at Oak Ridge National Laboratory
+  - [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer)
+
+### How to cite
+
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
 
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
@@ -301,14 +312,6 @@ Conference on Quantum Computing and Engineering (QCE), 2026. arXiv [2604.24869](
 ```
 
 [![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
-
-### Project team
-
-- **Principal investigator:** [Phuong Cao](https://pcao3.web.engr.illinois.edu/)
-- **Co-principal investigators:**
-  - [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich)
-  - [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/), Lead Quantum HPC Scientist at Oak Ridge National Laboratory
-  - [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer)
 
 ### Funding and acknowledgements
 
