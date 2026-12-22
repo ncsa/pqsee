@@ -302,20 +302,23 @@ Conference on Quantum Computing and Engineering (QCE), 2026. arXiv [2604.24869](
 
 [![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
 
-[PQSee][project] grew out of [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
+### Project team
 
-We thank the [NCSA Cybersecurity](https://wiki.ncsa.illinois.edu/spaces/cybersec/pages/39951647/NCSA+Cybersecurity+Staff) team for supporting PQSee.
+- **Principal investigator:** [Phuong Cao](https://pcao3.web.engr.illinois.edu/)
+- **Co-principal investigators:**
+  - [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich)
+  - [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/), Lead Quantum HPC Scientist at Oak Ridge National Laboratory
+  - [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer)
 
-This material is based upon work supported by the [National Science Foundation](https://www.nsf.gov/)
-under [Grant No. 2430244][nsf-award].
+### Funding and acknowledgements
 
-The principal investigator is [Phuong Cao](https://pcao3.web.engr.illinois.edu/). The co-principal investigators are [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich), [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/) (Lead Quantum HPC Scientist at Oak Ridge National Laboratory), and [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer).
+<a href="https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244"><img src="https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png" height="60" alt="NSF Logo"></a>
 
-Any opinions, findings, and conclusions or recommendations expressed in this
-material are those of the author(s) and do not necessarily reflect the views of
-the National Science Foundation.
+This material is based upon work supported by the [National Science Foundation](https://www.nsf.gov/) under [Grant No. 2430244][nsf-award].
 
-![NSF Logo](https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png "NSF Logo")
+[PQSee][project] grew out of [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric]. We thank the [NCSA Cybersecurity](https://wiki.ncsa.illinois.edu/spaces/cybersec/pages/39951647/NCSA+Cybersecurity+Staff) team for supporting PQSee.
+
+> Any opinions, findings, and conclusions or recommendations expressed in this material are those of the author(s) and do not necessarily reflect the views of the National Science Foundation.
 
 ## FAQ
 
@@ -324,6 +327,23 @@ the National Science Foundation.
 Reporting stays local. PQSee writes its results to a folder on your computer and uploads nothing.
 
 Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
+
+### How is PQSee verified and tested?
+
+PQSee reads untrusted network traffic, so we check its critical parts in two ways.
+
+**Formal verification** proves properties for every input, within stated assumptions.
+
+- [Verus](src/pqsee-rs/VERUS.md) checks the Rust code that ships: 89 functions and lemmas in 14 modules. They cover the decoding of TLS, QUIC, SSH, DNS and X.509 fields, IP fragment reassembly, and the limits on connections and buffered data.
+- [ReFlex](ReFlex.md) checks a separate port of the stream logic: TCP reassembly, TLS handshake buffering and QUIC CRYPTO reassembly. Comparison tests support that the port matches the Rust code; they do not prove it.
+
+**Testing** covers the whole program on sample inputs.
+
+- The test suite runs on Linux, macOS and Windows for each pull request. It also parses randomly damaged captures, to check that they do not crash or hang PQSee.
+- With `--zeek 9`, the logs matched Zeek 9.0.2 on [391 test captures](src/pqsee-rs/zeek-match/ZEEK-MATCH.md), apart from a list of known differences.
+- Before each release, a build run installs the main Linux packages and runs them.
+
+Packet capture, most protocol state machines, algorithm names, reports and cryptography are tested but not proved. ReFlex.md lists [what we trust and what is not proved](ReFlex.md#trusted-without-proof).
 
 ### How was AI used to build PQSee?
 
