@@ -133,6 +133,7 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | NixOS and Nix | [Flake](#nix) | x86-64, ARM64, Apple silicon, Intel Mac |
 | FreeBSD 14 and later | [pkg](#freebsd) (`.pkg`) | x86-64 |
 | OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
+| Kubernetes | [Node agent](deploy/k8s/README.md), sends community reports by default | x86-64, ARM64 |
 
 <details>
 <summary><strong>Install commands for each system</strong></summary>
