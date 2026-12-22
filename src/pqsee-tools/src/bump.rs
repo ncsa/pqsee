@@ -6,8 +6,9 @@ use std::sync::LazyLock;
 
 const MANIFEST: &str = "src/pqsee-rs/Cargo.toml";
 const LOCKFILE: &str = "src/pqsee-rs/Cargo.lock";
-const DOCS: [&str; 5] = [
+const DOCS: [&str; 6] = [
     "README.md",
+    "docs/ROUTERS.md",
     "community-pqc-adoption/README.md",
     "src/getting-started/README.md",
     "src/getting-started/DETAILS.md",
@@ -15,6 +16,7 @@ const DOCS: [&str; 5] = [
 ];
 /// The Kubernetes node agent: the release it packages and the image tag.
 const DEPLOY: [&str; 3] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/README.md"];
+const INSTALLERS: [&str; 3] = ["install.sh", "install.cmd", "install-router.sh"];
 const DOWNLOAD: &str = "https://github.com/ncsa/pqsee/releases/download/v";
 const NUMBER: &str = r"[0-9]+\.[0-9]+\.[0-9]+";
 pub const COMMAND: &str = "cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version";
@@ -76,7 +78,7 @@ pub fn update(path: &str, text: &str, version: &str) -> Result<String, String> {
         }
         return Ok(PACKAGE.replace(text, |m: &Captures| format!("{}{version}\"", &m[1])).into_owned());
     }
-    if path == "install.sh" || path == "install.cmd" {
+    if INSTALLERS.contains(&path) {
         if INSTALLER_BASE.find_iter(text).count() != 1 {
             return Err(format!("Expected one release URL in {path}"));
         }
@@ -143,7 +145,7 @@ pub fn bump(root: &Path, version: Option<&str>, check: bool) -> Result<(String, 
         return Err("Releases before 0.3.6 do not include pinned installers.".into());
     }
     let mut changes = Vec::new();
-    for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(["install.sh", "install.cmd"]) {
+    for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(INSTALLERS) {
         // Bytes in, bytes out: install.cmd keeps its CRLF endings on every platform.
         let text = read(name)?;
         let result = update(name, &text, &version).map_err(|error| format!("{name}: {error}"))?;
@@ -174,7 +176,7 @@ mod tests {
             static NEXT: AtomicUsize = AtomicUsize::new(0);
             let name = format!("pqsee-bump-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
             let root = std::env::temp_dir().join(name);
-            for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(["install.sh", "install.cmd"]) {
+            for name in [MANIFEST, LOCKFILE].into_iter().chain(DOCS).chain(DEPLOY).chain(INSTALLERS) {
                 std::fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
                 std::fs::copy(default_root().join(name), root.join(name)).unwrap();
             }
@@ -341,7 +343,7 @@ mod tests {
         assert_eq!(before, copy.read("README.md"));
         assert!(copy.bump(None, false));
         assert!(copy.bump(None, true));
-        for name in ["install.sh", "install.cmd"] {
+        for name in INSTALLERS {
             assert!(copy.read(name).contains("/releases/download/v9.87.65"), "{name}");
         }
         assert!(copy.read(LOCKFILE).contains("name = \"pqsee\"\nversion = \"9.87.65\""));

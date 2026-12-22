@@ -31,7 +31,7 @@ set args=%args% %1
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.14"
+set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.15"
 set "asset=pqsee-Windows-x86_64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
 mkdir "%stage%" || exit /b 1

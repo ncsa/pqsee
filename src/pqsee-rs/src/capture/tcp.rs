@@ -65,6 +65,8 @@ const SEGMENT_OVERHEAD: usize = 96;
 /// packets leaves holes that hold back every later byte of a stream; past
 /// this, the stream that adds more counts as lost, as one past MAX_PENDING does.
 const MAX_PENDING_TOTAL: usize = 256 << 20;
+/// The same with `--lite`.
+const LITE_PENDING_TOTAL: usize = 8 << 20;
 /// Extended mode: how much of a connection is watched for an upgrade to TLS.
 const UPGRADE_WINDOW: usize = 16 * 1024;
 const UPGRADE_MAX_CHUNKS: usize = 200;
@@ -309,11 +311,11 @@ pub(crate) struct Table {
 }
 
 impl Table {
-    pub fn new(zeek: ZeekVersion, features: Features, max_connections: usize) -> Self {
+    pub fn new(zeek: ZeekVersion, features: Features, max_connections: usize, lite: bool) -> Self {
         Table {
             zeek,
             features,
-            conns: Bounded::new(max_connections, MAX_PENDING_TOTAL),
+            conns: Bounded::new(max_connections, if lite { LITE_PENDING_TOTAL } else { MAX_PENDING_TOTAL }),
             now: f64::NEG_INFINITY,
             created: 0,
             evicted: 0,
@@ -633,7 +635,7 @@ mod tests {
     fn a_full_table_ends_its_least_recently_active_connection() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        let mut table = Table::new(ZeekVersion::V9, Features::default(), 2);
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 2, false);
         table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
         table.packet(2.0, &segment(1001, 0, SYN, b""), &mut sink).unwrap();
         // The first connection is active again, so the second is the least recently active.
@@ -650,7 +652,7 @@ mod tests {
     fn out_of_order_bytes_stay_within_the_budget() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        let mut table = Table::new(ZeekVersion::V9, Features::default(), 100);
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 100, false);
         table.conns = Bounded::new(100, SEGMENT_OVERHEAD + 10);
         table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
         // A hole before byte 100: the 5 bytes after it wait, within the budget.
@@ -715,7 +717,7 @@ mod tests {
     fn a_tls_port_gets_its_analyzer_with_the_first_data() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        let mut table = Table::new(ZeekVersion::Native, Features::extended(), 100);
+        let mut table = Table::new(ZeekVersion::Native, Features::extended(), 100, false);
         table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
         assert!(table.conns.values().all(|c| c.ssl.is_none() && c.ssl_port && c.wants_data()));
         table.packet(1.1, &segment(1000, 1, ACK, b"\x16\x03\x01"), &mut sink).unwrap();

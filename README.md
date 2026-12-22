@@ -52,14 +52,14 @@ Try PQSee on sample data first. It takes one command, and you do not need admini
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd sample"
 ```
 
 **Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
@@ -67,54 +67,54 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 <details>
 <summary><strong>All commands</strong></summary>
 
-Each command downloads [PQSee 0.3.14](https://github.com/ncsa/pqsee/releases/tag/v0.3.14), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.14/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+Each command downloads [PQSee 0.3.15](https://github.com/ncsa/pqsee/releases/tag/v0.3.15), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.15/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
 
 **Install only**
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh
 ```
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd"
 ```
 
 **Analyze a packet capture or Zeek logs** (JSON format)
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 **Capture live traffic** (needs administrator rights)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh live --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd live --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 **Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, looks up your approximate location through [IPinfo](https://ipinfo.io/), and sends the report to the PQSee intake service)
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh community --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh community --duration 300
 ```
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd community --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 </details>
@@ -128,6 +128,11 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | macOS | [Homebrew](#macos-homebrew) | Apple silicon, Intel |
 | RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#rhel-dnf) (`.rpm`) | x86-64, ARM64 |
 | Ubuntu and Debian | [DEB](#ubuntu-deb) (`.deb`) | x86-64, ARM64 |
+| Arch Linux | [PKGBUILD](#arch-linux) | x86-64, ARM64 |
+| Alpine Linux | [APK](#alpine-linux) (`.apk`) | x86-64, ARM64 |
+| NixOS and Nix | [Flake](#nix) | x86-64, ARM64, Apple silicon, Intel Mac |
+| FreeBSD 14 and later | [pkg](#freebsd) (`.pkg`) | x86-64 |
+| OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
 
 ### macOS (Homebrew)
 
@@ -141,21 +146,55 @@ brew install ncsa/pqsee/pqsee
 ### RHEL (DNF)
 
 ```sh
-sudo dnf install https://github.com/ncsa/pqsee/releases/download/v0.3.14/pqsee-0.3.14-1.x86_64.rpm
+sudo curl -fsSLo /etc/yum.repos.d/pqsee.repo https://ncsa.github.io/pqsee/rpm/pqsee.repo
+sudo dnf install pqsee
 ```
 
-On ARM64, replace `x86_64` with `aarch64`.
+DNF asks once to accept the PQSee signing key, `96D2 ADEF 1B33 FC95 59C0 FC73 9CC0 0121 3363 9E15`. `sudo dnf upgrade pqsee` installs a newer release.
 
 ### Ubuntu (DEB)
 
 ```sh
-curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.14/pqsee_0.3.14_amd64.deb
-sudo apt install ./pqsee_0.3.14_amd64.deb
+sudo curl -fsSLo /etc/apt/sources.list.d/pqsee.sources https://ncsa.github.io/pqsee/pqsee.sources
+sudo apt update
+sudo apt install pqsee
 ```
 
-On ARM64, replace `amd64` with `arm64`.
+The file adds the PQSee repository and its signing key. `sudo apt upgrade` installs newer releases.
 
-To upgrade on RHEL or Ubuntu, run the commands of the newer release. Then watch your own traffic with `sudo pqsee live`.
+### Arch Linux
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/main/packaging/aur/PKGBUILD
+makepkg -si
+```
+
+### Alpine Linux
+
+```sh
+wget https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Alpine-x86_64.apk
+doas apk add --allow-untrusted ./pqsee-0.3.15-Alpine-x86_64.apk
+```
+
+On ARM64, replace `x86_64` with `aarch64`. The package is not signed, hence `--allow-untrusted`.
+
+### Nix
+
+```sh
+nix --extra-experimental-features "nix-command flakes" profile install github:ncsa/pqsee
+```
+
+This builds PQSee from source. For live capture, run `sudo $(command -v pqsee) live`.
+
+### FreeBSD
+
+```sh
+pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-FreeBSD-x86_64.pkg
+```
+
+Run it as root. `pqsee contribute` also needs `pkg install curl`.
+
+After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 

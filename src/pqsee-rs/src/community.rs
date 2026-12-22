@@ -68,7 +68,7 @@ fn upload(endpoint: &str, csv: &str, metadata: &str, run: &str) -> Result<String
     #[cfg(windows)]
     let curl = std::path::PathBuf::from(std::env::var_os("SystemRoot").ok_or_else(|| lasting("SystemRoot is not set".into()))?).join("System32/curl.exe");
     #[cfg(not(windows))]
-    let curl = "/usr/bin/curl";
+    let curl = pqsee::report::system_curl();
     let mut child = Command::new(curl)
         .args(["-q", "--silent", "--show-error", "--max-time", "30", "--max-filesize", "16384", "--write-out", "\n%{http_code}"])
         .args(["-X", "POST", "-H", "Content-Type: application/json"])

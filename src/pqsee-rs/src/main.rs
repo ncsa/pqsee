@@ -119,8 +119,11 @@ enum Command {
         /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
         #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
         cidr: Vec<Network>,
+        /// Use little memory, for a router such as OpenWrt: no packet ring, 5,000 connections and 8 MiB of held data
+        #[arg(long)]
+        lite: bool,
         /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
-        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, default_value_if("lite", "true", LITE_CONNECTIONS), value_parser = parse_connections)]
         max_connections: usize,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
@@ -181,8 +184,11 @@ enum Command {
         /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
         #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
         cidr: Vec<Network>,
+        /// Use little memory, for a router such as OpenWrt: no packet ring, 5,000 connections and 8 MiB of held data
+        #[arg(long)]
+        lite: bool,
         /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
-        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, default_value_if("lite", "true", LITE_CONNECTIONS), value_parser = parse_connections)]
         max_connections: usize,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
@@ -261,6 +267,9 @@ enum LiveCommand {
 /// show a few dozen handshakes.
 const CONTRIBUTE_SECONDS: f64 = 300.0;
 
+/// `capture::LITE_CONNECTIONS` as the default that clap reads.
+const LITE_CONNECTIONS: &str = "5000";
+
 #[derive(clap::Args)]
 struct ContributeArgs {
     #[command(flatten)]
@@ -290,8 +299,11 @@ struct LiveView {
     /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
     #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
     cidr: Vec<Network>,
+    /// Use little memory, for a router such as OpenWrt: no packet ring, 5,000 connections and 8 MiB of held data
+    #[arg(long)]
+    lite: bool,
     /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
-    #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+    #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, default_value_if("lite", "true", LITE_CONNECTIONS), value_parser = parse_connections)]
     max_connections: usize,
     /// New CSV directory (default: pqsee-results, numbered if it exists)
     #[arg(short, long, value_name = "DIR")]
@@ -300,7 +312,7 @@ struct LiveView {
 
 impl Default for LiveView {
     fn default() -> Self {
-        LiveView { interface: "auto".to_string(), plain: false, cidr: Vec::new(), max_connections: capture::MAX_CONNECTIONS, output: None }
+        LiveView { interface: "auto".to_string(), plain: false, cidr: Vec::new(), lite: false, max_connections: capture::MAX_CONNECTIONS, output: None }
     }
 }
 
@@ -328,6 +340,7 @@ impl Command {
             packets: None,
             no_promiscuous: false,
             cidr: view.cidr,
+            lite: view.lite,
             max_connections: view.max_connections,
             live: true,
             tui: !view.plain,
@@ -560,6 +573,7 @@ fn main() -> ExitCode {
             packets,
             no_promiscuous,
             cidr,
+            lite,
             max_connections,
             live: live_stats,
             tui,
@@ -594,6 +608,7 @@ fn main() -> ExitCode {
                 seconds: duration,
                 packets,
                 promiscuous: !no_promiscuous,
+                lite,
                 stats,
                 output: String::new(),
                 tui,
@@ -655,7 +670,7 @@ fn main() -> ExitCode {
                 info = info.map(|system| system.with_report(report::community_host_fields(details)));
             }
             let features = if extended { capture::Features::extended() } else { capture::Features::default() };
-            let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr, features, max_connections };
+            let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr, features, max_connections, lite };
             let source = if let Some(config) = &live {
                 parse_interface(config, &options, info.as_ref())
             } else if let Some(captures) = &captures {
@@ -764,7 +779,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, cidr, max_connections, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, cidr, lite, max_connections, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -772,7 +787,7 @@ fn main() -> ExitCode {
                 usage_error("Output already exists. Choose a new directory.");
             }
             let features = capture::Features { ssl_log_ext: ssl_log_ext || extended, extended };
-            let options = capture::Options { zeek, local_networks: local_nets, only: cidr, features, max_connections };
+            let options = capture::Options { zeek, local_networks: local_nets, only: cidr, features, max_connections, lite };
             let result = match interface {
                 Some(interface) => {
                     let config = capture::live::Config {
@@ -780,6 +795,7 @@ fn main() -> ExitCode {
                         seconds: duration,
                         packets,
                         promiscuous: !no_promiscuous,
+                        lite,
                         stats: live.then_some(refresh),
                         tui,
                         output: output.display().to_string(),
@@ -856,6 +872,11 @@ mod tests {
         }
         assert!(matches!(expanded(&["pqsee", "capture", "a.pcap", "-o", "out", "--max-connections", "500"]), Command::Capture { max_connections: 500, .. }));
         assert!(matches!(expanded(&["pqsee", "-l"]), Command::Analyze { max_connections: capture::MAX_CONNECTIONS, .. }));
+        // --lite lowers the default, and a given limit still wins.
+        for (args, limit) in [(&["pqsee", "live", "--lite"][..], capture::LITE_CONNECTIONS), (&["pqsee", "contribute", "--lite", "--max-connections", "500"], 500)] {
+            assert!(matches!(expanded(args), Command::Analyze { lite: true, max_connections, .. } if max_connections == limit), "{args:?}");
+        }
+        assert!(matches!(expanded(&["pqsee", "capture", "a.pcap", "-o", "out", "--lite"]), Command::Capture { lite: true, max_connections: capture::LITE_CONNECTIONS, .. }));
         for bad in ["0", "-1", "many"] {
             assert!(Cli::try_parse_from(["pqsee", "live", &format!("--max-connections={bad}")]).is_err(), "{bad}");
         }

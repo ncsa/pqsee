@@ -316,6 +316,8 @@ mod summary_tests {
 }
 
 mod community;
+#[cfg(not(windows))]
+pub use community::system_curl;
 pub use community::{
     Capture as CommunityCapture, Exported as CommunityReport, Location as CommunityLocation, export as write_community_pqc_adoption,
     host_fields as community_host_fields,

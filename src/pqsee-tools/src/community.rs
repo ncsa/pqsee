@@ -334,7 +334,7 @@ pub fn validate(path: &str, raw: &[u8], algorithms: Option<&mut Details>) -> Che
         let (protocol, measure, total, known, pqc, pct) = (fields[6], fields[7], fields[8], fields[9], fields[10], fields[11]);
         let counts = &fields[12..fields.len().min(21)];
         require(matches(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}", version), "Invalid version")?;
-        require(["windows", "linux", "macos"].contains(&os), "Invalid OS family")?;
+        require(["windows", "linux", "macos", "freebsd"].contains(&os), "Invalid OS family")?;
         let capture: Vec<String> = fields[..6].iter().map(|field| field.to_string()).collect();
         require(metadata.as_ref().is_none_or(|previous| *previous == capture), "Inconsistent capture metadata")?;
         metadata = Some(capture);

@@ -104,6 +104,63 @@ jobs:
           path: out/pqsee-*
           if-no-files-found: error
 
+  # The small binaries for routers and the FreeBSD package, cross-built.
+  cross:
+    needs: docs
+    name: Build for ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [router, freebsd]
+    env:
+      ZIG_VERSION: 0.17.1
+      ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+      # Rust ships no standard library for MIPS; a fixed nightly builds it.
+      PQSEE_NIGHTLY: nightly-2026-12-22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the build tools
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          if [ "${{ matrix.system }}" = freebsd ]; then
+            rustup target add x86_64-unknown-freebsd
+            sudo apt-get update -qq
+            sudo apt-get install -y clang lld zstd
+          else
+            rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+            rustup toolchain install "$PQSEE_NIGHTLY" --profile minimal --component rust-src
+            archive=zig-x86_64-linux-$ZIG_VERSION.tar.xz
+            curl -fsSLo "$RUNNER_TEMP/$archive" "https://ziglang.org/download/$ZIG_VERSION/$archive"
+            echo "$ZIG_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/zig"
+            tar xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/zig" --strip-components 1
+          fi
+      - name: Build
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
+          ZIG="$RUNNER_TEMP/zig/zig" "scripts/build-${{ matrix.system }}.sh" "$version" out
+      - name: Run the router binaries
+        if: matrix.system == 'router'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user-static
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
+          for arch in x86_64 aarch64 arm:armv7 mips mipsel; do
+            binary=out/pqsee-$version-Router-${arch#*:}
+            test "$("qemu-${arch%:*}-static" "$binary" --version)" = "pqsee $version"
+            "qemu-${arch%:*}-static" "$binary" analyze data/pqc-pcaps/real/real-handshakes.pcap "report-${arch#*:}" --lite | grep -E 'TLS key exchange +17 of 66'
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-${{ matrix.system }}
+          path: out/pqsee-*
+          if-no-files-found: error
+
   # The image that node-agent-image.yml publishes once the release is out,
   # built here from this run's Linux binary and run the way daemonset.yaml runs it.
   node-agent:
@@ -152,7 +209,7 @@ jobs:
           test "$(docker inspect stop-test --format '{{.State.ExitCode}}')" = 0
 
   packages:
-    name: Build and install the .deb and .rpm packages
+    name: Build, sign and install the packages
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -170,6 +227,8 @@ jobs:
           merge-multiple: true
       - name: Build the packages
         shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.PQSEE_SIGNING_KEY }}
         run: |
           archive=nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz
           curl -fsSLo "$RUNNER_TEMP/$archive" "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/$archive"
@@ -177,15 +236,29 @@ jobs:
           tar xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" nfpm
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          # The key of docs/pqsee.asc signs the .rpm packages and both repositories.
+          umask 077
+          printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.asc"
+          gpg --batch --quiet --import "$RUNNER_TEMP/key.asc"
+          umask 022
           NFPM="$RUNNER_TEMP/nfpm" scripts/build-packages.sh "$version" assets
-      - name: Install them on Ubuntu and Rocky Linux
+          rm "$RUNNER_TEMP/key.asc"
+          sudo apt-get update -qq
+          sudo apt-get install -y apt-utils createrepo-c rpm
+          scripts/build-repos.sh "$version" assets
+          mkdir "$RUNNER_TEMP/public"
+          gpg --homedir "$RUNNER_TEMP/public" --batch --quiet --import docs/pqsee.asc
+          gpg --homedir "$RUNNER_TEMP/public" --batch --verify assets/InRelease
+      - name: Install them on Ubuntu, Rocky Linux and Alpine
         shell: bash
         run: |
           check="pqsee --version | grep -Fx 'pqsee $VERSION' && pqsee analyze /sample /tmp/results --summary | grep -E 'TLS key exchange +2 of 3'"
           run=(docker run --rm -v "$PWD/assets:/assets:ro" -v "$PWD/data/sample:/sample:ro")
-          "${run[@]}" ubuntu:24.04 bash -ec "apt-get update -qq; apt-get install -y '/assets/pqsee_${VERSION}_amd64.deb'; $check"
+          # The published source file, with this run's packages in place of the latest release.
+          "${run[@]}" -v "$PWD/docs/pqsee.sources:/pqsee.sources:ro" ubuntu:24.04 bash -ec "sed 's|^URIs: .*|URIs: file:/assets/|' /pqsee.sources > /etc/apt/sources.list.d/pqsee.sources; apt-get update; apt-get install -y pqsee; $check"
+          "${run[@]}" alpine:3 sh -ec "apk add --allow-untrusted '/assets/pqsee-$VERSION-Alpine-x86_64.apk'; $check"
           for release in 9 10; do
-            "${run[@]}" "rockylinux/rockylinux:$release" bash -ec "dnf install -y '/assets/pqsee-$VERSION-1.x86_64.rpm'; $check"
+            "${run[@]}" -v "$PWD/docs/pqsee.asc:/key.asc:ro" "rockylinux/rockylinux:$release" bash -ec "rpm --import /key.asc; rpm -K '/assets/pqsee-$VERSION-1.x86_64.rpm' | grep -F 'signatures OK'; dnf install -y '/assets/pqsee-$VERSION-1.x86_64.rpm'; $check"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -193,11 +266,18 @@ jobs:
           path: |
             assets/*.deb
             assets/*.rpm
+            assets/*.apk
+            assets/pqsee-rpm-repodata.tar.gz
+            assets/InRelease
+            assets/Release
+            assets/Release.gpg
+            assets/Packages
+            assets/Packages.gz
           if-no-files-found: error
 
   draft:
     name: Prepare unpublished release
-    needs: [build, node-agent, packages]
+    needs: [build, cross, node-agent, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -214,6 +294,11 @@ jobs:
         with:
           name: packages
           path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cross-*
+          path: assets
+          merge-multiple: true
       - name: Assemble assets and release notes
         shell: bash
         run: |
@@ -228,9 +313,9 @@ jobs:
           done
           git archive --format=zip --prefix=pqsee/ -o assets/pqsee-source.zip "$GITHUB_SHA"
           # .gitattributes keeps CRLF in install.cmd, which cmd.exe labels need.
-          cp install.sh install.cmd assets/
+          cp install.sh install.cmd install-router.sh assets/
           grep -q $'\r$' assets/install.cmd
-          (cd assets && sha256sum pqsee[-_]* install.sh install.cmd > SHA256SUMS && sha256sum -c SHA256SUMS)
+          (cd assets && sha256sum pqsee[-_]* install.sh install.cmd install-router.sh > SHA256SUMS && sha256sum -c SHA256SUMS)
           # Always calculate the hashes from this run, even for a rebuilt version.
           awk -v v="$version" '
             /^# PQSee / { if (found) exit; found=($3 == v); next }
@@ -261,4 +346,5 @@ jobs:
           # Leave the README artwork in the source archive.
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
             --title "PQSee $VERSION" --notes-file notes.md \
-            assets/pqsee[-_]* assets/install.sh assets/install.cmd assets/SHA256SUMS
+            assets/pqsee[-_]* assets/install* assets/SHA256SUMS \
+            assets/InRelease assets/Release assets/Release.gpg assets/Packages assets/Packages.gz

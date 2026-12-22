@@ -197,10 +197,22 @@ pub struct Options {
     /// port opens connections faster than idle ones time out; past this, the
     /// least recently active one ends early, as if it had timed out.
     pub max_connections: usize,
+    /// `--lite`: hold back far fewer bytes, for a router or a small machine.
+    pub lite: bool,
 }
+
+/// A 64-bit counter shared between threads, with a lock where the processor has none.
+#[cfg(not(target_has_atomic = "64"))]
+use portable_atomic::AtomicU64;
+#[cfg(target_has_atomic = "64")]
+use std::sync::atomic::AtomicU64;
 
 /// `Options::max_connections` unless the user chooses another limit.
 pub const MAX_CONNECTIONS: usize = 1_000_000;
+
+/// `Options::max_connections` with `--lite`, about 12 MB for TCP and for QUIC
+/// if every connection stops in the middle of its handshake.
+pub const LITE_CONNECTIONS: usize = 5_000;
 
 /// Output beyond Zeek's default logs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -634,7 +646,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         summary: Summary::default(),
         live: None,
     };
-    let mut table = tcp::Table::new(options.zeek, options.features, options.max_connections.max(1));
+    let mut table = tcp::Table::new(options.zeek, options.features, options.max_connections.max(1), options.lite);
     let mut quic = udp::QuicTable::new(options.zeek, options.features, options.max_connections.max(1));
     let mut dns = dns::DnsUdp::default();
     // Bytes of DNS datagrams handed to the DNSSEC parser.
@@ -643,7 +655,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut outside = 0u64;
     let only = options.only.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     let extended = options.features.extended;
-    let mut decoder = decode::PacketDecoder::new(true);
+    let mut decoder = decode::PacketDecoder::with_memory(true, options.lite);
     // The live view of a replay covers every file and ends after the last one.
     let replay_name = replay_name(&inputs);
     let _replay_display = replay.map(|replay| {

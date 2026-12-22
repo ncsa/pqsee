@@ -20,6 +20,8 @@ const MAX_PARTIAL_DATAGRAMS: usize = 4096;
 const FRAGMENT_TIMEOUT: f64 = 60.0;
 /// Bytes kept across all waiting datagrams; past this, the oldest are given up.
 const MAX_FRAGMENT_BYTES: usize = 64 << 20;
+/// The same with `--lite`.
+const LITE_FRAGMENT_BYTES: usize = 2 << 20;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Counters {
@@ -90,8 +92,8 @@ struct Reassembler {
 }
 
 impl Reassembler {
-    fn new() -> Self {
-        Reassembler { waiting: Bounded::new(MAX_PARTIAL_DATAGRAMS, MAX_FRAGMENT_BYTES) }
+    fn new(max_bytes: usize) -> Self {
+        Reassembler { waiting: Bounded::new(MAX_PARTIAL_DATAGRAMS, max_bytes) }
     }
 
     fn add(&mut self, now: f64, fragment: Fragment) -> Option<Vec<u8>> {
@@ -142,7 +144,13 @@ pub struct PacketDecoder {
 impl PacketDecoder {
     /// `udp`: also return UDP datagrams that are not tunnels.
     pub fn new(udp: bool) -> Self {
-        PacketDecoder { counters: Counters::default(), udp, reassembler: Reassembler::new(), datagram: Vec::new() }
+        Self::with_memory(udp, false)
+    }
+
+    /// `lite`: hold back at most LITE_FRAGMENT_BYTES of fragments.
+    pub fn with_memory(udp: bool, lite: bool) -> Self {
+        let max_bytes = if lite { LITE_FRAGMENT_BYTES } else { MAX_FRAGMENT_BYTES };
+        PacketDecoder { counters: Counters::default(), udp, reassembler: Reassembler::new(max_bytes), datagram: Vec::new() }
     }
 
     /// Decodes one captured frame. Returns `None` for anything that is not a
@@ -629,7 +637,7 @@ mod tests {
         let key = |id: u32| ([10, 0, 0, 1].into(), [10, 0, 0, 2].into(), 17, id);
         let piece = |id: u32, offset: usize, more: bool, size: usize| Fragment { key: key(id), offset, more, data: vec![7; size], depth: 0, tunnels: 0 };
         // The same fragment over and over.
-        let mut reassembler = Reassembler::new();
+        let mut reassembler = Reassembler::new(MAX_FRAGMENT_BYTES);
         for _ in 0..10_000 {
             assert!(reassembler.add(1.0, piece(1, 8, true, 1400)).is_none());
         }

@@ -1,3 +1,38 @@
+# PQSee 0.3.15
+
+## Routers, FreeBSD and more Linux distributions
+
+- `--lite` runs PQSee on machines with little memory. On Linux it captures straight from the interface, without the 128 MiB buffer, and it tracks 5,000 TCP and 5,000 QUIC connections. On OpenWrt with 128 MB of memory it takes about 5.5 MB. On a busy link it drops packets sooner.
+- Small binaries for OpenWrt and Ubiquiti routers, with an installer and a [router guide](https://github.com/ncsa/pqsee/blob/v0.3.15/docs/ROUTERS.md). We tested them on virtual and emulated machines, not on Ubiquiti hardware.
+- PQSee runs on FreeBSD 14 and later, with live capture and a `.pkg` package.
+- Signed APT and DNF repositories, so `apt upgrade` and `dnf upgrade` install new releases. If you installed the 0.3.14 package, add the repository once.
+- An `.apk` for Alpine Linux, a PKGBUILD for Arch Linux and a Nix flake. The README has the [commands for each system](https://github.com/ncsa/pqsee/blob/v0.3.15/README.md#distributions).
+- The [ReFlex](https://github.com/ncsa/pqsee/blob/v0.3.15/ReFlex.md) proofs were run again on this source. They also hold on 32-bit processors.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.15/src/getting-started/README.md) · [PQSee 0.3.15 on crates.io](https://crates.io/crates/pqsee/0.3.15)
+
+## Download PQSee 0.3.15
+
+Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Linux-aarch64) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee_0.3.15_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee_0.3.15_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-FreeBSD-x86_64.pkg) |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v0.3.15/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.15/install-router.sh) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.15/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.14
 
 ## Packages for macOS, RHEL and Ubuntu

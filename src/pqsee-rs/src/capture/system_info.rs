@@ -232,7 +232,31 @@ fn link_speed(interface: &str) -> Option<u64> {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "freebsd")]
+fn link_speed(interface: &str) -> Option<u64> {
+    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: getifaddrs fills the pointer it is given.
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        return None;
+    }
+    let (mut at, mut bits) = (list, None);
+    // SAFETY: the list and what it points to live until freeifaddrs; the
+    // ifa_data of an AF_LINK entry is an if_data.
+    unsafe {
+        while let Some(entry) = at.as_ref() {
+            let link = entry.ifa_addr.as_ref().is_some_and(|address| i32::from(address.sa_family) == libc::AF_LINK);
+            if link && !entry.ifa_data.is_null() && std::ffi::CStr::from_ptr(entry.ifa_name).to_bytes() == interface.as_bytes() {
+                bits = Some((*entry.ifa_data.cast::<libc::if_data>()).ifi_baudrate).filter(|&bits| bits > 0);
+                break;
+            }
+            at = entry.ifa_next;
+        }
+        libc::freeifaddrs(list);
+    }
+    bits
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "linux")))]
 fn link_speed(_: &str) -> Option<u64> {
     None
 }
@@ -438,7 +462,17 @@ fn platform() -> (String, String, String) {
     ("Windows".into(), kernel, cpu)
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "freebsd")]
+fn platform() -> (String, String, String) {
+    let query = |name: &str| {
+        let out = std::process::Command::new("/sbin/sysctl").args(["-n", name]).output().ok().filter(|out| out.status.success());
+        out.map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned()).unwrap_or_default()
+    };
+    let release = query("kern.osrelease");
+    (format!("FreeBSD {release}"), format!("FreeBSD {release}"), query("hw.model"))
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "linux")))]
 fn platform() -> (String, String, String) {
     (std::env::consts::OS.into(), "unknown".into(), String::new())
 }

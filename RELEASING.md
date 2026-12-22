@@ -1,12 +1,12 @@
 # Updating the PQSee release
 
-From the repository root, pass the new version to the bump script. For example, to prepare 0.3.14, run
+From the repository root, pass the new version to the bump script. For example, to prepare 0.3.15, run
 
 ```sh
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.14
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.15
 ```
 
-The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, both installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, and the Kubernetes node agent in `deploy/k8s`. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
+The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router guide](docs/ROUTERS.md), and the Kubernetes node agent in `deploy/k8s`. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
 
 Add a `# PQSee X.Y.Z` section for the new version to [RELEASE_NOTES.md](RELEASE_NOTES.md). Review the diff and check it before committing.
 
@@ -17,14 +17,34 @@ git diff
 
 GitHub Actions runs the same check on pull requests, on pushes to `main`, and before the manual **Release builds** workflow builds the binaries. The release workflow creates a draft. The download links work once you publish the corresponding GitHub release. The Cargo commands require the matching version on crates.io.
 
-The release workflow also builds the `.deb` and `.rpm` packages with [`scripts/build-packages.sh`](scripts/build-packages.sh) and installs them on Ubuntu and Rocky Linux before it creates the draft.
+The release workflow also runs these scripts and tests their results before it creates the draft.
 
-This repository is also the Homebrew tap. Once the release is published, point the formula at it and commit `Formula/pqsee.rb`. Until then, Homebrew installs the previous release.
+| Script | Result |
+|---|---|
+| [`scripts/build-packages.sh`](scripts/build-packages.sh) | `.deb`, `.rpm` and `.apk` packages |
+| [`scripts/build-repos.sh`](scripts/build-repos.sh) | signed `.rpm` packages, and the signed APT and DNF indexes |
+| [`scripts/build-router.sh`](scripts/build-router.sh) | small binaries for OpenWrt and Ubiquiti routers |
+| [`scripts/build-freebsd.sh`](scripts/build-freebsd.sh) | FreeBSD binary and `.pkg` |
+
+The repository secret `PQSEE_SIGNING_KEY` holds the private signing key. Its public half is in [`docs/pqsee.asc`](docs/pqsee.asc) and [`docs/pqsee.sources`](docs/pqsee.sources). It expires on December 21, 2031.
+
+## After publishing
+
+APT reads its index from the assets of the latest release, so Ubuntu and Debian get the new version at once. The others need a commit. This repository is also the Homebrew tap, and GitHub Pages serves the DNF index from `docs/rpm`. Until the commit, they install the previous release. Write the formula, the Arch and winget recipes and the DNF index, then commit `Formula`, `packaging` and `docs/rpm`:
 
 ```sh
-gh release download --repo ncsa/pqsee --pattern SHA256SUMS --output /tmp/SHA256SUMS --clobber
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- homebrew-formula /tmp/SHA256SUMS
+gh release download --repo ncsa/pqsee --pattern SHA256SUMS --pattern pqsee-rpm-repodata.tar.gz --dir /tmp --clobber
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- package-recipes /tmp/SHA256SUMS
+rm -rf docs/rpm/repodata
+tar xzf /tmp/pqsee-rpm-repodata.tar.gz -C docs/rpm
 ```
+
+Two package lists live elsewhere and need an account:
+
+- **Arch User Repository.** Push `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO` to `ssh://aur@aur.archlinux.org/pqsee-bin.git`.
+- **winget.** Open a pull request to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) that adds the three files of `packaging/winget` under `manifests/n/NCSA/PQSee/X.Y.Z/`. The first one asks you to accept Microsoft's contributor agreement.
+
+The Nix flake builds the current `main` branch and needs no step.
 
 ## Maintaining the examples
 

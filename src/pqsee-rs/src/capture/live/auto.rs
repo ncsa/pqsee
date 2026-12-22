@@ -57,7 +57,7 @@ fn route(v6: bool) -> Option<String> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "freebsd"))]
 fn route(v6: bool) -> Option<String> {
     let family = if v6 { "-inet6" } else { "-inet" };
     let out = std::process::Command::new("/sbin/route")
@@ -114,7 +114,7 @@ fn linux_default(routes: &str, v6: bool) -> Option<&str> {
         .map(|(_, name)| name)
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "linux")))]
 fn route(_: bool) -> Option<String> {
     None
 }

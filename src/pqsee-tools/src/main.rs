@@ -5,8 +5,8 @@
 //!   pqsee-tools community-import                  import the report of $GITHUB_EVENT_PATH's issue
 //!   pqsee-tools bump-version [VERSION] [--check] [--root DIR]
 //!                            pin a release in the manifest, installers and docs
-//!   pqsee-tools homebrew-formula SHA256SUMS [--root DIR]
-//!                            write Formula/pqsee.rb from a published release's checksums
+//!   pqsee-tools package-recipes SHA256SUMS [--root DIR]
+//!                            write the Homebrew, Arch and winget recipes of a published release
 //!   pqsee-tools zeek-compare --zeek-dir DIR --pqsee-dir DIR [--register FILE]
 //!                            [--profile default|extended] [--report FILE]
 //!   pqsee-tools zeek-stale RESULTS REGISTER PROFILE TIER
@@ -18,8 +18,8 @@
 mod bump;
 mod catalog;
 mod community;
-mod formula;
 mod issue;
+mod recipes;
 mod zeek;
 
 use std::path::Path;
@@ -99,15 +99,15 @@ fn main() -> ExitCode {
                 }
             }
         }
-        ["homebrew-formula", sums, rest @ ..] => {
+        ["package-recipes", sums, rest @ ..] => {
             let root = match rest {
                 [] => bump::default_root(),
                 ["--root", dir] => dir.into(),
                 _ => return usage(),
             };
-            match formula::write(&root, Path::new(sums)) {
+            match recipes::write(&root, Path::new(sums)) {
                 Ok(version) => {
-                    println!("{} installs PQSee {version}", formula::FORMULA);
+                    println!("The package recipes install PQSee {version}");
                     ExitCode::SUCCESS
                 }
                 Err(error) => fail(error),

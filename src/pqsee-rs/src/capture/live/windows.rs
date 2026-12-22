@@ -170,7 +170,7 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn open(interface: &str, _promiscuous: bool) -> io::Result<Self> {
+    pub fn open(interface: &str, _promiscuous: bool, _lite: bool) -> io::Result<Self> {
         let component = component(interface)?;
         if running()? {
             return Err(io::Error::new(

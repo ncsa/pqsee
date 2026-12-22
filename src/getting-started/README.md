@@ -8,20 +8,20 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 0.3.14](https://github.com/ncsa/pqsee/releases/tag/v0.3.14), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.14/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
+Run this in an empty folder. It downloads [PQSee 0.3.15](https://github.com/ncsa/pqsee/releases/tag/v0.3.15), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.15/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd sample"
 ```
 
 You should see:
@@ -101,14 +101,14 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.14/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.15/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.14/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.15/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.15/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 </details>
@@ -181,13 +181,14 @@ Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; t
 With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-cargo install --locked --version 0.3.14 pqsee
+cargo install --locked --version 0.3.15 pqsee
 ```
 
 ## Troubleshooting and details
 
 - **`Found no SSH, TLS, X.509 or DNSSEC records`:** no new connection started during the capture. Run it again and open a website while it runs.
-- **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS) or `netsh interface show interface` (Windows).
+- **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS and FreeBSD) or `netsh interface show interface` (Windows).
+- **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
 - **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
 - **Windows capture fails:** run `pktmon status` to check whether another Packet Monitor session is running.
 - **Missing `curl` or `unzip`:** on Ubuntu or Debian, run `sudo apt install curl unzip`.

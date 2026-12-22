@@ -124,7 +124,7 @@ fn damaged_captures_never_break_the_parser() {
             1 => (ZeekVersion::V8, Features::default()),
             _ => (ZeekVersion::V9, Features::default()),
         };
-        let options = Options { zeek, local_networks: Vec::new(), only: Vec::new(), features, max_connections: capture::MAX_CONNECTIONS };
+        let options = Options { zeek, local_networks: Vec::new(), only: Vec::new(), features, max_connections: capture::MAX_CONNECTIONS, lite: false };
         let case = format!("PQSEE_FUZZ_SEED={} on {}", seed.wrapping_add(run), path.display());
         let began = Instant::now();
         // An error is a fine answer to a damaged capture; a panic is not.

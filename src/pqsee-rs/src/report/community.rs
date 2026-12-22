@@ -19,6 +19,15 @@ pub struct Location {
     asn: String,
 }
 
+/// The system's curl, by its full path: a privileged capture must not run
+/// whatever comes first on the PATH.
+#[cfg(not(windows))]
+pub fn system_curl() -> &'static str {
+    // FreeBSD installs packages under /usr/local. NixOS has no /usr/bin/curl.
+    let places: &[&str] = if cfg!(target_os = "freebsd") { &["/usr/local/bin/curl"] } else { &["/usr/bin/curl", "/run/current-system/sw/bin/curl"] };
+    places.iter().find(|path| std::path::Path::new(path).exists()).unwrap_or(&places[0])
+}
+
 impl Location {
     fn parse(bytes: &[u8]) -> Option<Self> {
         // Deserialize only these fields. Never log the response or store the IP.
@@ -43,7 +52,7 @@ impl Location {
         let curl =
             std::path::PathBuf::from(std::env::var_os("SystemRoot")?).join("System32/curl.exe");
         #[cfg(not(windows))]
-        let curl = "/usr/bin/curl";
+        let curl = system_curl();
         let output = std::process::Command::new(curl)
             .args([
                 "-q",

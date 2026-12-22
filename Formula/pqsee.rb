@@ -1,4 +1,4 @@
-# Written by `pqsee-tools homebrew-formula` from the release's SHA256SUMS. Do not edit by hand.
+# Written by `pqsee-tools package-recipes` from the release's SHA256SUMS. Do not edit by hand.
 class Pqsee < Formula
   desc "Measure post-quantum cryptography in network traffic"
   homepage "https://github.com/ncsa/pqsee"

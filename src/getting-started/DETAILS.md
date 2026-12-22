@@ -18,12 +18,13 @@ We built every example in this repository from synthetic traffic or from traffic
 
 ## Install `pqsee` on Linux, macOS, or Windows
 
-`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it on all three systems. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain.
+`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it on each system below. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain. The README has [ready-made packages](../../README.md#distributions), and routers have [their own guide](../../docs/ROUTERS.md).
 
 | System | Capture files and Zeek logs | Live interface (`-i`) |
 |---|---|---|
 | Linux | yes | yes, as root or with the capability `cap_net_raw` |
 | macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
+| FreeBSD 14 and later (x86-64) | yes | yes, as root or with read access to `/dev/bpf` |
 | Windows | yes | yes, in an elevated CMD or PowerShell window with built-in Packet Monitor |
 
 ### Linux and WSL 2
@@ -36,10 +37,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.14 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.15 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.14/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -72,7 +73,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.14/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -268,18 +269,19 @@ Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-han
 
 ### A SPAN port or network tap
 
-On Linux and macOS, `pqsee` reads a switch SPAN (mirror) port or a network tap like any other interface. Connect the mirror to a spare interface, bring it up without an IP address, and capture on it.
+On Linux, macOS and FreeBSD, `pqsee` reads a switch SPAN (mirror) port or a network tap like any other interface. Connect the mirror to a spare interface, bring it up without an IP address, and capture on it.
 
 ```sh
 sudo ip link set eth1 up
 sudo pqsee analyze -i eth1 --live --tui --extended span-results
 ```
 
-Promiscuous mode is on by default on Linux and macOS, so the interface keeps frames addressed to other machines. `--no-promiscuous` turns it off. The decoder removes 802.1Q and QinQ VLAN tags, MPLS labels, GRE, ERSPAN types I to III, VXLAN and Geneve. Remote SPAN (RSPAN or ERSPAN) and cloud traffic mirroring therefore reach the inner TLS, QUIC and SSH connections. The live view counts these packets as tunneled.
+Promiscuous mode is on by default on these systems, so the interface keeps frames addressed to other machines. `--no-promiscuous` turns it off. The decoder removes 802.1Q and QinQ VLAN tags, MPLS labels, GRE, ERSPAN types I to III, VXLAN and Geneve. Remote SPAN (RSPAN or ERSPAN) and cloud traffic mirroring therefore reach the inner TLS, QUIC and SSH connections. The live view counts these packets as tunneled.
 
 - **Mirror both directions.** The client's offer and the server's choice travel in opposite directions. Configure the SPAN session to copy both received and transmitted traffic. Otherwise, key exchanges appear incomplete.
-- **Use Linux or macOS.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.
+- **Not Windows.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.
 - **Busy links.** `pqsee` parses packets in a single process. On Linux it reads them from a 128 MiB ring that it shares with the kernel, and the live view shows how many packets the kernel dropped. It tracks at most 1,000,000 TCP and 1,000,000 QUIC connections; `--max-connections` sets a lower limit where memory is short. [PQSee limits on busy links](../../docs/LIMITS.md) gives the numbers.
+- **Little memory.** `--lite` captures without the ring, with a 1 MiB queue, and tracks 5,000 connections each for TCP and QUIC. It drops packets sooner on a busy link. See [Small machines and routers](../../docs/LIMITS.md#small-machines-and-routers).
 - **Only your networks.** `--cidr 141.142.0.0/16,192.17.0.0/16` parses only packets to or from those networks and counts the others as skipped. To keep the other packets in the kernel, pipe a filtered `tcpdump` into `pqsee`, as [LIMITS.md](../../docs/LIMITS.md#filtering-in-the-kernel-on-a-high-volume-interface) shows.
 - **Faster than PQSee reads.** Write rotating captures with `tcpdump` and analyze the folder, or pipe `tcpdump` into `pqsee`.
 

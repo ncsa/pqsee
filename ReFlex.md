@@ -63,13 +63,16 @@ The corrected sink checks the stored length on every delivery.
 | Verus on the connection limits and fragment reassembly | 43 obligations verified, 0 errors |
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
-| Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13) input sequences matched |
-| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5) and all 19 (0.3.13) |
+| The same on the 0.3.15 source, also without the assumption that `usize` has 64 bits | 84 proof obligations verified, 0 errors, both times |
+| Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13, 0.3.15) input sequences matched |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5) and all 19 (0.3.13, 0.3.15) |
 | Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 
 The stream proofs assume [bounded, serialized calls][host] for one TCP
 direction, both sides of one TLS interpreter, or one QUIC direction between
-Retries. Each component is checked separately. The proofs leave packet
+Retries. They hold for 64-bit and 32-bit processors, such as ARMv7 and MIPS
+routers. The comparison with the Rust code ran on 64-bit Linux only; on 32-bit
+x86 and on FreeBSD we ran PQSee's own tests. Each component is checked separately. The proofs leave packet
 capture, cryptographic primitives, certificate validity, algorithm
 classification and the accuracy of adoption reports outside their scope.
 

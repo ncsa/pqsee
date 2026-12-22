@@ -1,6 +1,6 @@
 [package]
 name = "pqsee"
-version = "0.3.14"
+version = "0.3.15"
 edition = "2024"
 license = "Apache-2.0"
 description = "Measure post-quantum cryptography adoption in packet captures, live network traffic, and Zeek logs"
@@ -33,6 +33,10 @@ tempfile = "3"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# MIPS routers have no 64-bit atomics.
+[target.'cfg(not(target_has_atomic = "64"))'.dependencies]
+portable-atomic = "1"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Win32_NetworkManagement_IpHelper",
@@ -49,6 +53,14 @@ windows-sys = { version = "0.61.2", features = [
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# For routers: `cargo build --profile small`. About half the size of a release build.
+[profile.small]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+panic = "abort"
+strip = true
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }

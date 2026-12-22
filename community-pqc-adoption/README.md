@@ -36,7 +36,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-[PQSee 0.3.14](https://github.com/ncsa/pqsee/releases/tag/v0.3.14) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
+[PQSee 0.3.15](https://github.com/ncsa/pqsee/releases/tag/v0.3.15) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 

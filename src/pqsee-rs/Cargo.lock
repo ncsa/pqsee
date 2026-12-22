@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "pqsee"
-version = "0.3.14"
+version = "0.3.15"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -456,6 +456,7 @@ dependencies = [
  "jiff",
  "libc",
  "md-5",
+ "portable-atomic",
  "regex",
  "serde",
  "serde_json",

@@ -30,7 +30,10 @@ speed. The older 32-bit field stops at about 4.29 Gbit/s.
 |---|---|---|
 | Linux | a TPACKET_V3 ring shared with the kernel | 128 MiB (32 blocks of 4 MiB) |
 | macOS | BPF device | 1 MiB asked; `debug.bpf_maxbufsize` caps it, 512 KiB by default |
+| FreeBSD | BPF device | 1 MiB asked; `net.bpf.maxbufsize` caps it, 512 KiB by default |
 | Windows | Packet Monitor (ETW) | set by Packet Monitor |
+
+[`--lite`](#small-machines-and-routers) uses much smaller buffers.
 
 On Linux the kernel writes packets straight into memory it shares with PQSee,
 the TPACKET_V3 ring that Zeek's AF_PACKET plugin and libpcap also use. This
@@ -125,6 +128,25 @@ hold data back.
 At the end of a run PQSee prints a note if it ended connections early or gave
 up streams.
 
+## Small machines and routers
+
+`--lite` is for machines with little memory, such as routers. It works with
+`live`, `contribute`, `analyze` and `capture`.
+
+| What | Default | With `--lite` |
+|---|---|---|
+| Linux capture | 128 MiB ring | no ring: one `recvfrom` per packet, from a 1 MiB socket queue |
+| macOS and FreeBSD capture | 1 MiB BPF buffer asked | 256 KiB asked |
+| TCP and QUIC connections tracked at once | 1,000,000 each | 5,000 each, or `--max-connections` |
+| Out-of-order bytes across all connections | 256 MiB | 8 MiB |
+| IP datagrams waiting for fragments | 64 MiB | 2 MiB |
+
+In an OpenWrt virtual machine with 128 MB of memory, `pqsee live --lite` used
+about 5.5 MB on light traffic; without the option the kernel stopped PQSee for
+lack of memory. The price is speed: without the ring, PQSee
+drops packets at a much lower rate, as [the loopback test](#measured-on-loopback)
+shows for `recvfrom`. The [router guide](ROUTERS.md) has the installation.
+
 ## SPAN and mirror ports
 
 - **Oversubscription.** Mirroring both directions of a busy 10 Gbit/s link can
@@ -140,7 +162,7 @@ up streams.
   GRE (including ERSPAN types I to III), VXLAN, Geneve, GTP-U and Teredo. A
   network card that strips VLAN tags in hardware hides them from PQSee, which
   makes no difference to the counts.
-- **Promiscuous mode.** On Linux and macOS, PQSee asks the interface for
+- **Promiscuous mode.** On Linux, macOS and FreeBSD, PQSee asks the interface for
   frames addressed to other hosts, which a mirror port needs;
   `--no-promiscuous` turns this off. On Windows, PQSee captures through Packet
   Monitor without promiscuous mode, so a Windows machine cannot watch a

@@ -1,14 +1,15 @@
 //! Live capture from a network interface, as `tcpdump -i` does it, without
-//! libpcap: a packet socket on Linux, BPF on macOS, and Packet Monitor ETW on Windows.
+//! libpcap: a packet socket on Linux, BPF on macOS and FreeBSD, and Packet Monitor ETW on Windows.
 //!
 //! [`open`] returns a reader that yields a pcap stream (a file header, then
 //! one record per packet), so a live interface goes through the same code as
 //! a capture file. The stream ends when the packet or time limit is reached,
 //! or at the first SIGINT or SIGTERM; a second signal ends the program.
-#![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos")), allow(dead_code))]
+#![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd")), allow(dead_code))]
 
 use std::io::{self, Read};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use super::AtomicU64;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 mod auto;
@@ -23,6 +24,8 @@ pub struct Config {
     pub packets: Option<u64>,
     /// Ask the interface for frames addressed to other hosts too.
     pub promiscuous: bool,
+    /// `--lite`: on Linux, read a small socket queue and no packet ring.
+    pub lite: bool,
     /// Print live statistics at this interval, in seconds.
     pub stats: Option<f64>,
     /// The output directory as the user gave it, for the live statistics.
@@ -193,9 +196,9 @@ impl<S: Source> Read for Stream<S> {
 
 /// Opens `config.interface` and returns its packets as a pcap stream.
 pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd"))]
     {
-        let source = platform::Capture::open(&config.interface, config.promiscuous).map_err(|error| explain(&config.interface, error))?;
+        let source = platform::Capture::open(&config.interface, config.promiscuous, config.lite).map_err(|error| explain(&config.interface, error))?;
         #[cfg(unix)]
         platform::stop_on_signals();
         let linktype = source.linktype();
@@ -227,17 +230,17 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             drops_checked: Instant::now(),
         }))
     }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd")))]
     {
         let _ = config;
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "live capture works on Windows, Linux and macOS; on this system, record a capture file with another tool and give it to pqsee analyze",
+            "live capture works on Windows, Linux, macOS and FreeBSD; on this system, record a capture file with another tool and give it to pqsee analyze",
         ))
     }
 }
 
-#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd"))]
 fn explain(interface: &str, error: io::Error) -> io::Error {
     let message = match error.kind() {
         io::ErrorKind::PermissionDenied if cfg!(windows) => {
@@ -345,6 +348,8 @@ mod platform {
     const BLOCK_SIZE: u32 = 4 << 20;
     /// 128 MiB, about 0.1 s of a full 10 Gbit/s link; fewer blocks if the kernel refuses that.
     const BLOCK_COUNTS: [u32; 3] = [32, 8, 2];
+    /// The socket queue of --lite; the kernel doubles it for its own overhead.
+    const LITE_QUEUE: libc::c_int = 1 << 20;
     /// The kernel hands over a block that is not full after this many milliseconds.
     const BLOCK_TIMEOUT_MS: u32 = 50;
 
@@ -427,7 +432,7 @@ mod platform {
     }
 
     impl Capture {
-        pub fn open(interface: &str, promiscuous: bool) -> io::Result<Self> {
+        pub fn open(interface: &str, promiscuous: bool, lite: bool) -> io::Result<Self> {
             let name = CString::new(interface).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "interface name"))?;
             if name.as_bytes().len() >= libc::IFNAMSIZ {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "no such interface"));
@@ -443,10 +448,10 @@ mod platform {
             // SAFETY: plain system call.
             let fd = check(unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW | libc::SOCK_CLOEXEC, 0) })?;
             let capture = Capture { fd, linktype: LINKTYPE_ETHERNET, loopback: false, buffer: Vec::new(), drops: 0, ring: None };
-            capture.configure(&name, index as libc::c_int, promiscuous)
+            capture.configure(&name, index as libc::c_int, promiscuous, lite)
         }
 
-        fn configure(mut self, name: &CString, index: libc::c_int, promiscuous: bool) -> io::Result<Self> {
+        fn configure(mut self, name: &CString, index: libc::c_int, promiscuous: bool, lite: bool) -> io::Result<Self> {
             // The hardware type says which link header the frames carry.
             // SAFETY: an all-zero ifreq is valid, and the name fits (checked by the caller).
             let mut request: libc::ifreq = unsafe { mem::zeroed() };
@@ -465,7 +470,7 @@ mod platform {
             };
             // The ring comes before the bind, so that no packet waits outside it.
             // A kernel without TPACKET_V3, or without the memory, leaves recvfrom.
-            self.ring = Ring::new(self.fd).ok();
+            self.ring = if lite { None } else { Ring::new(self.fd).ok() };
             if self.ring.is_none() {
                 self.buffer = vec![0; SNAPLEN];
             }
@@ -485,7 +490,11 @@ mod platform {
                 let _ = set(self.fd, libc::SOL_PACKET, libc::PACKET_ADD_MEMBERSHIP, &membership);
             }
             // A larger receive queue rides out bursts; the kernel caps it at its own limit.
-            let _ = set(self.fd, libc::SOL_SOCKET, libc::SO_RCVBUF, &(32 * 1024 * 1024 as libc::c_int));
+            // With --lite the queue is all there is, and root may pass that limit for it.
+            let queue: libc::c_int = if lite { LITE_QUEUE } else { 32 << 20 };
+            if !lite || set(self.fd, libc::SOL_SOCKET, libc::SO_RCVBUFFORCE, &queue).is_err() {
+                let _ = set(self.fd, libc::SOL_SOCKET, libc::SO_RCVBUF, &queue);
+            }
             let wait = libc::timeval { tv_sec: 0, tv_usec: POLL.as_micros() as _ };
             set(self.fd, libc::SOL_SOCKET, libc::SO_RCVTIMEO, &wait)?;
             Ok(self)
@@ -567,7 +576,7 @@ mod platform {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "freebsd"))]
 mod platform {
     use super::*;
     use std::ffi::CString;
@@ -581,6 +590,12 @@ mod platform {
     const BIOCSRTIMEOUT: libc::c_ulong = 0x8010_426D;
     const BIOCGSTATS: libc::c_ulong = 0x4008_426F;
     const BIOCIMMEDIATE: libc::c_ulong = 0x8004_4270;
+    // A bpf_hdr starts with a timeval, of two 32-bit fields on macOS and two
+    // 64-bit fields on 64-bit FreeBSD, and packets are padded to this many bytes.
+    const TIMEVAL: usize = if cfg!(target_os = "freebsd") { 16 } else { 8 };
+    const ALIGNMENT: usize = if cfg!(target_os = "freebsd") { 8 } else { 4 };
+    #[cfg(target_os = "freebsd")]
+    const _: () = assert!(std::mem::size_of::<libc::timeval>() == TIMEVAL && cfg!(target_endian = "little"));
     const DLT_NULL: u32 = 0;
     const DLT_EN10MB: u32 = 1;
     const DLT_RAW: u32 = 12;
@@ -596,7 +611,7 @@ mod platform {
     }
 
     impl Capture {
-        pub fn open(interface: &str, promiscuous: bool) -> io::Result<Self> {
+        pub fn open(interface: &str, promiscuous: bool, lite: bool) -> io::Result<Self> {
             let name = CString::new(interface).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "interface name"))?;
             if name.as_bytes().len() >= 16 {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "no such interface"));
@@ -604,7 +619,9 @@ mod platform {
             let mut fd = -1;
             let mut last = io::Error::new(io::ErrorKind::NotFound, "no free /dev/bpf device");
             for unit in 0..256 {
-                let path = CString::new(format!("/dev/bpf{unit}")).expect("path");
+                // FreeBSD has one device, which gives each capture its own.
+                let path = if cfg!(target_os = "freebsd") { "/dev/bpf".to_string() } else { format!("/dev/bpf{unit}") };
+                let path = CString::new(path).expect("path");
                 // SAFETY: `path` is a NUL-terminated string.
                 fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
                 if fd >= 0 {
@@ -623,7 +640,7 @@ mod platform {
             // struct ifreq: a 16-byte name and a 16-byte union.
             let mut request = [0u8; 32];
             request[..name.as_bytes().len()].copy_from_slice(name.as_bytes());
-            let mut size: libc::c_uint = 1 << 20;
+            let mut size: libc::c_uint = if lite { 1 << 18 } else { 1 << 20 };
             let on: libc::c_uint = 1;
             let wait = libc::timeval { tv_sec: 0, tv_usec: POLL.as_micros() as _ };
             let mut dlt: libc::c_uint = 0;
@@ -669,16 +686,18 @@ mod platform {
             }
             let data = &self.buffer[..length as usize];
             let (mut at, mut count) = (0, 0);
-            // Each packet has a bpf_hdr: a 32-bit timeval, the captured and the
-            // original length, and the header's own length. Packets are padded to 4 bytes.
-            while at + 18 <= data.len() && count < max {
+            // Each packet has a bpf_hdr: a timeval, the captured and the original
+            // length, and the header's own length.
+            while at + TIMEVAL + 10 <= data.len() && count < max {
                 let word = |offset: usize| u32::from_ne_bytes(data[at + offset..at + offset + 4].try_into().expect("4 bytes"));
-                let (seconds, micros, captured, wire) = (word(0), word(4), word(8) as usize, word(12) as usize);
-                let header = usize::from(u16::from_ne_bytes([data[at + 16], data[at + 17]]));
+                // Both systems are little-endian here, so the low half of a 64-bit field comes first.
+                let (seconds, micros) = (word(0), word(TIMEVAL / 2));
+                let (captured, wire) = (word(TIMEVAL) as usize, word(TIMEVAL + 4) as usize);
+                let header = usize::from(u16::from_ne_bytes([data[at + TIMEVAL + 8], data[at + TIMEVAL + 9]]));
                 let Some(packet) = data.get(at + header..at + header + captured) else { break };
                 pcap_record(out, u64::from(seconds), micros, wire, packet);
                 count += 1;
-                at += (header + captured + 3) & !3;
+                at += (header + captured + ALIGNMENT - 1) & !(ALIGNMENT - 1);
             }
             Ok(count)
         }
@@ -707,7 +726,7 @@ mod platform {
 /// For a replay of capture files: the first SIGINT or SIGTERM ends the replay
 /// so that the report is still written. Other systems keep their default.
 pub fn stop_on_signals() {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
     install_handlers();
 }
 
@@ -724,7 +743,7 @@ pub fn request_stop() {
 
 /// The first SIGINT or SIGTERM ends the capture so that the report is still
 /// written; the handler then removes itself, so a second signal ends the program.
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
 fn install_handlers() {
     extern "C" fn stop(_signal: libc::c_int) {
         STOP.store(true, Ordering::Relaxed);
