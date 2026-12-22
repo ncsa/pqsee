@@ -1,0 +1,10 @@
+PQSee {{ .Chart.AppVersion }} runs on each Linux node.
+{{ if .Values.communityReport }}
+Each node sends a community report to the PQSee intake service after every
+capture. To send nothing: helm upgrade --set communityReport=false
+{{ else }}
+Nothing is sent. The results of each capture are in the pod logs.
+{{ end }}
+The first capture starts within {{ .Values.startDelaySeconds }} seconds and lasts {{ .Values.durationSeconds }} seconds:
+
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -f

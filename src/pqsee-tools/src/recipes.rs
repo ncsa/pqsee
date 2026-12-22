@@ -114,11 +114,15 @@ fn winget(release: &Release) -> Result<Vec<(String, String)>, String> {
     };
     // Later programs contain the Visual C++ runtime.
     let runtime = if version == "0.3.15" { "Dependencies:\n  PackageDependencies:\n    - PackageIdentifier: Microsoft.VCRedist.2015+.x64\n" } else { "" };
-    let installer = format!(
-        "InstallerType: portable\nCommands:\n  - pqsee\n{runtime}Installers:\n  - Architecture: x64\n    InstallerUrl: {}\n    InstallerSha256: {}\n",
-        release.url("Windows-x86_64.exe"),
-        release.sum("Windows-x86_64.exe")?.to_uppercase()
-    );
+    let mut installer = format!("InstallerType: portable\nCommands:\n  - pqsee\n{runtime}Installers:\n");
+    for (architecture, platform) in [("x64", "Windows-x86_64.exe"), ("arm64", "Windows-aarch64.exe")] {
+        // Releases up to 0.3.16 have no program for ARM64.
+        if architecture == "arm64" && release.sum(platform).is_err() {
+            continue;
+        }
+        let (url, sum) = (release.url(platform), release.sum(platform)?.to_uppercase());
+        installer += &format!("  - Architecture: {architecture}\n    InstallerUrl: {url}\n    InstallerSha256: {sum}\n");
+    }
     let locale = format!(
         "PackageLocale: en-US\nPublisher: NCSA\nPublisherUrl: https://github.com/ncsa\nPackageName: PQSee\n\
          PackageUrl: https://github.com/ncsa/pqsee\nLicense: Apache-2.0\n\
@@ -210,8 +214,9 @@ mod tests {
         let mut sums: String = pair.captures_iter(&read(FORMULA)).map(|m| format!("{}  {}\n", &m[2], &m[1])).collect();
         let windows = Regex::new(r"/(pqsee-\S+\.exe)\n +InstallerSha256: ([0-9A-F]{64})").unwrap();
         let manifest = read(&format!("{WINGET}.installer.yaml"));
-        let m = windows.captures(&manifest).unwrap();
-        sums += &format!("{}  {}\n", m[2].to_lowercase(), &m[1]);
+        for m in windows.captures_iter(&manifest) {
+            sums += &format!("{}  {}\n", m[2].to_lowercase(), &m[1]);
+        }
         for (name, text) in recipes(&Release::parse(&sums).unwrap()).unwrap() {
             assert_eq!(read(&name), text, "{name}");
         }
@@ -223,6 +228,9 @@ mod tests {
         let platforms = ["Darwin-arm64", "Darwin-x86_64", "Linux-aarch64", "Linux-x86_64", "Windows-x86_64.exe"];
         let all: String = platforms.iter().map(|platform| line("9.8.7", platform)).collect();
         assert_eq!(recipes(&Release::parse(&all).unwrap()).unwrap().len(), 6);
+        let both = all.clone() + &line("9.8.7", "Windows-aarch64.exe");
+        let installer = |sums: &str| recipes(&Release::parse(sums).unwrap()).unwrap()[4].1.clone();
+        assert!(installer(&both).contains("Architecture: arm64") && !installer(&all).contains("arm64"));
         assert!(Release::parse("").is_err());
         assert!(recipes(&Release::parse(&line("9.8.7", platforms[0])).unwrap()).is_err());
         assert!(Release::parse(&(all + &line("9.8.6", platforms[0]))).is_err());

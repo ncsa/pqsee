@@ -31,6 +31,7 @@ speed. The older 32-bit field stops at about 4.29 Gbit/s.
 | Linux | a TPACKET_V3 ring shared with the kernel | 128 MiB (32 blocks of 4 MiB) |
 | macOS | BPF device | 1 MiB asked; `debug.bpf_maxbufsize` caps it, 512 KiB by default |
 | FreeBSD | BPF device | 1 MiB asked; `net.bpf.maxbufsize` caps it, 512 KiB by default |
+| OpenBSD and NetBSD | BPF device | 1 MiB asked; `net.bpf.maxbufsize` caps it |
 | Windows | Packet Monitor (ETW) | set by Packet Monitor |
 
 [`--lite`](#small-machines-and-routers) uses much smaller buffers.
@@ -136,7 +137,7 @@ up streams.
 | What | Default | With `--lite` |
 |---|---|---|
 | Linux capture | 128 MiB ring | no ring: one `recvfrom` per packet, from a 1 MiB socket queue |
-| macOS and FreeBSD capture | 1 MiB BPF buffer asked | 256 KiB asked |
+| macOS, FreeBSD, OpenBSD and NetBSD capture | 1 MiB BPF buffer asked | 256 KiB asked |
 | TCP and QUIC connections tracked at once | 1,000,000 each | 5,000 each, or `--max-connections` |
 | Out-of-order bytes across all connections | 256 MiB | 8 MiB |
 | IP datagrams waiting for fragments | 64 MiB | 2 MiB |
@@ -159,10 +160,10 @@ shows for `recvfrom`. The [router guide](ROUTERS.md) has the installation.
   twice. TCP reassembly ignores the repeated bytes, but the frame and byte
   counts double.
 - **Encapsulation.** PQSee decodes 802.1Q and QinQ VLAN tags, MPLS, PPPoE,
-  GRE (including ERSPAN types I to III), VXLAN, Geneve, GTP-U and Teredo. A
+  GRE (including ERSPAN types I to III), VXLAN, Geneve, GTP-U, Teredo and MikroTik's TZSP. A
   network card that strips VLAN tags in hardware hides them from PQSee, which
   makes no difference to the counts.
-- **Promiscuous mode.** On Linux, macOS and FreeBSD, PQSee asks the interface for
+- **Promiscuous mode.** On every system but Windows, PQSee asks the interface for
   frames addressed to other hosts, which a mirror port needs;
   `--no-promiscuous` turns this off. On Windows, PQSee captures through Packet
   Monitor without promiscuous mode, so a Windows machine cannot watch a

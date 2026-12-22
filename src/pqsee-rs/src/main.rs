@@ -164,7 +164,7 @@ enum Command {
     },
     /// Parse pcap/pcapng captures into hourly Zeek-style ssl, ssh and x509 archives.
     #[command(after_help = "Reads Ethernet, VLAN, MPLS, PPPoE, SLL and raw-IP captures, and unwraps \
-                      GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo and IP-in-IP tunnels. Archive hours are UTC.")]
+                      GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, TZSP and IP-in-IP tunnels. Archive hours are UTC.")]
     Capture {
         /// Capture files (.pcap, .pcapng, optionally gzip-compressed, or `-` for standard input), read in order
         #[arg(required_unless_present = "interface", conflicts_with = "interface")]

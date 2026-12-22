@@ -1,5 +1,5 @@
 @echo off
-rem PQSee installer for Windows x64. Works from Command Prompt and PowerShell.
+rem PQSee installer for Windows on x64 and ARM64. Works from Command Prompt and PowerShell.
 rem Run it in a writable folder:
 rem
 rem   .\install.cmd [MODE] [ARGS...]
@@ -33,6 +33,8 @@ goto collect
 
 set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.16"
 set "asset=pqsee-Windows-x86_64.exe"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"
+if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
 mkdir "%stage%" || exit /b 1
 curl.exe -fsSL "%base%/SHA256SUMS?refresh=%RANDOM%" -o "%stage%\SHA256SUMS" || goto fail

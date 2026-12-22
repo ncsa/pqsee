@@ -1,0 +1,47 @@
+# Send a community report from each node to the PQSee intake service. It holds
+# algorithm counts, the approximate location and network from IPinfo, and
+# machine details. With false, nothing is sent: the results go to the pod logs.
+communityReport: false
+# A note in the metadata of each report, such as the kind of cluster.
+note: k8s
+
+image:
+  repository: ghcr.io/ncsa/pqsee-node-agent
+  # Default: the version of the chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The interface to capture on; auto takes the one of the default route.
+interface: auto
+# Each capture lasts durationSeconds, then the agent waits intervalSeconds.
+durationSeconds: 300
+intervalSeconds: 3600
+# Each node waits a random time up to this before its first capture.
+startDelaySeconds: 600
+# Parse only traffic of these networks, such as 10.0.0.0/8,192.168.0.0/16.
+cidr: ""
+# Connections tracked at once, TCP and QUIC each; raise the memory limit with it.
+maxConnections: 50000
+
+# A low CPU limit throttles pqsee, and the kernel then drops packets.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 768Mi
+
+nodeSelector:
+  kubernetes.io/os: linux
+affinity: {}
+tolerations:
+  - operator: Exists
+    effect: NoExecute
+podAnnotations: {}
+
+openshift:
+  # Create a SecurityContextConstraints that allows the host network and the two
+  # capabilities, for the service account of this chart only.
+  enabled: false

@@ -233,7 +233,6 @@ BODY
 }
 
 verify() {
-    local token
     get() { curl -gfsSL --retry 2 -m 60 "$1"; }
     report() { # NAME COMMAND...
         local name=$1
@@ -247,9 +246,10 @@ verify() {
     dnf() { get "https://ncsa.github.io/pqsee/rpm/repodata/repomd.xml" > "$work/repomd.xml" && cmp "$work/repomd.xml" docs/rpm/repodata/repomd.xml &&
         gunzip -c docs/rpm/repodata/*-primary.xml.gz | grep -F "ver=\"$version\""; }
     formula() { gh api -H "Accept: application/vnd.github.raw" "repos/$repo/contents/Formula/pqsee.rb" | grep -F "/$tag/"; }
-    image() {
-        token=$(get "https://ghcr.io/token?scope=repository:$repo-node-agent:pull" | sed 's/.*"token":"\([^"]*\)".*/\1/')
-        curl -fsS -m 60 -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$repo-node-agent/manifests/$version"
+    image() { # NAME
+        local token
+        token=$(get "https://ghcr.io/token?scope=repository:$1:pull" | sed 's/.*"token":"\([^"]*\)".*/\1/')
+        curl -fsS -m 60 -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json' "https://ghcr.io/v2/$1/manifests/$version"
     }
     report "GitHub: $tag is the latest release" latest &
     report "crates.io" crate &
@@ -257,7 +257,9 @@ verify() {
     report "APT index" apt &
     report "DNF index on GitHub Pages" dnf &
     report "Homebrew formula" formula &
-    report "Kubernetes image" image &
+    report "Kubernetes image" image "$repo-node-agent" &
+    report "Container image" image "$repo" &
+    report "Helm chart" image "${repo%/*}/charts/pqsee" &
     wait
     if gh api "repos/$upstream/contents/manifests/n/NCSA/PQSee/$version" > /dev/null 2>&1; then
         echo "ok       winget"

@@ -232,7 +232,7 @@ fn link_speed(interface: &str) -> Option<u64> {
     }
 }
 
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
 fn link_speed(interface: &str) -> Option<u64> {
     let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
     // SAFETY: getifaddrs fills the pointer it is given.
@@ -256,7 +256,7 @@ fn link_speed(interface: &str) -> Option<u64> {
     bits
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "linux")))]
 fn link_speed(_: &str) -> Option<u64> {
     None
 }
@@ -462,17 +462,19 @@ fn platform() -> (String, String, String) {
     ("Windows".into(), kernel, cpu)
 }
 
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
 fn platform() -> (String, String, String) {
     let query = |name: &str| {
         let out = std::process::Command::new("/sbin/sysctl").args(["-n", name]).output().ok().filter(|out| out.status.success());
         out.map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned()).unwrap_or_default()
     };
-    let release = query("kern.osrelease");
-    (format!("FreeBSD {release}"), format!("FreeBSD {release}"), query("hw.model"))
+    let system = format!("{} {}", query("kern.ostype"), query("kern.osrelease"));
+    // NetBSD's hw.model names the machine, not the processor.
+    let cpu = query(if cfg!(target_os = "netbsd") { "machdep.cpu_brand" } else { "hw.model" });
+    (system.clone(), system, cpu)
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "linux")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "linux")))]
 fn platform() -> (String, String, String) {
     (std::env::consts::OS.into(), "unknown".into(), String::new())
 }

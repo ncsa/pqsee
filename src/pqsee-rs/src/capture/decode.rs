@@ -4,7 +4,7 @@
 //! stacks and PPPoE; Linux cooked capture (SLL, SLL2); BSD loopback; raw IP;
 //! IPv4 and IPv6 (with extension headers); IP-in-IP and 6in4; GRE (including
 //! transparent Ethernet bridging, ERSPAN types I–III and PPTP's enhanced GRE);
-//! VXLAN, Geneve, GTP-U and Teredo over UDP. Zeek logs the inner connection of
+//! VXLAN, Geneve, GTP-U, Teredo and MikroTik's TZSP over UDP. Zeek logs the inner connection of
 //! a tunnel, and so does this decoder. Fragmented IPv4 and IPv6 datagrams are
 //! reassembled, as Zeek does, at any tunnel depth. Other UDP datagrams are
 //! returned only when asked for (QUIC and DNS).
@@ -402,6 +402,9 @@ impl Decoder<'_> {
             self.gtp(body, depth)
         } else if port(3544) {
             self.teredo(body, depth)
+        } else if dport == 37008 && body.starts_with(&[1, 0, 0, 1]) {
+            // TZSP, version 1: a received packet, in Ethernet. Other traffic may use this port too.
+            self.tzsp(body, depth)
         } else if self.udp {
             Some(Segment { src, dst, sport, dport, seq: 0, flags: 0, payload: body, tunnel_depth: self.tunnels, udp: true })
         } else {
@@ -445,6 +448,19 @@ impl Decoder<'_> {
             return None;
         }
         self.tunnel(|d, depth| d.ip(body, depth), depth)
+    }
+
+    fn tzsp<'a>(&mut self, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        // Tags of a type, a length and a value; padding (0) and the end (1) are one byte.
+        let mut at = 4;
+        loop {
+            match *body.get(at)? {
+                0 => at += 1,
+                1 => break,
+                _ => at += 2 + usize::from(*body.get(at + 1)?),
+            }
+        }
+        self.tunnel(|d, depth| d.ethernet(body.get(at + 1..)?, depth), depth)
     }
 
     fn gre<'a>(&mut self, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
@@ -550,6 +566,35 @@ mod tests {
         assert_eq!(segment.dport, 443);
         assert_eq!(segment.payload, b"hello");
         assert_eq!(segment.tunnel_depth, 1);
+    }
+
+    #[test]
+    fn tzsp_from_a_mikrotik_router() {
+        let datagram = |body: &[u8]| {
+            let mut udp = vec![0u8; 8];
+            udp[2..4].copy_from_slice(&37008u16.to_be_bytes());
+            udp[4..6].copy_from_slice(&((8 + body.len()) as u16).to_be_bytes());
+            udp.extend_from_slice(body);
+            let mut outer = vec![0x45, 0, 0, 0, 0, 0, 0, 0, 64, 17, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2];
+            let total = (outer.len() + udp.len()) as u16;
+            outer[2..4].copy_from_slice(&total.to_be_bytes());
+            outer.extend_from_slice(&udp);
+            ethernet(0x0800, &outer)
+        };
+        let inner = ethernet(0x0800, &ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"hello"));
+        // No tags, as RouterOS sends it, and then padding with a tag of two bytes.
+        for tags in [&[1u8][..], &[0, 0, 0x29, 2, 7, 7, 1]] {
+            let frame = datagram(&[&[1, 0, 0, 1], tags, &inner].concat());
+            let mut decoder = PacketDecoder::new(false);
+            let segment = decoder.decode(0.0, 1, &frame).unwrap();
+            assert_eq!((segment.payload, segment.tunnel_depth), (&b"hello"[..], 1));
+        }
+        // A tag that runs past the end, no end tag, and other traffic on this port.
+        let mut decoder = PacketDecoder::new(true);
+        assert!(decoder.decode(0.0, 1, &datagram(&[1, 0, 0, 1, 0x29, 200, 1])).is_none());
+        assert!(decoder.decode(0.0, 1, &datagram(&[1, 0, 0, 1, 0, 0])).is_none());
+        let other = datagram(&[0xc0, 0, 0, 1]);
+        assert!(decoder.decode(0.0, 1, &other).unwrap().udp);
     }
 
     #[test]

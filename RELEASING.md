@@ -22,7 +22,7 @@ You need `git`, `cargo`, `curl`, and `gh` with a login that may write to `ncsa/p
 cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version X.Y.Z
 ```
 
-The tool updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router guide](docs/ROUTERS.md), and the Kubernetes node agent in `deploy/k8s`. It adds a section to [RELEASE_NOTES.md](RELEASE_NOTES.md) with the download table and a `TODO` for the changes. It leaves historical examples, submitted CSVs and older release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
+The tool updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router](docs/ROUTERS.md) and [platform](docs/PLATFORMS.md) guides, and the containers and the Helm chart in `deploy`. It adds a section to [RELEASE_NOTES.md](RELEASE_NOTES.md) with the download table and a `TODO` for the changes. It leaves historical examples, submitted CSVs and older release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
 
 Write the changes in place of each `TODO`, review `git diff`, commit, run `check`, then push to `main`. GitHub Actions runs `bump-version --check` on pull requests, on pushes to `main` and before a release build. It fails while a file has another version or a `TODO` is left in the notes of the current version.
 
@@ -34,11 +34,14 @@ If parser code changed since the last proof run, run [Verus](src/pqsee-rs/VERUS.
 
 | Target | Files |
 |---|---|
-| Windows x86-64 | program |
+| Windows x86-64 and ARM64 | programs |
 | macOS on Apple silicon and Intel | programs |
 | Linux x86-64 and ARM64 | programs, `.deb`, `.rpm` and `.apk` packages, signed APT and DNF indexes |
 | Routers: x86-64, ARM64, ARMv7, MIPS and MIPSel | small programs |
 | FreeBSD x86-64 | program and `.pkg` |
+| OpenBSD 8.0 and NetBSD, x86-64 | programs |
+| Linux on RISC-V, IBM Power and IBM Z | programs |
+| Container image and Helm chart | tests both, which another workflow publishes after the release |
 | Kubernetes node agent | tests the image, which another workflow publishes after the release |
 
 The workflow then creates a draft. `build` compares the draft with the previous release and fails if a file is missing. The workflow uses these scripts:
@@ -49,12 +52,15 @@ The workflow then creates a draft. `build` compares the draft with the previous 
 | [`scripts/build-repos.sh`](scripts/build-repos.sh) | signed `.rpm` packages, and the signed APT and DNF indexes |
 | [`scripts/build-router.sh`](scripts/build-router.sh) | small binaries for OpenWrt and Ubiquiti routers |
 | [`scripts/build-freebsd.sh`](scripts/build-freebsd.sh) | FreeBSD binary and `.pkg` |
+| [`scripts/build-platforms.sh`](scripts/build-platforms.sh) | OpenBSD, NetBSD, and Linux on RISC-V, IBM Power and IBM Z |
+
+An OpenBSD program runs on one OpenBSD release. When a new one comes out, about every six months, change the release, its URL and its checksums in `build-platforms.sh`, the name in `release.yml`, and the [platform guide](docs/PLATFORMS.md).
 
 The repository secret `PQSEE_SIGNING_KEY` holds the private signing key. Its public half is in [`docs/pqsee.asc`](docs/pqsee.asc) and [`docs/pqsee.sources`](docs/pqsee.sources). It expires on December 21, 2031.
 
 ## Publish
 
-Read the draft, then run `publish`. It takes the crate from the commit that the draft was built from. The download links and the APT repository work once the release is out, and the **Publish pqsee-node-agent image** workflow uploads the Kubernetes image.
+Read the draft, then run `publish`. It takes the crate from the commit that the draft was built from. The download links and the APT repository work once the release is out, and two workflows upload the container images and the Helm chart to `ghcr.io`. A new image name starts private: open its package settings on GitHub once and make it public.
 
 Homebrew and DNF install the previous release until you run `recipes`. This repository is also the Homebrew tap, and GitHub Pages serves the DNF index from `docs/rpm`. `recipes` writes both, with the Arch and winget recipes, from the release's `SHA256SUMS`, commits them and pushes to `main`. The [Package recipes](.github/workflows/package-recipes.yml) workflow then installs the release with winget, Homebrew, `makepkg` and Nix. The Nix flake builds the current `main` branch and needs no step of its own.
 

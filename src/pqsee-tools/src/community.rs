@@ -43,7 +43,7 @@ const METADATA_BYTES: usize = 64 * 1024;
 const PROTOCOL: &str = r"(TLS|SSH|X\.509|DNSSEC|QUIC)\.[a-z][a-z0-9_]{0,59}\.(in_use|offered)";
 const CAPTURE_FIELDS: [(&str, &str); 9] = [
     ("pqsee_version", r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}"),
-    ("os", r"windows|linux|macos"),
+    ("os", r"windows|linux|macos|freebsd|openbsd|netbsd"),
     ("os_version", r"([A-Za-z][A-Za-z0-9 ._()/+-]{0,59})?"),
     ("kernel", r"([A-Za-z0-9][A-Za-z0-9 ._()/;:+@-]{0,119})?"),
     ("cpu", r"([A-Za-z0-9][A-Za-z0-9 ._()/;:+@-]{0,119})?"),
@@ -334,7 +334,7 @@ pub fn validate(path: &str, raw: &[u8], algorithms: Option<&mut Details>) -> Che
         let (protocol, measure, total, known, pqc, pct) = (fields[6], fields[7], fields[8], fields[9], fields[10], fields[11]);
         let counts = &fields[12..fields.len().min(21)];
         require(matches(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}", version), "Invalid version")?;
-        require(["windows", "linux", "macos", "freebsd"].contains(&os), "Invalid OS family")?;
+        require(["windows", "linux", "macos", "freebsd", "openbsd", "netbsd"].contains(&os), "Invalid OS family")?;
         let capture: Vec<String> = fields[..6].iter().map(|field| field.to_string()).collect();
         require(metadata.as_ref().is_none_or(|previous| *previous == capture), "Inconsistent capture metadata")?;
         metadata = Some(capture);

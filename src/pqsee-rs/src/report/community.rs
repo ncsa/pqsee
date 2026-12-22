@@ -23,8 +23,14 @@ pub struct Location {
 /// whatever comes first on the PATH.
 #[cfg(not(windows))]
 pub fn system_curl() -> &'static str {
-    // FreeBSD installs packages under /usr/local. NixOS has no /usr/bin/curl.
-    let places: &[&str] = if cfg!(target_os = "freebsd") { &["/usr/local/bin/curl"] } else { &["/usr/bin/curl", "/run/current-system/sw/bin/curl"] };
+    // The BSDs install packages under /usr/local or /usr/pkg. NixOS has no /usr/bin/curl.
+    let places: &[&str] = if cfg!(any(target_os = "freebsd", target_os = "openbsd")) {
+        &["/usr/local/bin/curl"]
+    } else if cfg!(target_os = "netbsd") {
+        &["/usr/pkg/bin/curl"]
+    } else {
+        &["/usr/bin/curl", "/run/current-system/sw/bin/curl"]
+    };
     places.iter().find(|path| std::path::Path::new(path).exists()).unwrap_or(&places[0])
 }
 

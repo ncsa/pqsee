@@ -21,7 +21,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 937 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs.
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 937 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on Linux servers, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -134,7 +134,9 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
 | FreeBSD 14 and later | [pkg](#user-content-freebsd) (`.pkg`) | x86-64 |
 | OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
-| Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)) | x86-64, ARM64 |
+| Docker, Podman and Apptainer | [Container image](docs/PLATFORMS.md#containers) | x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z |
+| Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart) | x86-64, ARM64 |
+| OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more | [Platform guide](docs/PLATFORMS.md) | see the guide |
 
 <details>
 <summary><strong>Install commands for each system</strong></summary>
@@ -313,8 +315,6 @@ Conference on Quantum Computing and Engineering (QCE), 2026. arXiv [2604.24869](
 }
 ```
 
-[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
-
 ### Funding and acknowledgements
 
 <a href="https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244"><img src="https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png" height="60" alt="NSF Logo"></a>
@@ -355,6 +355,10 @@ Packet capture, most protocol state machines, algorithm names, reports and crypt
 The principal investigator, Phuong Cao, carefully designed PQSee, directed the [PQC catalog](CATALOG.md), checked facts against PQC implementations and specifications, defined the Zeek-compatible protocol parsers, and directed their cross-verification with formal proofs in [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md).
 
 AI gave significant support in writing code, tests, proofs and documentation, in DevOps, and in building the release packages for each distribution. The principal investigator directed and reviewed this work.
+
+### Data Pipeline
+
+[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
 
 ## Architecture
 

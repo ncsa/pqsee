@@ -1,11 +1,11 @@
 //! Live capture from a network interface, as `tcpdump -i` does it, without
-//! libpcap: a packet socket on Linux, BPF on macOS and FreeBSD, and Packet Monitor ETW on Windows.
+//! libpcap: a packet socket on Linux, BPF on macOS and the BSDs, and Packet Monitor ETW on Windows.
 //!
 //! [`open`] returns a reader that yields a pcap stream (a file header, then
 //! one record per packet), so a live interface goes through the same code as
 //! a capture file. The stream ends when the packet or time limit is reached,
 //! or at the first SIGINT or SIGTERM; a second signal ends the program.
-#![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd")), allow(dead_code))]
+#![cfg_attr(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")), allow(dead_code))]
 
 use std::io::{self, Read};
 use super::AtomicU64;
@@ -196,7 +196,7 @@ impl<S: Source> Read for Stream<S> {
 
 /// Opens `config.interface` and returns its packets as a pcap stream.
 pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
-    #[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
     {
         let source = platform::Capture::open(&config.interface, config.promiscuous, config.lite).map_err(|error| explain(&config.interface, error))?;
         #[cfg(unix)]
@@ -230,17 +230,17 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             drops_checked: Instant::now(),
         }))
     }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd")))]
     {
         let _ = config;
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "live capture works on Windows, Linux, macOS and FreeBSD; on this system, record a capture file with another tool and give it to pqsee analyze",
+            "live capture works on Windows, Linux, macOS, FreeBSD, OpenBSD and NetBSD; on this system, record a capture file with another tool and give it to pqsee analyze",
         ))
     }
 }
 
-#[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
 fn explain(interface: &str, error: io::Error) -> io::Error {
     let message = match error.kind() {
         io::ErrorKind::PermissionDenied if cfg!(windows) => {
@@ -576,7 +576,7 @@ mod platform {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
 mod platform {
     use super::*;
     use std::ffi::CString;
@@ -586,19 +586,27 @@ mod platform {
     const BIOCGBLEN: libc::c_ulong = 0x4004_4266;
     const BIOCPROMISC: libc::c_ulong = 0x2000_4269;
     const BIOCGDLT: libc::c_ulong = 0x4004_426A;
-    const BIOCSETIF: libc::c_ulong = 0x8020_426C;
-    const BIOCSRTIMEOUT: libc::c_ulong = 0x8010_426D;
-    const BIOCGSTATS: libc::c_ulong = 0x4008_426F;
     const BIOCIMMEDIATE: libc::c_ulong = 0x8004_4270;
-    // A bpf_hdr starts with a timeval, of two 32-bit fields on macOS and two
-    // 64-bit fields on 64-bit FreeBSD, and packets are padded to this many bytes.
-    const TIMEVAL: usize = if cfg!(target_os = "freebsd") { 16 } else { 8 };
-    const ALIGNMENT: usize = if cfg!(target_os = "freebsd") { 8 } else { 4 };
-    #[cfg(target_os = "freebsd")]
+    // These carry the size of their structure: NetBSD has a larger ifreq and
+    // bpf_stat, and gave BIOCSRTIMEOUT a new number.
+    const NETBSD: bool = cfg!(target_os = "netbsd");
+    const IFREQ: usize = if NETBSD { 144 } else { 32 };
+    const BIOCSETIF: libc::c_ulong = 0x8000_426C | (IFREQ as libc::c_ulong) << 16;
+    const BIOCSRTIMEOUT: libc::c_ulong = if NETBSD { 0x8010_427A } else { 0x8010_426D };
+    const BIOCGSTATS: libc::c_ulong = if NETBSD { 0x4080_426F } else { 0x4008_426F };
+    // A bpf_hdr starts with a timeval, of two 32-bit fields on macOS and OpenBSD and two
+    // 64-bit fields on 64-bit FreeBSD and NetBSD, and packets are padded to this many bytes.
+    const WIDE: bool = cfg!(any(target_os = "freebsd", target_os = "netbsd"));
+    const TIMEVAL: usize = if WIDE { 16 } else { 8 };
+    const ALIGNMENT: usize = if WIDE { 8 } else { 4 };
+    #[cfg(any(target_os = "freebsd", target_os = "netbsd"))]
     const _: () = assert!(std::mem::size_of::<libc::timeval>() == TIMEVAL && cfg!(target_endian = "little"));
     const DLT_NULL: u32 = 0;
     const DLT_EN10MB: u32 = 1;
-    const DLT_RAW: u32 = 12;
+    // OpenBSD uses 12 for its loopback, whose header is as long as that of DLT_NULL.
+    const OPENBSD: bool = cfg!(target_os = "openbsd");
+    const DLT_LOOP: u32 = if OPENBSD { 12 } else { 108 };
+    const DLT_RAW: u32 = if OPENBSD { 14 } else { 12 };
 
     pub struct Capture {
         fd: libc::c_int,
@@ -619,8 +627,8 @@ mod platform {
             let mut fd = -1;
             let mut last = io::Error::new(io::ErrorKind::NotFound, "no free /dev/bpf device");
             for unit in 0..256 {
-                // FreeBSD has one device, which gives each capture its own.
-                let path = if cfg!(target_os = "freebsd") { "/dev/bpf".to_string() } else { format!("/dev/bpf{unit}") };
+                // The BSDs have one device, which gives each capture its own.
+                let path = if cfg!(not(target_os = "macos")) { "/dev/bpf".to_string() } else { format!("/dev/bpf{unit}") };
                 let path = CString::new(path).expect("path");
                 // SAFETY: `path` is a NUL-terminated string.
                 fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
@@ -637,8 +645,8 @@ mod platform {
                 return Err(last);
             }
             let mut capture = Capture { fd, linktype: LINKTYPE_ETHERNET, buffer: Vec::new() };
-            // struct ifreq: a 16-byte name and a 16-byte union.
-            let mut request = [0u8; 32];
+            // struct ifreq: a 16-byte name and a union.
+            let mut request = [0u8; IFREQ];
             request[..name.as_bytes().len()].copy_from_slice(name.as_bytes());
             let mut size: libc::c_uint = if lite { 1 << 18 } else { 1 << 20 };
             let on: libc::c_uint = 1;
@@ -663,7 +671,7 @@ mod platform {
             }
             capture.linktype = match dlt {
                 DLT_EN10MB => LINKTYPE_ETHERNET,
-                DLT_NULL => LINKTYPE_NULL,
+                DLT_NULL | DLT_LOOP => LINKTYPE_NULL,
                 DLT_RAW => LINKTYPE_RAW,
                 other => return Err(io::Error::new(io::ErrorKind::Unsupported, format!("link type {other} is not supported"))),
             };
@@ -703,10 +711,15 @@ mod platform {
         }
 
         fn dropped(&mut self) -> Option<u64> {
-            // struct bpf_stat: packets received and packets dropped.
+            // struct bpf_stat: packets received and packets dropped, as two unsigned
+            // ints, or on NetBSD as the first two of 16 64-bit numbers.
+            #[cfg(not(target_os = "netbsd"))]
             let mut stats = [0 as libc::c_uint; 2];
-            // SAFETY: BIOCGSTATS fills a bpf_stat, which is two unsigned ints.
+            #[cfg(target_os = "netbsd")]
+            let mut stats = [0u64; 16];
+            // SAFETY: BIOCGSTATS fills a bpf_stat, which has the size of `stats`.
             let result = unsafe { libc::ioctl(self.fd, BIOCGSTATS, stats.as_mut_ptr()) };
+            #[allow(clippy::useless_conversion)]
             (result == 0).then_some(u64::from(stats[1]))
         }
     }
@@ -726,7 +739,7 @@ mod platform {
 /// For a replay of capture files: the first SIGINT or SIGTERM ends the replay
 /// so that the report is still written. Other systems keep their default.
 pub fn stop_on_signals() {
-    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
     install_handlers();
 }
 
@@ -743,7 +756,7 @@ pub fn request_stop() {
 
 /// The first SIGINT or SIGTERM ends the capture so that the report is still
 /// written; the handler then removes itself, so a second signal ends the program.
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd"))]
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
 fn install_handlers() {
     extern "C" fn stop(_signal: libc::c_int) {
         STOP.store(true, Ordering::Relaxed);

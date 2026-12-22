@@ -6,16 +6,25 @@ use std::sync::LazyLock;
 
 const MANIFEST: &str = "src/pqsee-rs/Cargo.toml";
 const LOCKFILE: &str = "src/pqsee-rs/Cargo.lock";
-const DOCS: [&str; 6] = [
+const DOCS: [&str; 7] = [
     "README.md",
+    "docs/PLATFORMS.md",
     "docs/ROUTERS.md",
     "community-pqc-adoption/README.md",
     "src/getting-started/README.md",
     "src/getting-started/DETAILS.md",
     "src/pqsee-rs/README.md",
 ];
-/// The Kubernetes node agent: the release it packages and the image tag.
-const DEPLOY: [&str; 4] = ["deploy/k8s/Dockerfile", "deploy/k8s/daemonset.yaml", "deploy/k8s/daemonset-local.yaml", "deploy/k8s/README.md"];
+/// The containers: the release they package and the image tag.
+const DEPLOY: [&str; 6] = [
+    "deploy/container/Dockerfile",
+    CHART,
+    "deploy/k8s/Dockerfile",
+    "deploy/k8s/daemonset.yaml",
+    "deploy/k8s/daemonset-local.yaml",
+    "deploy/k8s/README.md",
+];
+const CHART: &str = "deploy/helm/pqsee/Chart.yaml";
 const INSTALLERS: [&str; 3] = ["install.sh", "install.cmd", "install-router.sh"];
 const NOTES: &str = "RELEASE_NOTES.md";
 const DOWNLOAD: &str = "https://github.com/ncsa/pqsee/releases/download/v";
@@ -39,6 +48,7 @@ static PIN: LazyLock<Regex> = LazyLock::new(|| {
         r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee[-_]|{agent_image}|PQSEE_VERSION=v|`pqsee ){NUMBER}"
     ))
 });
+static CHART_VERSION: LazyLock<Regex> = LazyLock::new(|| regex(&format!(r#"(?m)^(version: |appVersion: "){NUMBER}"#)));
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     regex(&format!(r"(PQSee ){NUMBER}( source | from crates\.io\]|\]\(https://github\.com/ncsa/pqsee/releases/tag/)"))
 });
@@ -78,6 +88,12 @@ pub fn update(path: &str, text: &str, version: &str) -> Result<String, String> {
             return Err(format!("{path} must have one pqsee package version"));
         }
         return Ok(PACKAGE.replace(text, |m: &Captures| format!("{}{version}\"", &m[1])).into_owned());
+    }
+    if path == CHART {
+        if CHART_VERSION.find_iter(text).count() != 2 {
+            return Err(format!("{path} must have a version and an appVersion"));
+        }
+        return Ok(CHART_VERSION.replace_all(text, |m: &Captures| format!("{}{version}", &m[1])).into_owned());
     }
     if INSTALLERS.contains(&path) {
         if INSTALLER_BASE.find_iter(text).count() != 1 {
@@ -326,7 +342,10 @@ mod tests {
         assert!(text.contains("/pqsee/v9.87.65/data/pqc-pcaps/"));
         assert!(text.contains(historical));
         assert!(std::fs::read(copy.path("install.cmd")).unwrap().windows(2).any(|pair| pair == b"\r\n"));
-        assert!(copy.read("deploy/k8s/Dockerfile").contains("ARG PQSEE_VERSION=v9.87.65\n"));
+        for name in ["deploy/k8s/Dockerfile", "deploy/container/Dockerfile"] {
+            assert!(copy.read(name).contains("ARG PQSEE_VERSION=v9.87.65\n"), "{name}");
+        }
+        assert!(copy.read(CHART).contains("\nversion: 9.87.65\nappVersion: \"9.87.65\"\n"));
         for name in ["deploy/k8s/daemonset.yaml", "deploy/k8s/daemonset-local.yaml", "deploy/k8s/README.md"] {
             assert!(copy.read(name).contains("ghcr.io/ncsa/pqsee-node-agent:9.87.65"), "{name}");
         }

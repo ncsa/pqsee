@@ -17,13 +17,14 @@ We built every example in this repository from synthetic traffic or from traffic
 
 ## Install `pqsee` on Linux, macOS, or Windows
 
-`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it on each system below. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain. The README has [ready-made packages](../../README.md#distributions), and routers have [their own guide](../../docs/ROUTERS.md).
+`pqsee` is one Rust program in a single executable file. At run time it needs no Zeek, no libpcap, and no other software. Its source is in [`src/pqsee-rs`](../pqsee-rs/README.md), and Cargo builds it on each system below. [rustup](https://rustup.rs) installs Cargo and the Rust toolchain. The README has [ready-made packages](../../README.md#distributions), and [routers](../../docs/ROUTERS.md) and [other platforms](../../docs/PLATFORMS.md) have their own guides.
 
 | System | Capture files and Zeek logs | Live interface (`-i`) |
 |---|---|---|
 | Linux | yes | yes, as root or with the capability `cap_net_raw` |
 | macOS | yes | yes, with `sudo` or with read access to `/dev/bpf*` |
 | FreeBSD 14 and later (x86-64) | yes | yes, as root or with read access to `/dev/bpf` |
+| OpenBSD 8.0 and NetBSD 11 (x86-64) | yes | yes, as root or with read access to `/dev/bpf` |
 | Windows | yes | yes, in an elevated CMD or PowerShell window with built-in Packet Monitor |
 
 ### Linux and WSL 2
@@ -271,14 +272,14 @@ Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-han
 
 ### A SPAN port or network tap
 
-On Linux, macOS and FreeBSD, `pqsee` reads a switch SPAN (mirror) port or a network tap like any other interface. Connect the mirror to a spare interface, bring it up without an IP address, and capture on it.
+On every system but Windows, `pqsee` reads a switch SPAN (mirror) port or a network tap like any other interface. Connect the mirror to a spare interface, bring it up without an IP address, and capture on it.
 
 ```sh
 sudo ip link set eth1 up
 sudo pqsee analyze -i eth1 --live --tui --extended span-results
 ```
 
-Promiscuous mode is on by default on these systems, so the interface keeps frames addressed to other machines. `--no-promiscuous` turns it off. The decoder removes 802.1Q and QinQ VLAN tags, MPLS labels, GRE, ERSPAN types I to III, VXLAN and Geneve. Remote SPAN (RSPAN or ERSPAN) and cloud traffic mirroring therefore reach the inner TLS, QUIC and SSH connections. The live view counts these packets as tunneled.
+Promiscuous mode is on by default on these systems, so the interface keeps frames addressed to other machines. `--no-promiscuous` turns it off. The decoder removes 802.1Q and QinQ VLAN tags, MPLS labels, GRE, ERSPAN types I to III, VXLAN, Geneve and MikroTik's TZSP. Remote SPAN (RSPAN or ERSPAN) and cloud traffic mirroring therefore reach the inner TLS, QUIC and SSH connections. The live view counts these packets as tunneled.
 
 - **Mirror both directions.** The client's offer and the server's choice travel in opposite directions. Configure the SPAN session to copy both received and transmitted traffic. Otherwise, key exchanges appear incomplete.
 - **Not Windows.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.

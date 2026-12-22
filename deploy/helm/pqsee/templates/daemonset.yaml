@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "pqsee.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqsee.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "pqsee.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pqsee.labels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "pqsee.name" . }}
+      automountServiceAccountToken: false
+      # Observe node traffic without touching application pods.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # On SIGTERM pqsee ends the capture, then writes the results; an upload
+      # may take up to 30 seconds, and is tried three times.
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: pqsee-agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            # true: `pqsee live`, which sends nothing. false: `pqsee contribute`.
+            - name: DRY_RUN
+              value: {{ .Values.communityReport | ternary "false" "true" | quote }}
+            - name: CLUSTER_LABEL
+              value: {{ .Values.note | quote }}
+            - name: INTERFACE
+              value: {{ .Values.interface | quote }}
+            - name: DURATION_SECONDS
+              value: {{ int64 .Values.durationSeconds | quote }}
+            - name: INTERVAL_SECONDS
+              value: {{ int64 .Values.intervalSeconds | quote }}
+            - name: START_DELAY_SECONDS
+              value: {{ int64 .Values.startDelaySeconds | quote }}
+            - name: MAX_CONNECTIONS
+              value: {{ int64 .Values.maxConnections | quote }}
+            - name: CIDR
+              value: {{ .Values.cidr | quote }}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              # A packet socket, and promiscuous mode.
+              add: [NET_RAW, NET_ADMIN]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            # The results name the node's OS, not the image's Debian.
+            - name: os-release
+              mountPath: /etc/os-release
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        - name: os-release
+          hostPath:
+            path: /etc/os-release
+            type: File

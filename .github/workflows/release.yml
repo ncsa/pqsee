@@ -42,6 +42,9 @@ jobs:
           - runner: windows-2022
             target: x86_64-pc-windows-msvc
             platform: Windows-x86_64.exe
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            platform: Windows-aarch64.exe
           - runner: macos-15
             target: aarch64-apple-darwin
             platform: Darwin-arm64
@@ -111,7 +114,7 @@ jobs:
           path: out/pqsee-*
           if-no-files-found: error
 
-  # The small binaries for routers and the FreeBSD package, cross-built.
+  # The small binaries for routers, the FreeBSD package, and the other systems, cross-built.
   cross:
     needs: docs
     name: Build for ${{ matrix.system }}
@@ -120,11 +123,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [router, freebsd]
+        system: [router, freebsd, OpenBSD-8.0-x86_64, NetBSD-x86_64, Linux-riscv64, Linux-ppc64le, Linux-s390x]
     env:
       ZIG_VERSION: 0.17.1
       ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
-      # Rust ships no standard library for MIPS; a fixed nightly builds it.
+      # Rust ships no standard library for MIPS, OpenBSD and IBM Z; a fixed nightly builds it.
       PQSEE_NIGHTLY: nightly-2026-12-22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,23 +137,37 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-          if [ "${{ matrix.system }}" = freebsd ]; then
-            rustup target add x86_64-unknown-freebsd
-            sudo apt-get update -qq
-            sudo apt-get install -y clang lld zstd
-          else
-            rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
-            rustup toolchain install "$PQSEE_NIGHTLY" --profile minimal --component rust-src
+          case "${{ matrix.system }}" in
+            freebsd) rustup target add x86_64-unknown-freebsd ;;
+            NetBSD-*) rustup target add x86_64-unknown-netbsd ;;
+            Linux-riscv64) rustup target add riscv64gc-unknown-linux-musl ;;
+            Linux-ppc64le) rustup target add powerpc64le-unknown-linux-musl ;;
+            router) rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf ;;
+          esac
+          case "${{ matrix.system }}" in
+            router | OpenBSD-* | Linux-s390x) rustup toolchain install "$PQSEE_NIGHTLY" --profile minimal --component rust-src ;;
+          esac
+          case "${{ matrix.system }}" in
+            freebsd | *BSD-*)
+              sudo apt-get update -qq
+              sudo apt-get install -y clang lld zstd
+              ;;
+          esac
+          case "${{ matrix.system }}" in router | Linux-s390x)
             archive=zig-x86_64-linux-$ZIG_VERSION.tar.xz
             curl -fsSLo "$RUNNER_TEMP/$archive" "https://ziglang.org/download/$ZIG_VERSION/$archive"
             echo "$ZIG_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
             mkdir "$RUNNER_TEMP/zig"
             tar xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/zig" --strip-components 1
-          fi
+          esac
       - name: Build
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
-          ZIG="$RUNNER_TEMP/zig/zig" "scripts/build-${{ matrix.system }}.sh" "$version" out
+          export ZIG="$RUNNER_TEMP/zig/zig"
+          case "${{ matrix.system }}" in
+            router | freebsd) "scripts/build-${{ matrix.system }}.sh" "$version" out ;;
+            *) scripts/build-platforms.sh "$version" out "${{ matrix.system }}" ;;
+          esac
       - name: Run the router binaries
         if: matrix.system == 'router'
         run: |
@@ -162,6 +179,17 @@ jobs:
             test "$("qemu-${arch%:*}-static" "$binary" --version)" = "pqsee $version"
             "qemu-${arch%:*}-static" "$binary" analyze data/pqc-pcaps/real/real-handshakes.pcap "report-${arch#*:}" --lite | grep -E 'TLS key exchange +17 of 66'
           done
+      - name: Run the Linux binary
+        if: startsWith(matrix.system, 'Linux-')
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y qemu-user-static
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src/pqsee-rs/Cargo.toml | head -1)
+          binary=out/pqsee-$version-$SYSTEM
+          test "$("qemu-${SYSTEM#Linux-}-static" "$binary" --version)" = "pqsee $version"
+          "qemu-${SYSTEM#Linux-}-static" "$binary" analyze data/pqc-pcaps/real/real-handshakes.pcap report | grep -E 'TLS key exchange +17 of 66'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cross-${{ matrix.system }}
@@ -214,6 +242,39 @@ jobs:
           grep -q 'received shutdown signal' stop.txt
           grep -q '^PQSee live session summary: ' stop.txt
           test "$(docker inspect stop-test --format '{{.State.ExitCode}}')" = 0
+
+  # The image and the chart that container-image.yml publishes once the release is out.
+  container:
+    name: Test the container image and the Helm chart
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binary-Linux-x86_64
+          path: assets
+      - name: Read a capture file and the network from the container
+        shell: bash
+        run: |
+          cp assets/pqsee-*-Linux-x86_64 deploy/container/pqsee
+          docker build --build-arg PQSEE_SOURCE=local -t pqsee:test deploy/container
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/data/pqc-pcaps/real:/data:ro" pqsee:test analyze real-handshakes.pcap /tmp/report | grep -E 'TLS key exchange +17 of 66'
+          (sleep 3; for _ in 1 2 3; do curl -fsS -o /dev/null https://github.com; done) &
+          docker run --rm --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN pqsee:test live --plain --duration 10 | tee live.txt
+          grep -q '^PQSee live session summary: ' live.txt
+          grep -Eq 'TLS key exchange +[0-9]+ of [1-9]' live.txt
+      - name: Check the chart
+        run: |
+          helm lint --strict deploy/helm/pqsee
+          helm template pqsee deploy/helm/pqsee > local.yaml
+          helm template pqsee deploy/helm/pqsee --set communityReport=true --set openshift.enabled=true > report.yaml
+          grep -A1 'name: DRY_RUN' local.yaml | grep -q '"true"'
+          grep -A1 'name: DRY_RUN' report.yaml | grep -q '"false"'
+          grep -q 'kind: SecurityContextConstraints' report.yaml
 
   packages:
     name: Build, sign and install the packages
@@ -284,7 +345,7 @@ jobs:
 
   draft:
     name: Prepare unpublished release
-    needs: [build, cross, node-agent, packages]
+    needs: [build, cross, node-agent, container, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -314,7 +375,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd data && zip -X ../assets/pqsee-"$version"-sample.zip sample/*.log)
           # The installers look up these names under their pinned release tag.
-          for platform in Windows-x86_64.exe Darwin-arm64 Darwin-x86_64 Linux-aarch64 Linux-x86_64 sample.zip; do
+          for platform in Windows-x86_64.exe Windows-aarch64.exe Darwin-arm64 Darwin-x86_64 Linux-aarch64 Linux-x86_64 Linux-riscv64 Linux-ppc64le Linux-s390x sample.zip; do
             test -s "assets/pqsee-$version-$platform"
             cp "assets/pqsee-$version-$platform" "assets/pqsee-$platform"
           done

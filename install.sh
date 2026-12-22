@@ -48,7 +48,7 @@ ensure_binary() {
     os=$(uname -s)
     arch=$(uname -m)
     case "$os-$arch" in
-        Darwin-arm64 | Darwin-x86_64 | Linux-x86_64 | Linux-aarch64) ;;
+        Darwin-arm64 | Darwin-x86_64 | Linux-x86_64 | Linux-aarch64 | Linux-riscv64 | Linux-ppc64le | Linux-s390x) ;;
         Linux-arm64) arch=aarch64 ;;
         *) echo "No PQSee binary for $os $arch; see the build-from-source steps in the README." >&2; exit 1 ;;
     esac
