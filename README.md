@@ -134,6 +134,9 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | FreeBSD 14 and later | [pkg](#freebsd) (`.pkg`) | x86-64 |
 | OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
 
+<details>
+<summary><strong>Install commands for each system</strong></summary>
+
 ### macOS (Homebrew)
 
 ```sh
@@ -195,6 +198,8 @@ pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.15/pqsee-0.3.15-Fre
 Run it as root. `pqsee contribute` also needs `pkg install curl`.
 
 After installation, watch your own traffic with `sudo pqsee live`.
+
+</details>
 
 ## What PQSee Measures
 
