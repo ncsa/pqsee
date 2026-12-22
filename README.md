@@ -124,7 +124,7 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | macOS | [Homebrew](#user-content-macos-homebrew) | Apple silicon, Intel |
 | RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#user-content-rhel-dnf) (`.rpm`) | x86-64, ARM64 |
 | Ubuntu and Debian | [DEB](#user-content-ubuntu-deb) (`.deb`) | x86-64, ARM64 |
-| Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64 |
+| Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64, ARM64 |
 | Arch Linux | [PKGBUILD](#user-content-arch-linux), not in the AUR | x86-64, ARM64 |
 | Alpine Linux | [APK](#user-content-alpine-linux) (`.apk`) | x86-64, ARM64 |
 | NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
@@ -132,7 +132,7 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
 | Docker, Podman and Apptainer | [Container image](docs/PLATFORMS.md#containers) | x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z |
 | Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart) | x86-64, ARM64 |
-| OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more | [Platform guide](docs/PLATFORMS.md) | see the guide |
+| OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more | [Platform guide](docs/PLATFORMS.md), which lists every platform | see the guide |
 
 <details>
 <summary><strong>Install commands for each system</strong></summary>
