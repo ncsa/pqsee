@@ -28,7 +28,7 @@ To build it yourself:
 ```sh
 cd deploy/k8s
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/ncsa/pqsee-node-agent:0.3.15 \
+  -t ghcr.io/ncsa/pqsee-node-agent:0.3.16 \
   --push .
 ```
 

@@ -1,9 +1,9 @@
 # Updating the PQSee release
 
-From the repository root, pass the new version to the bump script. For example, to prepare 0.3.15, run
+From the repository root, pass the new version to the bump script. For example, to prepare 0.3.16, run
 
 ```sh
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.15
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.16
 ```
 
 The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router guide](docs/ROUTERS.md), and the Kubernetes node agent in `deploy/k8s`. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.

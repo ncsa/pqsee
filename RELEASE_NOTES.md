@@ -1,3 +1,37 @@
+# PQSee 0.3.16
+
+## Windows fix and catalog corrections
+
+- PQSee now starts on Windows PCs that do not have the Microsoft Visual C++ runtime. The 0.3.15 program stopped with a missing `VCRUNTIME140.dll`; the runtime is now part of the program.
+- The catalog has 972 identifiers, 937 of them PQC. New are the FrodoKEM hybrid code points of oqs-provider 0.6 and earlier (`0x2F00`-`0x2F05` and `0x2F80`-`0x2F83`).
+- Corrected origins and names: the LMS and Kyber identifiers in GmSSL count as NIST, not China, so the live view now shows 124 sovereign identifiers instead of 126. The QR-UOV and composite FrodoKEM identifiers of Bouncy Castle carry its name.
+- The [catalog page](https://github.com/ncsa/pqsee/blob/v0.3.16/CATALOG.md) links more of its sources and lists its [limitations and assumptions](https://github.com/ncsa/pqsee/blob/v0.3.16/CATALOG.md#limitations-and-assumptions).
+- Kubernetes: a second [node agent](https://github.com/ncsa/pqsee/blob/v0.3.16/deploy/k8s/README.md) analyzes traffic without sending a community report.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.16/src/getting-started/README.md) · [PQSee 0.3.16 on crates.io](https://crates.io/crates/pqsee/0.3.16)
+
+## Download PQSee 0.3.16
+
+Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Linux-aarch64) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee_0.3.16_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee_0.3.16_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-FreeBSD-x86_64.pkg) |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v0.3.16/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.16/install-router.sh) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.16/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-0.3.16-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.16/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.16/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.16/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.15
 
 ## Routers, FreeBSD and more Linux distributions
