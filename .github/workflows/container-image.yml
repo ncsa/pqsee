@@ -97,4 +97,9 @@ jobs:
         run: |
           printf '%s' "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           helm package deploy/helm/pqsee --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP"
-          helm push "$RUNNER_TEMP/pqsee-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts"
+          # The registry sometimes does not find a chart right after its upload.
+          for wait in 10 20 0; do
+            if helm push "$RUNNER_TEMP/pqsee-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts"; then exit 0; fi
+            sleep "$wait"
+          done
+          exit 1
