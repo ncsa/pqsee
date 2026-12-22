@@ -1,0 +1,28 @@
+# The .deb and .rpm packages. scripts/build-packages.sh sets the variables.
+name: pqsee
+version: ${PQSEE_VERSION}
+release: "1"
+arch: ${PQSEE_ARCH}
+platform: linux
+maintainer: PQSee project <https://github.com/ncsa/pqsee>
+description: |-
+  Measure post-quantum cryptography in network traffic
+  PQSee finds post-quantum and hybrid algorithms in TLS, QUIC, X.509, SSH and
+  DNSSEC, from a live interface, packet captures or Zeek logs.
+homepage: https://github.com/ncsa/pqsee
+license: Apache-2.0
+section: net
+priority: optional
+# Only `pqsee contribute` runs curl.
+recommends:
+  - curl
+contents:
+  - src: ${PQSEE_BINARY}
+    dst: /usr/bin/pqsee
+    expand: true
+    file_info:
+      mode: 0755
+  - src: src/pqsee-rs/LICENSE
+    dst: /usr/share/doc/pqsee/copyright
+    file_info:
+      mode: 0644

@@ -8,20 +8,20 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 0.3.13](https://github.com/ncsa/pqsee/releases/tag/v0.3.13), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.13/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
+Run this in an empty folder. It downloads [PQSee 0.3.14](https://github.com/ncsa/pqsee/releases/tag/v0.3.14), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.14/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd sample"
 ```
 
 You should see:
@@ -52,7 +52,7 @@ This opens the dashboard on your default interface for five minutes. It needs ad
 **macOS, Linux and WSL 2**
 
 ```sh
-sudo ./pqsee analyze -i auto --live --tui --extended --duration 300
+sudo ./pqsee live --duration 300
 ```
 
 **Windows CMD or PowerShell** (x64)
@@ -60,17 +60,18 @@ sudo ./pqsee analyze -i auto --live --tui --extended --duration 300
 On Windows, you do not need `sudo`. Open the Start menu, type **PowerShell**, right-click it and choose **Run as administrator**. Use `cd` to go to the folder that contains `pqsee.exe`, then run:
 
 ```cmd
-.\pqsee.exe analyze -i auto --live --tui --extended --duration 300
+.\pqsee.exe live --duration 300
 ```
 
 **Start a new connection while it runs.** PQSee only sees connections that begin during the capture. Open a website, or run `curl -I https://github.com` in a second terminal.
 
 | To | Do this |
 | --- | --- |
-| Choose an interface | Replace `auto` with its name, such as `eth0`, `en0` or `"Wi-Fi"` |
+| Choose an interface | Add `-i` and its name, such as `-i eth0`, `-i en0` or `-i "Wi-Fi"` |
 | Measure more than one computer | Run PQSee on a machine that receives mirrored traffic (a SPAN port or tap), and choose that interface |
 | Run longer | Change `300`, or leave out `--duration 300` and press `q` to stop |
-| Get plain text instead of the dashboard | Leave out `--tui` |
+| Get plain text instead of the dashboard | Add `--plain` |
+| Contribute your data | Run `sudo ./pqsee contribute` instead. `pqsee live` never sends anything. See [Share your PQC adoption data](#share-your-pqc-adoption-data-optional) |
 
 ### Interactive dashboard
 
@@ -100,14 +101,14 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.13/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.14/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.13/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.14/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.14/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 </details>
@@ -134,7 +135,7 @@ This step does not need administrator rights.
 ./pqsee analyze capture.pcap --extended
 ```
 
-`--extended` adds QUIC, DNSSEC and client offers.
+`--extended` adds DNSSEC, client offers and QUIC on unusual ports.
 
 **Zeek logs** (a folder with `ssl.log`, `ssh.log` or `x509.log`)
 
@@ -145,6 +146,7 @@ This step does not need administrator rights.
 The logs must be in JSON format. If PQSee rejects them, [change Zeek’s log format](DETAILS.md#error-messages).
 
 To name the results folder, add it after the input path. See [what each CSV file contains](DETAILS.md#7-output-files) and [published rates to compare with](DETAILS.md#9-published-baselines-for-comparison).
+
 ## Share your PQC adoption data (optional)
 
 PQSee keeps all results on your computer. It sends data only when you run `pqsee contribute`.
@@ -172,14 +174,14 @@ sudo ./pqsee contribute
 .\pqsee.exe contribute
 ```
 
-Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; the report of the traffic so far is still sent. If the upload fails, PQSee opens the intake page with the report filled in, and nothing is sent until you select **Submit CSV** there. See the [community guide](../../community-pqc-adoption/README.md#submit-a-report) for the options.
+Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; the report of the traffic so far is still sent. PQSee tries the upload up to three times. If it still fails, PQSee opens the intake page with the report filled in, and nothing is sent until you select **Submit CSV** there. To choose an interface, add `-i` and its name. `--duration 600` measures for ten minutes, and `--note "campus Wi-Fi"` adds a short note. See the [community guide](../../community-pqc-adoption/README.md#submit-a-report) for more.
 
 ## Build from Source
 
 With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-cargo install --locked --version 0.3.13 pqsee
+cargo install --locked --version 0.3.14 pqsee
 ```
 
 ## Troubleshooting and details

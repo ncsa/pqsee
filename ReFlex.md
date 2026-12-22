@@ -64,7 +64,7 @@ The corrected sink checks the stored length on every delivery.
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
 | Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13) input sequences matched |
-| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5) and all 17 (0.3.13) |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5) and all 19 (0.3.13) |
 | Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 
 The stream proofs assume [bounded, serialized calls][host] for one TCP
@@ -111,11 +111,12 @@ from the PQSee repository root.
 ./src/pqsee-rs/verify-verus.sh "$(command -v verus)"
 ```
 
-See [ReFlex PR #38](https://github.com/reflex-prover/reflex/pull/38) and
+See [ReFlex PR #38](https://github.com/reflex-prover/reflex/pull/38) (0.3.5),
+[ReFlex PR #51](https://github.com/reflex-prover/reflex/pull/51) (0.3.13) and
 the [reproduction instructions][reproduce] for the separate stream proofs,
 comparison tests and negative controls.
 
-[port13]: https://github.com/pmcao/reflex/tree/verify/pqsee-0.3.13/src/ports/pqsee
+[port13]: https://github.com/pmcao/reflex/tree/228f35ead5d128d1d5aeaa3db3191c82e9c905c3/src/ports/pqsee
 [theorem]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/src/ports/pqsee/exec_bridge.rs#L244
 [report]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/docs/ghost-log/pqsee/verification-summary.md
 [fix]: https://github.com/ncsa/pqsee/commit/ec14612609627f61c620c52703b5f79db0a1e700

@@ -128,7 +128,7 @@ main() {
         -h | --help | help) usage ;;
         *) usage ;;
     esac
-    base=https://github.com/ncsa/pqsee/releases/download/v0.3.13
+    base=https://github.com/ncsa/pqsee/releases/download/v0.3.14
     stamp=$(date +%s)
     stage=$(mktemp -d ./.pqsee.XXXXXXXX)
     trap 'rm -rf "$stage"' EXIT

@@ -1,12 +1,12 @@
 # Updating the PQSee release
 
-From the repository root, pass the new version to the bump script. For example, to prepare 0.3.11, run
+From the repository root, pass the new version to the bump script. For example, to prepare 0.3.14, run
 
 ```sh
-cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.11
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version 0.3.14
 ```
 
-The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, both installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), and the Getting Started guide and details. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
+The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, both installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, and the Kubernetes node agent in `deploy/k8s`. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
 
 Add a `# PQSee X.Y.Z` section for the new version to [RELEASE_NOTES.md](RELEASE_NOTES.md). Review the diff and check it before committing.
 
@@ -16,6 +16,15 @@ git diff
 ```
 
 GitHub Actions runs the same check on pull requests, on pushes to `main`, and before the manual **Release builds** workflow builds the binaries. The release workflow creates a draft. The download links work once you publish the corresponding GitHub release. The Cargo commands require the matching version on crates.io.
+
+The release workflow also builds the `.deb` and `.rpm` packages with [`scripts/build-packages.sh`](scripts/build-packages.sh) and installs them on Ubuntu and Rocky Linux before it creates the draft.
+
+This repository is also the Homebrew tap. Once the release is published, point the formula at it and commit `Formula/pqsee.rb`. Until then, Homebrew installs the previous release.
+
+```sh
+gh release download --repo ncsa/pqsee --pattern SHA256SUMS --output /tmp/SHA256SUMS --clobber
+cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- homebrew-formula /tmp/SHA256SUMS
+```
 
 ## Maintaining the examples
 

@@ -14,7 +14,7 @@ PQSee keeps its results on your computer. `pqsee contribute` (short: `pqsee -c`)
 ## What the CSV contains
 
 - The version of PQSee that generated the report (`pqsee_version`), OS family, OS version (such as `macOS 26.7.3` or `Ubuntu 24.04.1 LTS`) and elapsed capture time in seconds. Older submissions keep their original version.
-- Approximate city, state or region, two-letter country code and autonomous system number (`asn`, such as `AS38`) of the public internet connection. After capture, PQSee calls [IPinfo](https://ipinfo.io/) over HTTPS with system curl. IPinfo sees the requesting public IP. PQSee keeps the AS number and drops the organization name. The report excludes IP addresses, coordinates, timestamps, hostnames and interface names. A VPN or proxy can change the result. Unavailable fields stay blank.
+- Approximate city, state or region, two-letter country code and autonomous system number (`asn`, such as `AS38`) of the public internet connection. Before the capture starts, PQSee calls [IPinfo](https://ipinfo.io/) over HTTPS with system curl. IPinfo sees the requesting public IP. PQSee keeps the AS number and drops the organization name. The report excludes IP addresses, coordinates, timestamps, hostnames and interface names. A VPN or proxy can change the result. Unavailable fields stay blank.
 - The negotiated link speed of the capture interface in Mbit/s (`link_speed_mbps`), when the system reports one. Wi-Fi reports the current rate.
 - Aggregate TLS, SSH and X.509 counts by measure. Each percentage divides PQC records by records with an observed algorithm. An empty percentage means the denominator was zero.
 
@@ -28,7 +28,7 @@ PQSee keeps its results on your computer. `pqsee contribute` (short: `pqsee -c`)
 | `traffic` | `packets`, `bytes` (all captured bytes), `parsed_bytes` (bytes passed to the TLS, SSH, QUIC and DNS parsers), `tcp_segments`, `udp_datagrams`, `tunneled`, `other_packets`, `connections`, `ssl_records`, `ssh_records`, `x509_records` and `dnssec_records` |
 | `extended` | One row for each extended measure with records, such as `TLS.client_groups.offered`, with PQC records over records that carry the field, such as `49/52` |
 | `origin`, `endorsed_by` | PQC records by catalog origin or endorsement, such as `NIST.TLS.key_exchange.in_use` |
-| `note` | Your `--community-note` text, or blank |
+| `note` | Your `--note` text, or blank |
 
 The version, OS, OS version, duration, ASN and link speed must match the report. The metadata adds the CPU model, kernel and capture day, which the report leaves out. Older metadata files have no `bytes` or `parsed_bytes` rows, and the validator still accepts them.
 
@@ -36,7 +36,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-[PQSee 0.3.13](https://github.com/ncsa/pqsee/releases/tag/v0.3.13) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
+[PQSee 0.3.14](https://github.com/ncsa/pqsee/releases/tag/v0.3.14) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 

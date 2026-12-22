@@ -25,13 +25,14 @@ To build it yourself:
 ```sh
 cd deploy/k8s
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/ncsa/pqsee-node-agent:0.3.13 \
+  -t ghcr.io/ncsa/pqsee-node-agent:0.3.14 \
   --push .
 ```
 
-To test a Linux `pqsee` you built, copy it to `deploy/k8s/pqsee` and add
-`--build-arg PQSEE_SOURCE=local`. Run one cycle without sending anything:
+To test a Linux `pqsee` you built, copy it to `deploy/k8s/pqsee`. Build a local
+image and run one cycle without sending anything:
 ```sh
+docker build --build-arg PQSEE_SOURCE=local -t pqsee-node-agent:dev .
 docker run --rm --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN \
   --read-only --tmpfs /tmp -v /etc/os-release:/etc/os-release:ro \
   -e RUN_ONCE=true -e DRY_RUN=true -e DURATION_SECONDS=30 pqsee-node-agent:dev
@@ -41,11 +42,12 @@ docker run --rm --network host --cap-drop ALL --cap-add NET_RAW --cap-add NET_AD
 
 The default manifest sends community reports. To try the agent without
 uploading a report, use the [single-node K3s test](#single-node-k3s-test).
+Run these commands in `deploy/k8s`.
 
 ```sh
 kubectl apply -f daemonset.yaml
 kubectl -n pqsee-system get pods -o wide
-kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f
+kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max-log-requests 20
 ```
 
 ## 3. Configuration (`ConfigMap/pqsee-agent-config`)
@@ -62,8 +64,13 @@ kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f
 | `DRY_RUN` | `false` | Run `pqsee live` instead, which sends nothing |
 | `RUN_ONCE` | `false` | Exit after one cycle |
 
-`MAX_CONNECTIONS` and `START_DELAY_SECONDS` need an agent image newer than
-0.3.12; the 0.3.12 image ignores them.
+`MAX_CONNECTIONS` and `START_DELAY_SECONDS` need agent image 0.3.13 or
+later; the 0.3.12 image ignores them.
+
+The agent reads the configuration when it starts. After a change, restart it:
+```sh
+kubectl -n pqsee-system rollout restart daemonset/pqsee-node-agent
+```
 
 ## 4. Remove
 ```sh
@@ -75,7 +82,7 @@ kubectl delete -f daemonset.yaml
 - The report holds algorithm counts, the approximate location and network from IPinfo, and the node's OS, kernel and CPU; it never holds addresses, host names or packets. See [what the CSV contains](../../community-pqc-adoption/README.md#what-the-csv-contains). The DaemonSet mounts the node's `/etc/os-release` so the report names the node's OS rather than the image's Debian.
 - The note goes into the metadata as written. Node names such as `ip-10-0-1-23.ec2.internal` carry internal addresses, so keep them out of `CLUSTER_LABEL` and `COMMUNITY_NOTE`.
 - When a pod stops, pqsee ends the capture and still sends the report of the traffic so far, as `pqsee contribute` does after Ctrl-C. The grace period is 120 seconds, enough for three upload attempts.
-- If all upload attempts fail, pqsee exits with status 3 and the agent logs `the report was not sent`. The report and its metadata are in the pod log above that line; the agent does not send them again. (Agent images newer than 0.3.12.)
+- If all upload attempts fail, pqsee exits with status 3 and the agent logs `the report was not sent`. The report and its metadata are in the pod log above that line; the agent does not send them again. (Agent image 0.3.13 or later.)
 - The memory limit is 768Mi because pqsee may hold up to 256 MiB of out-of-order TCP data, and 50,000 TCP and 50,000 QUIC connections of up to about 130 MiB each. On a busy node the 250m CPU limit throttles pqsee and the kernel drops packets; raise it there. See [docs/LIMITS.md](../../docs/LIMITS.md).
 - **Load balancers:** when TLS ends at an Ingress, ALB or cloud load balancer, the nodes see only the traffic behind it. Run the agent on nodes whose outbound traffic you want to measure.
 
@@ -103,8 +110,8 @@ and passwordless `sudo` for `k3s`, `kubectl` and `timeout`. The script checks
 that the hostname and sole node name are both `pqsee-k3s` and that neither
 test namespace exists.
 
-Save the script below as `test.sh` in the root of a PQSee v0.3.12 checkout
-on the VM. It checks the SHA-256 digest of [`deploy/k8s/daemonset.yaml`](https://github.com/ncsa/pqsee/blob/v0.3.12/deploy/k8s/daemonset.yaml)
+Save the script below as `test.sh` in the root of a PQSee v0.3.13 checkout
+on the VM. It checks the SHA-256 digest of [`deploy/k8s/daemonset.yaml`](https://github.com/ncsa/pqsee/blob/v0.3.13/deploy/k8s/daemonset.yaml)
 and applies a temporary copy with the test settings.
 
 ```sh
@@ -126,7 +133,7 @@ agent() { kube -n pqsee-system "$@"; }
 test "$(hostname -s)" = pqsee-k3s
 test "$(kube get nodes -o name)" = node/pqsee-k3s
 test -z "$(kube get namespace pqsee-system pqsee-traffic --ignore-not-found -o name)"
-echo '6d2070f9b57a9f65a0cee2a2b53a7c45091ee8b867c69d8af42536d00afb4492  deploy/k8s/daemonset.yaml' | sha256sum -c -
+echo 'd2f185fba1e8531b8f114d2ec092e5f9c483799d1dbfd923add2adf86064465d  deploy/k8s/daemonset.yaml' | sha256sum -c -
 run=$(mktemp -d "$PWD/run-$(date -u +%Y%m%dT%H%M%SZ)-XXXX")
 echo "Logs in $run"
 exec > >(tee "$run/test.log") 2>&1
@@ -147,8 +154,8 @@ grep -Fx '  DRY_RUN: "true"' "$run/dry-run.yaml"
 cleanup() {
   if [[ -n "$logpid" ]]; then kill "$logpid" 2>/dev/null || true; fi
   if [[ -n "$watchpid" ]]; then kill "$watchpid" 2>/dev/null || true; fi
-  if [[ "$created_agent" = yes ]]; then kube delete namespace pqsee-system --timeout=120s; fi
-  if [[ "$created_client" = yes ]]; then kube delete namespace pqsee-traffic --timeout=120s; fi
+  if [[ "$created_agent" = yes ]]; then kube delete namespace pqsee-system --timeout=120s || true; fi
+  if [[ "$created_client" = yes ]]; then kube delete namespace pqsee-traffic --timeout=120s || true; fi
 }
 logpid= watchpid= created_agent=no created_client=no
 trap cleanup EXIT
@@ -269,7 +276,8 @@ date -u
 
 The client pod used `10.42.0.13`. The agent shared the node address
 `192.168.122.95` and observed the client's outbound connections on `enp1s0`.
-These lines from `agent.log` show the result for the first capture.
+These lines from `agent.log` show the result for the first capture. We
+recorded this run with the 0.3.12 image.
 
 ```text
 PQSee live session summary: enp1s0, 00:00:25, 206 packets, 88.9 kB, 4 TCP and 0 QUIC connections

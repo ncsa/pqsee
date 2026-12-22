@@ -233,7 +233,7 @@ established, never by modeling whole connection state at once.
 ## Running the verification
 
 Download the Verus release for your platform (the results below used
-Verus 0.2026.12.06.d8ac11a with Rust 1.100.1), then from this directory:
+Verus 0.2026.12.13.c2ee748 with Rust 1.100.1), then from this directory:
 
 ```
 ./verify-verus.sh /path/to/verus

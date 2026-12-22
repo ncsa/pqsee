@@ -33,7 +33,7 @@ static PIN: LazyLock<Regex> = LazyLock::new(|| {
     // Only the Docker build tag and the manifest track the current image.
     let agent_image = r"(?:-t|image:)[ \t]+ghcr\.io/ncsa/pqsee-node-agent:";
     regex(&format!(
-        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee-|{agent_image}|PQSEE_VERSION=v|`pqsee ){NUMBER}"
+        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee[-_]|{agent_image}|PQSEE_VERSION=v|`pqsee ){NUMBER}"
     ))
 });
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {

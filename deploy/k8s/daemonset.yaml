@@ -57,7 +57,7 @@ spec:
       containers:
         - name: pqsee-agent
           # Published by .github/workflows/node-agent-image.yml for each release
-          image: ghcr.io/ncsa/pqsee-node-agent:0.3.13
+          image: ghcr.io/ncsa/pqsee-node-agent:0.3.14
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
