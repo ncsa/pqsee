@@ -107,13 +107,13 @@ fn winget(release: &Release) -> Result<Vec<(String, String)>, String> {
     let version = release.version;
     let file = |suffix: &str, kind: &str, body: &str| {
         let text = format!(
-            "# {MADE}\n# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.1.10.0.schema.json\n\
-             PackageIdentifier: NCSA.PQSee\nPackageVersion: {version}\n{body}ManifestType: {kind}\nManifestVersion: 1.10.0\n"
+            "# {MADE}\n# yaml-language-server: $schema=https://aka.ms/winget-manifest.{kind}.1.28.0.schema.json\n\
+             PackageIdentifier: NCSA.PQSee\nPackageVersion: {version}\n{body}ManifestType: {kind}\nManifestVersion: 1.28.0\n"
         );
         (format!("{WINGET}{suffix}.yaml"), text)
     };
     let installer = format!(
-        "InstallerType: portable\nCommands:\n  - pqsee\nInstallers:\n  - Architecture: x64\n    InstallerUrl: {}\n    InstallerSha256: {}\n",
+        "InstallerType: portable\nCommands:\n  - pqsee\nDependencies:\n  PackageDependencies:\n    - PackageIdentifier: Microsoft.VCRedist.2015+.x64\nInstallers:\n  - Architecture: x64\n    InstallerUrl: {}\n    InstallerSha256: {}\n",
         release.url("Windows-x86_64.exe"),
         release.sum("Windows-x86_64.exe")?.to_uppercase()
     );
