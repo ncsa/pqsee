@@ -7,12 +7,19 @@ software. Measure only networks that you own or have permission to monitor.
 | Router | Binary | Tested |
 |---|---|---|
 | OpenWrt on x86-64 | `Router-x86_64` | live capture on OpenWrt 25.12 in a virtual machine with 128 MB |
-| OpenWrt on ARM64 | `Router-aarch64` | live capture on emulated OpenWrt |
+| OpenWrt on ARM64 | `Router-aarch64` | live capture on a Linksys MX4300 with OpenWrt 25.12.2, and on emulated OpenWrt |
 | OpenWrt on ARMv7 with a floating point unit | `Router-armv7` | live capture on emulated OpenWrt |
 | OpenWrt on 32-bit MIPS (24Kc, 74Kc, 1004Kc) | `Router-mips` (big-endian), `Router-mipsel` (little-endian) | live capture on emulated OpenWrt |
 | UniFi gateways with UniFi OS (ARM64) | `Router-aarch64` | not on the device |
 | EdgeRouter X | `Router-mipsel` | not on the device |
 | EdgeRouter Lite, 4, 6P, 12 and Pro, and USG | `Router-mips` | not on the device; capture works on an emulated 64-bit MIPS Linux 4.9 |
+
+On December 22, 2026, we ran PQSee 0.3.16 on a Linksys MX4300 (Qualcomm IPQ807x,
+4 processor cores, 2 GB of memory). With `--lite`, it captured on `wan` and on
+`br-lan` at the same time for 45 seconds and read TLS, QUIC and SSH handshakes.
+Each capture took at most 5.5 MB of memory and under 1% of one processor core on
+this quiet network. We copied the binary by hand, so this run did not test the
+installer.
 
 We have not run PQSee on Ubiquiti hardware. The installer runs the binary once
 before it installs it, and stops if the router cannot run it. OpenWrt builds
