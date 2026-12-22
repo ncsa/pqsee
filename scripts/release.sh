@@ -149,7 +149,7 @@ recipes() {
 }
 
 winget() {
-    local login fork path files title kind number branch base head tree commit file fields=() run body
+    local login fork path files title kind number branch base head tree commit file blob fields=() run body
     published || die "$tag is not published"
     [ "$(sed -n 's/^PackageVersion: //p' packaging/winget/NCSA.PQSee.yaml)" = "$version" ] || die "run scripts/release.sh recipes first"
     path=manifests/n/NCSA/PQSee
@@ -185,7 +185,9 @@ winget() {
         head=$base
     fi
     for file in packaging/winget/*.yaml; do
-        fields+=(-f "tree[][path]=$path/$version/$(basename "$file")" -f 'tree[][mode]=100644' -f 'tree[][type]=blob' -F "tree[][content]=@$file")
+        # Only -f here: gh sends every -f before any -F, which would split the entries.
+        blob=$(gh api "repos/$fork/git/blobs" -F content="@$file" -f encoding=utf-8 --jq .sha)
+        fields+=(-f "tree[][path]=$path/$version/$(basename "$file")" -f 'tree[][mode]=100644' -f 'tree[][type]=blob' -f "tree[][sha]=$blob")
     done
     # From the tree of `base`, so files of a replaced version drop out.
     tree=$(gh api "repos/$fork/git/trees" -f base_tree="$(gh api "repos/$fork/git/commits/$base" --jq .tree.sha)" "${fields[@]}" --jq .sha)
@@ -244,7 +246,7 @@ verify() {
     apt() { get "https://github.com/$repo/releases/latest/download/Packages" | grep -Fx "Version: $version-1" && get "https://github.com/$repo/releases/latest/download/InRelease"; }
     dnf() { get "https://ncsa.github.io/pqsee/rpm/repodata/repomd.xml" > "$work/repomd.xml" && cmp "$work/repomd.xml" docs/rpm/repodata/repomd.xml &&
         gunzip -c docs/rpm/repodata/*-primary.xml.gz | grep -F "ver=\"$version\""; }
-    formula() { get "https://raw.githubusercontent.com/$repo/main/Formula/pqsee.rb" | grep -F "/$tag/"; }
+    formula() { gh api -H "Accept: application/vnd.github.raw" "repos/$repo/contents/Formula/pqsee.rb" | grep -F "/$tag/"; }
     image() {
         token=$(get "https://ghcr.io/token?scope=repository:$repo-node-agent:pull" | sed 's/.*"token":"\([^"]*\)".*/\1/')
         curl -fsS -m 60 -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$repo-node-agent/manifests/$version"
