@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 verus=${1:-verus}
-for module in handshake record varint sshpacket dnsheader der tlsbody kexinit expandlabel quicpn quicsalt dnsname; do
+for module in handshake record varint sshpacket dnsheader der tlsbody kexinit expandlabel quicpn quicsalt dnsname bounded fragments; do
     echo "== $module =="
     "$verus" --crate-type lib "src/capture/$module.rs"
 done

@@ -32,6 +32,10 @@ mod quicsalt;
 mod ssh;
 mod tcp;
 mod der;
+#[allow(dead_code, clippy::question_mark)]
+mod bounded;
+#[allow(clippy::ptr_arg, clippy::question_mark)]
+mod fragments;
 mod expandlabel;
 mod dnsheader;
 #[allow(clippy::question_mark)]
@@ -189,7 +193,14 @@ pub struct Options {
     /// TCP reassembly and the parsers. The others are counted and skipped.
     pub only: Vec<Network>,
     pub features: Features,
+    /// The most connections tracked at once, TCP and QUIC each. A busy mirror
+    /// port opens connections faster than idle ones time out; past this, the
+    /// least recently active one ends early, as if it had timed out.
+    pub max_connections: usize,
 }
+
+/// `Options::max_connections` unless the user chooses another limit.
+pub const MAX_CONNECTIONS: usize = 1_000_000;
 
 /// Output beyond Zeek's default logs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -314,7 +325,7 @@ pub(crate) struct Sink {
     local: Vec<Network>,
     writer: writer::HourlyWriter,
     /// X509::known_log_certs: (fingerprint, host_cert, client_cert) → first log time.
-    known_certs: HashMap<(String, bool, bool), f64>,
+    known_certs: KnownCerts,
     pub summary: Summary,
     /// The live view of a capture on an interface, when it was asked for.
     live: Option<std::sync::Arc<livestats::LiveStats>>,
@@ -377,11 +388,31 @@ impl Sink {
 
     /// X.509 deduplication: log each (certificate, role) once per day.
     pub fn first_sighting(&mut self, fingerprint: &str, host_cert: bool, client_cert: bool, now: f64) -> bool {
-        let key = (fingerprint.to_string(), host_cert, client_cert);
-        match self.known_certs.get(&key) {
-            Some(seen) if now - seen < 86400.0 => false,
+        self.known_certs.first_sighting((fingerprint.to_string(), host_cert, client_cert), now)
+    }
+}
+
+/// The certificates logged within the last day.
+#[derive(Default)]
+struct KnownCerts {
+    seen: HashMap<(String, bool, bool), f64>,
+    /// When the entries older than a day were last removed.
+    pruned: f64,
+}
+
+impl KnownCerts {
+    const DAY: f64 = 86400.0;
+
+    fn first_sighting(&mut self, key: (String, bool, bool), now: f64) -> bool {
+        // Hourly, so that a capture of many days does not keep every certificate.
+        if now - self.pruned >= 3600.0 {
+            self.seen.retain(|_, seen| now - *seen < Self::DAY);
+            self.pruned = now;
+        }
+        match self.seen.get(&key) {
+            Some(seen) if now - seen < Self::DAY => false,
             _ => {
-                self.known_certs.insert(key, now);
+                self.seen.insert(key, now);
                 true
             }
         }
@@ -491,7 +522,7 @@ impl Input<'_> {
     fn open(&self) -> io::Result<pcap::Reader> {
         match self {
             Input::File(path) => pcap::Reader::open(path),
-            Input::Live(config) => pcap::Reader::from_read(live::open(config)?),
+            Input::Live(config) => pcap::Reader::from_read(config.stream()?),
         }
     }
 }
@@ -599,12 +630,12 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut sink = Sink {
         local,
         writer: writer::HourlyWriter::new(output),
-        known_certs: HashMap::new(),
+        known_certs: KnownCerts::default(),
         summary: Summary::default(),
         live: None,
     };
-    let mut table = tcp::Table::new(options.zeek, options.features);
-    let mut quic = udp::QuicTable::new(options.zeek, options.features);
+    let mut table = tcp::Table::new(options.zeek, options.features, options.max_connections.max(1));
+    let mut quic = udp::QuicTable::new(options.zeek, options.features, options.max_connections.max(1));
     let mut dns = dns::DnsUdp::default();
     // Bytes of DNS datagrams handed to the DNSSEC parser.
     let mut dns_parsed = 0u64;
@@ -770,6 +801,20 @@ mod plain_log_tests {
         for bad in ["141.142.0.0/33", "141.142.0/16", "", "::/129"] {
             assert!(Network::parse(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn certificates_are_forgotten_after_a_day() {
+        let mut known = KnownCerts::default();
+        let key = |n: u32| (n.to_string(), true, false);
+        let start = 1_700_000_000.0;
+        for n in 0..100 {
+            assert!(known.first_sighting(key(n), start));
+        }
+        assert!(!known.first_sighting(key(1), start + 80_000.0));
+        assert_eq!(known.seen.len(), 100);
+        assert!(known.first_sighting(key(1), start + 86_400.0));
+        assert_eq!(known.seen.len(), 1);
     }
 
     #[test]

@@ -36,10 +36,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.12 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.13 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.12/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -72,7 +72,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.12/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -278,7 +278,7 @@ Promiscuous mode is on by default on Linux and macOS, so the interface keeps fra
 
 - **Mirror both directions.** The client's offer and the server's choice travel in opposite directions. Configure the SPAN session to copy both received and transmitted traffic. Otherwise, key exchanges appear incomplete.
 - **Use Linux or macOS.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.
-- **Busy links.** `pqsee` parses packets in a single process. On Linux it reads them from a 128 MiB ring that it shares with the kernel, and the live view shows how many packets the kernel dropped. It tracks at most 1,000,000 TCP and 1,000,000 QUIC connections. [PQSee limits on busy links](../../docs/LIMITS.md) gives the numbers.
+- **Busy links.** `pqsee` parses packets in a single process. On Linux it reads them from a 128 MiB ring that it shares with the kernel, and the live view shows how many packets the kernel dropped. It tracks at most 1,000,000 TCP and 1,000,000 QUIC connections; `--max-connections` sets a lower limit where memory is short. [PQSee limits on busy links](../../docs/LIMITS.md) gives the numbers.
 - **Only your networks.** `--cidr 141.142.0.0/16,192.17.0.0/16` parses only packets to or from those networks and counts the others as skipped. To keep the other packets in the kernel, pipe a filtered `tcpdump` into `pqsee`, as [LIMITS.md](../../docs/LIMITS.md#filtering-in-the-kernel-on-a-high-volume-interface) shows.
 - **Faster than PQSee reads.** Write rotating captures with `tcpdump` and analyze the folder, or pipe `tcpdump` into `pqsee`.
 

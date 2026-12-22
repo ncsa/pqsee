@@ -1,3 +1,39 @@
+# PQSee 0.3.13
+
+## Verified limits and safer uploads
+
+- The connection limit, the budgets for held bytes and IP fragment reassembly are now verified with Verus, in the code that ships. With them, Verus checks 89 functions and lemmas in 14 modules. The [ReFlex](https://github.com/ncsa/pqsee/blob/v0.3.13/ReFlex.md) proof of TCP delivery covers the new reassembly code.
+- Memory stays bounded under hostile traffic. IP fragments that never complete, one-byte out-of-order segments and connections without data take far less memory. A million bare SYNs to port 443 take 0.9 GB instead of 2.5 GB.
+- `--max-connections` sets how many TCP and QUIC connections PQSee tracks at once, for machines and containers with little memory. The default stays 1,000,000 each.
+- A longer retransmission of a TCP segment that PQSee already holds now adds its extra bytes; they were dropped before. A stray IP fragment past the end of a datagram no longer holds the datagram back.
+- `pqsee contribute` tries an upload up to three times. If all fail, it opens the intake page as before and exits with status 3. It opens the interface before it looks up the location, so a missing permission shows before IPinfo is contacted.
+- The Kubernetes node agent tracks up to 50,000 connections each for TCP and QUIC, spreads the first capture of the nodes over 10 minutes, and logs a report that could not be sent. The memory limit is now 768 MiB and the grace period 120 seconds.
+- Tests and lints run on Linux, macOS and Windows for each pull request, with randomly damaged captures among them.
+
+## What is trusted, and what is not proved
+
+- **Trusted:** the Verus verifier, its solver and library, the Rust compiler, one-line wrappers of Rust's hash map, ordered set and sort, and that the separate ReFlex port behaves as the Rust code does. Tests support the last two.
+- **Not proved:** that the callers report what a connection really holds, real memory use (the proofs bound the bytes PQSee counts, with an estimated overhead), capture and IP decoding, most protocol state machines, algorithm names, logs and reports, uploads, the Kubernetes agent, cryptography, and speed.
+- **Weaker than before:** for TCP, the ReFlex proof now says that every delivered byte was observed at its own offset, no longer that each chunk comes from a single segment.
+
+[ReFlex.md](https://github.com/ncsa/pqsee/blob/v0.3.13/ReFlex.md#trusted-without-proof) has the full list.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.13/src/getting-started/README.md) · [PQSee 0.3.13 on crates.io](https://crates.io/crates/pqsee/0.3.13)
+
+## Download PQSee 0.3.13
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.13/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-0.3.13-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.13/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.12
 
 ## New crates.io keywords

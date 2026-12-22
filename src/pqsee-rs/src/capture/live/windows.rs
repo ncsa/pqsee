@@ -53,10 +53,9 @@ fn component(interface: &str) -> io::Result<u16> {
                 .into_iter()
                 .flatten()
                 .any(|p| p["Name"] == "ifIndex" && p["Value"] == index)
+                && let Some(id) = item["Id"].as_u64().and_then(|n| u16::try_from(n).ok())
             {
-                if let Some(id) = item["Id"].as_u64().and_then(|n| u16::try_from(n).ok()) {
-                    return Ok(id);
-                }
+                return Ok(id);
             }
         }
     }
@@ -236,8 +235,7 @@ impl Capture {
         let (ready, started) = mpsc::channel();
         capture.worker = Some(thread::Builder::new().spawn(move || {
             let mut name = logger();
-            let mut log = EVENT_TRACE_LOGFILEW::default();
-            log.LoggerName = name.as_mut_ptr();
+            let mut log = EVENT_TRACE_LOGFILEW { LoggerName: name.as_mut_ptr(), ..Default::default() };
             log.Anonymous1.ProcessTraceMode =
                 PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
             log.Anonymous2.EventRecordCallback = Some(record);
@@ -273,10 +271,10 @@ impl Capture {
         Ok(capture)
     }
     fn failure(&mut self) -> io::Error {
-        if self.worker.as_ref().is_some_and(|w| w.is_finished()) {
-            if let Ok(Err(e)) = self.worker.take().unwrap().join() {
-                return e;
-            }
+        if self.worker.as_ref().is_some_and(|w| w.is_finished())
+            && let Ok(Err(e)) = self.worker.take().unwrap().join()
+        {
+            return e;
         }
         io::Error::other("Packet Monitor ended unexpectedly; run Command Prompt as Administrator")
     }

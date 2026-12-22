@@ -15,7 +15,6 @@ mod auto;
 pub use auto::default_interface;
 
 /// What to capture and when to stop.
-#[derive(Clone, Debug)]
 pub struct Config {
     pub interface: String,
     /// Stop after this many seconds.
@@ -32,6 +31,30 @@ pub struct Config {
     pub tui: bool,
     /// The identifier catalog that names algorithms in the live view.
     pub catalog: &'static crate::identifiers::Catalog,
+    /// The interface, when [`Config::open`] opened it before the capture runs.
+    pub opened: Opened,
+}
+
+/// A stream opened ahead of the capture that reads it.
+#[derive(Default)]
+pub struct Opened(std::cell::RefCell<Option<Box<dyn Read>>>);
+
+impl Config {
+    /// Opens the interface now, so that a missing permission shows before
+    /// anything else happens. The time limit starts when the capture reads it.
+    pub fn open(&self) -> io::Result<()> {
+        let stream = open(self)?;
+        *self.opened.0.borrow_mut() = Some(stream);
+        Ok(())
+    }
+
+    /// The stream of [`Config::open`], or a new one.
+    pub(super) fn stream(&self) -> io::Result<Box<dyn Read>> {
+        match self.opened.0.borrow_mut().take() {
+            Some(stream) => Ok(stream),
+            None => open(self),
+        }
+    }
 }
 
 /// Set by the first SIGINT or SIGTERM.
@@ -102,6 +125,8 @@ struct Stream<S: Source> {
     position: usize,
     packets: u64,
     packet_limit: Option<u64>,
+    /// The time limit, and when it ends: it starts with the first read.
+    seconds: Option<f64>,
     deadline: Option<Instant>,
     finished: bool,
     /// When the drop count was last asked of the kernel.
@@ -135,6 +160,10 @@ impl<S: Source> Stream<S> {
 
 impl<S: Source> Read for Stream<S> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        // A limit too far away to represent means no limit.
+        if let Some(seconds) = self.seconds.take() {
+            self.deadline = Duration::try_from_secs_f64(seconds.max(0.0)).ok().and_then(|limit| Instant::now().checked_add(limit));
+        }
         while self.position == self.pending.len() {
             self.pending.clear();
             self.position = 0;
@@ -192,8 +221,8 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             position: 0,
             packets: 0,
             packet_limit: config.packets,
-            // A limit too far away to represent means no limit.
-            deadline: config.seconds.and_then(|seconds| Instant::now().checked_add(Duration::try_from_secs_f64(seconds.max(0.0)).ok()?)),
+            seconds: config.seconds,
+            deadline: None,
             finished: false,
             drops_checked: Instant::now(),
         }))
@@ -787,6 +816,26 @@ mod tests {
     }
 
     #[test]
+    fn the_time_limit_starts_with_the_first_read() {
+        let mut stream = Stream {
+            source: Fixed(vec![vec![1; 60]]),
+            interface: "test0".into(),
+            pending: pcap_header(LINKTYPE_ETHERNET),
+            position: 0,
+            packets: 0,
+            packet_limit: Some(1),
+            seconds: Some(3600.0),
+            deadline: None,
+            finished: false,
+            drops_checked: Instant::now(),
+        };
+        std::thread::sleep(Duration::from_millis(20));
+        let before = Instant::now();
+        stream.read_exact(&mut [0; 24]).unwrap();
+        assert!(stream.deadline.unwrap() >= before + Duration::from_secs(3600));
+    }
+
+    #[test]
     fn packets_become_a_pcap_stream_that_ends_at_the_limit() {
         let source = Fixed(vec![vec![3; 60], vec![2; 60], vec![1; 60]]);
         let mut stream = Stream {
@@ -796,6 +845,7 @@ mod tests {
             position: 0,
             packets: 0,
             packet_limit: Some(2),
+            seconds: None,
             deadline: None,
             finished: false,
             drops_checked: Instant::now(),

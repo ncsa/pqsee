@@ -24,14 +24,14 @@
 //!   names the plaintext protocol in `pqsee.starttls`.
 //! * DNS over TCP port 53 is read for DNSSEC records (see [`super::dns`]).
 
-use std::cmp::Reverse;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeMap, BinaryHeap, HashMap};
+use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::io;
 use std::net::IpAddr;
 
-use super::decode::{Segment, ACK, FIN, RST, SYN};
+use super::bounded::Bounded;
+use super::decode::{micros, Segment, ACK, FIN, RST, SYN};
 use super::dns::{is_dns_port, DnsTcp};
 use super::ssh::Ssh;
 use super::tls::Tls;
@@ -55,12 +55,12 @@ const DPD_BUFFER_SIZE: usize = 1024;
 const DPD_MAX_PACKETS: usize = 100;
 const INACTIVITY_TIMEOUT: f64 = 300.0;
 const CLOSE_DELAY: f64 = 5.0;
-/// Out-of-order bytes held per direction before the stream counts as lost.
+/// Out-of-order bytes held per direction before the stream counts as lost,
+/// with SEGMENT_OVERHEAD for each segment.
 const MAX_PENDING: usize = 4 << 20;
-/// The most connections tracked at once. A busy mirror port opens connections
-/// faster than five idle minutes retire them; past this, the least recently
-/// active connection ends early, as if it had timed out.
-const MAX_CONNECTIONS: usize = 1_000_000;
+/// What a held segment costs besides its data: its place in the map and the
+/// allocation. Without it, one-byte segments would use far more than the budget.
+const SEGMENT_OVERHEAD: usize = 96;
 /// Out-of-order bytes held across all connections. A capture that drops
 /// packets leaves holes that hold back every later byte of a stream; past
 /// this, the stream that adds more counts as lost, as one past MAX_PENDING does.
@@ -122,13 +122,19 @@ impl Endpoint {
             (offset as u64, data)
         };
         if offset > self.next {
-            if self.pending_bytes + data.len() > MAX_PENDING {
+            // A longer copy of a held segment adds its tail; the held bytes win.
+            let held = self.pending.get(&offset).map(Vec::len);
+            let more = match held {
+                Some(held) => data.len().saturating_sub(held),
+                None => data.len() + SEGMENT_OVERHEAD,
+            };
+            if self.pending_bytes + more > MAX_PENDING {
                 self.lost = true;
                 self.pending.clear();
                 self.pending_bytes = 0;
-            } else if !self.pending.contains_key(&offset) {
-                self.pending_bytes += data.len();
-                self.pending.insert(offset, data.to_vec());
+            } else if more > 0 {
+                self.pending_bytes += more;
+                self.pending.entry(offset).or_default().extend_from_slice(&data[held.unwrap_or(0)..]);
             }
             return Vec::new();
         }
@@ -139,7 +145,7 @@ impl Endpoint {
                 break;
             }
             let block = self.pending.remove(&at).expect("pending block");
-            self.pending_bytes -= block.len();
+            self.pending_bytes -= block.len() + SEGMENT_OVERHEAD;
             let skip = (self.next - at) as usize;
             if skip < block.len() {
                 self.advance(block.len() - skip);
@@ -254,6 +260,9 @@ struct Conn {
     partial: bool,
     /// Extended mode: a partial connection whose port analyzers were dropped.
     midstream: bool,
+    /// The responder port is a TLS port: the first data starts the analyzer.
+    /// A connection without data, such as a port scan's, never needs one.
+    ssl_port: bool,
     ssl: Option<Box<Tls>>,
     ssh: Option<Box<Ssh>>,
     dns: Option<Box<DnsTcp>>,
@@ -268,7 +277,7 @@ impl Conn {
         self.closing.map_or(idle, |c| c.min(idle))
     }
 
-    /// Out-of-order bytes held for both directions.
+    /// Out-of-order bytes held for both directions, with their overhead.
     fn held(&self) -> usize {
         self.orig.pending_bytes + self.resp.pending_bytes
     }
@@ -282,42 +291,31 @@ impl Conn {
     }
 }
 
-/// Microseconds, for ordering deadlines in the heap.
-fn micros(t: f64) -> i64 {
-    (t * 1e6) as i64
-}
-
 pub(crate) struct Table {
     zeek: ZeekVersion,
     features: Features,
-    conns: HashMap<Key, Conn>,
-    deadlines: BinaryHeap<Reverse<(i64, Key)>>,
+    /// The connections, within the limits on their number and on the
+    /// out-of-order bytes they hold. Boxed: a busy table is mostly spare
+    /// slots, and those stay small.
+    conns: Bounded<Key, Box<Conn>>,
     now: f64,
     created: u64,
-    /// Out-of-order bytes held across all connections.
-    pending: usize,
-    max_connections: usize,
-    max_pending: usize,
-    /// Connections ended early to stay under `max_connections`.
+    /// Connections ended early to stay under the limit.
     evicted: u64,
-    /// Streams given up to stay under `max_pending`.
+    /// Streams given up to stay under MAX_PENDING_TOTAL.
     cut: u64,
     /// Stream bytes handed to the TLS, SSH and DNS parsers and the protocol detection.
     parsed: u64,
 }
 
 impl Table {
-    pub fn new(zeek: ZeekVersion, features: Features) -> Self {
+    pub fn new(zeek: ZeekVersion, features: Features, max_connections: usize) -> Self {
         Table {
             zeek,
             features,
-            conns: HashMap::new(),
-            deadlines: BinaryHeap::new(),
+            conns: Bounded::new(max_connections, MAX_PENDING_TOTAL),
             now: f64::NEG_INFINITY,
             created: 0,
-            pending: 0,
-            max_connections: MAX_CONNECTIONS,
-            max_pending: MAX_PENDING_TOTAL,
             evicted: 0,
             cut: 0,
             parsed: 0,
@@ -339,44 +337,13 @@ impl Table {
         (self.evicted, self.cut)
     }
 
-    /// Ends the connection with the earliest deadline, the least recently
-    /// active one, as its timeout would.
-    fn evict(&mut self, sink: &mut Sink) -> io::Result<()> {
-        while let Some(Reverse((at, key))) = self.deadlines.pop() {
-            let Some(conn) = self.conns.get(&key) else { continue };
-            let due = micros(conn.deadline());
-            if due > at {
-                self.deadlines.push(Reverse((due, key)));
-                continue;
-            }
-            let conn = self.conns.remove(&key).expect("connection");
-            self.pending -= conn.held();
-            self.evicted += 1;
-            return remove(conn, self.now, sink);
-        }
-        Ok(())
-    }
-
     /// Advances network time, removing connections whose timers expired.
     pub fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         if ts > self.now {
             self.now = ts;
         }
-        let now = self.now;
-        while let Some(Reverse((at, key))) = self.deadlines.peek().copied() {
-            if at > micros(now) {
-                break;
-            }
-            self.deadlines.pop();
-            let Some(conn) = self.conns.get(&key) else { continue };
-            let due = micros(conn.deadline());
-            if due > at {
-                self.deadlines.push(Reverse((due, key)));
-                continue;
-            }
-            let conn = self.conns.remove(&key).expect("connection");
-            self.pending -= conn.held();
-            remove(conn, now, sink)?;
+        while let Some(conn) = self.conns.expire(micros(self.now)) {
+            remove(conn, self.now, sink)?;
         }
         Ok(())
     }
@@ -384,13 +351,11 @@ impl Table {
     /// Removes every remaining connection, as Zeek does when the input ends.
     pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
         let now = self.now;
-        self.pending = 0;
-        let mut conns: Vec<Conn> = self.conns.drain().map(|(_, c)| c).collect();
+        let mut conns = self.conns.drain();
         conns.sort_by(|a, b| a.last.total_cmp(&b.last));
         for conn in conns {
             remove(conn, now, sink)?;
         }
-        self.deadlines.clear();
         Ok(())
     }
 
@@ -402,15 +367,11 @@ impl Table {
         // A new SYN on a closing connection starts a new connection.
         if pure_syn && self.conns.get(&k).is_some_and(|c| c.closing.is_some() && (c.info.orig_h, c.info.orig_p) == (seg.src, seg.sport)) {
             let conn = self.conns.remove(&k).expect("connection");
-            self.pending -= conn.held();
             remove(conn, now, sink)?;
         }
-        if !self.conns.contains_key(&k) {
+        if !self.conns.contains(&k) {
             if seg.payload.is_empty() && seg.flags & SYN == 0 {
                 return Ok(());
-            }
-            if self.conns.len() >= self.max_connections {
-                self.evict(sink)?;
             }
             let ports = if self.zeek == ZeekVersion::V8 { LIKELY_SERVER_PORTS_V8 } else { LIKELY_SERVER_PORTS_V9 };
             let likely = |p: u16| ports.contains(&p);
@@ -422,27 +383,31 @@ impl Table {
             let uid = uid(self.created, &k, ts);
             self.created += 1;
             let ssl_port = SSL_PORTS.contains(&resp_p) && !(self.zeek == ZeekVersion::V8 && resp_p == 465);
-            let conn = Conn {
+            let conn = Box::new(Conn {
                 info: ConnInfo { uid, orig_h, orig_p, resp_h, resp_p },
                 last: now,
                 orig: Endpoint::default(),
                 resp: Endpoint::default(),
                 partial: false,
                 midstream: false,
-                ssl: ssl_port.then(|| Box::new(Tls::new(self.zeek, self.features))),
+                ssl_port,
+                ssl: None,
                 ssh: (resp_p == SSH_PORT).then(|| Box::new(Ssh::new(self.zeek, self.features))),
                 dns: (self.features.extended && is_dns_port(resp_p)).then(Box::default),
                 dpd: Some(Dpd::default()),
                 upgrade: (self.features.extended && !ssl_port && resp_p != SSH_PORT).then(Upgrade::default),
                 closing: None,
-            };
-            self.deadlines.push(Reverse((micros(conn.deadline()), k)));
-            self.conns.insert(k, conn);
+            });
+            let due = micros(conn.deadline());
+            // In a full table, the least recently active connection ends as its timeout would end it.
+            if let Some(ended) = self.conns.insert(k, conn, due) {
+                self.evicted += 1;
+                remove(ended, now, sink)?;
+            }
         }
         let (zeek, features) = (self.zeek, self.features);
         let conn = self.conns.get_mut(&k).expect("connection");
         conn.last = now;
-        let held = conn.held();
         let is_orig = (seg.src, seg.sport) == (conn.info.orig_h, conn.info.orig_p);
         let syn = seg.flags & SYN != 0;
         let ack = seg.flags & ACK != 0;
@@ -495,20 +460,6 @@ impl Table {
                 endpoint.pending_bytes = 0;
             }
         }
-        self.pending = self.pending - held + conn.held();
-        if self.pending > self.max_pending {
-            // Over the budget: this connection gives up the streams it holds
-            // back, as one past MAX_PENDING does.
-            self.pending -= conn.held();
-            for endpoint in [&mut conn.orig, &mut conn.resp].into_iter().filter(|e| e.pending_bytes > 0) {
-                endpoint.lost = true;
-                endpoint.pending.clear();
-                endpoint.pending_bytes = 0;
-                self.cut += 1;
-            }
-        }
-
-        let had_closing = conn.closing.is_some();
         if seg.flags & FIN != 0 {
             if is_orig { conn.orig.fin = true } else { conn.resp.fin = true }
             if conn.orig.fin && conn.resp.fin && conn.closing.is_none() {
@@ -518,8 +469,17 @@ impl Table {
         if seg.flags & RST != 0 && conn.closing.is_none() {
             conn.closing = Some(now + CLOSE_DELAY);
         }
-        if !had_closing && conn.closing.is_some() {
-            self.deadlines.push(Reverse((micros(conn.deadline()), k)));
+        let (held, due) = (conn.held(), micros(conn.deadline()));
+        if self.conns.settle(&k, held, due) {
+            // Over the budget: this connection gives up the streams it holds
+            // back, as one past MAX_PENDING does.
+            let conn = self.conns.get_mut(&k).expect("connection");
+            for endpoint in [&mut conn.orig, &mut conn.resp].into_iter().filter(|e| e.pending_bytes > 0) {
+                endpoint.lost = true;
+                endpoint.pending.clear();
+                endpoint.pending_bytes = 0;
+                self.cut += 1;
+            }
         }
         Ok(())
     }
@@ -554,10 +514,14 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
         // only a signature on its first bytes starts an analyzer.
         if !conn.midstream {
             conn.midstream = true;
+            conn.ssl_port = false;
             conn.ssl = None;
             conn.ssh = None;
             conn.dns = None;
         }
+    }
+    if std::mem::take(&mut conn.ssl_port) {
+        conn.ssl = Some(Box::new(Tls::new(zeek, features)));
     }
     let size = conn.orig.size + conn.resp.size;
     let Conn { info, ssl, ssh, dns, dpd, upgrade, .. } = conn;
@@ -638,7 +602,7 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
     Ok(())
 }
 
-fn remove(mut conn: Conn, now: f64, sink: &mut Sink) -> io::Result<()> {
+fn remove(mut conn: Box<Conn>, now: f64, sink: &mut Sink) -> io::Result<()> {
     let size = conn.orig.size + conn.resp.size;
     let mut ctx = Ctx { now, conn: &conn.info, sink, size };
     if let Some(a) = conn.ssl.as_mut() {
@@ -658,7 +622,7 @@ mod tests {
     use super::*;
 
     fn test_sink(dir: &std::path::Path) -> Sink {
-        Sink { local: Vec::new(), writer: super::super::writer::HourlyWriter::new(dir), known_certs: HashMap::new(), summary: Default::default(), live: None }
+        Sink { local: Vec::new(), writer: super::super::writer::HourlyWriter::new(dir), known_certs: Default::default(), summary: Default::default(), live: None }
     }
 
     fn segment(port: u16, seq: u32, flags: u8, payload: &[u8]) -> Segment<'_> {
@@ -669,8 +633,7 @@ mod tests {
     fn a_full_table_ends_its_least_recently_active_connection() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        let mut table = Table::new(ZeekVersion::V9, Features::default());
-        table.max_connections = 2;
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 2);
         table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
         table.packet(2.0, &segment(1001, 0, SYN, b""), &mut sink).unwrap();
         // The first connection is active again, so the second is the least recently active.
@@ -687,16 +650,16 @@ mod tests {
     fn out_of_order_bytes_stay_within_the_budget() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        let mut table = Table::new(ZeekVersion::V9, Features::default());
-        table.max_pending = 10;
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 100);
+        table.conns = Bounded::new(100, SEGMENT_OVERHEAD + 10);
         table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
         // A hole before byte 100: the 5 bytes after it wait, within the budget.
         table.packet(1.1, &segment(1000, 100, ACK, b"later"), &mut sink).unwrap();
-        assert_eq!((table.pending, table.shed()), (5, (0, 0)));
+        assert_eq!((table.conns.held(), table.shed()), (SEGMENT_OVERHEAD + 5, (0, 0)));
         // 12 more bytes behind a hole go over it, so the stream is given up.
         table.packet(1.2, &segment(1001, 0, SYN, b""), &mut sink).unwrap();
         table.packet(1.3, &segment(1001, 100, ACK, b"0123456789AB"), &mut sink).unwrap();
-        assert_eq!((table.pending, table.shed()), (5, (0, 1)));
+        assert_eq!((table.conns.held(), table.shed()), (SEGMENT_OVERHEAD + 5, (0, 1)));
         let cut = table.conns.values().find(|c| c.info.orig_p == 1001).unwrap();
         assert!(cut.orig.lost && cut.orig.pending.is_empty());
         // Bytes behind a hole are not parsed; bytes in order are.
@@ -706,11 +669,11 @@ mod tests {
         assert_eq!(table.parsed(), 3);
         // Ending connections returns what they held.
         table.finish(&mut sink).unwrap();
-        assert_eq!(table.pending, 0);
+        assert_eq!(table.conns.held(), 0);
         table.packet(2.0, &segment(1002, 0, SYN, b""), &mut sink).unwrap();
         table.packet(2.1, &segment(1002, 100, ACK, b"wait"), &mut sink).unwrap();
         table.advance(1000.0, &mut sink).unwrap();
-        assert_eq!((table.pending, table.conns.len()), (0, 0));
+        assert_eq!((table.conns.held(), table.conns.len()), (0, 0));
     }
 
     #[test]
@@ -723,6 +686,40 @@ mod tests {
         let mut w = Endpoint { next_seq: Some(u32::MAX - 1), ..Default::default() };
         assert_eq!(w.accept(u32::MAX - 1, b"ab"), vec![b"ab".to_vec()]);
         assert_eq!(w.accept(0, b"cd"), vec![b"cd".to_vec()]);
+    }
+
+    #[test]
+    fn a_longer_copy_of_a_held_segment_adds_its_tail() {
+        let mut e = Endpoint { next_seq: Some(0), ..Default::default() };
+        assert!(e.accept(5, b"wor").is_empty());
+        assert!(e.accept(5, b"WORld!").is_empty());
+        assert!(e.accept(5, b"w").is_empty());
+        assert_eq!(e.pending_bytes, 6 + SEGMENT_OVERHEAD);
+        assert_eq!(e.accept(0, b"hello").concat(), b"helloworld!");
+        assert_eq!((e.pending_bytes, e.next), (0, 11));
+    }
+
+    #[test]
+    fn tiny_segments_count_their_overhead() {
+        let mut e = Endpoint { next_seq: Some(0), ..Default::default() };
+        let mut most = 0;
+        for i in 0..MAX_PENDING as u32 / 64 {
+            e.accept(10 + 2 * i, b"x");
+            most = most.max(e.pending.len());
+        }
+        assert!(e.lost && e.pending.is_empty());
+        assert_eq!(most, MAX_PENDING / (SEGMENT_OVERHEAD + 1));
+    }
+
+    #[test]
+    fn a_tls_port_gets_its_analyzer_with_the_first_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = test_sink(dir.path());
+        let mut table = Table::new(ZeekVersion::Native, Features::extended(), 100);
+        table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
+        assert!(table.conns.values().all(|c| c.ssl.is_none() && c.ssl_port && c.wants_data()));
+        table.packet(1.1, &segment(1000, 1, ACK, b"\x16\x03\x01"), &mut sink).unwrap();
+        assert!(table.conns.values().all(|c| c.ssl.is_some() && !c.ssl_port));
     }
 
     #[test]

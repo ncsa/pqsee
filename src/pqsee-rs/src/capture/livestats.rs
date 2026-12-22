@@ -1897,7 +1897,7 @@ mod tests {
         let mut sink = Sink {
             local: Vec::new(),
             writer: HourlyWriter::new(dir.path()),
-            known_certs: HashMap::new(),
+            known_certs: Default::default(),
             summary: Default::default(),
             live: Some(view.clone()),
         };

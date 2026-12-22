@@ -8,20 +8,20 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 0.3.12](https://github.com/ncsa/pqsee/releases/tag/v0.3.12), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.12/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
+Run this in an empty folder. It downloads [PQSee 0.3.13](https://github.com/ncsa/pqsee/releases/tag/v0.3.13), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.13/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.cmd && call .\install.cmd sample"
 ```
 
 You should see:
@@ -100,14 +100,14 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.12/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.13/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.12/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.12/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.13/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.13/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 </details>
@@ -179,7 +179,7 @@ Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; t
 With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-cargo install --locked --version 0.3.12 pqsee
+cargo install --locked --version 0.3.13 pqsee
 ```
 
 ## Troubleshooting and details

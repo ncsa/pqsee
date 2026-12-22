@@ -30,8 +30,10 @@ static BLOCK: LazyLock<Regex> =
 // Only change current release references. Recorded output, screenshots and
 // historical release notes have their own versions.
 static PIN: LazyLock<Regex> = LazyLock::new(|| {
+    // Only the Docker build tag and the manifest track the current image.
+    let agent_image = r"(?:-t|image:)[ \t]+ghcr\.io/ncsa/pqsee-node-agent:";
     regex(&format!(
-        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee-|pqsee-node-agent:|PQSEE_VERSION=v|`pqsee ){NUMBER}"
+        r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|raw\.githubusercontent\.com/ncsa/pqsee/v|crates\.io/crates/pqsee/|git clone --branch v|cargo install --locked --version |pqsee-|{agent_image}|PQSEE_VERSION=v|`pqsee ){NUMBER}"
     ))
 });
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
@@ -293,6 +295,12 @@ mod tests {
         for doc in copy.docs() {
             assert!(!std::fs::read_to_string(&doc).unwrap().contains("9.87.65"), "{doc:?}");
         }
+    }
+
+    #[test]
+    fn preserves_the_recorded_kubernetes_image() {
+        let trace = "```console\ndaemonset.apps/pqsee-node-agent   1   pqsee-agent   ghcr.io/ncsa/pqsee-node-agent:0.3.12\n```";
+        assert_eq!(update("deploy/k8s/README.md", trace, "9.87.65").unwrap(), trace);
     }
 
     #[test]

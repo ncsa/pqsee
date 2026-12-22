@@ -12,6 +12,11 @@ INTERVAL_SECONDS="${INTERVAL_SECONDS:-3600}"
 CLUSTER_LABEL="${CLUSTER_LABEL:-k8s}"
 NOTE="${COMMUNITY_NOTE:-${CLUSTER_LABEL}}"
 CIDR="${CIDR:-}"
+# Connections tracked at once, TCP and QUIC each; bounds memory (see daemonset.yaml).
+MAX_CONNECTIONS="${MAX_CONNECTIONS:-50000}"
+# The first capture waits a random time up to this, so that the nodes of a
+# cluster do not all capture and upload in the same moment.
+START_DELAY_SECONDS="${START_DELAY_SECONDS:-0}"
 DRY_RUN="${DRY_RUN:-false}"
 RUN_ONCE="${RUN_ONCE:-false}"
 
@@ -54,7 +59,7 @@ echo "[pqsee-agent] starting ($(pqsee --version), mode=${mode}, interface=${INTE
 cycle() {
   local workdir
   workdir="$(mktemp -d /tmp/pqsee-run.XXXXXX)"
-  local args=("${command[@]}" --plain -i "${INTERFACE}" --duration "${DURATION_SECONDS}" --output "${workdir}/results")
+  local args=("${command[@]}" --plain -i "${INTERFACE}" --duration "${DURATION_SECONDS}" --max-connections "${MAX_CONNECTIONS}" --output "${workdir}/results")
   if [[ "${mode}" == "contribute" && -n "${NOTE}" ]]; then
     args+=(--note "${NOTE}")
   fi
@@ -64,12 +69,30 @@ cycle() {
   echo "[pqsee-agent] pqsee ${args[*]}"
   local status=0
   run pqsee "${args[@]}" || status=$?
-  if [[ "${status}" -ne 0 ]]; then
+  # Status 3: pqsee captured and tried to send several times, without success.
+  if [[ "${status}" -eq 3 ]]; then
+    echo "[pqsee-agent] the report was not sent; its CSVs are in the log above" >&2
+  elif [[ "${status}" -ne 0 ]]; then
     echo "[pqsee-agent] pqsee exited with status ${status}" >&2
   fi
   # Nothing stays on the node between cycles.
   rm -rf "${workdir}"
 }
+
+# Sleep that the trap can end.
+pause() {
+  sleep "$1" &
+  child=$!
+  wait "${child}" || true
+  kill "${child}" 2>/dev/null || true
+  child=0
+}
+
+if [[ "${START_DELAY_SECONDS}" -gt 0 ]]; then
+  delay=$(( (RANDOM * 32768 + RANDOM) % (START_DELAY_SECONDS + 1) ))
+  echo "[pqsee-agent] waiting ${delay}s before the first capture"
+  pause "${delay}"
+fi
 
 while [[ "${stopping}" -eq 0 ]]; do
   cycle
@@ -77,11 +100,7 @@ while [[ "${stopping}" -eq 0 ]]; do
     break
   fi
   echo "[pqsee-agent] sleeping ${INTERVAL_SECONDS}s until the next capture"
-  sleep "${INTERVAL_SECONDS}" &
-  child=$!
-  wait "${child}" || true
-  kill "${child}" 2>/dev/null || true
-  child=0
+  pause "${INTERVAL_SECONDS}"
 done
 
 echo "[pqsee-agent] exited"

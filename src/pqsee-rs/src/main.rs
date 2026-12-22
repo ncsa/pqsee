@@ -67,7 +67,7 @@ enum Command {
                       The report holds algorithm counts, your approximate location and network from IPinfo \
                       (which sees your public IP), and the machine's OS, kernel and CPU. It never holds addresses, \
                       names or packets. Both files stay in the results directory. If the upload fails, PQSee opens \
-                      the intake page with the report filled in. \
+                      the intake page with the report filled in and exits with status 3. \
                       This is the only command that sends anything; `pqsee live` and `pqsee analyze` keep their results local.")]
     Contribute(ContributeArgs),
     /// Measure PQC adoption in Zeek logs or packet captures and publish aggregate CSVs.
@@ -119,6 +119,9 @@ enum Command {
         /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
         #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
         cidr: Vec<Network>,
+        /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
+        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+        max_connections: usize,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
@@ -178,6 +181,9 @@ enum Command {
         /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
         #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
         cidr: Vec<Network>,
+        /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
+        #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+        max_connections: usize,
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
@@ -284,6 +290,9 @@ struct LiveView {
     /// Parse only packets to or from these networks, such as 141.142.0.0/16,192.17.0.0/16 (comma separated or repeated); the others are counted and skipped before TCP reassembly
     #[arg(long, value_name = "CIDR", value_delimiter = ',', value_parser = Network::parse)]
     cidr: Vec<Network>,
+    /// Connections tracked at once, TCP and QUIC each; past this, the least recently active one ends early
+    #[arg(long, value_name = "COUNT", default_value_t = capture::MAX_CONNECTIONS, value_parser = parse_connections)]
+    max_connections: usize,
     /// New CSV directory (default: pqsee-results, numbered if it exists)
     #[arg(short, long, value_name = "DIR")]
     output: Option<PathBuf>,
@@ -291,7 +300,7 @@ struct LiveView {
 
 impl Default for LiveView {
     fn default() -> Self {
-        LiveView { interface: "auto".to_string(), plain: false, cidr: Vec::new(), output: None }
+        LiveView { interface: "auto".to_string(), plain: false, cidr: Vec::new(), max_connections: capture::MAX_CONNECTIONS, output: None }
     }
 }
 
@@ -319,6 +328,7 @@ impl Command {
             packets: None,
             no_promiscuous: false,
             cidr: view.cidr,
+            max_connections: view.max_connections,
             live: true,
             tui: !view.plain,
             system_info: true,
@@ -339,6 +349,14 @@ fn parse_duration(text: &str) -> Result<f64, String> {
     match text.parse::<f64>() {
         Ok(seconds) if seconds.is_finite() && seconds > 0.0 => Ok(seconds),
         _ => Err("expected a positive number of seconds".to_string()),
+    }
+}
+
+/// `--max-connections`: a positive count.
+fn parse_connections(text: &str) -> Result<usize, String> {
+    match text.parse() {
+        Ok(count) if count > 0 => Ok(count),
+        _ => Err("expected a positive number of connections".to_string()),
     }
 }
 
@@ -398,6 +416,115 @@ fn warn_damaged(summary: &capture::Summary) {
     }
 }
 
+/// The hourly archives a report is made from.
+struct Archives {
+    directory: PathBuf,
+    /// Removes temporary archives when dropped.
+    _scratch: Option<tempfile::TempDir>,
+    /// What a live capture saw and how long it ran, for the community report.
+    traffic: Option<capture::Summary>,
+    seconds: u64,
+    /// The host details and network counters to print last.
+    footer: Option<String>,
+}
+
+fn scratch_directory(prefix: &str, what: &str) -> Result<tempfile::TempDir, ExitCode> {
+    tempfile::Builder::new().prefix(prefix).tempdir().map_err(|_| {
+        eprintln!("Could not create a temporary directory for the {what}.");
+        ExitCode::FAILURE
+    })
+}
+
+/// Captures on an interface into temporary hourly archives.
+fn parse_interface(config: &capture::live::Config, options: &capture::Options, info: Option<&capture::SystemInfo>) -> Result<Archives, ExitCode> {
+    let scratch = scratch_directory("pqsee-capture", "capture")?;
+    let started = std::time::Instant::now();
+    let parsed = capture::run_live_with_info(config, scratch.path(), options, info).map_err(|error| {
+        eprintln!("Live capture failed: {error}");
+        ExitCode::FAILURE
+    })?;
+    let seconds = started.elapsed().as_secs_f64().round() as u64;
+    let footer = info.map(|host| host.report(&parsed));
+    require_records(&parsed, &format!("on {}", config.interface), footer.as_deref())?;
+    eprintln!("Parsed the live capture: {parsed}");
+    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: Some(parsed), seconds, footer })
+}
+
+/// Parses capture files into temporary hourly archives, with a live view if `replay` asks for one.
+fn parse_captures(
+    captures: &[PathBuf],
+    options: &capture::Options,
+    replay: Option<&capture::Replay>,
+    info: Option<&capture::SystemInfo>,
+) -> Result<Archives, ExitCode> {
+    let scratch = scratch_directory("pqsee-capture", "capture")?;
+    let parsed = match replay {
+        Some(replay) => capture::run_replay_with_info(captures, scratch.path(), options, replay, info),
+        None => capture::run(captures, scratch.path(), options),
+    }
+    .map_err(|error| {
+        eprintln!("Could not read the capture: {error}");
+        ExitCode::FAILURE
+    })?;
+    let footer = info.map(|host| host.report(&parsed));
+    warn_damaged(&parsed);
+    let count = plural(captures.len(), "capture");
+    require_records(&parsed, &format!("in {count}"), footer.as_deref())?;
+    eprintln!("Parsed {count}: {parsed}");
+    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer })
+}
+
+/// Without a record there is nothing to report: says so and fails.
+fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>) -> Result<(), ExitCode> {
+    if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec > 0 {
+        return Ok(());
+    }
+    eprintln!("Found no SSH, TLS, X.509 or DNSSEC records {place} ({parsed}).");
+    if let Some(text) = footer {
+        eprintln!("{text}");
+    }
+    print_live_summary();
+    Err(ExitCode::FAILURE)
+}
+
+/// Regroups unrotated Zeek logs into temporary hourly archives.
+fn regroup_plain_logs(input: &Path) -> Result<Archives, ExitCode> {
+    let scratch = scratch_directory("pqsee-logs", "logs")?;
+    match capture::archive_plain_logs(input, scratch.path()) {
+        Ok(0) => {
+            eprintln!("The Zeek logs hold no SSH, TLS or X.509 records.");
+            Err(ExitCode::FAILURE)
+        }
+        Ok(_) => Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer: None }),
+        Err(error) => {
+            eprintln!("Could not read the Zeek logs: {error}");
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// The host details of a community report, with the location looked up before
+/// the capture, so that the live view shows what the report says.
+fn community_details(interface: &str) -> report::CommunityCapture {
+    let host = capture::SystemInfo::collect(None);
+    let location = report::CommunityLocation::lookup();
+    if location.is_none() {
+        eprintln!("IPinfo lookup unavailable. Leaving city, state, country and ASN blank.");
+    }
+    report::CommunityCapture {
+        os_version: capture::os_version(),
+        kernel: host.kernel().to_string(),
+        cpu: host.cpu().to_string(),
+        link_speed_mbps: capture::link_speed_mbps(interface),
+        location: Some(location.unwrap_or_default()),
+        ..Default::default()
+    }
+}
+
+/// The exit status when the report was saved but the intake service did not
+/// get it, so that a script can tell this from a failed capture.
+const NOT_SENT: u8 = 3;
+
 fn main() -> ExitCode {
     let mut command = Cli::parse().into_command();
     match &mut command {
@@ -433,6 +560,7 @@ fn main() -> ExitCode {
             packets,
             no_promiscuous,
             cidr,
+            max_connections,
             live: live_stats,
             tui,
             system_info: _,
@@ -470,6 +598,7 @@ fn main() -> ExitCode {
                 output: String::new(),
                 tui,
                 catalog: view_catalog,
+                opened: Default::default(),
             });
             let (input, output) = match (&live, input, output) {
                 (Some(_), Some(_), Some(_)) => usage_error("With --interface, give only the output directory."),
@@ -512,65 +641,24 @@ fn main() -> ExitCode {
             if live_stats && live.is_none() && captures.is_none() {
                 usage_error("--live needs a capture file, a directory of captures, or --interface.");
             }
-            // Captures are parsed into temporary hourly archives first.
-            let mut capture_seconds = 0;
-            let mut traffic = None;
-            let _scratch;
-            // The host details of a community report, with the location looked up
-            // before the capture, so that the live view shows what the report says.
-            let community_host = contribute.then(|| {
-                let host = capture::SystemInfo::collect(None);
-                let location = report::CommunityLocation::lookup();
-                if location.is_none() {
-                    eprintln!("IPinfo lookup unavailable. Leaving city, state, country and ASN blank.");
+            // Opened before the location lookup: without the right to capture
+            // there is no report, and so nothing to look up.
+            let mut community_host = None;
+            if contribute && let Some(config) = &live {
+                if let Err(error) = config.open() {
+                    eprintln!("Live capture failed: {error}");
+                    return ExitCode::FAILURE;
                 }
-                report::CommunityCapture {
-                    os_version: capture::os_version(),
-                    kernel: host.kernel().to_string(),
-                    cpu: host.cpu().to_string(),
-                    link_speed_mbps: live.as_ref().and_then(|config| capture::link_speed_mbps(&config.interface)),
-                    location: Some(location.unwrap_or_default()),
-                    ..Default::default()
-                }
-            });
+                community_host = Some(community_details(&config.interface));
+            }
             if let Some(details) = &community_host {
                 info = info.map(|system| system.with_report(report::community_host_fields(details)));
             }
-            let archive_dir = if let Some(config) = &live {
-                let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-capture").tempdir() else {
-                    eprintln!("Could not create a temporary directory for the capture.");
-                    return ExitCode::FAILURE;
-                };
-                let features = if extended { capture::Features::extended() } else { capture::Features::default() };
-                let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr.clone(), features };
-                let started = std::time::Instant::now();
-                match capture::run_live_with_info(config, scratch.path(), &options, info.as_ref()) {
-                    Ok(parsed) => {
-                        capture_seconds = started.elapsed().as_secs_f64().round() as u64;
-                        traffic = Some(parsed.clone());
-                        footer = info.as_ref().map(|host| host.report(&parsed));
-                        if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
-                            eprintln!("Found no SSH, TLS, X.509 or DNSSEC records on {} ({parsed}).", config.interface);
-                            if let Some(text) = footer { eprintln!("{text}"); }
-                            print_live_summary();
-                            return ExitCode::FAILURE;
-                        }
-                        eprintln!("Parsed the live capture: {parsed}");
-                    }
-                    Err(error) => {
-                        eprintln!("Live capture failed: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                _scratch = scratch;
-                _scratch.path().to_path_buf()
+            let features = if extended { capture::Features::extended() } else { capture::Features::default() };
+            let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr, features, max_connections };
+            let source = if let Some(config) = &live {
+                parse_interface(config, &options, info.as_ref())
             } else if let Some(captures) = &captures {
-                let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-capture").tempdir() else {
-                    eprintln!("Could not create a temporary directory for the capture.");
-                    return ExitCode::FAILURE;
-                };
-                let features = if extended { capture::Features::extended() } else { capture::Features::default() };
-                let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr.clone(), features };
                 let replay = live_stats.then(|| capture::Replay {
                     refresh,
                     speed,
@@ -578,60 +666,24 @@ fn main() -> ExitCode {
                     output: output.as_ref().map_or_else(|| analyze::default_output().display().to_string(), |path| path.display().to_string()),
                     catalog: view_catalog,
                 });
-                let result = match &replay {
-                    Some(replay) => capture::run_replay_with_info(captures, scratch.path(), &options, replay, info.as_ref()),
-                    None => capture::run(captures, scratch.path(), &options),
-                };
-                match result {
-                    Ok(parsed) => {
-                        footer = info.as_ref().map(|host| host.report(&parsed));
-                        warn_damaged(&parsed);
-                        if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
-                            eprintln!(
-                                "Found no SSH, TLS, X.509 or DNSSEC records in {} ({parsed}).",
-                                plural(captures.len(), "capture")
-                            );
-                            if let Some(text) = footer { eprintln!("{text}"); }
-                            print_live_summary();
-                            return ExitCode::FAILURE;
-                        }
-                        eprintln!("Parsed {}: {parsed}", plural(captures.len(), "capture"));
-                    }
-                    Err(error) => {
-                        eprintln!("Could not read the capture: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                _scratch = scratch;
-                _scratch.path().to_path_buf()
+                parse_captures(captures, &options, replay.as_ref(), info.as_ref())
             } else if input.is_dir() && capture::has_plain_logs(&input) {
-                // Unrotated Zeek logs are regrouped into temporary hourly archives first.
-                let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-logs").tempdir() else {
-                    eprintln!("Could not create a temporary directory for the logs.");
-                    return ExitCode::FAILURE;
-                };
-                match capture::archive_plain_logs(&input, scratch.path()) {
-                    Ok(0) => {
-                        eprintln!("The Zeek logs hold no SSH, TLS or X.509 records.");
-                        return ExitCode::FAILURE;
-                    }
-                    Ok(_) => {}
-                    Err(error) => {
-                        eprintln!("Could not read the Zeek logs: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-                _scratch = scratch;
-                _scratch.path().to_path_buf()
+                regroup_plain_logs(&input)
             } else if input.is_dir() {
-                input
+                Ok(Archives { directory: input, _scratch: None, traffic: None, seconds: 0, footer: None })
             } else {
                 usage_error(
                     "Supply a .pcap/.pcapng capture, a directory of captures, `-`, a Zeek archive directory, or a directory of Zeek JSON logs.",
                 );
             };
+            // The temporary archives stay until the report is written.
+            let archives = match source {
+                Ok(archives) => archives,
+                Err(code) => return code,
+            };
+            footer = archives.footer;
             let options = analyze::Options {
-                input: archive_dir,
+                input: archives.directory,
                 output,
                 start,
                 end,
@@ -650,8 +702,8 @@ fn main() -> ExitCode {
             };
             if let Some(host) = community_host {
                 let details = report::CommunityCapture {
-                    seconds: capture_seconds,
-                    traffic: traffic.take(),
+                    seconds: archives.seconds,
+                    traffic: archives.traffic,
                     note: note.unwrap_or_default(),
                     ..host
                 };
@@ -712,7 +764,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, cidr, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, cidr, max_connections, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -720,7 +772,7 @@ fn main() -> ExitCode {
                 usage_error("Output already exists. Choose a new directory.");
             }
             let features = capture::Features { ssl_log_ext: ssl_log_ext || extended, extended };
-            let options = capture::Options { zeek, local_networks: local_nets, only: cidr, features };
+            let options = capture::Options { zeek, local_networks: local_nets, only: cidr, features, max_connections };
             let result = match interface {
                 Some(interface) => {
                     let config = capture::live::Config {
@@ -732,6 +784,7 @@ fn main() -> ExitCode {
                         tui,
                         output: output.display().to_string(),
                         catalog: Catalog::builtin(),
+                        opened: Default::default(),
                     };
                     capture::run_live_with_info(&config, &output, &options, info.as_ref())
                 }
@@ -766,8 +819,10 @@ fn main() -> ExitCode {
         println!("\n{text}");
     }
     print_live_summary();
-    if let Some(exported) = community_csv {
-        community::share_intake(&exported.csv, &exported.metadata_csv);
+    if let Some(exported) = community_csv
+        && !community::share_intake(&exported.csv, &exported.metadata_csv)
+    {
+        return ExitCode::from(NOT_SENT);
     }
     ExitCode::SUCCESS
 }
@@ -791,6 +846,19 @@ mod tests {
         }
         assert!(Cli::try_parse_from(["pqsee", "community-pr", "octocat:report"]).is_err());
         assert!(matches!(expanded(&["pqsee", "analyze", "-i", "auto"]), Command::Analyze { contribute: false, note: None, .. }));
+    }
+
+    #[test]
+    fn the_connection_limit_reaches_every_capture_command() {
+        for args in [&["pqsee", "live", "--max-connections", "500"][..], &["pqsee", "contribute", "--max-connections", "500"],
+                     &["pqsee", "analyze", "a.pcap", "--max-connections", "500"]] {
+            assert!(matches!(expanded(args), Command::Analyze { max_connections: 500, .. }), "{args:?}");
+        }
+        assert!(matches!(expanded(&["pqsee", "capture", "a.pcap", "-o", "out", "--max-connections", "500"]), Command::Capture { max_connections: 500, .. }));
+        assert!(matches!(expanded(&["pqsee", "-l"]), Command::Analyze { max_connections: capture::MAX_CONNECTIONS, .. }));
+        for bad in ["0", "-1", "many"] {
+            assert!(Cli::try_parse_from(["pqsee", "live", &format!("--max-connections={bad}")]).is_err(), "{bad}");
+        }
     }
 
     fn expanded(args: &[&str]) -> Command {

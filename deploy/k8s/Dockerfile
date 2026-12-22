@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS release
-ARG PQSEE_VERSION=v0.3.12
+ARG PQSEE_VERSION=v0.3.13
 ARG PQSEE_REPO=ncsa/pqsee
 ARG TARGETARCH
 # The static Linux release binary for the target architecture, checked

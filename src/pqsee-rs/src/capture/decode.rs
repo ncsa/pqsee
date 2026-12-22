@@ -9,7 +9,8 @@
 //! reassembled, as Zeek does, at any tunnel depth. Other UDP datagrams are
 //! returned only when asked for (QUIC and DNS).
 
-use std::collections::{HashMap, VecDeque};
+use super::bounded::Bounded;
+use super::fragments::{MAX_DATAGRAM, PIECE_OVERHEAD, Partial};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 /// The deepest encapsulation followed before a packet is dropped.
@@ -17,8 +18,8 @@ const MAX_DEPTH: usize = 12;
 /// Datagrams waiting for fragments, and how long they wait.
 const MAX_PARTIAL_DATAGRAMS: usize = 4096;
 const FRAGMENT_TIMEOUT: f64 = 60.0;
-/// The largest reassembled payload: an IPv4 datagram's or a non-jumbo IPv6 payload's.
-const MAX_DATAGRAM: usize = 65535;
+/// Bytes kept across all waiting datagrams; past this, the oldest are given up.
+const MAX_FRAGMENT_BYTES: usize = 64 << 20;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Counters {
@@ -81,74 +82,44 @@ struct Fragment {
 /// their upper-layer protocol in the fragment header.
 type FragmentKey = (IpAddr, IpAddr, u8, u32);
 
-struct Partial {
-    first_seen: f64,
-    /// Pieces in arrival order. Earlier data wins where pieces overlap.
-    pieces: Vec<(usize, Vec<u8>)>,
-    total: Option<usize>,
-}
-
-impl Partial {
-    /// The payload, once the pieces cover it without holes.
-    fn complete(&self) -> Option<Vec<u8>> {
-        let total = self.total?;
-        let mut spans: Vec<(usize, usize)> = self.pieces.iter().map(|(at, d)| (*at, at + d.len())).collect();
-        spans.sort_unstable();
-        let mut covered = 0;
-        for (start, end) in spans {
-            if start > covered {
-                return None;
-            }
-            covered = covered.max(end);
-        }
-        if covered < total {
-            return None;
-        }
-        let mut payload = vec![0u8; total];
-        for (at, data) in self.pieces.iter().rev() {
-            let end = (at + data.len()).min(total);
-            if *at < end {
-                payload[*at..end].copy_from_slice(&data[..end - at]);
-            }
-        }
-        Some(payload)
-    }
-}
-
-/// Fragment reassembly state, bounded in datagrams and age.
-#[derive(Default)]
+/// Fragment reassembly state, bounded in datagrams, bytes and age. The parts
+/// are verified: `Partial` puts one datagram together and `Bounded` keeps the
+/// limits across them.
 struct Reassembler {
-    partial: HashMap<FragmentKey, Partial>,
-    order: VecDeque<(f64, FragmentKey)>,
+    waiting: Bounded<FragmentKey, Partial>,
 }
 
 impl Reassembler {
+    fn new() -> Self {
+        Reassembler { waiting: Bounded::new(MAX_PARTIAL_DATAGRAMS, MAX_FRAGMENT_BYTES) }
+    }
+
     fn add(&mut self, now: f64, fragment: Fragment) -> Option<Vec<u8>> {
-        while let Some((seen, key)) = self.order.front().copied() {
-            if now - seen < FRAGMENT_TIMEOUT && self.partial.len() < MAX_PARTIAL_DATAGRAMS {
-                break;
-            }
-            self.order.pop_front();
-            if self.partial.get(&key).is_some_and(|p| p.first_seen == seen) {
-                self.partial.remove(&key);
-            }
-        }
-        let end = fragment.offset + fragment.data.len();
-        if end > MAX_DATAGRAM {
+        let Fragment { key, offset, more, data, .. } = fragment;
+        while self.waiting.expire(micros(now)).is_some() {}
+        if offset + data.len() > MAX_DATAGRAM || self.waiting.get(&key).is_some_and(|partial| !partial.takes(data.len())) {
             return None;
         }
-        let partial = self.partial.entry(fragment.key).or_insert_with(|| {
-            self.order.push_back((now, fragment.key));
-            Partial { first_seen: now, pieces: Vec::new(), total: None }
-        });
-        if !fragment.more {
-            partial.total.get_or_insert(end);
+        self.waiting.make_room(data.len() + PIECE_OVERHEAD);
+        let due = micros(now + FRAGMENT_TIMEOUT);
+        if !self.waiting.contains(&key) {
+            self.waiting.insert(key, Partial::new(), due);
         }
-        partial.pieces.push((fragment.offset, fragment.data));
-        let payload = partial.complete()?;
-        self.partial.remove(&fragment.key);
-        Some(payload)
+        let partial = self.waiting.get_mut(&key)?;
+        let payload = partial.add(offset, more, data);
+        if payload.is_some() {
+            self.waiting.remove(&key);
+        } else {
+            let held = partial.held();
+            self.waiting.charge(&key, held);
+        }
+        payload
     }
+}
+
+/// Microseconds, for deadlines.
+pub(super) fn micros(t: f64) -> i64 {
+    (t * 1e6) as i64
 }
 
 struct Decoder<'c> {
@@ -171,7 +142,7 @@ pub struct PacketDecoder {
 impl PacketDecoder {
     /// `udp`: also return UDP datagrams that are not tunnels.
     pub fn new(udp: bool) -> Self {
-        PacketDecoder { counters: Counters::default(), udp, reassembler: Reassembler::default(), datagram: Vec::new() }
+        PacketDecoder { counters: Counters::default(), udp, reassembler: Reassembler::new(), datagram: Vec::new() }
     }
 
     /// Decodes one captured frame. Returns `None` for anything that is not a
@@ -650,6 +621,34 @@ mod tests {
         // Stale partial datagrams expire.
         assert!(decoder.decode(100.0, 101, &pieces[1]).is_none());
         assert!(decoder.decode(100.0, 101, &pieces[2]).is_none());
+    }
+
+    #[test]
+    fn fragments_that_never_complete_stay_within_the_limits() {
+        use super::super::fragments::{MAX_PARTIAL_BYTES, MAX_PIECES};
+        let key = |id: u32| ([10, 0, 0, 1].into(), [10, 0, 0, 2].into(), 17, id);
+        let piece = |id: u32, offset: usize, more: bool, size: usize| Fragment { key: key(id), offset, more, data: vec![7; size], depth: 0, tunnels: 0 };
+        // The same fragment over and over.
+        let mut reassembler = Reassembler::new();
+        for _ in 0..10_000 {
+            assert!(reassembler.add(1.0, piece(1, 8, true, 1400)).is_none());
+        }
+        assert!(reassembler.waiting.held() <= MAX_PARTIAL_BYTES + MAX_PIECES * PIECE_OVERHEAD, "{}", reassembler.waiting.held());
+        for _ in 0..10_000 {
+            reassembler.add(1.0, piece(2, 8, true, 8));
+        }
+        assert_eq!(reassembler.waiting.get(&key(2)).unwrap().held(), MAX_PIECES * (8 + PIECE_OVERHEAD));
+        // Many datagrams of large fragments: the oldest are given up.
+        for id in 10..5000 {
+            reassembler.add(1.0, piece(id, 8, true, 60_000));
+            assert!(reassembler.waiting.held() <= MAX_FRAGMENT_BYTES && reassembler.waiting.len() <= MAX_PARTIAL_DATAGRAMS);
+        }
+        assert!(!reassembler.waiting.contains(&key(1)) && reassembler.waiting.contains(&key(4999)));
+        // A datagram still completes, and everything held is given back.
+        assert!(reassembler.add(1.0, piece(9000, 8, false, 8)).is_none());
+        assert_eq!(reassembler.add(1.0, piece(9000, 0, true, 8)).unwrap().len(), 16);
+        reassembler.add(100.0, piece(9001, 8, true, 8));
+        assert_eq!((reassembler.waiting.len(), reassembler.waiting.held()), (1, 8 + PIECE_OVERHEAD));
     }
 
     #[test]

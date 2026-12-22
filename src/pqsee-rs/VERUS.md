@@ -1,6 +1,7 @@
 # Verus-verified parsers
 
-Twelve modules in `src/capture/` carry Verus specifications. Each is a pure
+Fourteen modules in `src/capture/` carry Verus specifications. Twelve are
+parsers, and two keep [state within limits](#state-within-limits). Each parser is a pure
 function over a byte slice, extracted from the production parser it now
 serves, so the code Cargo compiles and the code Verus checks are the same
 functions. No module keeps a second, proof-only copy: specifications and
@@ -23,6 +24,20 @@ and compiles the verified body as written.
 | `expandlabel.rs` | HKDF-Expand-Label info, RFC 8446 §7.1 | the `uint16 ‖ uint8 ‖ prefix ‖ label ‖ 0x00` encoding | `quic.rs` |
 | `quicpn.rs` | QUIC packet numbers, RFC 9000 §17.3, RFC 9001 §5.3, §5.4 | length nibble, header-protection unmasking, nonce XOR | `quic.rs` |
 | `quicsalt.rs` | QUIC Initial salts, RFC 9001 §5.2, RFC 9369 §3.3 | version to salt and label generation | `quic.rs` |
+
+### State within limits
+
+| Module | What is proved | Production caller |
+|---|---|---|
+| `bounded.rs` | A table never has more entries than its limit, or more counted bytes than its budget. The total is the sum over the entries. Each entry has exactly one place in the deadline queue, so a full table always finds one to end, and it ends one with the earliest deadline. All loops end. | `tcp.rs` and `udp.rs` (connections), `decode.rs` (datagrams waiting for fragments) |
+| `fragments.rs` | A datagram is released exactly when its fragments cover it without a gap (RFC 791 §3.2, RFC 8200 §4.5). Each byte is the one that the first fragment to arrive with that offset carried. The limits on fragments and bytes per datagram hold. | `decode.rs` |
+
+These proofs trust one-line wrappers of `HashMap`, `BTreeSet` and
+`sort_unstable`, and keys with lawful equality, hashing and order. A test runs
+the wrappers against a plain model. Three things stay with the callers. They
+report the bytes that a connection holds, and they empty a connection that the
+table reports as over the budget. The bytes counted for a segment or fragment
+include a fixed estimate of its overhead, not the memory the allocator uses.
 
 NIST publications enter through the protocols they adopt. NIST SP 800-52r2
 prescribes TLS 1.3 as specified by RFC 8446. The certificates parsed through
@@ -230,10 +245,10 @@ or run one module by hand:
 verus --crate-type lib src/capture/tlsbody.rs
 ```
 
-The script checks all twelve modules. At the time of writing the total is
-46 verified functions with 0 errors: `handshake` 5, `record` 2, `varint` 1,
+The script checks all fourteen modules. At the time of writing the total is
+89 verified functions and lemmas with 0 errors: `handshake` 5, `record` 2, `varint` 1,
 `sshpacket` 2, `dnsheader` 6, `der` 4, `tlsbody` 4, `kexinit` 4,
-`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7.
+`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7, `bounded` 19, `fragments` 24.
 
 Modules with a verified loop start with
 `#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]`: Verus checks

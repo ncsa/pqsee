@@ -23,20 +23,17 @@
 //! * A parse error ends the datagram and disables the analyzer while the
 //!   connection has carried at most 10 KiB (`DPD::ignore_violations_after`).
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap, HashMap};
+use std::collections::BTreeMap;
 use std::io;
 
-use super::decode::Segment;
+use super::bounded::Bounded;
+use super::decode::{micros, Segment};
 use super::quic::{InitialKeys, VERSION_2};
 use super::tcp::{key, uid, Analyzer, Key};
 use super::tls::Tls;
 use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
 
 const INACTIVITY_TIMEOUT: f64 = 60.0;
-/// The most QUIC connections tracked at once; past this, the least recently
-/// active one ends early, as if it had timed out.
-const MAX_FLOWS: usize = 1_000_000;
 const QUIC_PORTS: [u16; 3] = [443, 784, 853];
 /// UDP `likely_server_ports` of Zeek 8.0 and 9.0 with their default scripts.
 const LIKELY_SERVER_PORTS_V8: &[u16] =
@@ -372,24 +369,21 @@ struct Flow {
 pub(crate) struct QuicTable {
     zeek: ZeekVersion,
     features: Features,
-    flows: HashMap<Key, Flow>,
-    deadlines: BinaryHeap<Reverse<(i64, Key)>>,
+    /// The connections, within the limit on their number. Boxed: a busy
+    /// table is mostly spare slots, and those stay small.
+    flows: Bounded<Key, Box<Flow>>,
     created: u64,
     now: f64,
-    max_flows: usize,
-    /// Connections ended early to stay under `max_flows`.
+    /// Connections ended early to stay under the limit.
     evicted: u64,
     /// Datagram bytes handed to the QUIC parser.
     parsed: u64,
 }
 
-fn micros(t: f64) -> i64 {
-    (t * 1e6) as i64
-}
-
 impl QuicTable {
-    pub fn new(zeek: ZeekVersion, features: Features) -> Self {
-        QuicTable { zeek, features, flows: HashMap::new(), deadlines: BinaryHeap::new(), created: 0, now: f64::NEG_INFINITY, max_flows: MAX_FLOWS, evicted: 0, parsed: 0 }
+    /// Past `max_flows`, the least recently active connection ends early, as if it had timed out.
+    pub fn new(zeek: ZeekVersion, features: Features, max_flows: usize) -> Self {
+        QuicTable { zeek, features, flows: Bounded::new(max_flows, 0), created: 0, now: f64::NEG_INFINITY, evicted: 0, parsed: 0 }
     }
 
     pub fn connections(&self) -> u64 {
@@ -406,51 +400,22 @@ impl QuicTable {
         self.evicted
     }
 
-    /// Ends the least recently active connection, as its timeout would.
-    fn evict(&mut self, sink: &mut Sink) -> io::Result<()> {
-        while let Some(Reverse((at, key))) = self.deadlines.pop() {
-            let Some(flow) = self.flows.get(&key) else { continue };
-            let due = micros(flow.last + INACTIVITY_TIMEOUT);
-            if due > at {
-                self.deadlines.push(Reverse((due, key)));
-                continue;
-            }
-            let flow = self.flows.remove(&key).expect("flow");
-            self.evicted += 1;
-            return end(flow, self.now, sink);
-        }
-        Ok(())
-    }
-
     /// Advances network time, ending connections idle for 60 s.
     pub fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         self.now = self.now.max(ts);
-        let now = self.now;
-        while let Some(Reverse((at, key))) = self.deadlines.peek().copied() {
-            if at > micros(now) {
-                break;
-            }
-            self.deadlines.pop();
-            let Some(flow) = self.flows.get(&key) else { continue };
-            let due = micros(flow.last + INACTIVITY_TIMEOUT);
-            if due > at {
-                self.deadlines.push(Reverse((due, key)));
-                continue;
-            }
-            let flow = self.flows.remove(&key).expect("flow");
-            end(flow, now, sink)?;
+        while let Some(flow) = self.flows.expire(micros(self.now)) {
+            end(flow, self.now, sink)?;
         }
         Ok(())
     }
 
     pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
         let now = self.now;
-        let mut flows: Vec<Flow> = self.flows.drain().map(|(_, f)| f).collect();
+        let mut flows = self.flows.drain();
         flows.sort_by(|a, b| a.last.total_cmp(&b.last));
         for flow in flows {
             end(flow, now, sink)?;
         }
-        self.deadlines.clear();
         Ok(())
     }
 
@@ -458,7 +423,7 @@ impl QuicTable {
         self.advance(ts, sink)?;
         let now = self.now;
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
-        if !self.flows.contains_key(&k) {
+        if !self.flows.contains(&k) {
             let likely = if self.zeek == ZeekVersion::V8 { LIKELY_SERVER_PORTS_V8 } else { LIKELY_SERVER_PORTS_V9 };
             let flip = likely.contains(&seg.sport) && !likely.contains(&seg.dport);
             let (orig_h, orig_p, resp_h, resp_p) =
@@ -467,15 +432,16 @@ impl QuicTable {
             if !QUIC_PORTS.contains(&resp_p) && !(signatures && dpd_signature(seg.payload)) {
                 return Ok(());
             }
-            if self.flows.len() >= self.max_flows {
-                self.evict(sink)?;
-            }
             let info = ConnInfo { uid: uid(self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
-            let flow = Flow { info, last: now, size: 0, quic: Quic::new(self.zeek), tls: Tls::quic(self.zeek, self.features) };
-            self.deadlines.push(Reverse((micros(now + INACTIVITY_TIMEOUT), k)));
-            self.flows.insert(k, flow);
+            let flow = Box::new(Flow { info, last: now, size: 0, quic: Quic::new(self.zeek), tls: Tls::quic(self.zeek, self.features) });
+            // In a full table, the least recently active connection ends as its timeout would end it.
+            if let Some(ended) = self.flows.insert(k, flow, micros(now + INACTIVITY_TIMEOUT)) {
+                self.evicted += 1;
+                end(ended, now, sink)?;
+            }
         }
+        self.flows.settle(&k, 0, micros(now + INACTIVITY_TIMEOUT));
         let flow = self.flows.get_mut(&k).expect("flow");
         flow.last = now;
         flow.size += seg.payload.len() as u64;
@@ -484,7 +450,7 @@ impl QuicTable {
         }
         self.parsed += seg.payload.len() as u64;
         let is_orig = (seg.src, seg.sport) == (flow.info.orig_h, flow.info.orig_p);
-        let Flow { info, size, quic, tls, .. } = flow;
+        let Flow { info, size, quic, tls, .. } = &mut **flow;
         let mut ctx = Ctx { now, conn: info, sink, size: *size };
         match quic.datagram(&mut ctx, tls, is_orig, seg.payload) {
             Ok(()) => Ok(()),
@@ -499,7 +465,7 @@ impl QuicTable {
     }
 }
 
-fn end(mut flow: Flow, now: f64, sink: &mut Sink) -> io::Result<()> {
+fn end(mut flow: Box<Flow>, now: f64, sink: &mut Sink) -> io::Result<()> {
     let mut ctx = Ctx { now, conn: &flow.info, sink, size: flow.size };
     flow.tls.finish(&mut ctx)
 }
@@ -514,7 +480,7 @@ mod tests {
         let mut sink = Sink {
             local: Vec::new(),
             writer: super::super::writer::HourlyWriter::new(dir.path()),
-            known_certs: HashMap::new(),
+            known_certs: Default::default(),
             summary: Default::default(),
             live: None,
         };
@@ -529,8 +495,7 @@ mod tests {
             tunnel_depth: 0,
             udp: true,
         };
-        let mut table = QuicTable::new(ZeekVersion::V9, Features::default());
-        table.max_flows = 2;
+        let mut table = QuicTable::new(ZeekVersion::V9, Features::default(), 2);
         for (ts, port) in [(1.0, 1000), (2.0, 1001), (3.0, 1000), (4.0, 1002)] {
             table.packet(ts, &datagram(port), &mut sink).unwrap();
         }

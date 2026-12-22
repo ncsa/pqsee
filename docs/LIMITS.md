@@ -94,10 +94,21 @@ PQSee bounds what it keeps per connection and in total.
 
 | What | Limit | When it is reached |
 |---|---|---|
-| TCP connections tracked at once | 1,000,000 | the least recently active connection ends early |
-| QUIC connections tracked at once | 1,000,000 | the least recently active connection ends early |
+| TCP connections tracked at once | 1,000,000, or `--max-connections` | the least recently active connection ends early |
+| QUIC connections tracked at once | 1,000,000, or `--max-connections` | the least recently active connection ends early |
 | Out-of-order bytes per TCP direction | 4 MiB | that direction counts as lost |
 | Out-of-order bytes across all connections | 256 MiB | the connection that goes over gives up the streams it holds back |
+| IP fragments per datagram | 512 fragments, 128 KiB | later fragments of that datagram are ignored |
+| IP datagrams waiting for fragments | 4,096 datagrams, 64 MiB, 60 seconds | the oldest datagram is given up |
+
+Out-of-order bytes include 96 bytes for each held segment, and fragments 64
+bytes each, so that tiny packets count for the memory they use.
+
+A connection that has sent no data, such as one from a port scan, takes about
+0.9 KB. One in the middle of a TLS ClientHello takes about 2.5 KB. A million
+bare SYNs to port 443 took 909 MB on an Apple silicon Mac, and 54 MB with
+`--max-connections 50000`. On a machine with little memory, or in a container,
+set `--max-connections` to fit.
 
 A TCP connection ends 5 seconds after a RST or both FINs, or after 5 minutes
 without packets. A QUIC connection ends after 60 seconds without packets. A

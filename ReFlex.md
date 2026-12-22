@@ -22,6 +22,8 @@ piece before dispatching the message.
 | QUIC encodings | Decodes variable-length integers and checks packet-number unmasking, nonce construction, version-specific salts and HKDF label encoding. | Verus on `varint`, `quicpn`, `quicsalt`, `expandlabel` |
 | SSH packets | Checks packet and padding lengths and locates the ten KEXINIT name lists and individual names. | Verus on `sshpacket`, `kexinit` |
 | DNS messages | Decodes header fields, finds complete TCP-framed messages and checks compressed name boundaries and record headers. | Verus on `dnsheader`, `dnsname` |
+| IP fragments | Releases a datagram exactly when its fragments cover it, and the first fragment to arrive wins each byte. | Verus on `fragments` |
+| Limits | Keeps the number of connections, their out-of-order bytes, and the waiting fragments within their limits, and ends the entry with the earliest deadline first. | Verus on `bounded` |
 | X.509 encoding | Finds element boundaries for supported tags and definite lengths, including non-minimal lengths accepted by PQSee. | Verus on `der` |
 
 ## How the checks work
@@ -30,7 +32,7 @@ piece before dispatching the message.
 compiles. It proves that returned ranges match the input bytes, that the
 decoders handle truncated inputs as specified, and that indexing stays in
 bounds. The [parser guide](src/pqsee-rs/VERUS.md) lists the protocol
-references and production callers for all 12 modules.
+references and production callers for all 14 modules.
 
 **Stream processing.** ReFlex records inputs, state changes and outputs in
 a proof-only history. Its [top theorem][theorem] shows that the history
@@ -39,6 +41,14 @@ follows the stream specification. The [ReFlex case][report] uses PQSee
 handshake source files in PQSee 0.3.6 match those corrected sources.
 The [port review][port] and comparison tests document how the port relates
 to the application.
+
+PQSee 0.3.13 changes `Endpoint::accept`. It keeps the extra bytes of a longer
+copy of a segment it already holds, and counts a fixed cost per held segment.
+The [updated port][port13] proves this version: bytes already held are never
+replaced, and a stream is given up exactly when it would go over its 4 MiB
+limit. The guarantee on delivered bytes is weaker than for 0.3.5. It says that
+every byte was observed at its own offset, no longer that each chunk comes from
+a single segment, because a chunk can now join two copies.
 
 The correction addressed a [two-fragment failure][finding]. After rejecting
 a handshake of 16,641 bytes, one byte over the limit, the original QUIC
@@ -50,15 +60,47 @@ The corrected sink checks the stored length on every delivery.
 | Check | Result |
 |---|---|
 | Verus on PQSee's 12 parser modules | 46 functions verified, 0 errors |
-| ReFlex on the PQSee case | 81 proof obligations verified, 0 errors |
-| Port compared with corrected Rust code | All 3,059 input sequences matched |
-| Deliberately broken variants | Verus rejected all 13 |
+| Verus on the connection limits and fragment reassembly | 43 obligations verified, 0 errors |
+| ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
+| ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
+| Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13) input sequences matched |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5) and all 17 (0.3.13) |
+| Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 
 The stream proofs assume [bounded, serialized calls][host] for one TCP
 direction, both sides of one TLS interpreter, or one QUIC direction between
 Retries. Each component is checked separately. The proofs leave packet
 capture, cryptographic primitives, certificate validity, algorithm
 classification and the accuracy of adoption reports outside their scope.
+
+### Trusted without proof
+
+A proof holds only if these are right. Nothing here is proved.
+
+- The Verus verifier, its Z3 solver and its standard library, and the Rust compiler.
+- One-line wrappers of Rust's `HashMap`, `BTreeSet` and `sort_unstable` in
+  `bounded.rs` and `fragments.rs`, and keys with lawful equality, hashing and
+  order. A test compares the two collections with a plain model, and another
+  compares reassembly with the code it replaced.
+- In ReFlex, four standard-library operations on ordered maps and vectors, and
+  the assumptions about the caller in the host contract.
+- That the ReFlex port behaves as the Rust code does. The comparison tests
+  support this on the sequences they run; they do not prove it.
+
+### Not proved
+
+- **The callers.** `tcp.rs`, `udp.rs` and `decode.rs` report the bytes that a
+  connection or datagram holds, and must empty a connection that is over the
+  budget. Tests check this.
+- **Real memory use.** The proofs bound the bytes PQSee counts. The 96 bytes
+  per TCP segment and 64 per fragment are estimates of the overhead. TLS, SSH
+  and QUIC parser state is not counted. [LIMITS.md](docs/LIMITS.md#memory) has measurements.
+- **Other code.** Capture, link-layer and IP decoding, most of the TLS, SSH and QUIC
+  state machines, X.509 field reading, algorithm names, logs, reports, the
+  upload, the Kubernetes agent and the intake service.
+- **Cryptography**, and that a report reflects the adoption on a network.
+- **Progress and speed.** The loops in `bounded` and `fragments` are proved to
+  end. Nothing is proved about how fast PQSee reads packets.
 
 ## Reproduce the checks
 
@@ -73,6 +115,7 @@ See [ReFlex PR #38](https://github.com/reflex-prover/reflex/pull/38) and
 the [reproduction instructions][reproduce] for the separate stream proofs,
 comparison tests and negative controls.
 
+[port13]: https://github.com/pmcao/reflex/tree/verify/pqsee-0.3.13/src/ports/pqsee
 [theorem]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/src/ports/pqsee/exec_bridge.rs#L244
 [report]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/docs/ghost-log/pqsee/verification-summary.md
 [fix]: https://github.com/ncsa/pqsee/commit/ec14612609627f61c620c52703b5f79db0a1e700

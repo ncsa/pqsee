@@ -16,6 +16,10 @@ data:
   INTERVAL_SECONDS: "3600"
   CLUSTER_LABEL: "k8s-prototype"
   CIDR: ""
+  # Connections tracked at once, TCP and QUIC each; raise the memory limit with it
+  MAX_CONNECTIONS: "50000"
+  # Each node waits a random time up to this before its first capture
+  START_DELAY_SECONDS: "600"
   DRY_RUN: "false"
 ---
 apiVersion: apps/v1
@@ -40,8 +44,8 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       # On SIGTERM pqsee ends the capture, then writes and sends the report;
-      # the upload alone may take up to 30 seconds.
-      terminationGracePeriodSeconds: 60
+      # an upload may take up to 30 seconds, and is tried three times.
+      terminationGracePeriodSeconds: 120
       automountServiceAccountToken: false
       tolerations:
         # Optional: uncomment to also run on control-plane nodes
@@ -53,7 +57,7 @@ spec:
       containers:
         - name: pqsee-agent
           # Published by .github/workflows/node-agent-image.yml for each release
-          image: ghcr.io/ncsa/pqsee-node-agent:0.3.12
+          image: ghcr.io/ncsa/pqsee-node-agent:0.3.13
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -67,7 +71,8 @@ spec:
               add:
                 - NET_RAW   # packet socket
                 - NET_ADMIN # promiscuous mode
-          # pqsee holds up to 256 MiB of out-of-order TCP data on a busy node.
+          # pqsee holds up to 256 MiB of out-of-order TCP data on a busy node, and
+          # 50,000 TCP and 50,000 QUIC connections up to about 130 MiB each.
           # A low CPU limit throttles it, and the kernel then drops packets.
           resources:
             requests:
@@ -75,7 +80,7 @@ spec:
               memory: 64Mi
             limits:
               cpu: 250m
-              memory: 512Mi
+              memory: 768Mi
           volumeMounts:
             - name: tmp
               mountPath: /tmp
