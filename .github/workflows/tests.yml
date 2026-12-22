@@ -25,6 +25,10 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, macos-15, windows-2022]
         crate: [pqsee-rs, pqsee-tools]
+        exclude:
+          # Maintainer tools: their tests expect a checkout with LF line endings.
+          - runner: windows-2022
+            crate: pqsee-tools
     defaults:
       run:
         working-directory: src/${{ matrix.crate }}
