@@ -66,7 +66,7 @@ Before your first pull request, read and accept Microsoft's contributor agreemen
 
 ## Arch User Repository
 
-This step needs an AUR account and stays manual. Push `packaging/aur/PKGBUILD` and `packaging/aur/.SRCINFO` to `ssh://aur@aur.archlinux.org/pqsee-bin.git`.
+PQSee is not in the AUR, because the project has no AUR account. Arch users build the package from `packaging/aur/PKGBUILD` in this repository, which `recipes` updates, so a release needs no step here. Someone with an account could publish `PKGBUILD` and `.SRCINFO` from that folder as `pqsee-bin`.
 
 ## Maintaining the examples
 

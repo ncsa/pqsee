@@ -129,7 +129,7 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#user-content-rhel-dnf) (`.rpm`) | x86-64, ARM64 |
 | Ubuntu and Debian | [DEB](#user-content-ubuntu-deb) (`.deb`) | x86-64, ARM64 |
 | Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64 |
-| Arch Linux | [PKGBUILD](#user-content-arch-linux) | x86-64, ARM64 |
+| Arch Linux | [PKGBUILD](#user-content-arch-linux), not in the AUR | x86-64, ARM64 |
 | Alpine Linux | [APK](#user-content-alpine-linux) (`.apk`) | x86-64, ARM64 |
 | NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
 | FreeBSD 14 and later | [pkg](#user-content-freebsd) (`.pkg`) | x86-64 |
@@ -181,6 +181,8 @@ This works once Microsoft accepts PQSee into the winget catalog. Until then, use
 curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/main/packaging/aur/PKGBUILD
 makepkg -si
 ```
+
+PQSee is not in the Arch User Repository (AUR), so AUR helpers such as `yay` do not find it. To update, run the same commands again after a release.
 
 ### Alpine Linux
 

@@ -264,7 +264,6 @@ verify() {
     else
         echo "waiting  winget: $(gh pr list -R "$upstream" --state open --search 'NCSA.PQSee in:title' --json title,url --jq '.[0] | "\(.title) \(.url)"')"
     fi
-    if get "https://aur.archlinux.org/rpc/v5/info?arg[]=pqsee-bin" 2>/dev/null | grep -Fq "\"$version-"; then echo "ok       AUR"; else echo "waiting  AUR: push packaging/aur by hand"; fi
     [ ! -e "$work/missing" ]
 }
 
