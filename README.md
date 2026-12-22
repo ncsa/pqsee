@@ -325,6 +325,12 @@ Reporting stays local. PQSee writes its results to a folder on your computer and
 
 Data leaves your computer only when you run `pqsee contribute` (short: `pqsee -c`). It sends a community report and its metadata to the PQSee intake service when the capture ends. It also looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address. A community report holds algorithm counts, approximate location, network number (ASN) and machine details. It never holds IP addresses, host names or packets. See [what the files contain](community-pqc-adoption/README.md#what-the-csv-contains).
 
+### How was AI used to build PQSee?
+
+The principal investigator, Phuong Cao, carefully designed PQSee, directed the [PQC catalog](CATALOG.md), checked facts against PQC implementations and specifications, defined the Zeek-compatible protocol parsers, and directed their cross-verification with formal proofs in [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md).
+
+AI gave significant support in DevOps and in building the release packages for each distribution.
+
 ## Architecture
 
 [![PQSee architecture: traffic, packet parser, analysis, local results, and the optional community report](architecture.png)](docs/pdf/architecture.pdf)
