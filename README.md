@@ -21,7 +21,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 937 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on Linux servers, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 937 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on all major clouds, Linux servers, Windows, macOS, FreeBSD, and [OpenWrt routers and Ubiquiti switches](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -29,9 +29,7 @@ It helps network operators and security teams answer four questions:
 - **Deployment:** Which algorithms are advertised by clients and which are actually negotiated?
 - **Migration:** How is PQC adoption on my network changing over time?
 
-Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
-
-PQSee supports three ways to analyze network traffic.
+Use PQSee to build a network-based cryptographic inventory, establish a migration baseline, and track progress toward post-quantum readiness. PQSee supports three ways to analyze network traffic.
 
 | Input | Best suited for |
 |---|---|
@@ -39,9 +37,7 @@ PQSee supports three ways to analyze network traffic.
 | **Packet captures (PCAPs)** | Network engineers analyzing traffic or testing specific applications. |
 | **Live capture** | Users who want to observe cryptographic negotiations in real time on a network interface. |
 
-No existing Zeek deployment is required.
-
-**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report.
+**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report. No existing Zeek deployment is required.
 
 **[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](docs/pdf/pqsee-tutorial.pdf)**
 ## Getting started
