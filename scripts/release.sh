@@ -80,10 +80,18 @@ check() {
     git diff --quiet HEAD -- || die "commit the changed files first"
     tools bump-version --check
     tools catalog-page --check
-    cargo test -q --locked --manifest-path src/pqsee-tools/Cargo.toml
-    cargo test -q --locked --manifest-path src/pqsee-rs/Cargo.toml
-    cargo clippy -q --locked --all-targets --manifest-path src/pqsee-tools/Cargo.toml -- -D warnings
-    cargo clippy -q --locked --all-targets --manifest-path src/pqsee-rs/Cargo.toml -- -D warnings
+    # The two crates share nothing, so test them at the same time.
+    local crate pids=() pid failed=0
+    for crate in pqsee-tools pqsee-rs; do
+        {
+            cargo test -q --locked --manifest-path "src/$crate/Cargo.toml" &&
+                cargo clippy -q --locked --all-targets --manifest-path "src/$crate/Cargo.toml" -- -D warnings
+        } > "$work/$crate.txt" 2>&1 &
+        pids+=($!)
+    done
+    for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+    cat "$work/pqsee-tools.txt" "$work/pqsee-rs.txt"
+    [ "$failed" = 0 ] || die "the tests failed"
     cargo publish --dry-run --locked --manifest-path src/pqsee-rs/Cargo.toml
     echo "Next: git push origin HEAD:main, then scripts/release.sh build"
 }
@@ -223,17 +231,17 @@ BODY
 }
 
 verify() {
-    local failed=0 token
+    local token
     get() { curl -gfsSL --retry 2 -m 60 "$1"; }
     report() { # NAME COMMAND...
         local name=$1
         shift
-        if "$@" > /dev/null 2>&1; then echo "ok       $name"; else echo "MISSING  $name"; failed=1; fi
+        if "$@" > /dev/null 2>&1; then echo "ok       $name"; else echo "MISSING  $name"; touch "$work/missing"; fi
     }
     latest() { [ "$(gh release view -R "$repo" --json tagName --jq .tagName)" = "$tag" ]; }
     crate() { get "https://static.crates.io/crates/pqsee/pqsee-$version.crate"; }
     installers() { local f; for f in install.sh install.cmd install-router.sh; do get "https://github.com/$repo/releases/latest/download/$f" | grep -F "/$tag" || return 1; done; }
-    apt() { get "https://github.com/$repo/releases/latest/download/Packages" | grep -Fx "Version: $version" && get "https://github.com/$repo/releases/latest/download/InRelease"; }
+    apt() { get "https://github.com/$repo/releases/latest/download/Packages" | grep -Fx "Version: $version-1" && get "https://github.com/$repo/releases/latest/download/InRelease"; }
     dnf() { get "https://ncsa.github.io/pqsee/rpm/repodata/repomd.xml" > "$work/repomd.xml" && cmp "$work/repomd.xml" docs/rpm/repodata/repomd.xml &&
         gunzip -c docs/rpm/repodata/*-primary.xml.gz | grep -F "ver=\"$version\""; }
     formula() { get "https://raw.githubusercontent.com/$repo/main/Formula/pqsee.rb" | grep -F "/$tag/"; }
@@ -241,20 +249,21 @@ verify() {
         token=$(get "https://ghcr.io/token?scope=repository:$repo-node-agent:pull" | sed 's/.*"token":"\([^"]*\)".*/\1/')
         curl -fsS -m 60 -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.index.v1+json' "https://ghcr.io/v2/$repo-node-agent/manifests/$version"
     }
-    report "GitHub: $tag is the latest release" latest
-    report "crates.io" crate
-    report "Installers name $tag" installers
-    report "APT index" apt
-    report "DNF index on GitHub Pages" dnf
-    report "Homebrew formula" formula
-    report "Kubernetes image" image
+    report "GitHub: $tag is the latest release" latest &
+    report "crates.io" crate &
+    report "Installers name $tag" installers &
+    report "APT index" apt &
+    report "DNF index on GitHub Pages" dnf &
+    report "Homebrew formula" formula &
+    report "Kubernetes image" image &
+    wait
     if gh api "repos/$upstream/contents/manifests/n/NCSA/PQSee/$version" > /dev/null 2>&1; then
         echo "ok       winget"
     else
         echo "waiting  winget: $(gh pr list -R "$upstream" --state open --search 'NCSA.PQSee in:title' --json title,url --jq '.[0] | "\(.title) \(.url)"')"
     fi
     if get "https://aur.archlinux.org/rpc/v5/info?arg[]=pqsee-bin" 2>/dev/null | grep -Fq "\"$version-"; then echo "ok       AUR"; else echo "waiting  AUR: push packaging/aur by hand"; fi
-    return "$failed"
+    [ ! -e "$work/missing" ]
 }
 
 step=${1:-}
