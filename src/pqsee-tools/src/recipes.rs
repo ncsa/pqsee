@@ -112,8 +112,10 @@ fn winget(release: &Release) -> Result<Vec<(String, String)>, String> {
         );
         (format!("{WINGET}{suffix}.yaml"), text)
     };
+    // Later programs contain the Visual C++ runtime.
+    let runtime = if version == "0.3.15" { "Dependencies:\n  PackageDependencies:\n    - PackageIdentifier: Microsoft.VCRedist.2015+.x64\n" } else { "" };
     let installer = format!(
-        "InstallerType: portable\nCommands:\n  - pqsee\nDependencies:\n  PackageDependencies:\n    - PackageIdentifier: Microsoft.VCRedist.2015+.x64\nInstallers:\n  - Architecture: x64\n    InstallerUrl: {}\n    InstallerSha256: {}\n",
+        "InstallerType: portable\nCommands:\n  - pqsee\n{runtime}Installers:\n  - Architecture: x64\n    InstallerUrl: {}\n    InstallerSha256: {}\n",
         release.url("Windows-x86_64.exe"),
         release.sum("Windows-x86_64.exe")?.to_uppercase()
     );

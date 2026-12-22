@@ -80,7 +80,14 @@ jobs:
       - name: Check executable and sample report
         run: |
           exe="target/$TARGET/release/pqsee"
-          if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            exe="$exe.exe"
+            # The program must not need the Visual C++ Redistributable.
+            if grep -aiqE 'vcruntime[0-9_]+\.dll|msvcp[0-9]+\.dll|api-ms-win-crt' "$exe"; then
+              echo "::error::The Windows program needs the Visual C++ runtime."
+              exit 1
+            fi
+          fi
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           test "$("$exe" --version)" = "pqsee $version"
           "$exe" contribute --help > contribute-help.txt

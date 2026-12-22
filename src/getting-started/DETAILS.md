@@ -89,6 +89,8 @@ For live capture, open **Command Prompt or PowerShell as Administrator** in the 
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
+With a VPN such as Tailscale, `-i auto` can choose the VPN adapter, where Packet Monitor sees no packets. Choose the physical adapter instead, for example `-i Ethernet`. Traffic inside the VPN stays encrypted there.
+
 If Packet Monitor is already running, PQSee leaves that session alone. Check `pktmon status` and wait for the session to end. Existing Packet Monitor filters can limit what you see. Some Windows builds create a temporary ETL file containing packet data. PQSee removes its temporary directory on normal exit. After a forced termination, check `pktmon status` and look for leftover `%TEMP%\pqsee-etw-*` folders.
 
 ### After the build
