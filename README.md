@@ -21,7 +21,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 975 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on Linux servers and cloud machines, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [975 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -119,20 +119,20 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 
 These packages install `pqsee` for every user of the machine. After that, type `pqsee` in place of `./pqsee` in the guides.
 
-| System | Package | Processors |
+| <sub>System</sub> | <sub>Package</sub> | <sub>Processors</sub> |
 |---|---|---|
-| macOS | [Homebrew](#user-content-macos-homebrew) | Apple silicon, Intel |
-| RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#user-content-rhel-dnf) (`.rpm`) | x86-64, ARM64 |
-| Ubuntu and Debian | [DEB](#user-content-ubuntu-deb) (`.deb`) | x86-64, ARM64 |
-| Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64, ARM64 |
-| Arch Linux | [PKGBUILD](#user-content-arch-linux), not in the AUR | x86-64, ARM64 |
-| Alpine Linux | [APK](#user-content-alpine-linux) (`.apk`) | x86-64, ARM64 |
-| NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
-| FreeBSD 14 and later | [pkg](#user-content-freebsd) (`.pkg`) | x86-64 |
-| OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
-| Docker, Podman and Apptainer | [Container image](docs/PLATFORMS.md#containers) | x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z |
-| Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart) | x86-64, ARM64 |
-| OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more | [Platform guide](docs/PLATFORMS.md), which lists every platform | see the guide |
+| <sub>macOS</sub> | <sub>[Homebrew](#user-content-macos-homebrew)</sub> | <sub>Apple silicon, Intel</sub> |
+| <sub>RHEL, Rocky Linux, AlmaLinux and Fedora</sub> | <sub>[DNF](#user-content-rhel-dnf) (`.rpm`)</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>Ubuntu and Debian</sub> | <sub>[DEB](#user-content-ubuntu-deb) (`.deb`)</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>Windows</sub> | <sub>[winget](#user-content-windows-winget), waiting for Microsoft's approval</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>Arch Linux</sub> | <sub>[PKGBUILD](#user-content-arch-linux), not in the AUR</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>Alpine Linux</sub> | <sub>[APK](#user-content-alpine-linux) (`.apk`)</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>NixOS and Nix</sub> | <sub>[Flake](#user-content-nix)</sub> | <sub>x86-64, ARM64, Apple silicon, Intel Mac</sub> |
+| <sub>FreeBSD 14 and later</sub> | <sub>[pkg](#user-content-freebsd) (`.pkg`)</sub> | <sub>x86-64</sub> |
+| <sub>OpenWrt and Ubiquiti routers</sub> | <sub>[Router guide](docs/ROUTERS.md)</sub> | <sub>x86-64, ARM64, ARMv7, MIPS</sub> |
+| <sub>Docker, Podman and Apptainer</sub> | <sub>[Container image](docs/PLATFORMS.md#containers)</sub> | <sub>x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z</sub> |
+| <sub>Kubernetes</sub> | <sub>Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart)</sub> | <sub>x86-64, ARM64</sub> |
+| <sub>OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more</sub> | <sub>[Platform guide](docs/PLATFORMS.md), which lists every platform</sub> | <sub>see the guide</sub> |
 
 <details>
 <summary><strong>Install commands for each system</strong></summary>
@@ -213,9 +213,7 @@ After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 
-PQSee recognizes [1010 identifiers across 48 algorithm families](CATALOG.md). Of these, 975 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
-
-The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in China, South Korea and Japan.
+PQSee recognizes [975 PQC identifiers](CATALOG.md): standardized, experimental and hybrid algorithms, including [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) from national cryptography programs in China, South Korea and Japan.
 
 <details>
 <summary><strong>Sovereign PQC</strong></summary>
@@ -275,8 +273,6 @@ To run it on your own traffic, follow [Live capture](src/getting-started/README.
 
 ### How to cite
 
-Please cite the following paper when using PQSee’s statistics on PQC adoption.
-
 Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
 Iyer, and Phuong Cao. "*Post-quantum cryptography (pqc) network instrument:
 Measuring pqc adoption rates and identifying migration pathways.*" In 2024 IEEE
@@ -293,8 +289,6 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
   organization={IEEE}
 }
 ```
-
-For the network cost of post-quantum certificate chains, please cite:
 
 Chou, Matthew, and Phuong Cao. "*Network Impact of Post-Quantum Certificate
 Chain Sizes on Time to First Byte in TLS Deployments.*" In IEEE International
