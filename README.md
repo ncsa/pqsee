@@ -323,6 +323,26 @@ This material is based upon work supported by the [National Science Foundation](
 
 ## FAQ
 
+### How do I contribute?
+
+Paste one command. It installs PQSee, measures your network for five minutes, and sends a community report to the PQSee project.
+
+**macOS, Linux and WSL 2** (asks for your `sudo` password)
+
+<!-- pqsee:community -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh community --duration 300
+```
+
+**Windows CMD or PowerShell** (choose "Run as administrator" when you open it)
+
+<!-- pqsee:community -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd community --duration 300"
+```
+
+The report holds algorithm counts, your approximate location and network, and your computer's operating system, kernel and processor. It never holds IP addresses, host names or packets. PQSee finds the location through [IPinfo](https://ipinfo.io/), which sees your public IP address. Stopping early with `q` or Ctrl-C still sends the report. Run it only on a network you have permission to measure. See [what the report contains](community-pqc-adoption/README.md).
+
 ### Does reporting stay local or go to the cloud?
 
 Reporting stays local. PQSee writes its results to a folder on your computer and uploads nothing.
