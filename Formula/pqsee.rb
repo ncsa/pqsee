@@ -6,23 +6,23 @@ class Pqsee < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Darwin-arm64"
-      sha256 "b478467a638bb0207af86b8038b392db308d652588a4f8da628178f70925c84d"
+      url "https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Darwin-arm64"
+      sha256 "852f3c297de6f8f474c7c32970ebd73f9773a4c15fe4429332c7fba83ef5bb3f"
     end
     on_intel do
-      url "https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Darwin-x86_64"
-      sha256 "6ae9e5d8ebb529bb5971117a65c0a60ac1c4958f1cd58df75893be8d92f664e7"
+      url "https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Darwin-x86_64"
+      sha256 "2bcf86ee7044b5327766edf899750c40e7feef0241f7d03961c33854fd1ab5b5"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-aarch64"
-      sha256 "d56e5ff0325f631153a5ffc87f2f1908e8e97469fb3c358aeb2222aa6bf01cf8"
+      url "https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-aarch64"
+      sha256 "0f77387c7b97abb74e89f9363e537673a2b02335aed664c75ade986a02906872"
     end
     on_intel do
-      url "https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64"
-      sha256 "826e9fdae3afa6f3acc8f557e4401ea71f5095e313a26e82d8555d333651d21a"
+      url "https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-x86_64"
+      sha256 "958a29f0b5bcdbbe4f0bf420e9b1451994145a14e61238b14434b43b8c96fc18"
     end
   end
 

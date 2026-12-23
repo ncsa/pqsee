@@ -1,7 +1,7 @@
 # Written by `pqsee-tools package-recipes` from the release's SHA256SUMS. Do not edit by hand.
 # Maintainer: PQSee project <https://github.com/ncsa/pqsee>
 pkgname=pqsee-bin
-pkgver=0.3.17
+pkgver=0.3.18
 pkgrel=1
 pkgdesc="Measure post-quantum cryptography in network traffic"
 arch=('x86_64' 'aarch64')
@@ -11,10 +11,10 @@ optdepends=('curl: send community reports with pqsee contribute')
 provides=('pqsee')
 conflicts=('pqsee')
 options=('!strip' '!debug')
-source_x86_64=("https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64")
-source_aarch64=("https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-aarch64")
-sha256sums_x86_64=('826e9fdae3afa6f3acc8f557e4401ea71f5095e313a26e82d8555d333651d21a')
-sha256sums_aarch64=('d56e5ff0325f631153a5ffc87f2f1908e8e97469fb3c358aeb2222aa6bf01cf8')
+source_x86_64=("https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-x86_64")
+source_aarch64=("https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-aarch64")
+sha256sums_x86_64=('958a29f0b5bcdbbe4f0bf420e9b1451994145a14e61238b14434b43b8c96fc18')
+sha256sums_aarch64=('0f77387c7b97abb74e89f9363e537673a2b02335aed664c75ade986a02906872')
 
 package() {
   install -Dm755 "$srcdir/pqsee-$pkgver-Linux-$CARCH" "$pkgdir/usr/bin/pqsee"
