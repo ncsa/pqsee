@@ -147,7 +147,7 @@ fn ports(from_client: bool) -> Vec<u8> {
 }
 
 fn vectors(name: &str) -> String {
-    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/crypto-notes").join(name)).unwrap()
+    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/crypto-notes").join(name)).unwrap().replace('\r', "")
 }
 
 fn handshake(kind: u8, body: &[u8]) -> Vec<u8> {
