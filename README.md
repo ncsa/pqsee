@@ -341,6 +341,14 @@ curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/i
 cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd community --duration 300"
 ```
 
+**Other systems:** install PQSee from the [list of distributions](#distributions), such as Homebrew, DNF, DEB or FreeBSD, then run:
+
+```sh
+sudo pqsee contribute --duration 300
+```
+
+Leave out `sudo` if you are already root. Routers use other options; see the [router guide](docs/ROUTERS.md#send-a-community-report).
+
 The report holds algorithm counts, your approximate location and network, and your computer's operating system, kernel and processor. It never holds IP addresses, host names or packets. PQSee finds the location through [IPinfo](https://ipinfo.io/), which sees your public IP address. Stopping early with `q` or Ctrl-C still sends the report. Run it only on a network you have permission to measure. See [what the report contains](community-pqc-adoption/README.md).
 
 ### Does reporting stay local or go to the cloud?
