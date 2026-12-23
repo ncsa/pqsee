@@ -374,15 +374,13 @@ The principal investigator, Phuong Cao, carefully designed PQSee, directed the [
 
 AI gave significant support in writing code, tests, proofs and documentation, in DevOps, and in building the release packages for each distribution. The principal investigator directed and reviewed this work.
 
-### Data Pipeline
-
-[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
-
-## Architecture
+## Architecture and Data Pipeline
 
 [![PQSee architecture: traffic, packet parser, analysis, local results, and the optional community report](architecture.png)](docs/pdf/architecture.pdf)
 
 **PQSee keeps every step on your machine; only `pqsee contribute` sends data.** (1) PQSee reads a network interface, capture files or Zeek logs. (2) The parser decodes packets, rebuilds streams and reads the handshakes. (3) The analysis matches the logged algorithms against the PQC catalog and counts them. (4) The dashboard and the CSV reports show the results. The thick arrow marks the one path off your machine: `pqsee contribute` looks up your approximate location through IPinfo, then sends the community report. [ReFlex.md](ReFlex.md) lists the parts that we verified and the parts that we did not.
+
+[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](docs/pdf/pipeline_v2.pdf)
 
 [project]: https://pqsee.com/
 [nsf-award]: https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244
