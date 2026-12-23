@@ -7,6 +7,9 @@
 //! draft's salt. Like Zeek, the nonce uses the packet number as sent, without
 //! reconstructing its high bits (RFC 9000 §A.3); Initial packet numbers are
 //! small.
+//!
+//! `tests/standards_vectors.rs` checks it against the vectors for RFC 9001 in
+//! note 000014 of crypto-notes (<https://github.com/anthropics/crypto-notes>).
 
 use aes::cipher::BlockEncrypt;
 use aes::Aes128;
@@ -93,7 +96,7 @@ impl Keys {
     }
 }
 
-/// HKDF-Expand-Label with an empty context (RFC 8446 §7.1).
+/// HKDF-Expand-Label with an empty context (RFC 9846 §7.1).
 fn expand_label<const N: usize>(prk: &Hkdf<Sha256>, label: &[u8]) -> Option<[u8; N]> {
     let info = super::expandlabel::info(label, u16::try_from(N).ok()?)?;
     let mut out = [0; N];

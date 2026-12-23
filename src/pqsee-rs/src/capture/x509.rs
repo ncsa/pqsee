@@ -18,6 +18,9 @@
 //! INTEGER is not minimally encoded, or whose names hold a value that
 //! OpenSSL cannot decode (a GeneralString, invalid UTF-8): OpenSSL, and so
 //! Zeek, rejects both.
+//!
+//! `tests/standards_vectors.rs` checks it against the vectors for RFC 9881, RFC 9909 and RFC 9935 in
+//! note 000014 of crypto-notes (<https://github.com/anthropics/crypto-notes>).
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 

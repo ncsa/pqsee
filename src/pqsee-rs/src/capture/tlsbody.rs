@@ -1,5 +1,5 @@
-//! Field layout of TLS handshake bodies (RFC 8446 §4.1.2, §4.1.3, §4.2,
-//! §4.4.2), up to the extensions block of a Hello and per extension and
+//! Field layout of TLS handshake bodies (RFC 9846 §4.2.2, §4.2.3, §4.3,
+//! §4.5.1), up to the extensions block of a Hello and per extension and
 //! certificate entry.
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/tlsbody.rs`
@@ -75,7 +75,7 @@ verus! {
     }
 }
 
-/// Decode one extension header (RFC 8446 §4.2): a 16-bit type and a 16-bit
+/// Decode one extension header (RFC 9846 §4.3): a 16-bit type and a 16-bit
 /// length, then that many data bytes. Returns the type, the offset where
 /// the data starts (always 4), and the offset just past the extension.
 #[cfg_attr(verus_keep_ghost, verus_spec(result =>
@@ -100,7 +100,7 @@ pub fn next_extension(bytes: &[u8]) -> Option<(u16, usize, usize)> {
     Some((bytes[0] as u16 * 256 + bytes[1] as u16, 4, 4 + length))
 }
 
-/// Decode one certificate-list entry (RFC 8446 §4.4.2): a 24-bit length
+/// Decode one certificate-list entry (RFC 9846 §4.5.1): a 24-bit length
 /// (§3.4 uint24) then that many certificate bytes. Returns the certificate
 /// length and the offset just past the entry.
 #[cfg_attr(verus_keep_ghost, verus_spec(result =>
@@ -125,7 +125,7 @@ pub fn next_certificate(bytes: &[u8]) -> Option<(usize, usize)> {
     Some((length, length + 3))
 }
 
-/// Walk a ClientHello body (RFC 8446 §4.1.2) up to the extensions block.
+/// Walk a ClientHello body (RFC 9846 §4.2.2) up to the extensions block.
 /// Returns the legacy version and the (start, end) ranges of the session
 /// id, the cipher suites actually read (an odd declared length loses its
 /// last byte to the next field, as in `tls.rs`), and the compression
@@ -202,8 +202,8 @@ pub fn client_hello_prefix(
     ))
 }
 
-/// Walk a ServerHello body (RFC 8446 §4.1.3) up to the extensions block.
-/// RFC 8446 keeps `legacy_session_id_echo` and `legacy_compression_method`
+/// Walk a ServerHello body (RFC 9846 §4.2.3) up to the extensions block.
+/// RFC 9846 keeps `legacy_session_id_echo` and `legacy_compression_method`
 /// in every ServerHello, and a final TLS 1.3 server sends `legacy_version`
 /// 0x0303, so it takes the general path. Only a draft version (0x7fXX, drafts
 /// up to 21) or a `legacy_version` of 0x0304, which Zeek's analyzer treats

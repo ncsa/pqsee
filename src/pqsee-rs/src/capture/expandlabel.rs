@@ -1,5 +1,5 @@
 #![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
-//! The `info` encoding of HKDF-Expand-Label (RFC 8446 §7.1) with an empty
+//! The `info` encoding of HKDF-Expand-Label (RFC 9846 §7.1) with an empty
 //! context, as used for QUIC Initial keys (RFC 9001 §5.1).
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/expandlabel.rs`

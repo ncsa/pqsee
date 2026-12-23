@@ -36,7 +36,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-[PQSee 0.3.17](https://github.com/ncsa/pqsee/releases/tag/v0.3.17) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
+[PQSee 0.3.18](https://github.com/ncsa/pqsee/releases/tag/v0.3.18) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 
@@ -73,20 +73,20 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) defines 972 identifiers: 937 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
+The [identifier catalog](../CATALOG.md) defines 1010 identifiers: 975 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
 
 | Counter | Catalog entries | Example |
 |---|---:|---|
-| `kem` | 95 | MLKEM768 |
+| `kem` | 111 | MLKEM768 |
 | `hybrid_kem` | 142 | X25519MLKEM768, mlkem768x25519-sha256 |
-| `signature` | 395 | ML-DSA-44, SLH-DSA |
+| `signature` | 400 | ML-DSA-44, SLH-DSA |
 | `hybrid_signature` | 260 | OQS hybrid signatures |
-| `composite_signature` | 37 | ssh-mldsa44-ed25519 |
+| `composite_signature` | 54 | ssh-mldsa44-ed25519 |
 | `stateful_signature` | 8 | XMSS, LMS |
 | `other_pqc` | — | Recognized PQC label without a matching catalog type |
 | `classical` | 35 | Catalog entries such as SM2, plus standard classical labels such as X25519, RSA and ECDSA |
 | `unclassified` | — | Observed value without a recognized classification |
 
-The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 937 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
+The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 975 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
 
 Run `cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- community-summary` at the repository root to reproduce the summary locally.

@@ -8,6 +8,8 @@
 # FrodoKEM and Classic McEliece sizes hold for the AES and SHAKE variants and for the f variants.
 # The Shipovnik sizes are computed from the macros of the reference code: 181 is (n-k)/8, and 1072662 is the
 # signature buffer; a Shipovnik signature varies from about 200 KB up to that size.
+# FAEST 3.0, MQOM 3 and SDitH 3 are the round 3 versions, and HQC is version 5.1.0; earlier versions have other sizes.
+# An MQOM row without ct or ot holds for both variants, and an SDitH row holds for a cipherpow variant without its own row.
 algorithm,parameter_set,origin,kind,public_key_bytes,signature_or_ciphertext_bytes,size,source
 ML-KEM,ML-KEM-512,NIST,kem,800,768,fixed,https://csrc.nist.gov/pubs/fips/203/final
 ML-KEM,ML-KEM-768,NIST,kem,1184,1088,fixed,https://csrc.nist.gov/pubs/fips/203/final
@@ -101,3 +103,40 @@ Hypericum,Hypericum_m_256_20,Russia,signature,64,13484,max,https://github.com/QA
 Hypericum,Hypericum_b_256_64,Russia,signature,64,59132,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
 Hypericum,Hypericum_m_256_64,Russia,signature,64,18932,max,https://github.com/QAPP-tech/hypericum_tc26/blob/main/include/params.h
 Shipovnik,Shipovnik,Russia,signature,181,1072662,max,https://github.com/QAPP-tech/shipovnik_tc26/blob/master/include/shipovnik/params.h
+FAEST,FAEST-128s,International,signature,32,4066,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-128f,International,signature,32,5170,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-128s,International,signature,32,3466,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-128f,International,signature,32,4170,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-192s,International,signature,48,9410,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-192f,International,signature,48,11738,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-192s,International,signature,48,7874,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-192f,International,signature,48,9818,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-256s,International,signature,48,16626,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-256f,International,signature,48,20856,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-256s,International,signature,64,14554,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+FAEST,FAEST-EM-256f,International,signature,64,18084,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/faest.md
+MQOM,MQOM3-cat1-gf16-fast,International,signature,64,3316,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat1-gf16-short,International,signature,64,2932,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat1-gf2-shorter,International,signature,52,2492,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat3-gf16-fast-ct,International,signature,96,7564,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat3-gf16-fast-ot,International,signature,96,7660,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat3-gf16-short,International,signature,96,6556,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat3-gf2-shorter-ct,International,signature,78,5932,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat3-gf2-shorter-ot,International,signature,78,5890,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf16-fast-ct,International,signature,128,13540,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf16-fast-ot,International,signature,128,13380,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf16-short-ct,International,signature,128,12100,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf16-short-ot,International,signature,128,11716,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf2-shorter-ct,International,signature,104,10836,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+MQOM,MQOM3-cat5-gf2-shorter-ot,International,signature,104,10804,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/mqom.md
+SDitH,SDitH3-L1-gf2-short,International,signature,70,3721,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L1-gf2-fast,International,signature,70,4914,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L1-gf2-fast-cipherpow,International,signature,70,4643,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L3-gf2-short,International,signature,98,8484,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L3-gf2-fast,International,signature,98,10852,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L3-gf2-fast-cipherpow,International,signature,98,10452,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L5-gf2-short,International,signature,132,15147,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+SDitH,SDitH3-L5-gf2-fast,International,signature,132,19144,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/sig/sdith.md
+HQC,HQC-1,International,kem,2241,4433,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/kem/hqc.md
+HQC,HQC-3,International,kem,4514,8978,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/kem/hqc.md
+HQC,HQC-5,International,kem,7237,14421,fixed,https://github.com/open-quantum-safe/liboqs/blob/67132b69bcd02a3e23bbb95cff47e24b92d146aa/docs/algorithms/kem/hqc.md

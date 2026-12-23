@@ -2,8 +2,8 @@ apiVersion: v2
 name: pqsee
 description: Measure post-quantum cryptography in the traffic of each Kubernetes node
 type: application
-version: 0.3.17
-appVersion: "0.3.17"
+version: 0.3.18
+appVersion: "0.3.18"
 home: https://github.com/ncsa/pqsee
 sources:
   - https://github.com/ncsa/pqsee

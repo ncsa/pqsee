@@ -1,3 +1,44 @@
+# PQSee 0.3.18
+
+## Parsers checked against Anthropic's crypto-notes
+
+- PQSee now tests its TLS 1.3, QUIC and X.509 parsers with vectors from [crypto-notes](https://github.com/anthropics/crypto-notes), which Anthropic published under the MIT license or CC0. We thank Anthropic for sharing this work. The vectors come from the note "Cryptographic standards in Lean" and include data from Zeek, Botan and The Illustrated QUIC Connection; the [data folder](https://github.com/ncsa/pqsee/blob/v0.3.18/src/pqsee-rs/tests/crypto-notes/README.md) credits each source. The tests found no parsing errors.
+- PQSee also read 2,192 certificates of the [IETF Hackathon](https://github.com/IETF-Hackathon/pqc-certificates) and agreed with a second decoder on the algorithms and sizes in all of them.
+- The catalog has 1,010 identifiers, 975 of them PQC. New are 16 ISO identifiers for Classic McEliece and 22 entries for older test certificates of Entrust and OpenCA.
+- PQSee can suggest FAEST, MQOM, SDitH and HQC for an unknown identifier by its key and signature or ciphertext sizes. The sizes come from liboqs; sample signatures in crypto-notes confirm the level 1 sizes of MQOM and SDitH.
+- The documentation cites RFC 9846, which replaced RFC 8446 as the TLS 1.3 standard in July 2026.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.18/src/getting-started/README.md) · [PQSee 0.3.18 on crates.io](https://crates.io/crates/pqsee/0.3.18)
+
+## Download PQSee 0.3.18
+
+Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Windows-x86_64.exe) |
+| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Windows-aarch64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-aarch64) |
+| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-riscv64) |
+| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-ppc64le) |
+| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-s390x) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee_0.3.18_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee_0.3.18_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-FreeBSD-x86_64.pkg) |
+| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-OpenBSD-8.0-x86_64) |
+| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-NetBSD-x86_64) |
+| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v0.3.18/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v0.3.18/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.18/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.17
 
 ## More platforms

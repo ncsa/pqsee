@@ -21,7 +21,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 937 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on Linux servers and cloud machines, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. Its [catalog](CATALOG.md) has 975 PQC identifiers, 124 of them for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), the algorithms of national programs. PQSee runs on Linux servers and cloud machines, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -48,14 +48,14 @@ Try PQSee on sample data first. It takes one command, and you do not need admini
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd sample"
 ```
 
 **Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
@@ -63,54 +63,54 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 <details>
 <summary><strong>All commands</strong></summary>
 
-Each command downloads [PQSee 0.3.17](https://github.com/ncsa/pqsee/releases/tag/v0.3.17), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.17/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+Each command downloads [PQSee 0.3.18](https://github.com/ncsa/pqsee/releases/tag/v0.3.18), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.18/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
 
 **Install only**
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh
 ```
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd"
 ```
 
 **Analyze a packet capture or Zeek logs** (JSON format)
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 **Capture live traffic** (needs administrator rights)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh live --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd live --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 **Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, looks up your approximate location through [IPinfo](https://ipinfo.io/), and sends the report to the PQSee intake service)
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh community --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh community --duration 300
 ```
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd community --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 </details>
@@ -185,8 +185,8 @@ PQSee is not in the Arch User Repository (AUR), so AUR helpers such as `yay` do 
 ### Alpine Linux
 
 ```sh
-wget https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Alpine-x86_64.apk
-doas apk add --allow-untrusted ./pqsee-0.3.17-Alpine-x86_64.apk
+wget https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Alpine-x86_64.apk
+doas apk add --allow-untrusted ./pqsee-0.3.18-Alpine-x86_64.apk
 ```
 
 On ARM64, replace `x86_64` with `aarch64`. The package is not signed, hence `--allow-untrusted`.
@@ -202,7 +202,7 @@ This builds PQSee from source. For live capture, run `sudo $(command -v pqsee) l
 ### FreeBSD
 
 ```sh
-pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-FreeBSD-x86_64.pkg
+pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-FreeBSD-x86_64.pkg
 ```
 
 Run it as root. `pqsee contribute` also needs `pkg install curl`.
@@ -213,7 +213,7 @@ After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 
-PQSee recognizes [972 identifiers across 48 algorithm families](CATALOG.md). Of these, 937 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
+PQSee recognizes [1010 identifiers across 48 algorithm families](CATALOG.md). Of these, 975 are PQC identifiers of 43 families, including standardized, experimental and hybrid algorithms, and 35 are classical algorithms of national programs (GOST, SM2, SM3, SM4, bign).
 
 The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in China, South Korea and Japan.
 

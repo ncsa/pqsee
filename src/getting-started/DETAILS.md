@@ -37,10 +37,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.17 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.18 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -73,7 +73,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#1-install-pqsee-and-run-the-sample) downloads and verifies the prebuilt binary. Since version 0.3.16, that program contains the Visual C++ runtime, so it starts on a PC without the Visual C++ Redistributable. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -164,7 +164,7 @@ During the capture, the second terminal shows the live view. After ten seconds, 
 $ sudo pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
 PQSee 0.3.16 live · post-quantum cryptography on lo0 · 134 packets · 2 records                         00:00:10 elapsed
-Started 2026-12-22 12:38:03 CST · 1 PQC record · 1/937 unique PQC identifier used
+Started 2026-12-22 12:38:03 CST · 1 PQC record · 1/975 unique PQC identifier used
 Client offers            TCP/IP layers      share   part/all     Server Accepted Algo
                        ┏━ 4 APPLICATION ━━ kex ███░░░  50.0% ┓
                        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1
@@ -187,7 +187,7 @@ WIRE      latest fields┗━━━━━━━━━━━━━━━━━━
   0000  11 ec 04 60                                                               │...`                    │
 
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-Settings  PQC catalog 937 identifiers · stop after 10 s · refresh 1 s · output live-results
+Settings  PQC catalog 975 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
 Captured 134 packets on lo0.
 Parsed the live capture: 134 packets (132 TCP, 2 UDP, 0 tunneled, 0 other), 12 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
@@ -312,14 +312,14 @@ The view of a replay differs from the view of an interface in three places. The 
 ```text
 PQSee 0.3.16 live · replay of real-handshakes.pcap · 2,294 packets · 115 records        00:04:25 capture time
                        ┃ capture file                    3/s ┃   4.8 kbit/s · replay at 4x
-Settings  PQC catalog 937 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
+Settings  PQC catalog 975 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
 The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC on unusual ports and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 972 entries (937 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC on unusual ports and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1010 entries (975 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -334,7 +334,7 @@ PQC adoption, 2025-12-11 (UTC):
   X.509 certificate signature   2 of 3 certificates         66.7%  ML-DSA-65 2
 Counts include only records that name an algorithm; certificates count once per day.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 972 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
 Signatures in use:
   TLS 1.2 server signature             1 of 5 handshakes             20.0%  haetae2 (KpqC oqs-provider fork) 1
   X.509 certificate signature          8 of 10 certificates          80.0%  ML-DSA-65 2, HAETAE (Bouncy Castle) 2, AIMer (Bouncy Castle) 2, +2 more
@@ -390,7 +390,7 @@ Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections
 Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 972 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 7 answers                42.9%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 4 answers                50.0%  MLDSA44 2
@@ -419,7 +419,7 @@ Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connectio
 Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 972 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 16 answers               18.8%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 8 answers                25.0%  MLDSA44 2
@@ -619,6 +619,19 @@ Two published figures give reference points for a site measurement. The two figu
 | Industry, Cloudflare | On September 29, 2026, Cloudflare reported that about 70% of the HTTPS requests from browsers to its edge used hybrid ML-KEM. [Cloudflare measurement](https://blog.cloudflare.com/post-quantum-visibility/) | The `completed handshakes only` line is the closest local value. One TLS session can carry several requests, and local traffic includes clients that are not browsers. |
 
 Figure 2 of the NCSA study compared its SSH baseline with about 1.78% TLS adoption at Cloudflare in the same period. For a later site measurement, select the same dates and the browser traffic filter in [Cloudflare Radar](https://radar.cloudflare.com/post-quantum), and record the period with the result. The sample of step 7 shows the arithmetic only; a site needs its own traffic to assess deployment.
+
+## 10. How we check the parsers
+
+PQSee follows the current standards: [RFC 9846](https://www.rfc-editor.org/rfc/rfc9846) for TLS 1.3, which replaced RFC 8446 in July 2026, [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024) for the hybrid groups, [RFC 9001](https://www.rfc-editor.org/rfc/rfc9001) for QUIC, and RFC [9881](https://www.rfc-editor.org/rfc/rfc9881), [9909](https://www.rfc-editor.org/rfc/rfc9909) and [9935](https://www.rfc-editor.org/rfc/rfc9935) for post-quantum keys in certificates. Two collections made by others check the parsers.
+
+| Collection | What it checks | When |
+|---|---|---|
+| Note 000014, "Cryptographic standards in Lean", of [crypto-notes](https://github.com/anthropics/crypto-notes) (Anthropic) | QUIC packets of quic-go, Chromium, curl and Firefox; 24 valid and malformed Hello messages; the three hybrid groups; 23 correct and malformed public keys | In each run of [`standards_vectors.rs`](../pqsee-rs/tests/standards_vectors.rs); its [data folder](../pqsee-rs/tests/crypto-notes/README.md) lists the origin of each file |
+| [Certificates of the IETF Hackathon](https://github.com/IETF-Hackathon/pqc-certificates/tree/950431193399) | 2,192 different certificates from PQC implementations. PQSee read the same key algorithm, signature algorithm and sizes as a second decoder in all of them | Once, on December 22, 2026; the certificates are not in this repository |
+
+Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confirm the level 1 sizes of these two algorithms in the PQSee [size table](../pqsee-rs/data/pqc-sizes.csv). The Hackathon's list of object identifiers is the source of the catalog's ISO identifiers for Classic McEliece.
+
+These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
 ## Error messages
 

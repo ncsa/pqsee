@@ -12,16 +12,16 @@ and compiles the verified body as written.
 
 | Module | Public specification | Decoders | Production caller |
 |---|---|---|---|
-| `handshake.rs` | TLS Handshake framing, RFC 8446 §4 | message type and 24-bit length; whole-message drain scan | `tls.rs`, `udp.rs` (QUIC crypto stream) |
-| `record.rs` | TLS record layer, RFC 8446 §5.1 | content type, legacy version, 16-bit length | `tls.rs` |
-| `tlsbody.rs` | Hello and certificate bodies, RFC 8446 §4.1.2, §4.1.3, §4.2, §4.4.2 | ClientHello/ServerHello field layout, one extension step, one certificate entry | `tls.rs` |
+| `handshake.rs` | TLS Handshake framing, RFC 9846 §4 | message type and 24-bit length; whole-message drain scan | `tls.rs`, `udp.rs` (QUIC crypto stream) |
+| `record.rs` | TLS record layer, RFC 9846 §5.1 | content type, legacy version, 16-bit length | `tls.rs` |
+| `tlsbody.rs` | Hello and certificate bodies, RFC 9846 §4.2.2, §4.2.3, §4.3, §4.5.1 | ClientHello/ServerHello field layout, one extension step, one certificate entry | `tls.rs` |
 | `varint.rs` | QUIC variable-length integers, RFC 9000 §16 | value and encoded size (1, 2, 4, or 8 bytes) | `udp.rs` |
 | `sshpacket.rs` | SSH binary packet protocol, RFC 4253 §6 | `packet_length` framing and `padding_length` accounting | `ssh.rs` |
 | `kexinit.rs` | SSH KEXINIT and name-lists, RFC 4253 §7.1, §4.2 | string ranges of the ten lists; one comma-split step | `ssh.rs` |
 | `dnsheader.rs` | DNS header and TCP framing, RFC 1035 §4.1.1, §4.2.2 | flags and four section counts; TCP length prefix; RCODE; whole-message drain scan | `dns.rs` |
 | `dnsname.rs` | DNS names and records, RFC 1035 §3.1, §4.1.3, §4.1.4 | name end offset under compression; record header fields | `dns.rs` |
 | `der.rs` | DER element framing with BER definite lengths, ITU-T X.690 §8.1.3 (non-minimal lengths accepted) | tag byte, header size, total element size; consecutive-element walk | `x509.rs` |
-| `expandlabel.rs` | HKDF-Expand-Label info, RFC 8446 §7.1 | the `uint16 ‖ uint8 ‖ prefix ‖ label ‖ 0x00` encoding | `quic.rs` |
+| `expandlabel.rs` | HKDF-Expand-Label info, RFC 9846 §7.1 | the `uint16 ‖ uint8 ‖ prefix ‖ label ‖ 0x00` encoding | `quic.rs` |
 | `quicpn.rs` | QUIC packet numbers, RFC 9000 §17.3, RFC 9001 §5.3, §5.4 | length nibble, header-protection unmasking, nonce XOR | `quic.rs` |
 | `quicsalt.rs` | QUIC Initial salts, RFC 9001 §5.2, RFC 9369 §3.3 | version to salt and label generation | `quic.rs` |
 
@@ -40,7 +40,8 @@ table reports as over the budget. The bytes counted for a segment or fragment
 include a fixed estimate of its overhead, not the memory the allocator uses.
 
 NIST publications enter through the protocols they adopt. NIST SP 800-52r2
-prescribes TLS 1.3 as specified by RFC 8446. The certificates parsed through
+prescribes TLS 1.3 as specified by RFC 8446, which RFC 9846 replaced in July 2026.
+The certificates parsed through
 `der.rs` are RFC 5280 X.509 certificates, and the PQSee catalogs identify
 the NIST-standardized algorithms they carry (FIPS 203 ML-KEM, FIPS 204
 ML-DSA, FIPS 205 SLH-DSA) by OID and key or signature size.

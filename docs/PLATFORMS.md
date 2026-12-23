@@ -66,7 +66,7 @@ This command puts `pqsee.exe` in the current folder:
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd"
 ```
 
 Live capture needs an elevated Command Prompt or PowerShell window:
@@ -97,8 +97,8 @@ sudo dnf install pqsee
 ## Alpine Linux
 
 ```sh
-wget https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Alpine-x86_64.apk
-doas apk add --allow-untrusted ./pqsee-0.3.17-Alpine-x86_64.apk
+wget https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Alpine-x86_64.apk
+doas apk add --allow-untrusted ./pqsee-0.3.18-Alpine-x86_64.apk
 ```
 
 On ARM64, replace `x86_64` with `aarch64`. The package is not signed, hence
@@ -125,7 +125,7 @@ This command puts `pqsee` in the current folder, on any distribution:
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh
 ```
 
 Then run `sudo ./pqsee live`.
@@ -140,7 +140,7 @@ are static, so they run on any distribution.
 With a 64-bit system, follow the [Ubuntu and Debian](#ubuntu-and-debian) steps. With a 32-bit system on a Raspberry Pi 2 or later, use the router program:
 
 ```sh
-curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh
+curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh
 sudo sh install-router.sh /usr/local/bin
 ```
 
@@ -152,7 +152,7 @@ A Raspberry Pi sees only its own traffic unless you connect it to a
 Run this as root on FreeBSD 14 or later:
 
 ```sh
-pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-FreeBSD-x86_64.pkg
+pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-FreeBSD-x86_64.pkg
 ```
 
 `pqsee contribute` also needs `pkg install curl`.
@@ -164,7 +164,7 @@ The programs are for x86-64. Run these commands as root.
 **OpenBSD 8.0**
 
 ```sh
-ftp -o /usr/local/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-OpenBSD-8.0-x86_64
+ftp -o /usr/local/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-OpenBSD-8.0-x86_64
 chmod 755 /usr/local/bin/pqsee
 pqsee live
 ```
@@ -175,12 +175,12 @@ OpenBSD 8.0.
 **NetBSD 11**
 
 ```sh
-ftp -o /usr/pkg/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-NetBSD-x86_64
+ftp -o /usr/pkg/bin/pqsee https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-NetBSD-x86_64
 chmod 755 /usr/pkg/bin/pqsee
 pqsee live
 ```
 
-Compare the output of `sha256` with [SHA256SUMS](https://github.com/ncsa/pqsee/releases/download/v0.3.17/SHA256SUMS).
+Compare the output of `sha256` with [SHA256SUMS](https://github.com/ncsa/pqsee/releases/download/v0.3.18/SHA256SUMS).
 `pqsee contribute` also needs `curl`: `pkg_add curl` on OpenBSD, `pkgin install curl`
 on NetBSD.
 
@@ -189,13 +189,13 @@ on NetBSD.
 Log in to the router as root. On OpenWrt:
 
 ```sh
-wget -O /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh && sh /tmp/install-router.sh
+wget -O /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh && sh /tmp/install-router.sh
 ```
 
 On a UniFi gateway or an EdgeRouter:
 
 ```sh
-curl -fsSLo /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh && sh /tmp/install-router.sh
+curl -fsSLo /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh && sh /tmp/install-router.sh
 ```
 
 Then run `pqsee live --lite -i br-lan`, with the full path that the installer
@@ -238,7 +238,7 @@ image from a file instead of the registry.
 Both are FreeBSD. Log in as root, open the shell (option 8), then:
 
 ```sh
-pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-FreeBSD-x86_64.pkg
+pkg add https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-FreeBSD-x86_64.pkg
 pqsee live --lite -i vtnet0
 ```
 
@@ -248,19 +248,19 @@ needs FreeBSD 14 or later. A firmware update may remove it.
 ## VyOS
 
 ```sh
-curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee_0.3.17_amd64.deb
-sudo dpkg -i pqsee_0.3.17_amd64.deb
+curl -fsSLO https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee_0.3.18_amd64.deb
+sudo dpkg -i pqsee_0.3.18_amd64.deb
 sudo pqsee live --lite -i eth0
 ```
 
 An image update removes the package. To keep PQSee, copy the
-[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64)
+[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-x86_64)
 to `/config`.
 
 ## Network switches
 
 Switches that run Linux, such as SONiC and Arista EOS, can run the static
-[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.17/pqsee-0.3.17-Linux-x86_64)
+[Linux program](https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Linux-x86_64)
 from their shell. PQSee then sees only packets that reach the switch's own
 processor: management traffic, not the traffic that the switch chip forwards. To
 measure that traffic, configure a [mirror port](LIMITS.md#span-and-mirror-ports)

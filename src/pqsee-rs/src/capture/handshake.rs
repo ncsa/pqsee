@@ -1,5 +1,5 @@
 #![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
-//! Framing of one TLS Handshake message (RFC 8446 §4).
+//! Framing of one TLS Handshake message (RFC 9846 §4).
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/handshake.rs`
 //! with Verus 0.2026.12.06.d8ac11a and Rust 1.100.1. Cargo builds the same

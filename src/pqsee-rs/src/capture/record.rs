@@ -1,4 +1,4 @@
-//! Framing of one TLS record (RFC 8446 §5.1).
+//! Framing of one TLS record (RFC 9846 §5.1).
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/record.rs`
 //! with Verus 0.2026.12.06.d8ac11a and Rust 1.100.1. Cargo builds the same

@@ -511,8 +511,12 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
          implementations accept it. The PQSee project has not reproduced the attack. PQSee names algorithms; it does not \
          check signatures.\n\
          - **Classic McEliece.** BSI [states][de-cmce] that ISO/IEC standardized Classic McEliece in June 2026. The \
-         catalog has no ISO object identifier for it, because no public source for the number was found. PQSee does \
-         not name a certificate or key by that identifier."
+         catalog takes the ISO object identifiers `1.0.18033.2.2.6.1` to `.16` from the [table of the IETF \
+         Hackathon](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md), which \
+         cites the ISO standard. The project has not read the standard itself.\n\
+         - **Generic composites.** Some test certificates of 2022 and 2023 use one identifier for any combination of \
+         algorithms (`2.16.840.1.114027.80.4.1` for keys, `1.3.6.1.4.1.18227.2.1` for signatures). The catalog leaves \
+         them out, because the identifier does not say whether a post-quantum algorithm is inside."
             .to_string(),
     );
     parts
@@ -797,8 +801,9 @@ const PROTOCOLS: [(&str, &str); 9] = [
     ("dnssec-alg", "DNSSEC algorithm"),
 ];
 const FORMS: [(&str, &str); 3] = [("single", "one algorithm"), ("hybrid", "hybrid"), ("composite", "composite")];
-const ORIGINS: [&str; 13] = [
+const ORIGINS: [&str; 15] = [
     "NIST",
+    "ISO",
     "IETF",
     "OpenSSH",
     "OQS",
@@ -806,6 +811,7 @@ const ORIGINS: [&str; 13] = [
     "Cloudflare",
     "Amazon",
     "Bouncy Castle",
+    "OpenCA",
     "China",
     "Korea",
     "Japan",

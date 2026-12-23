@@ -33,13 +33,13 @@ console settings first. On an EdgeRouter, log in and run `sudo -i`.
 **OpenWrt**
 
 ```sh
-wget -O /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh && sh /tmp/install-router.sh
+wget -O /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh && sh /tmp/install-router.sh
 ```
 
 **UniFi gateway or EdgeRouter**
 
 ```sh
-curl -fsSLo /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.17/install-router.sh && sh /tmp/install-router.sh
+curl -fsSLo /tmp/install-router.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install-router.sh && sh /tmp/install-router.sh
 ```
 
 The script picks the binary for the processor, checks its SHA-256 checksum and
@@ -55,7 +55,7 @@ To choose another folder, add it: `sh /tmp/install-router.sh /tmp`. On a router
 with little flash, `/tmp` keeps the binary in memory until the next restart.
 
 If the router cannot download the files, get the binary and `SHA256SUMS` from
-the [release page](https://github.com/ncsa/pqsee/releases/tag/v0.3.17) on a
+the [release page](https://github.com/ncsa/pqsee/releases/tag/v0.3.18) on a
 computer, compare the checksum, and copy the binary with
 `scp -O FILE root@ROUTER:/tmp/pqsee`.
 

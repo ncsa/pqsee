@@ -22,6 +22,9 @@
 //! `pqsee.*` fields Zeek does not log: the negotiated group's code point, the
 //! TLS 1.2 ServerKeyExchange signature scheme, signature_algorithms_cert,
 //! and the transport (TCP, STARTTLS or QUIC).
+//!
+//! `tests/standards_vectors.rs` checks it against the vectors for RFC 9846 and RFC 10024 in
+//! note 000014 of crypto-notes (<https://github.com/anthropics/crypto-notes>).
 
 use std::io;
 

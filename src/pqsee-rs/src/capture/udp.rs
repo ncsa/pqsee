@@ -43,7 +43,7 @@ const LIKELY_SERVER_PORTS_V9: &[u16] = &[
     6081, 20000,
 ];
 const IGNORE_VIOLATIONS_AFTER: u64 = 10 * 1024;
-/// RFC 8446's record limit: Zeek's bound on a handshake message and, in
+/// RFC 9846's record limit: Zeek's bound on a handshake message and, in
 /// Zeek 9, on the CRYPTO stream range.
 const MAX_CRYPTO_DATA_SIZE: u64 = (1 << 14) + 256;
 const MAX_INITIAL_PAYLOAD: u64 = 10_000;

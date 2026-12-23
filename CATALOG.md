@@ -4,7 +4,7 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
-The PQSee catalog names 972 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
+The PQSee catalog names 1010 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)
 
@@ -13,7 +13,7 @@ The PQSee catalog names 972 identifiers of 48 algorithm families: TLS groups, si
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
 
-PQSee recognizes 700 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
+PQSee recognizes 722 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
 
 The tables have a column for the parser:
 
@@ -262,7 +262,7 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 
 Certificates are identified by the OIDs of their public key (`certificate.key_alg` in Zeek's `x509.log`) and of the issuer's signature (`certificate.sig_alg`). A trailing `.*` matches every OID below the arc. Certificates are visible in TLS 1.2 and earlier handshakes only, because TLS 1.3 encrypts them.
 
-Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for 402 of the 433 identifiers below. The Rust parser always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature sizes (`pqsee.key_bytes`, `pqsee.sig_bytes`).
+Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for 424 of the 455 identifiers below. The Rust parser always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature sizes (`pqsee.key_bytes`, `pqsee.sig_bytes`).
 
 A certificate can also carry a second, post-quantum key and signature in extensions while its own algorithms are classical. Zeek does not log these. The Rust parser records the alternative key and signature of X.509 (2019) (`pqsee.alt_key_alg_oid`, `pqsee.alt_sig_alg_oid`), the algorithms of a chameleon delta certificate (`pqsee.delta_key_alg_oid`, `pqsee.delta_sig_alg_oid`), and whether the certificate names a related certificate (`pqsee.related_certificate`, RFC 9763).
 
@@ -703,6 +703,28 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.6.1.4.1.22554.2.10.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MAYO (Bouncy Castle) | MAYO | pure | Bouncy Castle | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.13.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MQOM (Bouncy Castle) | MQOM | pure | Bouncy Castle | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.15.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAWK (Bouncy Castle) | HAWK | pure | Bouncy Castle | experimental | yes |
+| [`2.16.840.1.114027.80.5.1.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PKCS15-SHA256 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.2`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-P256-SHA256 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.3`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-brainpoolP256r1-SHA256 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.4`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-Ed25519 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.5`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-P384-SHA384 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.6`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-brainpoolP384r1-SHA384 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.7`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-Ed448 | Dilithium | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.8`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.9`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.10`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.8.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 (2023) | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.9.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 (2023) | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.10.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 (2023) | FN-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.11`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-P256-SHA256 | SPHINCS+ | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.12`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-brainpoolP256r1-SHA256 | SPHINCS+ | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.13`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-Ed25519 | SPHINCS+ | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.14`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PSS-SHA256 | Dilithium | composite | IETF | obsolete | yes |
+| [`1.3.6.1.4.1.18227.999.1.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium2 (OpenCA) | Dilithium | pure | OpenCA | obsolete | yes |
+| [`1.3.6.1.4.1.18227.999.1.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3 (OpenCA) | Dilithium | pure | OpenCA | obsolete | yes |
+| [`1.3.6.1.4.1.18227.999.2.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA) | FN-DSA | pure | OpenCA | obsolete | yes |
+| [`1.3.6.1.4.1.18227.999.2.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-1024 (OpenCA) | FN-DSA | pure | OpenCA | obsolete | yes |
+| [`1.3.6.1.4.1.18227.999.2.3.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA 2023) | FN-DSA | pure | OpenCA | obsolete | yes |
 
 ### SSH
 
@@ -1012,6 +1034,22 @@ Sovereign key exchange (KEM) identifiers that PQSee names. Zeek logs the selecte
 | Europe (BSI, NLNCSA, NÚKIB) | SSH | [`mceliece6688128x25519-sha512`](https://www.ietf.org/archive/id/draft-josefsson-ssh-mceliece-02.txt) | mceliece6688128x25519-sha512 | hybrid | draft |
 | Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.3.6.1.4.1.22554.5.1.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Classic McEliece (Bouncy Castle) | pure | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | X.509 | [`1.3.6.1.4.1.22554.5.2.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | FrodoKEM (Bouncy Castle) | pure | experimental |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece460896 (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.2`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece460896f (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.3`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece460896pc (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.4`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece460896pcf (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.5`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6688128 (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.6`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6688128f (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.7`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6688128pc (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.8`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6688128pcf (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.9`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6960119 (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.10`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6960119f (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.11`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6960119pc (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.12`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece6960119pcf (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.13`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece8192128 (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.14`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece8192128f (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.15`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece8192128pc (ISO/IEC 18033-2) | pure | standard |
+| Europe (BSI, NLNCSA, NÚKIB) | X.509 | [`1.0.18033.2.2.6.16`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md) | mceliece8192128pcf (ISO/IEC 18033-2) | pure | standard |
 
 Notes on colliding and shared identifiers (the catalog keeps one row per value): in `oqs-provider`, `0xFE30`-`0xFE32` (`p521_frodo1344aes`, `frodo1344shake`, `p521_frodo1344shake`) share rows with Cloudflare's Kyber drafts; in `oqs-provider` <= 0.6, `0x0200`-`0x0202` collided with IANA's later ML-KEM assignments; in `minjoo97/oqs-provider_KpqC`, `0xFE45` (`smaug_t1`) collides with upstream OQS `p521_hqc5`, and `1.3.9999.11.*` (AIMer), `1.3.9999.13.*` (SMAUG-T) and `1.3.9999.14.*` (HAETAE) collide with upstream OQS MQOM, SDitH and SQIsign OIDs. In `NorthAdb/tlcp-pqc`, the fork-assigned `1.2.156.10197.1.303.1`, `.304.1` and `.505`-`.508` OIDs carry NIST ML-KEM/ML-DSA (alone or paired with SM2/SM3), and `.505`, `.506` and `.507` collide with GM/T OIDs (`SM2Sign-with-SHA224`, `SM2Sign-with-SHA384` and `SM2Sign-with-RMD160`). Several referenced Internet-Drafts have expired (`draft-yang-tls-hybrid-sm2-mlkem-03`, May 2026 — superseded by active revision `-04`, 21 December 2026; `draft-josefsson-ssh-frodokem-00`, September 2025; `draft-josefsson-ssh-mceliece-02`, April 2026).
 
@@ -1104,5 +1142,6 @@ Sovereign algorithms that PQSee recognizes by size. *Family in catalog* checks w
 - **Size matches.** A size match is evidence, not proof: two algorithms can share a size (ML-DSA-44 and Aigis-sig-2 both have 1312-byte keys).
 - **France and Japan.** The ANSSI and CRYPTREC pages could not be read during the check of 22 December 2026. The statements about ANSSI's recommendations and timetable, and about CRYPTREC's list, were not confirmed in that check. Consult the linked pages before relying on them.
 - **Shipovnik.** The forgery is [reported by Fireblocks][ru-forgery], which says that both published implementations accept it. The PQSee project has not reproduced the attack. PQSee names algorithms; it does not check signatures.
-- **Classic McEliece.** BSI [states][de-cmce] that ISO/IEC standardized Classic McEliece in June 2026. The catalog has no ISO object identifier for it, because no public source for the number was found. PQSee does not name a certificate or key by that identifier.
+- **Classic McEliece.** BSI [states][de-cmce] that ISO/IEC standardized Classic McEliece in June 2026. The catalog takes the ISO object identifiers `1.0.18033.2.2.6.1` to `.16` from the [table of the IETF Hackathon](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping.md), which cites the ISO standard. The project has not read the standard itself.
+- **Generic composites.** Some test certificates of 2022 and 2023 use one identifier for any combination of algorithms (`2.16.840.1.114027.80.4.1` for keys, `1.3.6.1.4.1.18227.2.1` for signatures). The catalog leaves them out, because the identifier does not say whether a post-quantum algorithm is inside.
 <!-- pqc-signatures:end -->
