@@ -248,6 +248,9 @@ fn has_label(row: &Row, label: &str) -> bool {
 fn status(row: &Row) -> String {
     let status = get(row, "status");
     let mut out = if has_label(row, "old") { format!("**old** ({status})") } else { status.to_string() };
+    if has_label(row, "iana-pending") {
+        out.push_str(", **iana-pending**");
+    }
     if has_label(row, "unsure") {
         out.push_str(", **unsure**");
     }
@@ -570,7 +573,7 @@ fn section(catalog: &Catalog) -> String {
             .to_string(),
         "- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* \
          (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends). \
-         [**Old** and **unsure**](#old-unsure-and-unknown-identifiers) mark identifiers to read with care."
+         [**Old**, **iana-pending** and **unsure**](#old-pending-unsure-and-unknown-identifiers) mark identifiers to read with care."
             .to_string(),
         String::new(),
         "### TLS".to_string(),
@@ -753,19 +756,24 @@ fn section(catalog: &Catalog) -> String {
 /// signature tables do not list.
 fn labels(catalog: &Catalog) -> String {
     let with = |label: &str| catalog.all.iter().filter(|r| has_label(r, label)).collect::<Vec<_>>();
-    let (old, unsure) = (with("old"), with("unsure"));
+    let (old, pending, unsure) = (with("old"), with("iana-pending"), with("unsure"));
     let protocol = |r: &Row| {
         let name = get(r, "protocol");
         PROTOCOLS.iter().find(|(p, _)| *p == name).map_or(name, |(_, label)| label).to_string()
     };
     let unlisted: Vec<&&Row> = old.iter().filter(|r| kind_label(get(r, "kind")).is_empty()).collect();
     [
-        "## Old, unsure and unknown identifiers".to_string(),
+        "## Old, pending, unsure and unknown identifiers".to_string(),
         String::new(),
         format!(
             "- **Old** ({} identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software \
              still uses it.",
             old.len()
+        ),
+        format!(
+            "- **IANA pending** ({} identifiers): an active IETF draft asks IANA to register the identifier, and IANA has not done so \
+             yet. The number or name can still change.",
+            pending.len()
         ),
         format!(
             "- **Unsure** ({} identifiers): different projects or releases gave the same identifier to different algorithms. PQSee \
@@ -785,6 +793,13 @@ fn labels(catalog: &Catalog) -> String {
         table(
             &["Protocol", "Identifier", "Name in this catalog", "Status", "Conflict"],
             unsure.iter().map(|r| vec![protocol(r), code(r), text(get(r, "name")), status(r), text(get(r, "note"))]),
+        ),
+        String::new(),
+        "**Identifiers pending at IANA**".to_string(),
+        String::new(),
+        table(
+            &["Protocol", "Identifier", "Name", "Family"],
+            pending.iter().map(|r| vec![protocol(r), code(r), text(get(r, "name")), text(get(r, "family"))]),
         ),
         String::new(),
         format!(
@@ -1329,10 +1344,11 @@ mod tests {
     fn labels_match_the_status_and_explain_conflicts() {
         for row in csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv")) {
             let id = format!("{} {}", get(&row, "protocol"), get(&row, "value"));
-            let known = get(&row, "label").split(';').all(|l| ["", "old", "unsure"].contains(&l));
+            let known = get(&row, "label").split(';').all(|l| ["", "old", "unsure", "iana-pending"].contains(&l));
             assert!(known, "{id}: label {:?}", get(&row, "label"));
             assert_eq!(has_label(&row, "old"), get(&row, "status") == "obsolete", "{id}: old means obsolete");
             assert_eq!(has_label(&row, "unsure"), !get(&row, "note").is_empty(), "{id}: unsure needs a note");
+            assert!(!has_label(&row, "iana-pending") || get(&row, "status") == "draft", "{id}: only a draft can be pending");
         }
     }
 

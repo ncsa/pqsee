@@ -4,15 +4,16 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
-The PQSee catalog names 1272 identifiers of 50 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
+The PQSee catalog names 1288 identifiers of 50 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)
 
 *Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status of its identifiers. [`pqc-catalog.pdf`](docs/pdf/pqc-catalog.pdf) is the same figure as a PDF.*
 
-## Old, unsure and unknown identifiers
+## Old, pending, unsure and unknown identifiers
 
 - **Old** (369 identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software still uses it.
+- **IANA pending** (31 identifiers): an active IETF draft asks IANA to register the identifier, and IANA has not done so yet. The number or name can still change.
 - **Unsure** (71 identifiers): different projects or releases gave the same identifier to different algorithms. PQSee prints the name in this catalog, but the identifier alone does not prove which algorithm is in use. Check the key and signature sizes. We label only the conflicts that we found; other private-use identifiers can conflict too.
 - **Unknown**: seen in traffic, but no document that we know assigns it. Unknown identifiers have no row in this catalog. Reports show them as `unknown-<number>`, `(unlisted)` or a bare OID, and `pqsee analyze --extended` lists them in `extended-unlisted.csv`.
 
@@ -93,6 +94,42 @@ The columns `label` and `note` of the CSV file hold the same labels.
 | X.509 OID | [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | experimental, **unsure** | Also AIMer in the KpqC oqs-provider fork |
 | X.509 OID | [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | experimental, **unsure** | Also SMAUG-T in the KpqC oqs-provider fork |
 | X.509 OID | [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | experimental, **unsure** | Also HAETAE in the KpqC oqs-provider fork |
+
+**Identifiers pending at IANA**
+
+| Protocol | Identifier | Name | Family |
+| --- | --- | --- | --- |
+| TLS key exchange group | [`0x647A`](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/) | X-Wing | ML-KEM |
+| TLS signature scheme | [`0x0A04`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_ecdsa_secp256r1_sha256 | ML-DSA |
+| TLS signature scheme | [`0x0A05`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ecdsa_secp256r1_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A06`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ecdsa_secp384r1_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A07`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ecdsa_secp384r1_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A08`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ecdsa_secp521r1_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A09`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_ed25519_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A0A`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ed25519_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A0B`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ed448_shake256 | ML-DSA |
+| TLS signature scheme | [`0x0A0C`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_rsa2048_pkcs15_sha256 | ML-DSA |
+| TLS signature scheme | [`0x0A0D`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa3072_pkcs15_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A0E`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa4096_pkcs15_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A0F`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_rsa2048_pss_sha256 | ML-DSA |
+| TLS signature scheme | [`0x0A10`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa3072_pss_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A11`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_rsa3072_pss_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A12`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa4096_pss_sha512 | ML-DSA |
+| TLS signature scheme | [`0x0A13`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_rsa4096_pss_sha512 | ML-DSA |
+| SSH host key | [`x509v3-mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | x509v3-mldsa-44 | ML-DSA |
+| SSH host key | [`x509v3-mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | x509v3-mldsa-65 | ML-DSA |
+| SSH host key | [`x509v3-mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | x509v3-mldsa-87 | ML-DSA |
+| SSH host key | [`ssh-mldsa44-ed25519-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ssh-mldsa44-ed25519-cert | ML-DSA |
+| SSH host key | [`ssh-mldsa87-p384-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ssh-mldsa87-p384-cert | ML-DSA |
+| SSH host key | [`ssh-mldsa44-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ssh-mldsa44-es256 | ML-DSA |
+| SSH host key | [`ssh-mldsa65-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ssh-mldsa65-es256 | ML-DSA |
+| SSH host key | [`ssh-mldsa65-ed25519`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ssh-mldsa65-ed25519 | ML-DSA |
+| SSH host key | [`ssh-mldsa87-es384`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ssh-mldsa87-es384 | ML-DSA |
+| SSH host key | [`ssh-mldsa87-ed448`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ssh-mldsa87-ed448 | ML-DSA |
+| SSH key exchange | [`scloudp192aesnistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192aesnistp384-sha384 | SCloud+ |
+| SSH key exchange | [`scloudp192shakenistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192shakenistp384-sha384 | SCloud+ |
+| SSH key exchange | [`scloudp256aesnistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256aesnistp521-sha512 | SCloud+ |
+| SSH key exchange | [`scloudp256shakenistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256shakenistp521-sha512 | SCloud+ |
 
 <details>
 <summary><strong>Old key exchange identifiers and cipher suites (221)</strong></summary>
@@ -329,7 +366,7 @@ The tables below label the old signature identifiers.
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
 
-PQSee recognizes 841 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
+PQSee recognizes 857 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
 
 The tables have a column for the parser:
 
@@ -338,7 +375,7 @@ The tables have a column for the parser:
 The other columns:
 
 - **Type**: *pure* is a post-quantum signature on its own. *Composite* and *hybrid* combine it with RSA, ECDSA or EdDSA. *Mixed* marks a code range or OID arc that covers both pure and hybrid entries. *Stateful hash-based* is XMSS or LMS.
-- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends). [**Old** and **unsure**](#old-unsure-and-unknown-identifiers) mark identifiers to read with care.
+- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends). [**Old**, **iana-pending** and **unsure**](#old-pending-unsure-and-unknown-identifiers) mark identifiers to read with care.
 
 ### TLS
 
@@ -374,6 +411,22 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0x091A`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_192f | SLH-DSA | pure | NIST | draft | yes |
 | [`0x091B`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256s | SLH-DSA | pure | NIST | draft | yes |
 | [`0x091C`](https://datatracker.ietf.org/doc/draft-reddy-tls-slhdsa/) | slhdsa_shake_256f | SLH-DSA | pure | NIST | draft | yes |
+| [`0x0A04`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_ecdsa_secp256r1_sha256 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A05`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ecdsa_secp256r1_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A06`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ecdsa_secp384r1_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A07`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ecdsa_secp384r1_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A08`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ecdsa_secp521r1_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A09`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_ed25519_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0A`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_ed25519_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0B`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_ed448_shake256 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0C`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_rsa2048_pkcs15_sha256 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0D`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa3072_pkcs15_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0E`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa4096_pkcs15_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A0F`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa44_rsa2048_pss_sha256 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A10`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa3072_pss_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A11`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_rsa3072_pss_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A12`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa65_rsa4096_pss_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`0x0A13`](https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/) | mldsa87_rsa4096_pss_sha512 | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
 | [`0xFF06-0xFF09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | ML-DSA hybrids (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
 | [`0xFF06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
 | [`0xFF07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | rsa3072_mldsa44 (OQS) | ML-DSA | hybrid | OQS | experimental | yes |
@@ -1154,29 +1207,29 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 | [`ssh-ml-dsa-44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`ssh-mldsa44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`x509v3-mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
+| [`x509v3-mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft, **iana-pending** | yes |
 | [`ssh-mldsa-65`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`ssh-ml-dsa-65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`ssh-mldsa65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`x509v3-mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
+| [`x509v3-mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft, **iana-pending** | yes |
 | [`ssh-mldsa-87`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`ssh-ml-dsa-87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`ssh-mldsa87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`x509v3-mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
+| [`x509v3-mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft, **iana-pending** | yes |
 | [`ssh-mldsa44-ed25519`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa87-p384`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa44-ed25519-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa87-p384-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
+| [`ssh-mldsa44-ed25519-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`ssh-mldsa87-p384-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
 | [`ssh-mldsa44-ed25519@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | **old** (obsolete) | yes |
 | [`ssh-mldsa44-ed25519-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | **old** (obsolete) | yes |
 | [`ssh-mldsa65-ed25519@openssh.com`](https://datatracker.ietf.org/doc/draft-miller-sshm-mldsa65-ed25519-composite-sigs/) | ML-DSA | composite | OpenSSH | draft | yes |
-| [`ssh-mldsa44-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa65-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa65-ed25519`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa87-es384`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa87-ed448`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
+| [`ssh-mldsa44-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`ssh-mldsa65-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`ssh-mldsa65-ed25519`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`ssh-mldsa87-es384`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
+| [`ssh-mldsa87-ed448`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft, **iana-pending** | yes |
 | [`ssh-ed25519-ml-dsa-65`](https://datatracker.ietf.org/doc/draft-josefsson-ssh-ed25519mldsa65/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-xmss@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | **old** (obsolete) | yes |
 | [`ssh-xmss-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | **old** (obsolete) | yes |
@@ -1461,10 +1514,10 @@ Sovereign key exchange (KEM) identifiers that PQSee names. Zeek logs the selecte
 | Korea | TLS | [`0xFE49-0xFE4A`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | smaug_t3 hybrids (KpqC oqs-provider fork) | hybrid | experimental |
 | Korea | TLS | [`0xFE4B`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | smaug_t5 (KpqC oqs-provider fork) | pure | experimental |
 | Korea | TLS | [`0xFE4C`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | p521_smaug_t5 (KpqC oqs-provider fork) | hybrid | experimental |
-| China | SSH | [`scloudp192aesnistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192aesnistp384-sha384 | hybrid | draft |
-| China | SSH | [`scloudp192shakenistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192shakenistp384-sha384 | hybrid | draft |
-| China | SSH | [`scloudp256aesnistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256aesnistp521-sha512 | hybrid | draft |
-| China | SSH | [`scloudp256shakenistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256shakenistp521-sha512 | hybrid | draft |
+| China | SSH | [`scloudp192aesnistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192aesnistp384-sha384 | hybrid | draft, **iana-pending** |
+| China | SSH | [`scloudp192shakenistp384-sha384`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp192shakenistp384-sha384 | hybrid | draft, **iana-pending** |
+| China | SSH | [`scloudp256aesnistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256aesnistp521-sha512 | hybrid | draft, **iana-pending** |
+| China | SSH | [`scloudp256shakenistp521-sha512`](https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.txt) | scloudp256shakenistp521-sha512 | hybrid | draft, **iana-pending** |
 | China | X.509 | [`1.2.156.10197.1.1001`](https://github.com/Tongsuo-Project/Tongsuo/blob/OSPP2025/crypto/objects/objects.txt) | SM2DH-MLKEM768-HYBRID (Tongsuo) | hybrid | experimental |
 | China | X.509 | [`1.2.156.10197.1.303.1`](https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/Tongsuo/crypto/objects/objects.txt#L390-L413) | ML-KEM-512 (tlcp-pqc fork) | pure | experimental |
 | China | X.509 | [`1.2.156.10197.1.305.1`](https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/aigis-provider/include/aigis_cert.h) | Aigis-enc1 (tlcp-pqc fork) | pure | experimental |
