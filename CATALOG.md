@@ -4,7 +4,7 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
-The PQSee catalog names 1230 identifiers of 50 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
+The PQSee catalog names 1272 identifiers of 50 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)
 
@@ -12,7 +12,7 @@ The PQSee catalog names 1230 identifiers of 50 algorithm families: TLS groups, s
 
 ## Old, unsure and unknown identifiers
 
-- **Old** (350 identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software still uses it.
+- **Old** (369 identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software still uses it.
 - **Unsure** (71 identifiers): different projects or releases gave the same identifier to different algorithms. PQSee prints the name in this catalog, but the identifier alone does not prove which algorithm is in use. Check the key and signature sizes. We label only the conflicts that we found; other private-use identifiers can conflict too.
 - **Unknown**: seen in traffic, but no document that we know assigns it. Unknown identifiers have no row in this catalog. Reports show them as `unknown-<number>`, `(unlisted)` or a bare OID, and `pqsee analyze --extended` lists them in `extended-unlisted.csv`.
 
@@ -95,7 +95,7 @@ The columns `label` and `note` of the CSV file hold the same labels.
 | X.509 OID | [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | experimental, **unsure** | Also HAETAE in the KpqC oqs-provider fork |
 
 <details>
-<summary><strong>Old key exchange identifiers and cipher suites (204)</strong></summary>
+<summary><strong>Old key exchange identifiers and cipher suites (221)</strong></summary>
 
 | Protocol | Identifier | Name | Family | Origin | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -303,6 +303,23 @@ The columns `label` and `note` of the CSV file hold the same labels.
 | X.509 OID | [`1.3.6.1.4.1.22554.5.3.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SABER (Bouncy Castle) | SABER | Bouncy Castle | **old** (obsolete) |
 | X.509 OID | [`1.3.6.1.4.1.22554.5.4.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SIKE (Bouncy Castle) | SIKE | Bouncy Castle | **old** (obsolete) |
 | X.509 OID | [`1.3.6.1.4.1.22554.5.6.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Kyber (Bouncy Castle) | Kyber | Bouncy Castle | **old** (obsolete) |
+| TLS cipher suite | [`0xFF01`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_BIKE_ECDSA_WITH_AES_128_GCM_SHA256 | BIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF02`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_BIKE_ECDSA_WITH_AES_256_GCM_SHA384 | BIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF03`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_BIKE_RSA_WITH_AES_128_GCM_SHA256 | BIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF05`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_SIKE_ECDSA_WITH_AES_128_GCM_SHA256 | SIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF06`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_SIKE_ECDSA_WITH_AES_256_GCM_SHA384 | SIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF07`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_SIKE_RSA_WITH_AES_128_GCM_SHA256 | SIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF09`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_KYBER_ECDSA_WITH_AES_128_GCM_SHA256 | Kyber | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF0A`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_KYBER_ECDSA_WITH_AES_256_GCM_SHA384 | Kyber | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF0B`](https://www.ietf.org/archive/id/draft-campagna-tls-bike-sike-hybrid-07.txt) | TLS_ECDHE_KYBER_RSA_WITH_AES_128_GCM_SHA256 | Kyber | Amazon | **old** (obsolete) |
+| TLS key exchange group | [`0x0512`](https://www.ietf.org/archive/id/draft-connolly-tls-mlkem-key-agreement-03.txt) | mlkem512 (draft 2024) | ML-KEM | NIST | **old** (obsolete) |
+| TLS key exchange group | [`0x0105`](https://www.ietf.org/archive/id/draft-kiefer-tls-ecdhe-sidh-00.txt) | x25519sidh503 (draft 2018) | SIDH | IETF | **old** (obsolete) |
+| TLS key exchange group | [`0x0106`](https://www.ietf.org/archive/id/draft-kiefer-tls-ecdhe-sidh-00.txt) | x448sidh751 (draft 2018) | SIDH | IETF | **old** (obsolete) |
+| SSH key exchange | [`ml-kem-512-sha256`](https://www.ietf.org/archive/id/draft-harrison-mlkem-ssh-01.txt) | ml-kem-512-sha256 | ML-KEM | NIST | **old** (obsolete) |
+| SSH key exchange | [`ml-kem-768-sha256`](https://www.ietf.org/archive/id/draft-harrison-mlkem-ssh-01.txt) | ml-kem-768-sha256 | ML-KEM | NIST | **old** (obsolete) |
+| SSH key exchange | [`ml-kem-1024-sha384`](https://www.ietf.org/archive/id/draft-harrison-mlkem-ssh-01.txt) | ml-kem-1024-sha384 | ML-KEM | NIST | **old** (obsolete) |
+| SSH key exchange | [`x25519-kyber512-sha512@amazon.com`](https://www.ietf.org/archive/id/draft-kampanakis-curdle-ssh-pq-ke-00.txt) | x25519-kyber512-sha512@amazon.com | Kyber | Amazon | **old** (obsolete) |
+| SSH key exchange | [`ecdh-nistp256-kyber-512-sha256`](https://www.ietf.org/archive/id/draft-kampanakis-curdle-ssh-pq-ke-00.txt) | ecdh-nistp256-kyber-512-sha256 | Kyber | IETF | **old** (obsolete) |
 
 </details>
 
@@ -312,7 +329,7 @@ The tables below label the old signature identifiers.
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
 
-PQSee recognizes 817 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
+PQSee recognizes 841 post-quantum signature identifiers (single values, code ranges and OID arcs). They are listed below by protocol. The list comes from the PQSee identifier catalog; each identifier links to the document that assigns it.
 
 The tables have a column for the parser:
 
@@ -651,6 +668,7 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0xFE59`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | p384_aimer192f (KpqC oqs-provider fork) | AIMer | hybrid | Korea | experimental | yes |
 | [`0xFE39`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | p521_aimer256s (KpqC oqs-provider fork) | AIMer | hybrid | Korea | experimental | yes |
 | [`0xFE5B`](https://github.com/minjoo97/oqs-provider_KpqC/blob/6d2b22616029648901a191b24f65d9ffaaf961fe/ALGORITHMS.md) | p521_aimer256f (KpqC oqs-provider fork) | AIMer | hybrid | Korea | experimental | yes |
+| [`0x090E`](https://www.ietf.org/archive/id/draft-reddy-tls-composite-mldsa-05.txt) | mldsa65_rsa4096_pkcs1_sha384 (draft 2025) / mldsa44_rsa_pss_pss_sha256 (draft 2024) | ML-DSA | composite | IETF | **old** (obsolete) | yes |
 
 ### X.509 certificates
 
@@ -1183,6 +1201,29 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 | [`ssh-dilithium3`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | **old** (obsolete) | yes |
 | [`ssh-dilithium5`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | **old** (obsolete) | yes |
 | [`ssh-picnic*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v7.9/ssh-oqs.c) | Picnic | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-slh-dsa-sha2-128s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-128f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-256s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-256f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-128-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-192-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-sha2-256-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-128s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-128f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-256s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-256f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-128-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-192-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-slh-dsa-shake-256-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | pure | NIST | draft | yes |
+| [`ssh-ed25519-slh-dsa-shake-128s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed25519-slh-dsa-shake-128f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed448-slh-dsa-shake-256s`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed448-slh-dsa-shake-256f`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed25519-slh-dsa-sha2-128-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed25519-slh-dsa-shake-128-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed448-slh-dsa-sha2-256-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-ed448-slh-dsa-shake-256-24`](https://www.ietf.org/archive/id/draft-josefsson-ssh-sphincs-02.txt) | SLH-DSA | composite | IETF | draft | yes |
+| [`ssh-xmss`](https://www.ietf.org/archive/id/draft-mu-curdle-ssh-xmss-00.txt) | XMSS | stateful hash-based | IETF | **old** (obsolete) | yes |
 
 ### DNSSEC
 

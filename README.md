@@ -21,7 +21,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [1,195 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [1,237 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -213,7 +213,7 @@ After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 
-PQSee recognizes [1,195 PQC identifiers](CATALOG.md): standardized, experimental and hybrid algorithms, 350 of them [labeled old](CATALOG.md#old-unsure-and-unknown-identifiers), including [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) from national cryptography programs in China, South Korea and Japan.
+PQSee recognizes [1,237 PQC identifiers](CATALOG.md): standardized, experimental and hybrid algorithms, 369 of them [labeled old](CATALOG.md#old-unsure-and-unknown-identifiers), including [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) from national cryptography programs in China, South Korea and Japan.
 
 <details>
 <summary><strong>Sovereign PQC</strong></summary>
