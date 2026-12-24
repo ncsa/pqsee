@@ -633,6 +633,8 @@ Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confir
 
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
+PQSee's [catalog](../../CATALOG.md) names 980 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 973 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
+
 ## Error messages
 
 | Message | Cause and fix |
