@@ -124,20 +124,20 @@ PQSee is widely available for clouds, servers and routers.
 
 These packages install `pqsee` for every user of the machine. After that, type `pqsee` in place of `./pqsee` in the guides.
 
-| <sub>System</sub> | <sub>Package</sub> | <sub>Processors</sub> |
+| System | Package | Processors |
 |---|---|---|
-| <sub>macOS</sub> | <sub>[Homebrew](#user-content-macos-homebrew)</sub> | <sub>Apple silicon, Intel</sub> |
-| <sub>RHEL, Rocky Linux, AlmaLinux and Fedora</sub> | <sub>[DNF](#user-content-rhel-dnf) (`.rpm`)</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>Ubuntu and Debian</sub> | <sub>[DEB](#user-content-ubuntu-deb) (`.deb`)</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>Windows</sub> | <sub>[winget](#user-content-windows-winget), waiting for Microsoft's approval</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>Arch Linux</sub> | <sub>[PKGBUILD](#user-content-arch-linux), not in the AUR</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>Alpine Linux</sub> | <sub>[APK](#user-content-alpine-linux) (`.apk`)</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>NixOS and Nix</sub> | <sub>[Flake](#user-content-nix)</sub> | <sub>x86-64, ARM64, Apple silicon, Intel Mac</sub> |
-| <sub>FreeBSD 14 and later</sub> | <sub>[pkg](#user-content-freebsd) (`.pkg`)</sub> | <sub>x86-64</sub> |
-| <sub>OpenWrt and Ubiquiti routers</sub> | <sub>[Router guide](docs/ROUTERS.md)</sub> | <sub>x86-64, ARM64, ARMv7, MIPS</sub> |
-| <sub>Docker, Podman and Apptainer</sub> | <sub>[Container image](docs/PLATFORMS.md#containers)</sub> | <sub>x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z</sub> |
-| <sub>Kubernetes</sub> | <sub>Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart)</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more</sub> | <sub>[Platform guide](docs/PLATFORMS.md), which lists every platform</sub> | <sub>see the guide</sub> |
+| macOS | [Homebrew](#user-content-macos-homebrew) | Apple silicon, Intel |
+| RHEL, Rocky Linux, AlmaLinux and Fedora | [DNF](#user-content-rhel-dnf) (`.rpm`) | x86-64, ARM64 |
+| Ubuntu and Debian | [DEB](#user-content-ubuntu-deb) (`.deb`) | x86-64, ARM64 |
+| Windows | [winget](#user-content-windows-winget), waiting for Microsoft's approval | x86-64, ARM64 |
+| Arch Linux | [PKGBUILD](#user-content-arch-linux), not in the AUR | x86-64, ARM64 |
+| Alpine Linux | [APK](#user-content-alpine-linux) (`.apk`) | x86-64, ARM64 |
+| NixOS and Nix | [Flake](#user-content-nix) | x86-64, ARM64, Apple silicon, Intel Mac |
+| FreeBSD 14 and later | [pkg](#user-content-freebsd) (`.pkg`) | x86-64 |
+| OpenWrt and Ubiquiti routers | [Router guide](docs/ROUTERS.md) | x86-64, ARM64, ARMv7, MIPS |
+| Docker, Podman and Apptainer | [Container image](docs/PLATFORMS.md#containers) | x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z |
+| Kubernetes | Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart) | x86-64, ARM64 |
+| OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more | [Platform guide](docs/PLATFORMS.md), which lists every platform | see the guide |
 
 ### macOS (Homebrew)
 
