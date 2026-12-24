@@ -9,7 +9,7 @@
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/v/pqsee.svg?logo=rust&amp;logoColor=white&amp;label=crates.io&amp;color=orange&amp;cacheSeconds=300" alt="PQSee version on crates.io"></a>
   <a href="https://github.com/ncsa/pqsee/actions/workflows/release.yml"><img src="https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main" alt="Release builds"></a>
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/d/pqsee?logo=rust&amp;logoColor=white&amp;label=downloads&amp;cacheSeconds=3600" alt="crates.io downloads"></a>
-  <a href="ReFlex.md"><img src="https://img.shields.io/badge/formal%20verification-ReFlex-blue" alt="Formal verification with ReFlex"></a>
+  <a href="https://github.com/verus-lang/verus"><img src="https://img.shields.io/badge/formal%20verification-Verus-blue" alt="Formal verification with Verus"></a>
   <a href="https://pcao3.web.engr.illinois.edu/files/ieee-qce-camera.pdf"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202024-00629B" alt="IEEE QCE 2024 paper (PDF)"></a>
   <a href="https://arxiv.org/abs/2604.24869"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202026-00629B" alt="IEEE QCE 2026 paper (arXiv)"></a>
 </p>
