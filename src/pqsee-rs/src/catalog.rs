@@ -104,12 +104,14 @@ x25519 x448
 // Zeek 9 names pure ML-KEM code points 512–514 MLKEM512/768/1024; older Zeek logs
 // unknown-512..514. 65072–65074 are Cloudflare's pre-standard Kyber code points
 // (X25519Kyber512Draft00, X25519Kyber768Draft00Old, P256Kyber768Draft00). 16696 is
-// CECPQ2, Google's 2019 HRSS+X25519 experiment.
+// CECPQ2, Google's 2019 HRSS+X25519 experiment. 4592 is SecP384r1MLKEM768, which
+// neither Zeek release names; earlier PQSee releases did not count it here.
 const PQ_TLS_GROUPS: &str = "
 MLKEM1024X448 MLKEM512X25519 SecP256r1Kyber768Draft00 SecP256r1MLKEM512 SecP256r1MLKEM768
-SecP384r1MLKEM1024 X25519Kyber768Draft00 X25519MLKEM768 curveSM2MLKEM768 unknown-25497
+SecP384r1MLKEM768 SecP384r1MLKEM1024 X25519Kyber768Draft00 X25519MLKEM768 curveSM2MLKEM768
+unknown-25497
 unknown-25498 unknown-4585 unknown-4586 unknown-4587 unknown-4588 unknown-4589
-unknown-4590 unknown-4591
+unknown-4590 unknown-4591 unknown-4592
 MLKEM512 MLKEM768 MLKEM1024 unknown-512 unknown-513 unknown-514
 unknown-65072 unknown-65073 unknown-65074 CECPQ2 unknown-16696
 ";
@@ -169,7 +171,7 @@ pub const TLS_SCREEN: &str = concat!(
     r"2\.16\.840\.1\.101\.3\.4\.3\.1[7-9]|1\.3\.9999\.3\.[14]|",
     r"X25519MLKEM768|X25519Kyber768Draft00|unknown-65074|unknown-12109|",
     r"MLKEM512|MLKEM768|MLKEM1024|SecP256r1Kyber768Draft00|CECPQ2|unknown-16696|",
-    r#""unknown-(51[2-4]|458[5-9]|459[01]|2549[78]|6507[23])"|0x0904|0x0905|0x0906|"#,
+    r#""unknown-(51[2-4]|458[5-9]|459[0-2]|2549[78]|6507[23])"|0x0904|0x0905|0x0906|"#,
     r"2\.16\.840\.1\.101\.3\.4\.3\.(2[0-9]|3[0-9]|4[0-6])|2\.16\.840\.1\.101\.3\.4\.4\.[1-3]|",
     r"ML-DSA-(44|65|87)|SLH-DSA-|ML-KEM-(512|768|1024)|",
     r"id-ml-dsa-|id-slh-dsa-|id-hash-ml-dsa-|id-hash-slh-dsa-|id-alg-ml-kem-",
@@ -316,13 +318,15 @@ mod tests {
         assert_eq!(CATALOG.cert_key_alg.len(), 94);
         assert_eq!(CATALOG.cert_sig_alg.get("ML-KEM-768"), None);
         assert_eq!(CATALOG.curve.get("MLKEM768"), Some(&true));
+        assert_eq!(CATALOG.curve.get("SecP384r1MLKEM768"), Some(&true));
     }
 
     #[test]
     fn posture_order_matches_python() {
         assert_eq!(classify_posture("curve", "unknown-4588"), PQC_POSTURE);
         assert_eq!(classify_posture("curve", "unknown-4590"), classify_posture("curve", "curveSM2MLKEM768"));
-        assert_eq!(classify_posture("curve", "unknown-4592"), "Other");
+        assert_eq!(classify_posture("curve", "unknown-4592"), PQC_POSTURE);
+        assert_eq!(classify_posture("curve", "unknown-4593"), "Other");
         assert_eq!(classify_posture("kex_alg", "diffie-hellman-group1-sha1"), "Legacy / Weak");
         assert_eq!(classify_posture("kex_alg", "mlkem768x25519-sha256"), PQC_POSTURE);
         assert_eq!(classify_posture("curve", "X25519MLKEM1024"), PQC_POSTURE);
