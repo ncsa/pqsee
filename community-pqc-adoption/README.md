@@ -73,20 +73,20 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) defines 1015 identifiers: 980 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
+The [identifier catalog](../CATALOG.md) defines 1230 identifiers: 1195 PQC and 35 classical. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
 
 | Counter | Catalog entries | Example |
 |---|---:|---|
-| `kem` | 111 | MLKEM768 |
-| `hybrid_kem` | 147 | X25519MLKEM768, mlkem768x25519-sha256 |
-| `signature` | 400 | ML-DSA-44, SLH-DSA |
-| `hybrid_signature` | 260 | OQS hybrid signatures |
-| `composite_signature` | 54 | ssh-mldsa44-ed25519 |
+| `kem` | 157 | MLKEM768 |
+| `hybrid_kem` | 221 | X25519MLKEM768, mlkem768x25519-sha256 |
+| `signature` | 434 | ML-DSA-44, SLH-DSA |
+| `hybrid_signature` | 309 | OQS hybrid signatures |
+| `composite_signature` | 66 | ssh-mldsa44-ed25519 |
 | `stateful_signature` | 8 | XMSS, LMS |
 | `other_pqc` | — | Recognized PQC label without a matching catalog type |
 | `classical` | 35 | Catalog entries such as SM2, plus standard classical labels such as X25519, RSA and ECDSA |
 | `unclassified` | — | Observed value without a recognized classification |
 
-The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 980 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
+The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 1195 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
 
 Run `cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- community-summary` at the repository root to reproduce the summary locally.

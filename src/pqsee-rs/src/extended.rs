@@ -1655,7 +1655,7 @@ mod tests {
                 // An unregistered group with ML-KEM-768 + X25519 sized shares, a GREASE value, and x25519.
                 r#"{"curve":"unknown-65180","pqsee.group":65180,"client_curves":[2570,65180,29],"client_key_share_groups":[65180,29],"pqsee.client_key_share_bytes":[1216,32],"pqsee.server_key_share_bytes":1120}"#,
                 // A private-use signature scheme in a TLS 1.2 ServerKeyExchange.
-                r#"{"curve":"x25519","sigalgs":[160,3],"hashalgs":[254,4],"pqsee.server_signature":65184,"pqsee.server_signature_bytes":2420}"#,
+                r#"{"curve":"x25519","sigalgs":[159,3],"hashalgs":[254,4],"pqsee.server_signature":65183,"pqsee.server_signature_bytes":2420}"#,
             ],
         );
         total.merge(tally(
@@ -1680,9 +1680,9 @@ mod tests {
         assert_eq!((group.2.sizes, group.3.as_str()), ([0, 1120], "private-use code point; post-quantum sized"));
         assert_eq!(group.4, ["ML-KEM-768 + X25519"]);
         assert_eq!(find(Measure::TlsKeyShare, "0xFE9C").4, ["ML-KEM-768 + X25519"]);
-        let scheme = find(Measure::TlsServerSignature, "0xFEA0");
+        let scheme = find(Measure::TlsServerSignature, "0xFE9F");
         assert_eq!((scheme.3.as_str(), scheme.4.as_slice()), ("private-use code point; post-quantum sized", &["ML-DSA-44".to_string()][..]));
-        assert_eq!(find(Measure::TlsSignatureOffer, "0xFEA0").2.records, 1);
+        assert_eq!(find(Measure::TlsSignatureOffer, "0xFE9F").2.records, 1);
         let key = find(Measure::CertKey, "1.2.410.200004.99.1");
         assert_eq!(key.3, "OID under the Korea arc; post-quantum sized");
         assert_eq!(find(Measure::CertSignature, "1.2.410.200004.99.1").4, ["ML-DSA-44"]);
