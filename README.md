@@ -117,6 +117,11 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 
 ## Distributions
 
+PQSee is widely available for clouds, servers and routers.
+
+<details>
+<summary><strong>Packages and install commands for each system</strong></summary>
+
 These packages install `pqsee` for every user of the machine. After that, type `pqsee` in place of `./pqsee` in the guides.
 
 | <sub>System</sub> | <sub>Package</sub> | <sub>Processors</sub> |
@@ -133,9 +138,6 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | <sub>Docker, Podman and Apptainer</sub> | <sub>[Container image](docs/PLATFORMS.md#containers)</sub> | <sub>x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z</sub> |
 | <sub>Kubernetes</sub> | <sub>Node agent, [with community report](deploy/k8s/daemonset.yaml) or [without](deploy/k8s/daemonset-local.yaml) ([guide](deploy/k8s/README.md)), or a [Helm chart](docs/PLATFORMS.md#helm-chart)</sub> | <sub>x86-64, ARM64</sub> |
 | <sub>OpenBSD, NetBSD, OPNsense, VyOS, MikroTik, clouds and more</sub> | <sub>[Platform guide](docs/PLATFORMS.md), which lists every platform</sub> | <sub>see the guide</sub> |
-
-<details>
-<summary><strong>Install commands for each system</strong></summary>
 
 ### macOS (Homebrew)
 
