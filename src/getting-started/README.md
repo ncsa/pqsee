@@ -6,23 +6,27 @@ PQSee measures how much of your network traffic uses post-quantum cryptography (
 2. [Capture live traffic](#2-live-capture)
 3. [Analyze captures or Zeek logs](#3-analyze-packet-captures-or-zeek-logs)
 
+PQSee runs on macOS, Windows, Linux, FreeBSD, OpenBSD, NetBSD, routers, containers and Kubernetes. This guide uses macOS, Linux and Windows. For any other system, start with [Other platforms and packages](#other-platforms-and-packages).
+
 ## 1. Install PQSee and run the sample
 
 Run this in an empty folder. It downloads [PQSee 0.3.18](https://github.com/ncsa/pqsee/releases/tag/v0.3.18), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.18/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
+**macOS, Linux and WSL 2** (needs `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
 curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh sample
 ```
 
-**Windows CMD or PowerShell** (x64)
+**Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
 cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\install.cmd sample"
 ```
+
+The installer picks the program for your processor: x86-64 or ARM64 on all three systems, and also RISC-V, IBM Power (little-endian) or IBM Z on Linux.
 
 You should see:
 
@@ -43,7 +47,22 @@ Counts include only records that name an algorithm; certificates count once per 
 
 Each run also saves CSV files in `pqsee-results`, then `pqsee-results-2`, and so on.
 
-**The steps below use the program you just installed.** On Windows, type `.\pqsee.exe` in place of `./pqsee` or `sudo ./pqsee`.
+**The steps below use the program you just installed.** On Windows, type `.\pqsee.exe` in place of `./pqsee` or `sudo ./pqsee`. If you installed a package instead, such as Homebrew, DNF or DEB, type `pqsee` in place of `./pqsee`.
+
+### Other platforms and packages
+
+| Your system | Start here |
+| --- | --- |
+| macOS, Linux or FreeBSD, installed for every user with a package manager | [Packages and install commands](../../README.md#distributions) |
+| OpenBSD and NetBSD | [Programs for x86-64](../../docs/PLATFORMS.md#openbsd-and-netbsd) |
+| Raspberry Pi | [32-bit and 64-bit steps](../../docs/PLATFORMS.md#raspberry-pi) |
+| OpenWrt and Ubiquiti routers | [Router guide](../../docs/ROUTERS.md) |
+| MikroTik, OPNsense, pfSense and VyOS | [Routers and firewalls](../../docs/PLATFORMS.md#mikrotik) |
+| Docker, Podman, Synology, QNAP and Apptainer | [Containers](../../docs/PLATFORMS.md#containers) |
+| Kubernetes and OpenShift | [Manifests or Helm chart](../../docs/PLATFORMS.md#kubernetes) |
+| AWS, Google Cloud and Azure | [Traffic mirroring](../../docs/PLATFORMS.md#cloud-traffic-mirroring) |
+
+The [platform guide](../../docs/PLATFORMS.md) lists every system and processor, and says what we tested on each. Some have not been tested on real hardware.
 
 ## 2. Live capture
 
@@ -55,13 +74,15 @@ This opens the dashboard on your default interface for five minutes. It needs ad
 sudo ./pqsee live --duration 300
 ```
 
-**Windows CMD or PowerShell** (x64)
+**Windows CMD or PowerShell**
 
 On Windows, you do not need `sudo`. Open the Start menu, type **PowerShell**, right-click it and choose **Run as administrator**. Use `cd` to go to the folder that contains `pqsee.exe`, then run:
 
 ```cmd
 .\pqsee.exe live --duration 300
 ```
+
+We have not tested live capture on Windows on ARM.
 
 **Start a new connection while it runs.** PQSee only sees connections that begin during the capture. Open a website, or run `curl -I https://github.com` in a second terminal.
 
@@ -104,7 +125,7 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.18/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
-**Windows CMD or PowerShell** (x64)
+**Windows CMD or PowerShell**
 
 <!-- pqsee:replay -->
 ```cmd
@@ -120,7 +141,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 - Client offers never count as PQC in use.
 - Each percentage divides PQC records by the records that name an algorithm. A dash means there are none yet.
 - The APPLICATION row combines TLS and SSH key exchanges. QUIC has its own row.
-- **Unique PQC Seen** counts different algorithms, out of the 975 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 1010 identifiers; the other 35 are classical.
+- **Unique PQC Seen** counts different algorithms, out of the 980 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 1,015 identifiers; the other 35 are classical.
 - With Encrypted Client Hello, PQSee shows the server’s address instead of its name.
 
 </details>
@@ -135,7 +156,7 @@ This step does not need administrator rights.
 ./pqsee analyze capture.pcap --extended
 ```
 
-`--extended` adds DNSSEC, client offers and QUIC on unusual ports.
+`--extended` adds DNSSEC, client offers, QUIC on unusual ports, and the names in the [PQC catalog](../../CATALOG.md). `pqsee live` turns it on for you.
 
 **Zeek logs** (a folder with `ssl.log`, `ssh.log` or `x509.log`)
 
@@ -168,13 +189,13 @@ Neither file contains IP addresses or raw packets.
 sudo ./pqsee contribute
 ```
 
-**Windows CMD or PowerShell** (x64), opened with **Run as administrator** in the folder that contains `pqsee.exe`
+**Windows CMD or PowerShell**, opened with **Run as administrator** in the folder that contains `pqsee.exe`
 
 ```cmd
 .\pqsee.exe contribute
 ```
 
-Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; the report of the traffic so far is still sent. PQSee tries the upload up to three times. If it still fails, PQSee opens the intake page with the report filled in, and nothing is sent until you select **Submit CSV** there. To choose an interface, add `-i` and its name. `--duration 600` measures for ten minutes, and `--note "campus Wi-Fi"` adds a short note. See the [community guide](../../community-pqc-adoption/README.md#submit-a-report) for more.
+Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; the report of the traffic so far is still sent. PQSee tries the upload up to three times. If it still fails, PQSee opens the intake page with the report filled in, and nothing is sent until you select **Submit CSV** there. To choose an interface, add `-i` and its name. `--duration 600` measures for ten minutes, and `--note "campus Wi-Fi"` adds a short note. See the [community guide](../../community-pqc-adoption/README.md#submit-a-report) for more. Routers use [other options](../../docs/ROUTERS.md#send-a-community-report).
 
 ## Build from Source
 
@@ -187,7 +208,8 @@ cargo install --locked --version 0.3.18 pqsee
 ## Troubleshooting and details
 
 - **`Found no SSH, TLS, X.509 or DNSSEC records`:** no new connection started during the capture. Run it again and open a website while it runs.
-- **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS and FreeBSD) or `netsh interface show interface` (Windows).
+- **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS, FreeBSD and NetBSD), `ifconfig` (OpenBSD) or `netsh interface show interface` (Windows).
+- **`No PQSee binary for ...`:** the installer has no program for your system. Look for it in the [platform guide](../../docs/PLATFORMS.md), or [build from source](#build-from-source).
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
 - **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
 - **Windows capture fails:** run `pktmon status` to check whether another Packet Monitor session is running.
