@@ -4,11 +4,151 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
-The PQSee catalog names 1010 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
+The PQSee catalog names 1015 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)
 
 *Each row is an algorithm family, and each number counts identifiers of the catalog. The color of a protocol cell is the status of its identifiers. [`pqc-catalog.pdf`](docs/pdf/pqc-catalog.pdf) is the same figure as a PDF.*
+
+## Old, unsure and unknown identifiers
+
+- **Old** (135 identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software still uses it.
+- **Unsure** (32 identifiers): different projects or releases gave the same identifier to different algorithms. PQSee prints the name in this catalog, but the identifier alone does not prove which algorithm is in use. Check the key and signature sizes. We label only the conflicts that we found; other private-use identifiers can conflict too.
+- **Unknown**: seen in traffic, but no document that we know assigns it. Unknown identifiers have no row in this catalog. Reports show them as `unknown-<number>`, `(unlisted)` or a bare OID, and `pqsee analyze --extended` lists them in `extended-unlisted.csv`.
+
+The columns `label` and `note` of the CSV file hold the same labels.
+
+**Unsure identifiers**
+
+| Protocol | Identifier | Name in this catalog | Status | Conflict |
+| --- | --- | --- | --- | --- |
+| TLS key exchange group | [`0xFE30`](https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go) | X25519Kyber512Draft00 (Cloudflare) / p521_frodo1344aes (OQS) | experimental, **unsure** | Two algorithms share this number |
+| TLS key exchange group | [`0xFE31`](https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go) | X25519Kyber768Draft00Old (Cloudflare) / frodo1344shake (OQS) | experimental, **unsure** | Two algorithms share this number |
+| TLS key exchange group | [`0xFE32`](https://github.com/cloudflare/go/blob/cf/src/crypto/tls/cfkem.go) | P256Kyber768Draft00 (Cloudflare) / p521_frodo1344shake (OQS) / CECPQ2b (BoringSSL 2019) | experimental, **unsure** | Three algorithms share this number |
+| TLS key exchange group | [`0xFE45`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_hqc5 (OQS) | experimental, **unsure** | Also smaug_t1 (SMAUG-T) in the KpqC oqs-provider fork |
+| TLS key exchange group | [`0x0206`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l1cpa (OQS NIST round 2) | **old** (obsolete), **unsure** | Also frodo976aes (FrodoKEM) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x0207`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l3cpa (OQS NIST round 2) | **old** (obsolete), **unsure** | Also frodo976cshake (FrodoKEM) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x020F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber512 (OQS NIST round 2) | **old** (obsolete), **unsure** | Also bike3l3 (BIKE) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x0210`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber768 (OQS NIST round 2) | **old** (obsolete), **unsure** | Also bike3l5 (BIKE) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x0211`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber1024 (OQS NIST round 2) | **old** (obsolete), **unsure** | Also newhope512cca (NewHope) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x0229`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s512 (OQS NIST round 2) | **old** (obsolete), **unsure** | Also saber_saber (SABER) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x022A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s768 (OQS NIST round 2) | **old** (obsolete), **unsure** | Also saber_fire_saber (SABER) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS key exchange group | [`0x2F37`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_bikel1 (OQS NIST round 3) | **old** (obsolete), **unsure** | Also hqc256_3_cca2 hybrid (HQC) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE00`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc (OQS) | experimental, **unsure** | Also picnicL1FS (Picnic) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS signature scheme | [`0xFE01`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc (OQS) | experimental, **unsure** | Also qteslaI (qTESLA) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS signature scheme | [`0xFE02`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc_skc (OQS) | experimental, **unsure** | Also qteslaIIIsize (qTESLA) in OQS-OpenSSL 1.1.1 of 2018-11 |
+| TLS signature scheme | [`0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc_skc (OQS) | experimental, **unsure** | Also qteslaIIIspeed (qTESLA) in OQS-OpenSSL 1.1.1 of 2018-11; dilithium2 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE04`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128f (OQS) | experimental, **unsure** | Also p256_dilithium2 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE05`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128f (OQS) | experimental, **unsure** | Also rsa3072_dilithium2 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192f (OQS) | experimental, **unsure** | Also dilithium3 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192f (OQS) | experimental, **unsure** | Also p256_dilithium3 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256f (OQS) | experimental, **unsure** | Also rsa3072_dilithium3 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256f (OQS) | experimental, **unsure** | Also dilithium4 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fast (OQS) | experimental, **unsure** | Also p384_dilithium4 (Dilithium/ML-DSA) in OQS-OpenSSL 1.1.1 of 2020-08 |
+| TLS signature scheme | [`0xFE15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp3243 (OQS) | experimental, **unsure** | Also picnicl1fs (Picnic) in OQS-OpenSSL 1.1.1 of 2020-07 |
+| TLS signature scheme | [`0xFE16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | experimental, **unsure** | Also p256_picnicl1fs (Picnic) in OQS-OpenSSL 1.1.1 of 2020-07 |
+| TLS signature scheme | [`0xFE17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp50027 (OQS) | experimental, **unsure** | Also rsa3072_picnicl1fs (Picnic) in OQS-OpenSSL 1.1.1 of 2020-07 |
+| TLS signature scheme | [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | experimental, **unsure** | Also picnic3l1 (Picnic) in OQS-OpenSSL 1.1.1 of 2022-08 |
+| TLS signature scheme | [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | experimental, **unsure** | Also p256_picnic3l1 (Picnic) in OQS-OpenSSL 1.1.1 of 2022-08 |
+| TLS signature scheme | [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | experimental, **unsure** | Also rsa3072_picnic3l1 (Picnic) in OQS-OpenSSL 1.1.1 of 2022-08 |
+| X.509 OID | [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | experimental, **unsure** | Also AIMer in the KpqC oqs-provider fork |
+| X.509 OID | [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | experimental, **unsure** | Also SMAUG-T in the KpqC oqs-provider fork |
+| X.509 OID | [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | experimental, **unsure** | Also HAETAE in the KpqC oqs-provider fork |
+
+<details>
+<summary><strong>Old key exchange identifiers and cipher suites (84)</strong></summary>
+
+| Protocol | Identifier | Name | Family | Origin | Status |
+| --- | --- | --- | --- | --- | --- |
+| TLS key exchange group | [`0x6399`](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml) | X25519Kyber768Draft00 | Kyber | NIST | **old** (obsolete) |
+| TLS key exchange group | [`0x639A`](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml) | SecP256r1Kyber768Draft00 | Kyber | NIST | **old** (obsolete) |
+| TLS key exchange group | [`0x4138`](https://github.com/zeek/zeek/blob/v9.0.2/scripts/base/protocols/ssl/consts.zeek) | CECPQ2 | NTRU-HRSS | Google | **old** (obsolete) |
+| TLS key exchange group | [`0x0203-0x0205`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM (OQS &lt;= 0.6) | FrodoKEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F00-0x2F05`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM P-hybrids (OQS &lt;= 0.6) | FrodoKEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F80-0x2F83`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM X-hybrids (OQS &lt;= 0.6) | FrodoKEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | kyber512 (OQS &lt;= 0.6) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023C-0x023D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | kyber768/kyber1024 (OQS &lt;= 0.6) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber768 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber1024 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0247-0x0249`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | ML-KEM ipd (OQS &lt;= 0.6) | ML-KEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F39-0x2F3A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | Kyber hybrids (OQS &lt;= 0.6) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F39`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_kyber512 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_kyber512 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3C-0x2F3D`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | Kyber hybrids (OQS &lt;= 0.6) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_kyber768 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_kyber1024 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F90`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | x448_kyber768 (OQS &lt;= 0.6) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F47-0x2F49`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | ML-KEM ipd hybrids (OQS &lt;= 0.6) | ML-KEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2FB3-0x2FB5`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | ML-KEM ipd hybrids (OQS &lt;= 0.6) | ML-KEM | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0206`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l1cpa (OQS NIST round 2) | BIKE | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x0207`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l3cpa (OQS NIST round 2) | BIKE | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x020F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber512 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x0210`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber768 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x0211`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber1024 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x0223`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l1fo (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0224`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bike1l3fo (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0229`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s512 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x022A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s768 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x022B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s1024 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x022C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc1 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x022D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc3 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x022E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc5 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0238`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bikel1 (OQS NIST round 3) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | bikel3 (OQS NIST round 3) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s512 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x023F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s768 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x0240`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | kyber90s1024 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_bike1l1cpa (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_bike1l3cpa (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F0F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_kyber512 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_kyber768 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_kyber1024 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F23`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_bike1l1fo (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F24`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_bike1l3fo (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F26`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_kyber512 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F28`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_bike1l1fo (OQS NIST round 2) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F1F`](https://github.com/aws/s2n-tls/blob/v1.3.10/tls/s2n_tls_parameters.h) | secp256r1_sikep434 (s2n-tls) | SIKE | Amazon | **old** (obsolete) |
+| TLS key exchange group | [`0x2F27`](https://github.com/aws/s2n-tls/blob/v1.3.10/tls/s2n_tls_parameters.h) | x25519_sikep434 (s2n-tls) | SIKE | Amazon | **old** (obsolete) |
+| TLS key exchange group | [`0x2F29`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_kyber90s512 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F2A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_kyber90s768 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F2B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_kyber90s1024 (OQS NIST round 2) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F2C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_hqc1 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F2D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_hqc3 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F2E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_hqc5 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F37`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_bikel1 (OQS NIST round 3) | BIKE | OQS | **old** (obsolete), **unsure** |
+| TLS key exchange group | [`0x2F38`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_bikel1 (OQS NIST round 3) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_bikel3 (OQS NIST round 3) | BIKE | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_kyber90s512 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F3F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_kyber90s768 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2F40`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_kyber90s1024 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2FA9`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_kyber90s512 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2FAA`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x448_kyber90s768 (OQS NIST round 3) | Kyber | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2FAC`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_hqc1 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0x2FAD`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x448_hqc3 (OQS NIST round 3) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc1 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p256_hqc1 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x25519_hqc1 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc3 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p384_hqc3 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | x448_hqc3 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | hqc5 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS key exchange group | [`0xFE1F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/oqs-template/generate.yml) | p521_hqc5 (OQS NIST round 4) | HQC | OQS | **old** (obsolete) |
+| TLS cipher suite | [`0x16B7-0x16BA`](https://github.com/zeek/zeek/blob/v9.0.2/scripts/base/protocols/ssl/consts.zeek) | TLS_CECPQ1_* | NewHope | Google | **old** (obsolete) |
+| TLS cipher suite | [`0xFF04`](https://github.com/aws/s2n-tls/blob/v1.3.10/tls/s2n_tls_parameters.h) | TLS_ECDHE_BIKE_RSA_WITH_AES_256_GCM_SHA384 (s2n-tls) | BIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF08`](https://github.com/aws/s2n-tls/blob/v1.3.10/tls/s2n_tls_parameters.h) | TLS_ECDHE_SIKE_RSA_WITH_AES_256_GCM_SHA384 (s2n-tls) | SIKE | Amazon | **old** (obsolete) |
+| TLS cipher suite | [`0xFF0C`](https://github.com/aws/s2n-tls/blob/v1.3.10/tls/s2n_tls_parameters.h) | TLS_ECDHE_KYBER_RSA_WITH_AES_256_GCM_SHA384 (s2n-tls) | Kyber | Amazon | **old** (obsolete) |
+| SSH key exchange | [`sntrup4591761x25519-sha512@tinyssh.org`](https://www.openssh.com/releasenotes.html) | sntrup4591761x25519-sha512@tinyssh.org | NTRU Prime | OpenSSH | **old** (obsolete) |
+| X.509 OID | [`2.16.840.1.114027.80.5.2.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-kem/) | Composite ML-KEM prototype | ML-KEM | IETF | **old** (obsolete) |
+| HPKE KEM (ECH) | [`0x0030`](https://www.iana.org/assignments/hpke/hpke.xhtml) | X25519Kyber768Draft00 | Kyber | Cloudflare | **old** (obsolete) |
+| X.509 OID | [`1.3.6.1.4.1.22554.3.1.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | NewHope (Bouncy Castle) | NewHope | Bouncy Castle | **old** (obsolete) |
+| X.509 OID | [`1.3.6.1.4.1.22554.5.3.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SABER (Bouncy Castle) | SABER | Bouncy Castle | **old** (obsolete) |
+| X.509 OID | [`1.3.6.1.4.1.22554.5.4.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SIKE (Bouncy Castle) | SIKE | Bouncy Castle | **old** (obsolete) |
+| X.509 OID | [`1.3.6.1.4.1.22554.5.6.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Kyber (Bouncy Castle) | Kyber | Bouncy Castle | **old** (obsolete) |
+
+</details>
+
+The tables below label the old signature identifiers.
+
 <!-- pqc-signatures:start -->
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 ## PQC signatures supported
@@ -22,7 +162,7 @@ The tables have a column for the parser:
 The other columns:
 
 - **Type**: *pure* is a post-quantum signature on its own. *Composite* and *hybrid* combine it with RSA, ECDSA or EdDSA. *Mixed* marks a code range or OID arc that covers both pure and hybrid entries. *Stateful hash-based* is XMSS or LMS.
-- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends).
+- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends). [**Old** and **unsure**](#old-unsure-and-unknown-identifiers) mark identifiers to read with care.
 
 ### TLS
 
@@ -103,10 +243,10 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0xFF93`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5s (OQS) | SNOVA | pure | OQS | experimental | yes |
 | [`0xFF94`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
 | [`0xFE00-0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | mixed | OQS | experimental | yes |
-| [`0xFE00`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc (OQS) | UOV | pure | OQS | experimental | yes |
-| [`0xFE01`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc (OQS) | UOV | hybrid | OQS | experimental | yes |
-| [`0xFE02`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc_skc (OQS) | UOV | pure | OQS | experimental | yes |
-| [`0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc_skc (OQS) | UOV | hybrid | OQS | experimental | yes |
+| [`0xFE00`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc (OQS) | UOV | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE01`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc (OQS) | UOV | hybrid | OQS | experimental, **unsure** | yes |
+| [`0xFE02`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_ip_pkc_skc (OQS) | UOV | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE03`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_ov_ip_pkc_skc (OQS) | UOV | hybrid | OQS | experimental, **unsure** | yes |
 | [`0xFF0A-0xFF21`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | UOV and hybrids (OQS 0.12) | UOV | mixed | OQS | experimental | yes |
 | [`0xFF0A`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Is (OQS 0.12) | UOV | pure | OQS | experimental | yes |
 | [`0xFF0B`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | OV_Ip (OQS 0.12) | UOV | pure | OQS | experimental | yes |
@@ -133,13 +273,13 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0xFF20`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_OV_III_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
 | [`0xFF21`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p521_OV_V_pkc_skc (OQS 0.12) | UOV | hybrid | OQS | experimental | yes |
 | [`0xFE04-0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | FAEST (OQS) | FAEST | mixed | OQS | experimental | yes |
-| [`0xFE04`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128f (OQS) | FAEST | pure | OQS | experimental | yes |
-| [`0xFE05`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128f (OQS) | FAEST | hybrid | OQS | experimental | yes |
-| [`0xFE06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192f (OQS) | FAEST | pure | OQS | experimental | yes |
-| [`0xFE07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192f (OQS) | FAEST | hybrid | OQS | experimental | yes |
-| [`0xFE08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256f (OQS) | FAEST | pure | OQS | experimental | yes |
-| [`0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256f (OQS) | FAEST | hybrid | OQS | experimental | yes |
-| [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
+| [`0xFE04`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest128f (OQS) | FAEST | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE05`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faest128f (OQS) | FAEST | hybrid | OQS | experimental, **unsure** | yes |
+| [`0xFE06`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest192f (OQS) | FAEST | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE07`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faest192f (OQS) | FAEST | hybrid | OQS | experimental, **unsure** | yes |
+| [`0xFE08`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | faest256f (OQS) | FAEST | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE09`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_faest256f (OQS) | FAEST | hybrid | OQS | experimental, **unsure** | yes |
+| [`0xFE0A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l1gf2fast (OQS) | SDitH | pure | OQS | experimental, **unsure** | yes |
 | [`0xFE10-0xFE14`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH (OQS) | SDitH | mixed | OQS | experimental | yes |
 | [`0xFE10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`0xFE11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l3gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
@@ -147,16 +287,16 @@ TLS signature schemes come from the [IANA TLS SignatureScheme registry](https://
 | [`0xFE13`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sdith3l5gf2fast (OQS) | SDitH | pure | OQS | experimental | yes |
 | [`0xFE14`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`0xFE15-0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign (OQS) | SQIsign | mixed | OQS | experimental | yes |
-| [`0xFE15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp3243 (OQS) | SQIsign | pure | OQS | experimental | yes |
-| [`0xFE16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
-| [`0xFE17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp50027 (OQS) | SQIsign | pure | OQS | experimental | yes |
+| [`0xFE15`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp3243 (OQS) | SQIsign | pure | OQS | experimental, **unsure** | yes |
+| [`0xFE16`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | SQIsign | hybrid | OQS | experimental, **unsure** | yes |
+| [`0xFE17`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp50027 (OQS) | SQIsign | pure | OQS | experimental, **unsure** | yes |
 | [`0xFE18`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sqisignp50027 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`0xFE19`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | sqisignp66417 (OQS) | SQIsign | pure | OQS | experimental | yes |
 | [`0xFE1A`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sqisignp66417 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`0xFE1B-0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | QR-UOV | mixed | Japan | experimental | yes |
-| [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
-| [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
-| [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
+| [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | QR-UOV | pure | Japan | experimental, **unsure** | yes |
+| [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental, **unsure** | yes |
+| [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | QR-UOV | pure | Japan | experimental, **unsure** | yes |
 | [`0xFE1E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
 | [`0xFE1F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | QR-UOV | pure | Japan | experimental | yes |
 | [`0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
@@ -318,8 +458,8 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.6.1.5.5.7.6.52`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-RSA3072-PSS-SHA512 | ML-DSA | composite | IETF | standard | yes |
 | [`1.3.6.1.5.5.7.6.53`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-RSA4096-PSS-SHA512 | ML-DSA | composite | IETF | standard | yes |
 | [`1.3.6.1.5.5.7.6.54`](https://www.rfc-editor.org/rfc/rfc10073) | id-MLDSA87-ECDSA-P521-SHA512 | ML-DSA | composite | IETF | standard | yes |
-| [`2.16.840.1.114027.80.8.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.9.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | obsolete | yes |
+| [`2.16.840.1.114027.80.8.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.9.1.*`](https://datatracker.ietf.org/doc/draft-ietf-lamps-pq-composite-sigs/) | Composite ML-DSA prototype | ML-DSA | composite | IETF | **old** (obsolete) | yes |
 | [`1.3.6.1.5.5.7.6.34`](https://www.rfc-editor.org/rfc/rfc9802) | XMSS | XMSS | stateful hash-based | NIST | standard | yes |
 | [`1.3.6.1.5.5.7.6.35`](https://www.rfc-editor.org/rfc/rfc9802) | XMSS^MT | XMSS | stateful hash-based | NIST | standard | yes |
 | [`1.2.840.113549.1.9.16.3.17`](https://www.rfc-editor.org/rfc/rfc9708) | id-alg-hss-lms-hashsig | LMS | stateful hash-based | NIST | standard | yes |
@@ -409,7 +549,7 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.9999.10.9.2`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | p384_snova3784 (OQS 0.12) | SNOVA | hybrid | OQS | experimental | yes |
 | [`1.3.9999.10.9.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | snova5s (OQS) | SNOVA | pure | OQS | experimental | yes |
 | [`1.3.9999.10.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_snova5s (OQS) | SNOVA | hybrid | OQS | experimental | yes |
-| [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | MQOM | mixed | OQS | experimental | yes |
+| [`1.3.9999.11.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | MQOM and hybrids (OQS) | MQOM | mixed | OQS | experimental, **unsure** | yes |
 | [`1.3.9999.11.1.1`](https://github.com/open-quantum-safe/oqs-provider/blob/0.12.0/ALGORITHMS.md) | mqom2cat1gf16fastr5 (OQS 0.12) | MQOM | pure | OQS | experimental | yes |
 | [`1.3.9999.11.1.10`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_mqom3cat1gf16fastct (OQS) | MQOM | hybrid | OQS | experimental | yes |
 | [`1.3.9999.11.1.11`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | mqom3cat1gf16fastot (OQS) | MQOM | pure | OQS | experimental | yes |
@@ -520,7 +660,7 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.9999.12.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faestem128s (OQS) | FAEST | hybrid | OQS | experimental | yes |
 | [`1.3.9999.12.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_faestem128f (OQS) | FAEST | hybrid | OQS | experimental | yes |
 | [`1.3.9999.12.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_faestem192s (OQS) | FAEST | hybrid | OQS | experimental | yes |
-| [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | SDitH | hybrid | OQS | experimental | yes |
+| [`1.3.9999.13.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SDitH hybrids (OQS) | SDitH | hybrid | OQS | experimental, **unsure** | yes |
 | [`1.3.9999.13.13.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2short (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`1.3.9999.13.14.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sdith3l1gf2fast (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`1.3.9999.13.15.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2short (OQS) | SDitH | hybrid | OQS | experimental | yes |
@@ -533,7 +673,7 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.9999.13.22.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sdith3l3gf2fastcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`1.3.9999.13.23.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2shortcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
 | [`1.3.9999.13.24.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sdith3l5gf2fastcipherpow (OQS) | SDitH | hybrid | OQS | experimental | yes |
-| [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | SQIsign | hybrid | OQS | experimental | yes |
+| [`1.3.9999.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | SQIsign hybrids (OQS) | SQIsign | hybrid | OQS | experimental, **unsure** | yes |
 | [`1.3.9999.14.1.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_sqisignp3243 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`1.3.9999.14.2.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_sqisignp50027 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
 | [`1.3.9999.14.3.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_sqisignp66417 (OQS) | SQIsign | hybrid | OQS | experimental | yes |
@@ -583,7 +723,7 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.9999.15.7.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
 | [`1.3.9999.15.8.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q7l10shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
 | [`1.3.9999.15.9.4`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q127l3shake (OQS) | QR-UOV | hybrid | Japan | experimental | yes |
-| [`1.3.9999.6.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | SPHINCS+ (OQS legacy) | SPHINCS+ | pure | OQS | obsolete | yes |
+| [`1.3.9999.6.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | SPHINCS+ (OQS legacy) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
 | [`1.3.9999.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | Other OQS experimental | OQS | mixed | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.14.*`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | UOV (OQS) | UOV | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.14.1.3`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | ov_is (OQS) | UOV | pure | OQS | experimental | yes |
@@ -671,7 +811,7 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.3.6.1.4.1.62245.2.1.5.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp192fast (OQS) / CROSSrsdp192fast (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.62245.2.1.6.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp192small (OQS) / CROSSrsdp192small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
 | [`1.3.6.1.4.1.62245.2.1.9.2.2`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | crossrsdp256small (OQS) / CROSSrsdp256small (OQS 0.12) | CROSS | pure | OQS | experimental | yes |
-| [`1.3.6.1.4.1.2.267.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | Dilithium/Kyber round 3 (legacy) | Dilithium | pure | OQS | obsolete | yes |
+| [`1.3.6.1.4.1.2.267.*`](https://github.com/open-quantum-safe/oqs-provider/blob/0.5.3/oqs-template/generate.yml) | Dilithium/Kyber round 3 (legacy) | Dilithium | pure | OQS | **old** (obsolete) | yes |
 | [`1.3.6.1.4.1.22554.2.18.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAETAE (Bouncy Castle) | HAETAE | pure | Korea | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.20.*`](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | AIMer (Bouncy Castle) | AIMer | pure | Korea | experimental | yes |
 | [`1.3.9999.100.1`](https://github.com/17seetwice/oqs-provider-with-kpqc/blob/4016191bbf8d53e4122fe6bd408e04530180b59c/oqsprov/oqsprov_capabilities.c) | haetae2 (oqs-provider-with-kpqc) | HAETAE | pure | Korea | experimental | yes |
@@ -691,40 +831,40 @@ This count is for a Zeek built with OpenSSL 4.1. ML-DSA and SLH-DSA names need O
 | [`1.2.156.10197.1.509.1`](https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/aigis-provider/include/aigis_cert.h) | Aigis-sig1 with SM3 (tlcp-pqc fork) | Aigis-sig | pure | China | experimental | yes |
 | [`1.2.156.10197.1.510.1`](https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/aigis-provider/include/aigis_cert.h) | Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork) | Aigis-sig | composite | China | experimental | yes |
 | [`1.2.156.10197.1.512.1`](https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/aigis-provider/include/aigis_cert.h) | Aigis-sig1 + SM2 key (tlcp-pqc fork) | Aigis-sig | composite | China | experimental | yes |
-| [`1.3.6.1.4.1.22554.2.1.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS-256 (Bouncy Castle) | SPHINCS | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.1.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS-256 (Bouncy Castle) | SPHINCS | pure | Bouncy Castle | **old** (obsolete) | yes |
 | [`1.3.6.1.4.1.22554.2.2.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | XMSS (Bouncy Castle) | XMSS | stateful hash-based | Bouncy Castle | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.3.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | XMSS^MT (Bouncy Castle) | XMSS | stateful hash-based | Bouncy Castle | experimental | yes |
-| [`1.3.6.1.4.1.22554.2.4.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | qTESLA (Bouncy Castle) | qTESLA | pure | Bouncy Castle | obsolete | yes |
-| [`1.3.6.1.4.1.22554.2.5.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS+ (Bouncy Castle) | SPHINCS+ | pure | Bouncy Castle | obsolete | yes |
-| [`1.3.6.1.4.1.22554.2.6.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Picnic (Bouncy Castle) | Picnic | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.4.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | qTESLA (Bouncy Castle) | qTESLA | pure | Bouncy Castle | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.22554.2.5.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | SPHINCS+ (Bouncy Castle) | SPHINCS+ | pure | Bouncy Castle | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.22554.2.6.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Picnic (Bouncy Castle) | Picnic | pure | Bouncy Castle | **old** (obsolete) | yes |
 | [`1.3.6.1.4.1.22554.2.7.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Falcon (Bouncy Castle) | FN-DSA | pure | Bouncy Castle | experimental | yes |
-| [`1.3.6.1.4.1.22554.2.8.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Dilithium (Bouncy Castle) | Dilithium | pure | Bouncy Castle | obsolete | yes |
-| [`1.3.6.1.4.1.22554.2.9.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Rainbow (Bouncy Castle) | Rainbow | pure | Bouncy Castle | obsolete | yes |
+| [`1.3.6.1.4.1.22554.2.8.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Dilithium (Bouncy Castle) | Dilithium | pure | Bouncy Castle | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.22554.2.9.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | Rainbow (Bouncy Castle) | Rainbow | pure | Bouncy Castle | **old** (obsolete) | yes |
 | [`1.3.6.1.4.1.22554.2.10.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MAYO (Bouncy Castle) | MAYO | pure | Bouncy Castle | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.13.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | MQOM (Bouncy Castle) | MQOM | pure | Bouncy Castle | experimental | yes |
 | [`1.3.6.1.4.1.22554.2.15.*`](https://github.com/bcgit/bc-java/blob/91ac102e76db7a7dfbdfb61d1e67847774288253/core/src/main/java/org/bouncycastle/asn1/bc/BCObjectIdentifiers.java) | HAWK (Bouncy Castle) | HAWK | pure | Bouncy Castle | experimental | yes |
-| [`2.16.840.1.114027.80.5.1.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PKCS15-SHA256 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.2`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-P256-SHA256 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.3`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-brainpoolP256r1-SHA256 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.4`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-Ed25519 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.5`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-P384-SHA384 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.6`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-brainpoolP384r1-SHA384 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.7`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-Ed448 | Dilithium | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.8`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.9`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.10`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.8.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 (2023) | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.9.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 (2023) | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.10.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 (2023) | FN-DSA | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.11`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-P256-SHA256 | SPHINCS+ | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.12`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-brainpoolP256r1-SHA256 | SPHINCS+ | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.13`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-Ed25519 | SPHINCS+ | composite | IETF | obsolete | yes |
-| [`2.16.840.1.114027.80.5.1.14`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PSS-SHA256 | Dilithium | composite | IETF | obsolete | yes |
-| [`1.3.6.1.4.1.18227.999.1.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium2 (OpenCA) | Dilithium | pure | OpenCA | obsolete | yes |
-| [`1.3.6.1.4.1.18227.999.1.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3 (OpenCA) | Dilithium | pure | OpenCA | obsolete | yes |
-| [`1.3.6.1.4.1.18227.999.2.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA) | FN-DSA | pure | OpenCA | obsolete | yes |
-| [`1.3.6.1.4.1.18227.999.2.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-1024 (OpenCA) | FN-DSA | pure | OpenCA | obsolete | yes |
-| [`1.3.6.1.4.1.18227.999.2.3.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA 2023) | FN-DSA | pure | OpenCA | obsolete | yes |
+| [`2.16.840.1.114027.80.5.1.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PKCS15-SHA256 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.2`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-P256-SHA256 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.3`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-ECDSA-brainpoolP256r1-SHA256 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.4`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-Ed25519 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.5`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-P384-SHA384 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.6`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-ECDSA-brainpoolP384r1-SHA384 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.7`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium5-Ed448 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.8`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.9`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.10`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.8.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-P256-SHA256 (2023) | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.9.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-ECDSA-brainpoolP256r1-SHA256 (2023) | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.10.1`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon512-Ed25519 (2023) | FN-DSA | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.11`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-P256-SHA256 | SPHINCS+ | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.12`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-ECDSA-brainpoolP256r1-SHA256 | SPHINCS+ | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.13`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | SPHINCSplusSHA256128sSimple-Ed25519 | SPHINCS+ | composite | IETF | **old** (obsolete) | yes |
+| [`2.16.840.1.114027.80.5.1.14`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3-RSA-PSS-SHA256 | Dilithium | composite | IETF | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.18227.999.1.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium2 (OpenCA) | Dilithium | pure | OpenCA | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.18227.999.1.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Dilithium3 (OpenCA) | Dilithium | pure | OpenCA | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.18227.999.2.1.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA) | FN-DSA | pure | OpenCA | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.18227.999.2.2.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-1024 (OpenCA) | FN-DSA | pure | OpenCA | **old** (obsolete) | yes |
+| [`1.3.6.1.4.1.18227.999.2.3.*`](https://github.com/IETF-Hackathon/pqc-certificates/blob/950431193399/docs/oid_mapping_historical.md) | Falcon-512 (OpenCA 2023) | FN-DSA | pure | OpenCA | **old** (obsolete) | yes |
 
 ### SSH
 
@@ -739,26 +879,26 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 | Host key algorithm | Family | Type | Origin | Status | Rust parser |
 | --- | --- | --- | --- | --- | --- |
 | [`ssh-mldsa-44`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`ssh-ml-dsa-44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
-| [`ssh-mldsa44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
+| [`ssh-ml-dsa-44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
+| [`ssh-mldsa44`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`x509v3-mldsa-44`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`ssh-mldsa-65`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`ssh-ml-dsa-65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
-| [`ssh-mldsa65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
+| [`ssh-ml-dsa-65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
+| [`ssh-mldsa65`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`x509v3-mldsa-65`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`ssh-mldsa-87`](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
-| [`ssh-ml-dsa-87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
-| [`ssh-mldsa87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | obsolete | yes |
+| [`ssh-ml-dsa-87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
+| [`ssh-mldsa87`](https://www.ietf.org/archive/id/draft-sfluhrer-ssh-mldsa-00.txt) | ML-DSA | pure | NIST | **old** (obsolete) | yes |
 | [`mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`x509v3-mldsa-87`](https://datatracker.ietf.org/doc/draft-rpe-ssh-x509-mldsa/) | ML-DSA | pure | NIST | draft | yes |
 | [`ssh-mldsa44-ed25519`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa87-p384`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa44-ed25519-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa87-p384-cert`](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-mldsa44-ed25519@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | obsolete | yes |
-| [`ssh-mldsa44-ed25519-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | obsolete | yes |
+| [`ssh-mldsa44-ed25519@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | **old** (obsolete) | yes |
+| [`ssh-mldsa44-ed25519-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_4_P1/ssh-mldsa-eddsa.c) | ML-DSA | composite | OpenSSH | **old** (obsolete) | yes |
 | [`ssh-mldsa65-ed25519@openssh.com`](https://datatracker.ietf.org/doc/draft-miller-sshm-mldsa65-ed25519-composite-sigs/) | ML-DSA | composite | OpenSSH | draft | yes |
 | [`ssh-mldsa44-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa65-es256`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
@@ -766,8 +906,8 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 | [`ssh-mldsa87-es384`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-mldsa87-ed448`](https://datatracker.ietf.org/doc/draft-sun-ssh-composite-sigs/) | ML-DSA | composite | IETF | draft | yes |
 | [`ssh-ed25519-ml-dsa-65`](https://datatracker.ietf.org/doc/draft-josefsson-ssh-ed25519mldsa65/) | ML-DSA | composite | IETF | draft | yes |
-| [`ssh-xmss@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | obsolete | yes |
-| [`ssh-xmss-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | obsolete | yes |
+| [`ssh-xmss@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | **old** (obsolete) | yes |
+| [`ssh-xmss-cert-v01@openssh.com`](https://github.com/openssh/openssh-portable/blob/V_10_0_P2/ssh-xmss.c) | XMSS | stateful hash-based | OpenSSH | **old** (obsolete) | yes |
 | [`ssh-falcon512`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | FN-DSA | pure | OQS | experimental | yes |
 | [`ssh-falcon1024`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | FN-DSA | pure | OQS | experimental | yes |
 | [`ssh-mayo2`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | MAYO | pure | OQS | experimental | yes |
@@ -780,15 +920,15 @@ SSH signatures are the server host key algorithms. Zeek logs the negotiated algo
 | [`ssh-ecdsa-nistp384-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes |
 | [`ssh-ecdsa-nistp521-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes |
 | [`ssh-p256-*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/ssh-oqs.c) | OQS hybrid | hybrid | OQS | experimental | yes |
-| [`ssh-sphincssha2128fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes |
-| [`ssh-sphincssha2256fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes |
-| [`ssh-sphincssha256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes |
-| [`ssh-sphincsshake256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes |
-| [`ssh-sphincsharaka128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | obsolete | yes |
-| [`ssh-dilithium2`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes |
-| [`ssh-dilithium3`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes |
-| [`ssh-dilithium5`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | obsolete | yes |
-| [`ssh-picnic*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v7.9/ssh-oqs.c) | Picnic | pure | OQS | obsolete | yes |
+| [`ssh-sphincssha2128fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-sphincssha2256fsimple`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-sphincssha256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-sphincsshake256128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-sphincsharaka128frobust`](https://github.com/open-quantum-safe/openssh/blob/OQS-v9/ssh-oqs.c) | SPHINCS+ | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-dilithium2`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-dilithium3`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-dilithium5`](https://github.com/open-quantum-safe/openssh/blob/OQS-v8/ssh-oqs.c) | Dilithium | pure | OQS | **old** (obsolete) | yes |
+| [`ssh-picnic*`](https://github.com/open-quantum-safe/openssh/blob/OQS-v7.9/ssh-oqs.c) | Picnic | pure | OQS | **old** (obsolete) | yes |
 
 ### DNSSEC
 
@@ -860,9 +1000,9 @@ Sovereign signature identifiers that PQSee names:
 | Nation | Protocol | Identifier | Algorithm | Type | Status | Rust parser |
 | --- | --- | --- | --- | --- | --- | --- |
 | Japan | TLS | [`0xFE1B-0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/main/ALGORITHMS.md) | QR-UOV (OQS) | mixed | experimental | yes |
-| Japan | TLS | [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | pure | experimental | yes |
-| Japan | TLS | [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | hybrid | experimental | yes |
-| Japan | TLS | [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | pure | experimental | yes |
+| Japan | TLS | [`0xFE1B`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov1q31l10shake (OQS) | pure | experimental, **unsure** | yes |
+| Japan | TLS | [`0xFE1C`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p256_qruov1q31l10shake (OQS) | hybrid | experimental, **unsure** | yes |
+| Japan | TLS | [`0xFE1D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov3q31l10shake (OQS) | pure | experimental, **unsure** | yes |
 | Japan | TLS | [`0xFE1E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_qruov3q31l10shake (OQS) | hybrid | experimental | yes |
 | Japan | TLS | [`0xFE1F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | qruov5q31l10shake (OQS) | pure | experimental | yes |
 | Japan | TLS | [`0xFE20`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p521_qruov5q31l10shake (OQS) | hybrid | experimental | yes |
@@ -1003,9 +1143,9 @@ Sovereign key exchange (KEM) identifiers that PQSee names. Zeek logs the selecte
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2D`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | p384_frodo976shake (OQS) | hybrid | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2E`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | x448_frodo976shake (OQS) | hybrid | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0xFE2F`](https://github.com/open-quantum-safe/oqs-provider/blob/d0c1d540361ba3919ba0480c0b1f7f455d80eff7/ALGORITHMS.md) | frodo1344aes (OQS) | pure | experimental |
-| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x0203-0x0205`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM (OQS &lt;= 0.6) | pure | obsolete |
-| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x2F00-0x2F05`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM P-hybrids (OQS &lt;= 0.6) | hybrid | obsolete |
-| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x2F80-0x2F83`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM X-hybrids (OQS &lt;= 0.6) | hybrid | obsolete |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x0203-0x0205`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM (OQS &lt;= 0.6) | pure | **old** (obsolete) |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x2F00-0x2F05`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM P-hybrids (OQS &lt;= 0.6) | hybrid | **old** (obsolete) |
+| Europe (BSI, ANSSI, NLNCSA, NÚKIB) | TLS | [`0x2F80-0x2F83`](https://github.com/open-quantum-safe/oqs-provider/blob/0.6.0/oqs-template/generate.yml) | FrodoKEM X-hybrids (OQS &lt;= 0.6) | hybrid | **old** (obsolete) |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | SSH | [`frodokem-640-aes-sha256`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md) | frodokem-640-aes-sha256 (OQS) | pure | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | SSH | [`frodokem-640-shake-sha256`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md) | frodokem-640-shake-sha256 (OQS) | pure | experimental |
 | Europe (BSI, ANSSI, NLNCSA, NÚKIB) | SSH | [`frodokem-976-aes-sha384`](https://github.com/open-quantum-safe/openssh/blob/OQS-v10/README.md) | frodokem-976-aes-sha384 (OQS) | pure | experimental |

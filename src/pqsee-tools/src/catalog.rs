@@ -240,12 +240,26 @@ fn kem_type(rows: &[Row], row: &Row) -> &'static str {
     }
 }
 
+fn has_label(row: &Row, label: &str) -> bool {
+    get(row, "label").split(';').any(|l| l == label)
+}
+
+/// The status with the labels of the row: `**old** (obsolete)`, `experimental, **unsure**`.
+fn status(row: &Row) -> String {
+    let status = get(row, "status");
+    let mut out = if has_label(row, "old") { format!("**old** ({status})") } else { status.to_string() };
+    if has_label(row, "unsure") {
+        out.push_str(", **unsure**");
+    }
+    out
+}
+
 fn common(rows: &[Row], row: &Row) -> Vec<String> {
     vec![
         text(get(row, "family")),
         sig_type(rows, row).to_string(),
         text(get(row, "origin")),
-        get(row, "status").to_string(),
+        status(row),
     ]
 }
 
@@ -403,7 +417,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                     code(r),
                     text(get(r, "name")),
                     sig_type(&catalog.all, r).to_string(),
-                    get(r, "status").to_string(),
+                    status(r),
                     zeek(protocol, r),
                     "yes".to_string(),
                 ]
@@ -428,7 +442,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
                     code(r),
                     text(get(r, "name")),
                     kem_type(&catalog.all, r).to_string(),
-                    get(r, "status").to_string(),
+                    status(r),
                 ]
             }),
         ));
@@ -555,7 +569,8 @@ fn section(catalog: &Catalog) -> String {
          hash-based* is XMSS or LMS."
             .to_string(),
         "- **Status**: *standard*, *draft* (IETF draft or provisional registration), *vendor*, *experimental* \
-         (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends)."
+         (Open Quantum Safe and other test code points) or *obsolete* (superseded names that old software still sends). \
+         [**Old** and **unsure**](#old-unsure-and-unknown-identifiers) mark identifiers to read with care."
             .to_string(),
         String::new(),
         "### TLS".to_string(),
@@ -734,6 +749,59 @@ fn section(catalog: &Catalog) -> String {
     parts.join("\n")
 }
 
+/// What the labels mean, every unsure identifier, and the old ones that the
+/// signature tables do not list.
+fn labels(catalog: &Catalog) -> String {
+    let with = |label: &str| catalog.all.iter().filter(|r| has_label(r, label)).collect::<Vec<_>>();
+    let (old, unsure) = (with("old"), with("unsure"));
+    let protocol = |r: &Row| {
+        let name = get(r, "protocol");
+        PROTOCOLS.iter().find(|(p, _)| *p == name).map_or(name, |(_, label)| label).to_string()
+    };
+    let unlisted: Vec<&&Row> = old.iter().filter(|r| kind_label(get(r, "kind")).is_empty()).collect();
+    [
+        "## Old, unsure and unknown identifiers".to_string(),
+        String::new(),
+        format!(
+            "- **Old** ({} identifiers): obsolete. A newer identifier replaced it, or the algorithm was dropped. Only old software \
+             still uses it.",
+            old.len()
+        ),
+        format!(
+            "- **Unsure** ({} identifiers): different projects or releases gave the same identifier to different algorithms. PQSee \
+             prints the name in this catalog, but the identifier alone does not prove which algorithm is in use. Check the key and \
+             signature sizes. We label only the conflicts that we found; other private-use identifiers can conflict too.",
+            unsure.len()
+        ),
+        "- **Unknown**: seen in traffic, but no document that we know assigns it. Unknown identifiers have no row in this catalog. \
+         Reports show them as `unknown-<number>`, `(unlisted)` or a bare OID, and `pqsee analyze --extended` lists them in \
+         `extended-unlisted.csv`."
+            .to_string(),
+        String::new(),
+        "The columns `label` and `note` of the CSV file hold the same labels.".to_string(),
+        String::new(),
+        "**Unsure identifiers**".to_string(),
+        String::new(),
+        table(
+            &["Protocol", "Identifier", "Name in this catalog", "Status", "Conflict"],
+            unsure.iter().map(|r| vec![protocol(r), code(r), text(get(r, "name")), status(r), text(get(r, "note"))]),
+        ),
+        String::new(),
+        format!(
+            "<details>\n<summary><strong>Old key exchange identifiers and cipher suites ({})</strong></summary>\n",
+            unlisted.len()
+        ),
+        table(
+            &["Protocol", "Identifier", "Name", "Family", "Origin", "Status"],
+            unlisted
+                .iter()
+                .map(|r| vec![protocol(r), code(r), text(get(r, "name")), text(get(r, "family")), text(get(r, "origin")), status(r)]),
+        ),
+        "\n</details>\n\nThe tables below label the old signature identifiers.\n\n".to_string(),
+    ]
+    .join("\n")
+}
+
 /// The whole page. `preface` is the hand-written text between the title and
 /// the generated part of the current page, which the page keeps.
 fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
@@ -765,7 +833,7 @@ fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
              of its identifiers. [`{FIGURE}.pdf`]({PDF_DIR}/{FIGURE}.pdf) is the same figure as a PDF.*\n"
         );
     }
-    out + &section(catalog) + "\n"
+    out + "\n" + &labels(catalog) + &section(catalog) + "\n"
 }
 
 /// The hand-written text between the title and the generated comment.
@@ -1255,6 +1323,17 @@ mod tests {
         let current = std::fs::read_to_string(root().join("CATALOG.md")).expect("CATALOG.md");
         assert!(preface(&current).starts_with("The [**sovereign PQC** tables]"));
         assert!(write_page(&root(), true).expect("page"), "CATALOG.md is stale; run {PAGE_COMMAND}");
+    }
+
+    #[test]
+    fn labels_match_the_status_and_explain_conflicts() {
+        for row in csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv")) {
+            let id = format!("{} {}", get(&row, "protocol"), get(&row, "value"));
+            let known = get(&row, "label").split(';').all(|l| ["", "old", "unsure"].contains(&l));
+            assert!(known, "{id}: label {:?}", get(&row, "label"));
+            assert_eq!(has_label(&row, "old"), get(&row, "status") == "obsolete", "{id}: old means obsolete");
+            assert_eq!(has_label(&row, "unsure"), !get(&row, "note").is_empty(), "{id}: unsure needs a note");
+        }
     }
 
     #[test]

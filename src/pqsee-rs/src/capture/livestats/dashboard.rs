@@ -1685,9 +1685,9 @@ mod tests {
         // The row that INTERNET gave up shows one more event.
         for (line, (event, catalog)) in lines[17..22].iter().zip([
             // The newest event comes first.
-            ("Signature    MLDSA44", "All KEMs       2 of 253"),
+            ("Signature    MLDSA44", "All KEMs       2 of 258"),
             ("Signature    ML-DSA-65", "All sigs.      2 of 722"),
-            ("Signature    MLDSA44", "Total          4 of 975"),
+            ("Signature    MLDSA44", "Total          4 of 980"),
             ("Signature    ML-DSA-65", "───────────────────────"),
             ("Hybrid KEM   X25519 + ML-KEM-768", "Sovereign PQC  0 of 124"),
         ]) {
@@ -1695,7 +1695,7 @@ mod tests {
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"));
-        assert!(lines[23].ends_with("4/975 Unique PQC Seen"), "{}", lines[23]);
+        assert!(lines[23].ends_with("4/980 Unique PQC Seen"), "{}", lines[23]);
         let divider = lines[16].chars().position(|c| c == '┳');
         for line in &lines[17..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
@@ -1835,7 +1835,7 @@ mod tests {
         let first = lines.iter().position(|l| l.contains("23:07:05")).unwrap();
         assert!(lines[first].starts_with("┃ 23:07:05 Signature    ML-DSA-65"), "{}", lines[first]);
         assert!(lines[first + 1].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first + 1]);
-        assert!(lines[first].ends_with("┃ All KEMs       1 of 253 ┃"), "{}", lines[first]);
+        assert!(lines[first].ends_with("┃ All KEMs       1 of 258 ┃"), "{}", lines[first]);
     }
 
     #[test]
@@ -2183,12 +2183,12 @@ mod tests {
     fn catalog_counts_identifiers_seen_of_each_type() {
         let mut view = Dashboard::new(&stats(true));
         assert_eq!(view.sample.catalog.len(), 6);
-        assert_eq!(view.sample.catalog_size, 975);
+        assert_eq!(view.sample.catalog_size, 980);
         view.key(Key::ToggleChart);
         let lines = screen(&view, 80, 24);
         for (name, total) in [
             ("KEM", 111),
-            ("Hybrid KEM", 142),
+            ("Hybrid KEM", 147),
             ("Signature", 400),
             ("Hybrid sig.", 260),
             ("Composite", 54),
@@ -2285,14 +2285,14 @@ mod tests {
         let mut view = Dashboard::new(&stats);
         view.chart = false;
         let lines = screen(&view, 80, 24);
-        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 142 ┃"));
+        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 147 ┃"));
         assert!(row(&lines, "┃ Signature ").ends_with("1 of 400 ┃"));
-        assert!(lines[23].ends_with("2/975 Unique PQC Seen"));
+        assert!(lines[23].ends_with("2/980 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && frozen[23].contains("p resume"));
-        assert!(frozen[23].ends_with("2/975 Unique PQC Seen"));
+        assert!(frozen[23].ends_with("2/980 Unique PQC Seen"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
 
