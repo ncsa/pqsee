@@ -29,7 +29,8 @@
 //! Output: `extended-adoption.csv`, `extended-algorithms.csv`,
 //! `extended-origins.csv`, `extended-dnssec.csv`, `extended-unlisted.csv`,
 //! and a printed summary.
-//! Like the default CSVs they hold dates, catalog entries and counts only.
+//! They hold dates, catalog entries and counts, and in the last two also the
+//! names, code points and OIDs that peers sent, with control characters left out.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io;
@@ -601,6 +602,18 @@ fn set(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|t| !t.is_empty() && *t != "-")
 }
 
+/// A negotiated SSH algorithm; a failed negotiation chose none.
+fn agreed(text: &Option<String>) -> Option<&str> {
+    set(text).filter(|t| *t != crate::catalog::FAILED)
+}
+
+/// A name that a peer chose, safe to print and to open in a spreadsheet:
+/// without control characters, and never starting a formula.
+fn shown(text: &str) -> String {
+    let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+    if clean.starts_with(['=', '+', '-', '@']) { format!("'{clean}") } else { clean }
+}
+
 struct Bad;
 
 impl From<io::Error> for Bad {
@@ -657,7 +670,13 @@ fn scan_line<'a>(
             // `sizes` runs parallel to `list` and fills size slot `slot`.
             let mut sized_codes =
                 |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>, sizes: Option<&Vec<u64>>, slot: usize| {
+                    let offered = measure.spec().role == Role::Offered;
                     for (i, code) in list.iter().flatten().enumerate() {
+                        // Clients mix random GREASE values into their lists. One of them,
+                        // 0x0A0A, is also the number a draft asks for mldsa65_ed25519_sha512.
+                        if offered && unlisted::grease(*code) {
+                            continue;
+                        }
                         match resolve.code(protocol, *code) {
                             Some(id) => ids.push(id),
                             None if !unlisted::classical_code(protocol, *code) => {
@@ -712,8 +731,8 @@ fn scan_line<'a>(
                 }
                 tally.count(catalog, measure, text.is_some(), ids);
             };
-            name(Measure::SshKex, Protocol::SshKex, set(&row.kex_alg), [size(row.kex_client_bytes), size(row.kex_server_bytes)]);
-            name(Measure::SshHostKey, Protocol::SshHostkey, set(&row.host_key_alg), [key, signature]);
+            name(Measure::SshKex, Protocol::SshKex, agreed(&row.kex_alg), [size(row.kex_client_bytes), size(row.kex_server_bytes)]);
+            name(Measure::SshHostKey, Protocol::SshHostkey, agreed(&row.host_key_alg), [key, signature]);
             name(Measure::SshHostKeyType, Protocol::SshHostkey, set(&row.host_key_type), [key, 0]);
             name(Measure::SshHostKeySignature, Protocol::SshHostkey, set(&row.host_key_signature), [0, signature]);
             let mut names = |measure: Measure, protocol: Protocol, list: &Option<Vec<String>>| {
@@ -1135,7 +1154,7 @@ impl Report<'_> {
         }
     }
 
-    /// Writes the four extended CSVs into `directory`.
+    /// Writes the five extended CSVs into `directory`.
     pub fn publish(&self, directory: &Path) -> io::Result<()> {
         let scopes = self
             .days
@@ -1249,7 +1268,7 @@ impl Report<'_> {
                     spec.protocol,
                     spec.name,
                     spec.role.name(),
-                    ident.to_string(),
+                    shown(&ident.to_string()),
                     seen.records,
                     seen.sizes[0],
                     seen.sizes[1],
@@ -1268,7 +1287,7 @@ impl Report<'_> {
                 row![
                     measure.spec().name,
                     u64::from(*number),
-                    private.as_deref().unwrap_or(""),
+                    shown(private.as_deref().unwrap_or("")),
                     self.dnssec_label(*number, private.as_deref()),
                     seen.answers,
                     seen.records,
@@ -1315,7 +1334,10 @@ impl Report<'_> {
                 } else if !sized.is_empty() {
                     verdict.push("post-quantum sized".into());
                 }
-                let candidates = Sizes::builtin().candidates(signature, seen.sizes[0], seen.sizes[1]);
+                // Small sizes match classical algorithms as well (an Ed25519 key is as long as
+                // an SLH-DSA-128 one), so only a post-quantum size makes a match evidence.
+                let candidates =
+                    if sized.is_empty() { Vec::new() } else { Sizes::builtin().candidates(signature, seen.sizes[0], seen.sizes[1]) };
                 (*measure, ident, *seen, verdict.join("; "), candidates)
             })
             .collect();
@@ -1441,7 +1463,7 @@ impl Report<'_> {
             for ((measure, number, private), seen) in dnssec.iter().take(8) {
                 let label = self.dnssec_label(*number, private.as_deref());
                 let note = self.dnssec_note(*measure, *number, private.as_deref(), seen);
-                let private = private.as_deref().map(|p| format!(" [{p}]")).unwrap_or_default();
+                let private = private.as_deref().map(|p| format!(" [{}]", shown(p))).unwrap_or_default();
                 let note = if note.is_empty() { String::new() } else { format!("  <- {note}") };
                 text += &format!(
                     "  {number:>3} {:<20} {}, {}, signatures up to {} bytes{note}\n",
@@ -1474,7 +1496,7 @@ impl Report<'_> {
                     let shown: Vec<&str> = candidates.iter().take(3).map(String::as_str).collect();
                     notes.push(format!("sizes match {}", shown.join(", ")));
                 }
-                text += &format!("  {:<36} {:<24} {}  {}\n", measure.spec().label, ident.to_string(), count(seen.records, "record", "records"), notes.join("; "));
+                text += &format!("  {:<36} {:<24} {}  {}\n", measure.spec().label, shown(&ident.to_string()), count(seen.records, "record", "records"), notes.join("; "));
             }
             if suspects.len() > 8 {
                 text += &format!("  +{} more in extended-unlisted.csv\n", suspects.len() - 8);

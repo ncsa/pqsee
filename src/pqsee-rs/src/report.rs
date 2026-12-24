@@ -245,7 +245,9 @@ fn read_csv(path: &Path) -> io::Result<Vec<Vec<String>>> {
 
 /// A plain-text PQC adoption summary of a published CSV directory, from the
 /// TOTAL rows of daily-adoption.csv and the PQC labels in algorithm-totals.csv.
-pub fn adoption_summary(directory: &Path) -> io::Result<String> {
+/// `clock` names the clock of the dates, such as " (UTC)"; `catalog` is the one
+/// that `--extended` counts with.
+pub fn adoption_summary(directory: &Path, clock: &str, catalog: &Catalog) -> io::Result<String> {
     // (protocol, measure) -> (label, protocol log, field, unit)
     const MEASURES: [(&str, &str, &str, &str, &str, &str); 6] = [
         ("TLS", "hybrid_key_exchange", "TLS key exchange", "ssl", "curve", "connections"),
@@ -262,7 +264,7 @@ pub fn adoption_summary(directory: &Path) -> io::Result<String> {
         return Ok("No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.\n".into());
     };
     let span = if first == last { (*first).to_string() } else { format!("{first} to {last}") };
-    let mut text = format!("PQC adoption, {span} (UTC):\n");
+    let mut text = format!("PQC adoption, {span}{clock}:\n");
     for (protocol, measure, label, log, field, unit) in MEASURES {
         let Some(row) = daily.iter().find(|r| r[0] == "TOTAL" && r[2] == protocol && r[3] == measure) else {
             continue;
@@ -291,7 +293,7 @@ pub fn adoption_summary(directory: &Path) -> io::Result<String> {
         .filter(|r| r.len() == 4 && r[0] == "ssl" && r[1] == "curve" && !CATALOG.is_pq("curve", &r[2]))
         .filter_map(|r| {
             let code = r[2].strip_prefix("unknown-")?.parse().ok()?;
-            let id = Catalog::builtin().code(Protocol::TlsGroup, code).filter(|id| id.kind != "classical")?;
+            let id = catalog.code(Protocol::TlsGroup, code).filter(|id| id.kind != "classical")?;
             Some((r[3].parse().unwrap_or(0), r[2].as_str(), id.name.as_str()))
         })
         .collect();
@@ -329,7 +331,7 @@ mod summary_tests {
             "h\nssl,curve,x25519,6\nssl,curve,X25519MLKEM768,2\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
         assert!(text.starts_with("PQC adoption, 2025-01-02 (UTC):\n"), "{text}");
         assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
@@ -341,7 +343,7 @@ mod summary_tests {
             "h\nssl,curve,unknown-12109,3\nssl,curve,unknown-65074,2\nssl,curve,unknown-60000,1\nssl,curve,unknown-29,1\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
         assert!(text.contains("not counted above but counted by --extended: 3 (unknown-12109 = "), "{text}");
         assert!(!text.contains("unknown-60000") && !text.contains("unknown-65074 = "), "{text}");
     }

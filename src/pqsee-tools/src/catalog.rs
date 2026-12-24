@@ -725,7 +725,7 @@ fn section(catalog: &Catalog) -> String {
          [IANA DNSSEC algorithm registry](https://www.iana.org/assignments/dns-sec-alg-numbers/). Zeek writes the \
          number of DNSKEY and DS records into the `answers` field of `dns.log`, as text such as `DNSKEY 13` and \
          `DS 13 2`. It does not log the algorithm of an RRSIG record, which is the signature itself. \
-         `pqsee capture --extended` reads DNS answers on UDP and TCP port 53 and writes a `dnssec` log: one record \
+         `pqsee capture --extended` reads DNS answers on UDP and TCP ports 53 and 5353 and writes a `dnssec` log: one record \
          per DNSKEY, CDNSKEY, DS, CDS and RRSIG algorithm in an answer, with the zone, the key and signature sizes, \
          and the domain name or OID of a private algorithm (numbers 253 and 254), which is where test deployments \
          of unregistered algorithms appear. A test deployment can also reuse the number of a classical algorithm: the \

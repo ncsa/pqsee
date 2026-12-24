@@ -44,6 +44,8 @@ spec:
       # On SIGTERM pqsee ends the capture, then prints the results to the pod log.
       terminationGracePeriodSeconds: 60
       automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
       tolerations:
         # Optional: uncomment to also run on control-plane nodes
         # - key: node-role.kubernetes.io/control-plane

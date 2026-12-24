@@ -22,7 +22,7 @@
 //!   IMAP, POP3, FTP, XMPP, LDAP and NNTP, the PostgreSQL, MySQL and RDP
 //!   upgrades, an HTTP CONNECT tunnel) starts the SSL analyzer; ssl.log
 //!   names the plaintext protocol in `pqsee.starttls`.
-//! * DNS over TCP port 53 is read for DNSSEC records (see [`super::dns`]).
+//! * DNS over TCP ports 53 and 5353 is read for DNSSEC records (see [`super::dns`]).
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::BTreeMap;
@@ -105,6 +105,12 @@ struct Endpoint {
 }
 
 impl Endpoint {
+    /// Whether the stream started with a SYN numbered `seq`, so that another
+    /// SYN with this number is a retransmission.
+    fn starts_at(&self, seq: u32) -> bool {
+        self.next_seq == Some(seq.wrapping_add(1).wrapping_add(self.next as u32))
+    }
+
     /// Places a segment in the stream; returns the chunks now in order.
     fn accept(&mut self, seq: u32, data: &[u8]) -> Vec<Vec<u8>> {
         let Some(next_seq) = self.next_seq else {
@@ -366,8 +372,14 @@ impl Table {
         let now = self.now;
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         let pure_syn = seg.flags & SYN != 0 && seg.flags & ACK == 0;
-        // A new SYN on a closing connection starts a new connection.
-        if pure_syn && self.conns.get(&k).is_some_and(|c| c.closing.is_some() && (c.info.orig_h, c.info.orig_p) == (seg.src, seg.sport)) {
+        // A new SYN on a closing connection starts a new connection. So does one
+        // with another sequence number: the capture missed the end.
+        if pure_syn
+            && self.conns.get(&k).is_some_and(|c| {
+                (c.info.orig_h, c.info.orig_p) == (seg.src, seg.sport)
+                    && (c.closing.is_some() || !c.orig.starts_at(seg.seq))
+            })
+        {
             let conn = self.conns.remove(&k).expect("connection");
             remove(conn, now, sink)?;
         }
@@ -438,15 +450,16 @@ impl Table {
             endpoint.next_seq = Some(seg.seq);
         }
 
-        if !seg.payload.is_empty() && conn.wants_data() {
+        // Without extended mode, a partial connection is not parsed, so it holds nothing back.
+        let ignored = conn.partial && !features.extended;
+        if !seg.payload.is_empty() && conn.wants_data() && !ignored {
             let seq = if syn { seg.seq.wrapping_add(1) } else { seg.seq };
             let endpoint = if is_orig { &mut conn.orig } else { &mut conn.resp };
+            let lost = endpoint.lost;
             let chunks = endpoint.accept(seq, seg.payload);
+            self.cut += u64::from(endpoint.lost && !lost);
             for chunk in chunks {
-                // Without extended mode, a partial connection is not parsed.
-                if !conn.partial || features.extended {
-                    self.parsed += chunk.len() as u64;
-                }
+                self.parsed += chunk.len() as u64;
                 deliver(conn, zeek, features, now, sink, is_orig, chunk)?;
             }
         } else if !seg.payload.is_empty() {
@@ -456,7 +469,7 @@ impl Table {
                 endpoint.size = endpoint.size.max(end.max(0) as u64);
             }
         }
-        if !conn.wants_data() {
+        if ignored || !conn.wants_data() {
             for endpoint in [&mut conn.orig, &mut conn.resp] {
                 endpoint.pending.clear();
                 endpoint.pending_bytes = 0;
@@ -676,6 +689,38 @@ mod tests {
         table.packet(2.1, &segment(1002, 100, ACK, b"wait"), &mut sink).unwrap();
         table.advance(1000.0, &mut sink).unwrap();
         assert_eq!((table.conns.held(), table.conns.len()), (0, 0));
+    }
+
+    #[test]
+    fn a_new_syn_replaces_a_connection_whose_end_was_missed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = test_sink(dir.path());
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 100, false);
+        table.packet(1.0, &segment(1000, 7, SYN, b""), &mut sink).unwrap();
+        table.packet(1.1, &segment(1000, 8, ACK, b"abc"), &mut sink).unwrap();
+        // A late copy of the first SYN changes nothing.
+        table.packet(20.0, &segment(1000, 7, SYN, b""), &mut sink).unwrap();
+        assert_eq!(table.connections(), 1);
+        table.packet(60.0, &segment(1000, 9000, SYN, b""), &mut sink).unwrap();
+        table.packet(60.1, &segment(1000, 9001, ACK, b"defg"), &mut sink).unwrap();
+        assert_eq!((table.connections(), table.conns.len(), table.parsed()), (2, 1, 7));
+    }
+
+    #[test]
+    fn streams_past_the_limit_count_and_partial_ones_hold_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = test_sink(dir.path());
+        let mut table = Table::new(ZeekVersion::V9, Features::default(), 100, false);
+        table.packet(1.0, &segment(1000, 0, SYN, b""), &mut sink).unwrap();
+        let data = vec![0; 60_000];
+        for i in 0..100 {
+            table.packet(1.1, &segment(1000, 100 + i * 60_000, ACK, &data), &mut sink).unwrap();
+        }
+        assert_eq!(table.shed(), (0, 1));
+        // Seen without its SYN: nothing will parse it.
+        table.packet(1.2, &segment(1001, 1, ACK, b"abc"), &mut sink).unwrap();
+        table.packet(1.3, &segment(1001, 100, ACK, b"later"), &mut sink).unwrap();
+        assert_eq!((table.conns.held(), table.parsed()), (0, 0));
     }
 
     #[test]

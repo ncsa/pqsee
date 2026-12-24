@@ -126,25 +126,36 @@ fn bits(body: &[u8]) -> u64 {
     }
 }
 
+/// Whether an INTEGER body has no redundant leading byte, as DER requires.
+fn minimal(body: &[u8]) -> bool {
+    !matches!(body, [0x00, b, ..] if *b < 0x80) && !matches!(body, [0xff, b, ..] if *b >= 0x80)
+}
+
+/// The longest RSA exponent written out, in bytes: 16384 bits, the longest
+/// modulus OpenSSL uses. The time to convert one grows with its square.
+const MAX_EXPONENT: usize = 2048;
+
 /// `BN_bn2dec` of a non-negative INTEGER body.
 fn decimal(body: &[u8]) -> String {
-    let mut digits = vec![0u8];
+    // Limbs of nine decimal digits, the least significant first.
+    const LIMB: u64 = 1_000_000_000;
+    let mut limbs = vec![0u64];
     for &byte in unsigned(body) {
-        let mut carry = u32::from(byte);
-        for d in digits.iter_mut() {
-            let v = u32::from(*d) * 256 + carry;
-            *d = (v % 10) as u8;
-            carry = v / 10;
+        let mut carry = u64::from(byte);
+        for limb in limbs.iter_mut() {
+            let v = *limb * 256 + carry;
+            *limb = v % LIMB;
+            carry = v / LIMB;
         }
-        while carry > 0 {
-            digits.push((carry % 10) as u8);
-            carry /= 10;
+        if carry > 0 {
+            limbs.push(carry);
         }
     }
-    while digits.len() > 1 && digits.last() == Some(&0) {
-        digits.pop();
+    let mut text = limbs.pop().unwrap_or(0).to_string();
+    for limb in limbs.iter().rev() {
+        text += &format!("{limb:09}");
     }
-    digits.iter().rev().map(|d| char::from(b'0' + d)).collect()
+    text
 }
 
 /// `i2a_ASN1_INTEGER`: uppercase hex pairs, "-" for negatives, a `\` line
@@ -454,11 +465,12 @@ struct Key {
     curve: Option<&'static str>,
 }
 
-fn rsa_numbers(key: &[u8]) -> Option<(u64, String)> {
+/// The bits of the modulus, and the exponent unless it is absurdly long.
+fn rsa_numbers(key: &[u8]) -> Option<(u64, Option<String>)> {
     let (sequence, _) = tlv(key)?;
     let mut numbers = children(sequence.body);
     let (modulus, exponent) = (numbers.next()?, numbers.next()?);
-    (modulus.tag == 0x02 && exponent.tag == 0x02).then(|| (bits(modulus.body), decimal(exponent.body)))
+    (modulus.tag == 0x02 && exponent.tag == 0x02).then(|| (bits(modulus.body), (exponent.body.len() <= MAX_EXPONENT).then(|| decimal(exponent.body))))
 }
 
 /// What `X509_extract_key` would give Zeek, if OpenSSL can decode the key.
@@ -469,7 +481,7 @@ fn public_key(oid: &str, parameters: Option<&Tlv>, key: &[u8]) -> Option<Key> {
         // rsaEncryption, and md5WithRSAEncryption which Zeek rewrites for RDP certificates.
         "1.2.840.113549.1.1.1" | "1.2.840.113549.1.1.4" => {
             let (length, exponent) = rsa_numbers(key)?;
-            Some(Key { kind: "rsa".into(), length: Some(length), exponent: Some(exponent), curve: None })
+            Some(Key { kind: "rsa".into(), length: Some(length), exponent, curve: None })
         }
         "1.2.840.113549.1.1.10" => {
             let (length, _) = rsa_numbers(key)?;
@@ -633,11 +645,14 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
         Some(v) if v.tag == 0xa0 => {
             let v = fields.next()?;
             let (number, _) = tlv(v.body)?;
+            if zeek.is_compat() && !minimal(number.body) {
+                return None;
+            }
             let mut value: i64 = 0;
             for b in number.body {
                 value = value.checked_mul(256)? + i64::from(*b);
             }
-            value + 1
+            i128::from(value) + 1
         }
         _ => 1,
     };
@@ -649,10 +664,7 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
     // 2.16.840.1.101.3.4.3.32-hash-ml-dsa-44-with-sha512.pcap, second
     // certificate (serial 00 19 A8 ...), which Zeek 9.0.2 omits from
     // both x509.log and cert_chain_fps while OpenSSL rejects it too.
-    if zeek.is_compat()
-        && serial.body.len() >= 2
-        && ((serial.body[0] == 0x00 && serial.body[1] < 0x80) || (serial.body[0] == 0xff && serial.body[1] >= 0x80))
-    {
+    if zeek.is_compat() && !minimal(serial.body) {
         return None;
     }
     let _inner_signature = fields.next().filter(|s| s.tag == 0x30)?;
@@ -670,7 +682,7 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
     let fingerprint = hex_lower(&Sha256::digest(der));
     let mut line = JsonLine::new();
     line.str("fingerprint", &fingerprint);
-    line.int("certificate.version", i128::from(version));
+    line.int("certificate.version", version);
     line.str("certificate.serial", &serial_text(serial.body));
     let (subject_text, last_cn) = rfc2253(&subject);
     line.str("certificate.subject", &subject_text);
@@ -942,6 +954,11 @@ mod tests {
     fn integers_and_escapes() {
         assert_eq!(bits(&[0x00, 0xc0, 0x00]), 16);
         assert_eq!(decimal(&[0x01, 0x00, 0x01]), "65537");
+        assert_eq!(decimal(&[]), "0");
+        // 2^64, and 10^9, whose lower limb is all zeros.
+        assert_eq!(decimal(&[0x01, 0, 0, 0, 0, 0, 0, 0, 0]), "18446744073709551616");
+        assert_eq!(decimal(&[0x3b, 0x9a, 0xca, 0x00]), "1000000000");
+        assert!(minimal(&[0x00]) && minimal(&[0x00, 0x80]) && !minimal(&[0x00, 0x02]) && !minimal(&[0xff, 0x80]));
         assert_eq!(serial_text(&[0x00, 0x8f, 0x01]), "8F01");
         assert_eq!(serial_text(&[0x00]), "00");
         assert_eq!(serial_text(&[0xff]), "-01");

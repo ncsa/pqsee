@@ -94,7 +94,7 @@ Compare what your tool reports with `expected.csv`. A stock Zeek names the stand
 ## Not in the dataset
 
 - Protocols that PQSee does not parse yet: IKEv2 and IPsec, WireGuard, DTLS, TLCP, and HPKE in Encrypted Client Hello.
-- Catalog entries with no capture: 7 of `hpke-kem`, 1 of `tls-version`.
+- Catalog entries with no capture: 951 of 1,288. Most were added to the catalog after this dataset was made, such as the code points of old OQS releases.
 - Algorithms with no identifier at all (HuFu, LAC, Hypericum, Shipovnik and others). `profiles/02-tls-sovereign.pcap` has one certificate with a made-up OID below Russia's arc and Hypericum's sizes, to show detection by size.
 
 ## Rebuild

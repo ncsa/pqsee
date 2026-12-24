@@ -49,6 +49,8 @@ spec:
       # an upload may take up to 30 seconds, and is tried three times.
       terminationGracePeriodSeconds: 120
       automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
       tolerations:
         # Optional: uncomment to also run on control-plane nodes
         # - key: node-role.kubernetes.io/control-plane

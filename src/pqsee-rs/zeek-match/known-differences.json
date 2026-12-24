@@ -34,7 +34,7 @@
           6667
         ]
       },
-      "reason": "Zeek's STARTTLS analyzers log ssl.log for TLS after a plaintext greeting (SMTP/POP3/IMAP/...). PQSee parses STARTTLS only under --extended (tcp.rs upgrade_protocol port table, same ports); the default capture profile intentionally omits these records. Evidence: real/real-handshakes.pcap \u2014 Zeek logs 2 STARTTLS ssl records (dst ports 2525 and 1110) that default PQSee omits and --extended logs identically.",
+      "reason": "Zeek's STARTTLS analyzers log ssl.log for TLS after a plaintext greeting (SMTP/POP3/IMAP/...). PQSee parses STARTTLS only under --extended (tcp.rs upgrade_protocol; it recognizes POP3 on port 1110 by its greeting); the default capture profile intentionally omits these records. Evidence: real/real-handshakes.pcap \u2014 Zeek logs 2 STARTTLS ssl records (dst ports 2525 and 1110) that default PQSee omits and --extended logs identically.",
       "profiles": [
         "default"
       ]
@@ -62,6 +62,8 @@
           "values": [
             "smtp",
             "pop3",
+            "lmtp",
+            "http-connect",
             "imap",
             "ftp",
             "nntp",

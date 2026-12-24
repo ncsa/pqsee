@@ -17,9 +17,9 @@
 //! identify an algorithm: a TLS group and key length, an SSH algorithm
 //! name-list, a certificate signature-algorithm OID, the eight header
 //! bytes of an RRSIG. Never key material, a certificate key, a signature,
-//! or any other payload. Only the interactive dashboard names the servers
-//! of key exchanges, so that it can say which ones to upgrade; the `r` key
-//! masks them on screen and in snapshots.
+//! or any other payload. The views name the servers of key exchanges, so
+//! that they can say which ones to upgrade. The `r` key of the interactive
+//! dashboard masks them on screen, in snapshots and in the frame it leaves behind.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{IsTerminal, Write};
@@ -289,7 +289,7 @@ struct Event {
     length: usize,
     /// Header bytes that identify the algorithm; never key material or payload.
     bytes: Vec<u8>,
-    /// The server of a QUIC key share.
+    /// The server of a TLS or QUIC key share.
     destination: Option<String>,
 }
 
@@ -710,6 +710,21 @@ pub struct LiveStats {
     counts: Mutex<Counts>,
     /// Seconds from the start to the end of the view, as the bits of an `f64`; 0 while it runs.
     ended: AtomicU64,
+    /// The dashboard's `r` key masked the servers; the printed frame masks them too.
+    redact: AtomicBool,
+}
+
+/// A stand-in for a server name or address, the same throughout a run. The hash
+/// is keyed anew each run, so nobody can test guesses against a screenshot.
+fn stand_in(destination: &str) -> String {
+    use std::hash::{BuildHasher, RandomState};
+    static KEY: std::sync::LazyLock<RandomState> = std::sync::LazyLock::new(RandomState::new);
+    let (host, port) = match destination.rsplit_once(':') {
+        Some((host, port)) if port.parse::<u16>().is_ok() && (!host.contains(':') || host.starts_with('[')) => (host, Some(port)),
+        _ => (destination, None),
+    };
+    let masked = format!("server-{:04x}", KEY.hash_one(host) & 0xffff);
+    port.map_or(masked.clone(), |port| format!("{masked}:{port}"))
 }
 
 /// The view of the last live session, for its summary after the reports.
@@ -810,11 +825,11 @@ impl Screen {
             // A line that wraps, or a frame taller than the terminal, would break
             // the move back to the top of the frame.
             let (columns, rows) = terminal_size().unwrap_or((DEFAULT_WIDTH + 1, 60));
-            let width = columns.saturating_sub(1).max(40);
+            let width = columns.saturating_sub(1);
             if self.drawn > 0 {
                 out += &format!("\x1b[{}A", self.drawn);
             }
-            let frame = stats.frame(width, rows.saturating_sub(1).max(4), utf8());
+            let frame = stats.frame(width.max(40), rows.saturating_sub(1).max(4), utf8());
             for line in &frame {
                 out += &format!("\r\x1b[2K{}\n", line.render(width, self.color));
             }
@@ -1079,6 +1094,7 @@ impl LiveStats {
             traffic: Mutex::new(Traffic::default()),
             counts: Mutex::new(Counts { tally, ..Counts::default() }),
             ended: AtomicU64::new(0),
+            redact: AtomicBool::new(false),
         })
     }
 
@@ -1492,6 +1508,7 @@ impl LiveStats {
                 .add(Style::Dim, "   hex of algorithm headers only, no keys or payload"),
         );
         let mut panel: Vec<Line> = Vec::new();
+        let redact = self.redact.load(Ordering::Relaxed);
         for event in &counts.wire {
             let dump = hexdump(&event.bytes, glyphs);
             // A field that does not fit leaves its lines to a shorter one.
@@ -1505,7 +1522,7 @@ impl LiveStats {
                     .add(style, format!("  {tag}"))
                     .add(if event.tag == Tag::Pqc { Style::Good } else { Style::Plain }, format!(" {}", event.name))
                     .add(Style::Dim, format!("  {}", plural(event.length as u64, "byte")))
-                    .add(Style::Info, event.destination.as_ref().map(|d| format!("  {d}")).unwrap_or_default()),
+                    .add(Style::Info, event.destination.as_ref().map(|d| if redact { format!("  {}", stand_in(d)) } else { format!("  {d}") }).unwrap_or_default()),
             );
             panel.extend(dump);
         }

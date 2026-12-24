@@ -22,8 +22,9 @@ pub const INTAKE_URL: &str = "https://ncsa.github.io/pqsee/intake/";
 /// browser keeps a fragment to itself, and the page fills its form from it.
 /// None when the link is too long to hand to the browser (Windows passes it
 /// on a command line of at most 32,767 characters).
-fn intake_url(csv: &str, metadata: &str) -> Option<String> {
-    let url = format!("{INTAKE_URL}#csv={}", encode(&format!("{csv}\n{metadata}")));
+/// The page sends the run ID along, so that a report the service did get is not stored twice.
+fn intake_url(csv: &str, metadata: &str, run: &str) -> Option<String> {
+    let url = format!("{INTAKE_URL}#run={run}&csv={}", encode(&format!("{csv}\n{metadata}")));
     (url.len() <= 24_000).then_some(url)
 }
 
@@ -102,12 +103,11 @@ fn upload(endpoint: &str, csv: &str, metadata: &str, run: &str) -> Result<String
 /// The waits before the second and third try.
 const RETRIES: [std::time::Duration; 2] = [std::time::Duration::from_secs(2), std::time::Duration::from_secs(8)];
 
-/// Uploads under one run ID, again after each wait while another try may work.
-fn upload_with_retries(endpoint: &str, csv: &str, metadata: &str, waits: &[std::time::Duration]) -> Result<String, String> {
-    let run = run_id();
+/// Uploads under the run ID `run`, again after each wait while another try may work.
+fn upload_with_retries(endpoint: &str, csv: &str, metadata: &str, run: &str, waits: &[std::time::Duration]) -> Result<String, String> {
     let mut waits = waits.iter();
     loop {
-        match upload(endpoint, csv, metadata, &run) {
+        match upload(endpoint, csv, metadata, run) {
             Ok(answer) => return Ok(answer),
             Err(failure) => match waits.next().filter(|_| failure.retry) {
                 Some(wait) => {
@@ -125,14 +125,15 @@ fn upload_with_retries(endpoint: &str, csv: &str, metadata: &str, waits: &[std::
 /// the service has the report.
 pub fn share_intake(csv: &str, metadata: &str) -> bool {
     println!("\nCommunity report:\n{csv}\nand its metadata:\n{metadata}");
-    match upload_with_retries(INTAKE_API, csv, metadata, &RETRIES) {
+    let run = run_id();
+    match upload_with_retries(INTAKE_API, csv, metadata, &run, &RETRIES) {
         Ok(answer) => {
             println!("Sent the report and its metadata to the PQSee intake service ({answer}). Thank you for contributing.");
             true
         }
         Err(why) => {
             eprintln!("Could not send the report to the PQSee intake service: {why}");
-            open_intake_page(csv, metadata);
+            open_intake_page(csv, metadata, &run);
             false
         }
     }
@@ -140,9 +141,9 @@ pub fn share_intake(csv: &str, metadata: &str) -> bool {
 
 /// Open the intake page with the report filled in, for the contributor to
 /// submit. Nothing is sent until they select Submit CSV there.
-fn open_intake_page(csv: &str, metadata: &str) {
+fn open_intake_page(csv: &str, metadata: &str, run: &str) {
     let paste = format!("Open {INTAKE_URL} and paste the report and its metadata above.");
-    let Some(url) = intake_url(csv, metadata) else {
+    let Some(url) = intake_url(csv, metadata, run) else {
         println!("This report is too long for a link. {paste}");
         launch(INTAKE_URL);
         return;
@@ -194,11 +195,11 @@ fn launch(url: &str) -> bool {
 
 #[test]
 fn intake_link_carries_both_csvs_in_the_fragment() {
-    let url = intake_url("city,pqc\nMontréal,1\n", "section,field,value\n").unwrap();
-    assert_eq!(url, format!("{INTAKE_URL}#csv=city%2Cpqc%0AMontr%C3%A9al%2C1%0A%0Asection%2Cfield%2Cvalue%0A"));
+    let url = intake_url("city,pqc\nMontréal,1\n", "section,field,value\n", "00ff").unwrap();
+    assert_eq!(url, format!("{INTAKE_URL}#run=00ff&csv=city%2Cpqc%0AMontr%C3%A9al%2C1%0A%0Asection%2Cfield%2Cvalue%0A"));
     // Nothing of the report goes before the fragment, where the server would see it.
     assert!(!url.split('#').next().unwrap().contains("csv"));
-    assert!(intake_url(&"x,".repeat(9000), "").is_none());
+    assert!(intake_url(&"x,".repeat(9000), "", "1").is_none());
 }
 
 /// A one-request HTTP server on localhost that answers `status` and `body`,
@@ -250,7 +251,7 @@ fn upload_posts_both_csvs_as_json_and_reads_the_answer() {
 fn upload_reports_a_rejection_or_no_service() {
     let (url, server) = answer_once("400 Bad Request", r#"{"error":"Empty CSV payload."}"#);
     // The service refused the report, so there is one request only.
-    let answer = upload_with_retries(&url, "", "", &[std::time::Duration::ZERO; 2]);
+    let answer = upload_with_retries(&url, "", "", "1", &[std::time::Duration::ZERO; 2]);
     assert_eq!(answer, Err("the service answered HTTP 400: Empty CSV payload.".to_string()));
     server.join().unwrap();
     // Trouble at the service or on the way there may pass.
@@ -259,5 +260,5 @@ fn upload_reports_a_rejection_or_no_service() {
     server.join().unwrap();
     // Nothing listens on port 9 of localhost.
     assert!(upload("http://127.0.0.1:9/v1/report", "a,b\n", "", "1").unwrap_err().retry);
-    assert!(upload_with_retries("http://127.0.0.1:9/v1/report", "a,b\n", "", &[std::time::Duration::ZERO]).is_err());
+    assert!(upload_with_retries("http://127.0.0.1:9/v1/report", "a,b\n", "", "1", &[std::time::Duration::ZERO]).is_err());
 }

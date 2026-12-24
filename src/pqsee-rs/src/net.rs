@@ -107,11 +107,16 @@ pub fn prefix16(ip: u32) -> String {
     format!("{}.{}.0.0/16", ip >> 24, (ip >> 16) & 0xff)
 }
 
-/// Site and RFC 1918 prefixes that the first enricher treated as internal.
-pub const INTERNAL_PREFIXES: [&str; 7] = ["100.64.", "100.65.", "100.66.", "100.67.", "10.", "172.16.", "192.168."];
-
+/// Whether an IPv4 address or prefix is internal: RFC 1918, or the shared
+/// address space of carriers and VPNs, 100.64.0.0/10.
 pub fn has_internal_prefix(text: &str) -> bool {
-    INTERNAL_PREFIXES.iter().any(|p| text.starts_with(p))
+    let mut octets = text.split('.').map(|part| part.parse::<u8>().ok());
+    match (octets.next().flatten(), octets.next().flatten()) {
+        (Some(10), Some(_)) | (Some(192), Some(168)) => true,
+        (Some(172), Some(second)) => (16..=31).contains(&second),
+        (Some(100), Some(second)) => (64..=127).contains(&second),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +130,16 @@ mod tests {
         assert!(py_ip_address("fe80::1%").is_none());
         assert!(py_ip_address("fe80::1%a%b").is_none());
         assert!(py_ip_address("1.2.3.4%en0").is_none());
+    }
+
+    #[test]
+    fn internal_prefixes() {
+        for text in ["10.1.0.0/16", "172.31.0.0/16", "192.168.1.1", "100.64.0.0/16", "100.127.3.4"] {
+            assert!(has_internal_prefix(text), "{text}");
+        }
+        for text in ["172.32.0.0/16", "192.169.0.0/16", "100.128.0.0/16", "8.8.8.8", "IPv6", "2001:db8::/48"] {
+            assert!(!has_internal_prefix(text), "{text}");
+        }
     }
 
     #[test]

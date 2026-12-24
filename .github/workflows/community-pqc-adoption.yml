@@ -13,6 +13,7 @@ on:
       - 'community-pqc-adoption/**'
       - 'src/pqsee-tools/**'
       - 'src/pqsee-rs/data/pqc-identifiers.csv'
+      - 'src/pqsee-rs/data/community-classical.csv'
       - '.github/workflows/community-pqc-adoption.yml'
   workflow_dispatch:
 

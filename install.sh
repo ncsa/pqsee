@@ -57,6 +57,10 @@ ensure_binary() {
         ./pqsee --version
         return
     fi
+    if [[ -d ./pqsee ]]; then
+        echo "A folder named pqsee is in the way. Run the installer in another folder." >&2
+        exit 1
+    fi
     download "$asset"
     chmod +x "$stage/$asset"
     mv -f "$stage/$asset" ./pqsee
@@ -137,7 +141,7 @@ main() {
 
     case "$mode" in
         install)
-            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 300"
+            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee live"
             ;;
         sample)
             download pqsee-sample.zip
@@ -150,8 +154,17 @@ main() {
             ./pqsee analyze "$@" ${options[@]+"${options[@]}"}
             ;;
         live)
-            live_options "--live --extended --system-info" ${1+"$@"}
-            capture tui analyze ${options[@]+"${options[@]}"} ${1+"$@"}
+            # `pqsee live` takes --plain and --output; the other options are those of `pqsee analyze`.
+            case " $* " in
+                *" --plain "* | *" -o"* | *" --output"*)
+                    live_options "" "$@"
+                    capture printed live ${options[@]+"${options[@]}"} "$@"
+                    ;;
+                *)
+                    live_options "--live --extended --system-info" ${1+"$@"}
+                    capture tui analyze ${options[@]+"${options[@]}"} ${1+"$@"}
+                    ;;
+            esac
             ;;
         community)
             capture printed contribute ${1+"$@"}

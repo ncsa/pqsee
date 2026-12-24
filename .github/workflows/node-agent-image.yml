@@ -51,6 +51,9 @@ jobs:
           VER="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
+          # Packaging an older release again must not move `latest` back to it.
+          LATEST="$(gh release view --repo "${{ github.repository }}" --json tagName --jq '.tagName')"
+          if [ "$TAG" = "$LATEST" ]; then echo "latest=${IMAGE}:latest" >> "$GITHUB_OUTPUT"; fi
           echo "Packaging PQSee release $TAG ($VER)"
 
       - name: Set up QEMU
@@ -79,7 +82,7 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
             ${{ env.IMAGE }}:${{ steps.version.outputs.tag }}
-            ${{ env.IMAGE }}:latest
+            ${{ steps.version.outputs.latest }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}

@@ -61,7 +61,7 @@ Then watch the agents. Without a report, this log is where the results are.
 
 ```sh
 kubectl -n pqsee-system get pods -o wide
-kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max-log-requests 20
+kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max-log-requests 100 --tail=-1
 ```
 
 To change versions, apply the other file; it replaces the first and restarts the
@@ -74,7 +74,7 @@ still sends its report.
 | `INTERFACE` | `auto` | Interface name, or `auto` for the interface of the default route |
 | `DURATION_SECONDS` | `300` | Capture length per cycle |
 | `INTERVAL_SECONDS` | `3600` | Sleep between captures |
-| `CLUSTER_LABEL` | `k8s-prototype` | The `--note` in the metadata (community report only) |
+| `CLUSTER_LABEL` | `k8s-prototype` | The `--note` in the metadata (community report only); empty for no note |
 | `COMMUNITY_NOTE` | (unset) | A note to use instead of `CLUSTER_LABEL` |
 | `CIDR` | (empty) | Parse only these networks, comma separated (`--cidr`) |
 | `MAX_CONNECTIONS` | `50000` | Connections tracked at once, TCP and QUIC each (`--max-connections`); raise the memory limit with it |
@@ -102,7 +102,7 @@ kubectl delete -f daemonset.yaml
 - The community report holds algorithm counts, the approximate location and network from IPinfo, and the node's OS, kernel and CPU; it never holds addresses, host names or packets. See [what the CSV contains](../../community-pqc-adoption/README.md#what-the-csv-contains). The DaemonSet mounts the node's `/etc/os-release` so the report names the node's OS rather than the image's Debian.
 - The note goes into the metadata as written. Node names such as `ip-10-0-1-23.ec2.internal` carry internal addresses, so keep them out of `CLUSTER_LABEL` and `COMMUNITY_NOTE`.
 - When a pod stops, pqsee ends the capture and still sends the report of the traffic so far, as `pqsee contribute` does after Ctrl-C, or prints the results in the version without a report. The grace period is 120 seconds with a report, enough for three upload attempts, and 60 seconds without.
-- If all upload attempts fail, pqsee exits with status 3 and the agent logs `the report was not sent`. The report and its metadata are in the pod log above that line; the agent does not send them again. (Agent image 0.3.13 or later.)
+- If all upload attempts fail, or the capture held nothing to report, pqsee exits with status 3 and the agent logs `the report was not sent`. The report and its metadata are in the pod log above that line; the agent does not send them again. (Agent image 0.3.13 or later.)
 - The memory limit is 768Mi because pqsee may hold up to 256 MiB of out-of-order TCP data, and 50,000 TCP and 50,000 QUIC connections of up to about 130 MiB each. On a busy node the 250m CPU limit throttles pqsee and the kernel drops packets; raise it there. See [docs/LIMITS.md](../../docs/LIMITS.md).
 - **Load balancers:** when TLS ends at an Ingress, ALB or cloud load balancer, the nodes see only the traffic behind it. Run the agent on nodes whose outbound traffic you want to measure.
 

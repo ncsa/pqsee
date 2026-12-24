@@ -285,6 +285,21 @@ fn public_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, st
     }
 }
 
+/// As [`public_label`]; with `name_oids`, an OID that only the built-in
+/// identifier catalog names keeps that name instead of `(unlisted)`. The PQC
+/// counts stay those of the fixed labels; the community report, which counts
+/// with the catalog, needs the name.
+fn certificate_label(value: &Option<Val>, allowed: &Labels, name_oids: bool) -> Result<Cow<'static, str>, ScanError> {
+    let label = public_label(value, allowed)?;
+    if let (true, UNLISTED, Some(Val::Str(text))) = (name_oids, label.as_ref(), value)
+        && let Some(entry) = Catalog::builtin().oid(text)
+        && !allowed.contains_key(entry.name.as_str())
+    {
+        return Ok(Cow::Borrowed(entry.name.as_str()));
+    }
+    Ok(label)
+}
+
 /// How the printed PQC adoption summary counts one algorithm field of a record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SummaryVerdict {
@@ -342,11 +357,11 @@ pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, Su
 static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TLS_SCREEN).unwrap());
 static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
 
-fn scan(archive: &Archive) -> Result<Counts, Failure> {
-    scan_archive(archive).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
+fn scan(archive: &Archive, name_oids: bool) -> Result<Counts, Failure> {
+    scan_archive(archive, name_oids).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
 }
 
-fn scan_archive(archive: &Archive) -> Result<Counts, ScanError> {
+fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError> {
     archive.check()?;
     let mut n = Counts { hours: 1, ..Counts::default() };
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
@@ -395,8 +410,8 @@ fn scan_archive(archive: &Archive) -> Result<Counts, ScanError> {
                 let [key_alg, sig_alg] =
                     parse_row(line, &["certificate.key_alg", "certificate.sig_alg"]).map_err(|_| ScanError)?;
                 let key = vec![
-                    public_label(&key_alg, &catalog.cert_key_alg)?,
-                    public_label(&sig_alg, &catalog.cert_sig_alg)?,
+                    certificate_label(&key_alg, &catalog.cert_key_alg, name_oids)?,
+                    certificate_label(&sig_alg, &catalog.cert_sig_alg, name_oids)?,
                 ];
                 *hist.entry(key).or_default() += 1;
             }
@@ -499,7 +514,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
 
     let mut daily: BTreeMap<(String, String), Counts> = BTreeMap::new();
     let mut totals: BTreeMap<String, Counts> = BTreeMap::new();
-    pool::run(&archives, options.jobs, |a| scan(a).map(|n| (a.day.clone(), a.proto, n)), |(day, proto, n)| {
+    pool::run(&archives, options.jobs, |a| scan(a, options.extended.is_some()).map(|n| (a.day.clone(), a.proto, n)), |(day, proto, n)| {
         daily.entry((day, proto.name().to_string())).or_default().merge(&n);
         totals.entry(proto.name().to_string()).or_default().merge(&n);
     })?;

@@ -8,13 +8,13 @@ what we tested. Measure only networks that you own or have permission to monitor
 | Platform | Package | Processors | Tested |
 |---|---|---|---|
 | [macOS](#macos) | Homebrew or program | Apple silicon, Intel | capture files and live capture |
-| [Windows](#windows) | winget or program | x86-64 | capture files and live capture |
+| [Windows](#windows) | winget (waiting for approval) or program | x86-64 | capture files and live capture |
 | [Windows on ARM](#windows-on-arm) | program | ARM64 | capture files on GitHub's Windows 11 ARM machine; not live capture |
 | [Ubuntu and Debian](#ubuntu-and-debian) | `.deb` | x86-64, ARM64 | installation on Ubuntu 24.04 |
 | [RHEL, Rocky Linux, AlmaLinux and Fedora](#rhel-rocky-linux-almalinux-and-fedora) | `.rpm` | x86-64, ARM64 | installation on Rocky Linux 9 and 10, and Fedora |
 | [Alpine Linux](#alpine-linux) | `.apk` | x86-64, ARM64 | installation on Alpine 3 |
 | [Arch Linux](#arch-linux) | PKGBUILD | x86-64, ARM64 | installation |
-| [NixOS and Nix](#nixos-and-nix) | flake | x86-64, ARM64, Apple silicon, Intel Mac | installation |
+| [NixOS and Nix](#nixos-and-nix) | flake | x86-64, ARM64, Apple silicon | installation |
 | [Other Linux, and WSL 2](#other-linux-and-wsl-2) | static program | x86-64, ARM64 | capture files and live capture on x86-64; WSL 2 sees only its own traffic |
 | [Linux on RISC-V, IBM Power and IBM Z](#linux-on-risc-v-ibm-power-and-ibm-z) | static program | RISC-V, Power (little-endian), Z | capture files in an emulator; not live capture |
 | [Raspberry Pi](#raspberry-pi) | `.deb` or router program | ARM64, ARMv7 | not on a Raspberry Pi; both programs run on other ARM devices or emulators |
@@ -310,7 +310,7 @@ installs the same agent.
 
 ```sh
 helm install pqsee oci://ghcr.io/ncsa/charts/pqsee --namespace pqsee-system --create-namespace
-kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f
+kubectl -n pqsee-system logs -l app.kubernetes.io/name=pqsee-node-agent -f --max-log-requests 100 --tail=-1
 ```
 
 Each node captures for five minutes every hour and prints the results to the pod

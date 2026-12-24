@@ -204,8 +204,8 @@ verus! {
 
 /// Count the consecutive complete DER elements at the front of
 /// `bytes`, and whether they consume it exactly. A malformed or
-/// truncated element ends the count before it, which is where the
-/// lazy `children()` iterator in `x509.rs` stops.
+/// truncated element ends the count before it, which is where
+/// `children()` in `x509.rs` stops.
 #[cfg_attr(verus_keep_ghost, verus_spec(ret =>
     ensures ret.0 as int == walk_from(bytes@, 0).0
         && ret.1 == walk_from(bytes@, 0).1

@@ -166,17 +166,29 @@ impl PacketDecoder {
             Self::count(&mut self.counters, &segment);
             return Some(segment);
         }
-        let Some(fragment) = fragment else {
+        let Some(mut fragment) = fragment else {
             self.counters.undecoded += 1;
             return None;
         };
-        let (depth, tunnels, key) = (fragment.depth, fragment.tunnels, fragment.key);
-        let payload = self.reassembler.add(now, fragment)?;
-        self.counters.reassembled += 1;
+        let (depth, tunnels, (src, dst, protocol, _)) = loop {
+            let (depth, tunnels, key) = (fragment.depth, fragment.tunnels, fragment.key);
+            self.datagram = self.reassembler.add(now, fragment)?;
+            self.counters.reassembled += 1;
+            // A tunnel's datagram may hold a fragment of an inner one. Each round
+            // is deeper in the tunnels, so MAX_DEPTH bounds the rounds.
+            let mut scratch = Counters::default();
+            let mut probe = Decoder { counters: &mut scratch, tunnels, udp: self.udp, fragment: None };
+            let whole = probe.transport(key.2, key.0, key.1, &self.datagram, depth).is_some();
+            match probe.fragment.take() {
+                Some(inner) if !whole => {
+                    self.counters.fragments += scratch.fragments;
+                    fragment = inner;
+                }
+                _ => break (depth, tunnels, key),
+            }
+        };
         let PacketDecoder { counters, udp, datagram, .. } = self;
-        *datagram = payload;
         let datagram: &'a Vec<u8> = datagram;
-        let (src, dst, protocol, _) = key;
         let mut decoder = Decoder { counters: &mut *counters, tunnels, udp: *udp, fragment: None };
         let segment = decoder.transport(protocol, src, dst, datagram, depth)?;
         Self::count(counters, &segment);
@@ -305,7 +317,12 @@ impl Decoder<'_> {
     }
 
     fn ipv6<'a>(&mut self, packet: &'a [u8], depth: usize) -> Option<Segment<'a>> {
-        let payload_len = usize::from(be16(packet, 4)?);
+        // A zero payload length (a jumbogram, or BIG TCP) means the captured
+        // length, as for IPv4 above. Zeek reads it as an empty packet.
+        let payload_len = match usize::from(be16(packet, 4)?) {
+            0 => packet.len(),
+            length => length,
+        };
         let src = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(packet.get(8..24)?).ok()?));
         let dst = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(packet.get(24..40)?).ok()?));
         let mut body = packet.get(40..)?;
@@ -635,6 +652,36 @@ mod tests {
         packet[2..4].copy_from_slice(&[0, 0]);
         let mut decoder = PacketDecoder::new(false);
         assert_eq!(decoder.decode(0.0, 101, &packet).unwrap().payload, b"tso");
+    }
+
+    #[test]
+    fn zero_ipv6_payload_length_means_the_captured_length() {
+        let tcp = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"big")[20..].to_vec();
+        let mut packet = vec![0x60, 0, 0, 0, 0, 0, 6, 64];
+        packet.extend_from_slice(&[7; 32]);
+        packet.extend_from_slice(&tcp);
+        let mut decoder = PacketDecoder::new(false);
+        assert_eq!(decoder.decode(0.0, 101, &packet).unwrap().payload, b"big");
+    }
+
+    #[test]
+    fn reassembles_fragments_inside_a_fragmented_tunnel() {
+        let payload: Vec<u8> = (0..200u8).collect();
+        let inner = fragments_v4(&ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], &payload), 120);
+        let mut decoder = PacketDecoder::new(false);
+        let mut found = Vec::new();
+        for (i, piece) in inner.iter().enumerate() {
+            let mut outer = vec![0x45, 0, 0, 0, 0, 0, 0, 0, 64, 4, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2];
+            outer.extend_from_slice(piece);
+            for mut part in fragments_v4(&outer, 64) {
+                part[5] = i as u8; // each outer datagram has its own number
+                if let Some(segment) = decoder.decode(0.0, 101, &part) {
+                    found.push((segment.payload.to_vec(), segment.tunnel_depth));
+                }
+            }
+        }
+        assert_eq!(found, vec![(payload, 1)]);
+        assert_eq!((decoder.counters.tcp, decoder.counters.tunneled, decoder.counters.undecoded), (1, 1, 0));
     }
 
     /// Splits an IPv4 packet into fragments of `size` payload bytes.

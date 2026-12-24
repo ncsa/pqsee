@@ -164,7 +164,7 @@ During the capture, the second terminal shows the live view. After ten seconds, 
 $ sudo pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
 PQSee 0.3.16 live · post-quantum cryptography on lo0 · 134 packets · 2 records                         00:00:10 elapsed
-Started 2026-12-22 12:38:03 CST · 1 PQC record · 1/975 unique PQC identifier used
+Started 2026-12-22 12:38:03 CST · 1 PQC record · 1/1253 unique PQC identifier used
 Client offers            TCP/IP layers      share   part/all     Server Accepted Algo
                        ┏━ 4 APPLICATION ━━ kex ███░░░  50.0% ┓
                        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1
@@ -187,7 +187,7 @@ WIRE      latest fields┗━━━━━━━━━━━━━━━━━━
   0000  11 ec 04 60                                                               │...`                    │
 
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-Settings  PQC catalog 975 identifiers · stop after 10 s · refresh 1 s · output live-results
+Settings  PQC catalog 1253 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
 Captured 134 packets on lo0.
 Parsed the live capture: 134 packets (132 TCP, 2 UDP, 0 tunneled, 0 other), 12 connections; wrote 2 ssl, 0 ssh and 0 x509 records to 1 hourly files
@@ -225,7 +225,7 @@ The printed view and wire headers use the layer numbers below. In the [interacti
 
 Application rows show the PQC share and the count as `part/all`. The numerator counts records with a PQC algorithm. The denominator counts all records that name an algorithm. The right column lists algorithms and their counts. The tag `[pqc]` marks a post-quantum or hybrid algorithm of the catalog, and `[classical]` marks every other named algorithm. The tag `[unlisted]` marks a code point that no table names. With `--extended`, the left column counts offers that include PQC. The QUIC row counts individual key shares. TCP and UDP show their share of all packets. The Internet and Link rows show counts and rates.
 
-`WIRE` shows algorithm headers, and each line ends with the server. For TLS, it displays the group and key length only. In the trace above, `11 ec` identifies `X25519MLKEM768` and `04 60` specifies a key share of 1,120 bytes; the 1,124 bytes on the line above it include these four header bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
+`WIRE` shows algorithm headers, and each TLS or QUIC line ends with the server. For TLS, it displays the group and key length only. In the trace above, `11 ec` identifies `X25519MLKEM768` and `04 60` specifies a key share of 1,120 bytes; the 1,124 bytes on the line above it include these four header bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
 
 A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The full printed view needs a terminal of 110 columns and 40 rows. A narrower terminal clips the right column, and a shorter terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
 
@@ -312,14 +312,14 @@ The view of a replay differs from the view of an interface in three places. The 
 ```text
 PQSee 0.3.16 live · replay of real-handshakes.pcap · 2,294 packets · 115 records        00:04:25 capture time
                        ┃ capture file                    3/s ┃   4.8 kbit/s · replay at 4x
-Settings  PQC catalog 975 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
+Settings  PQC catalog 1253 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
 The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS in QUIC on unusual ports and after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1010 entries (975 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1,288 entries (1,253 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -334,7 +334,7 @@ PQC adoption, 2025-12-11 (UTC):
   X.509 certificate signature   2 of 3 certificates         66.7%  ML-DSA-65 2
 Counts include only records that name an algorithm; certificates count once per day.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
   TLS 1.2 server signature             1 of 5 handshakes             20.0%  haetae2 (KpqC oqs-provider fork) 1
   X.509 certificate signature          8 of 10 certificates          80.0%  ML-DSA-65 2, HAETAE (Bouncy Castle) 2, AIMer (Bouncy Castle) 2, +2 more
@@ -380,7 +380,7 @@ The folder `sovereign-results` holds the six CSV files of step 1 and five more f
 
 ## 4. PQC in DNSSEC
 
-DNSSEC signs DNS records. A zone states its signature algorithm with a number in its DNSKEY, DS, and RRSIG records. The [IANA registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) has two post-quantum numbers: 18 for ML-DSA-44 and 19 for ML-DSA-44 in MTL mode. With `--extended`, `pqsee` reads these records from the DNS answers on port 53. Zeek's `dns.log` gives the number of a DNSKEY or DS record only as text, and it omits the algorithm of an RRSIG record.
+DNSSEC signs DNS records. A zone states its signature algorithm with a number in its DNSKEY, DS, and RRSIG records. The [IANA registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) has two post-quantum numbers: 18 for ML-DSA-44 and 19 for ML-DSA-44 in MTL mode. With `--extended`, `pqsee` reads these records from the DNS answers on ports 53 and 5353. Zeek's `dns.log` gives the number of a DNSKEY or DS record only as text, and it omits the algorithm of an RRSIG record.
 
 The folder [`data/pqc-pcaps/dnssec`](../../data/pqc-pcaps/README.md#simulated-dnssec-zones) simulates a validating resolver that looks up names in zones signed with PQC. The capture below simulates an algorithm rollover: the zone signs every record set with ECDSA P-256 (algorithm 13) and with ML-DSA-44 (algorithm 18). The resolver asks for the DS records, the DNSKEY set, an address, and a missing name.
 
@@ -390,7 +390,7 @@ Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections
 Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 7 answers                42.9%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 4 answers                50.0%  MLDSA44 2
@@ -419,7 +419,7 @@ Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connectio
 Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1010 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 16 answers               18.8%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 8 answers                25.0%  MLDSA44 2
@@ -458,7 +458,7 @@ ssl.23:00:00-00:00:00.log.gz
 x509.23:00:00-00:00:00.log.gz
 ```
 
-Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended` and without a `--zeek` flag, a record is PQSee's own reading: it names ML-KEM certificate keys, accepts certificates OpenSSL rejects, and infers SSH authentication for key exchanges Zeek does not know. `--zeek 9` selects the fields and blind spots of Zeek 9 exactly, and `--zeek 8` selects those of Zeek 8.
+Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended` and without a `--zeek` flag, a record is PQSee's own reading: it names ML-KEM certificate keys, accepts certificates OpenSSL rejects, and infers SSH authentication for key exchanges Zeek does not know. `--local-net NETWORK` names a local network besides the private ones, for the direction in `ssh.log`. `--zeek 9` selects the fields and blind spots of Zeek 9 exactly, and `--zeek 8` selects those of Zeek 8.
 
 ## 6. Logs from Zeek 8 and Zeek 9
 
@@ -544,7 +544,7 @@ archive_date,hours,protocol,measure,log_records_in_scope,records_with_algorithm,
 2025-01-01,1,X.509,certificate_signature,4,4,1,25.000000
 ```
 
-The column `log_records_in_scope` counts all records of the protocol. The column `records_with_algorithm` counts the records that list an algorithm, and it is the denominator of the rate. After the last day, the file has a `TOTAL` row for each measure.
+The column `log_records_in_scope` counts all records of the protocol. The column `records_with_algorithm` counts the records that list an algorithm, and it is the denominator of the rate. The ninth column, `pqsee_full_log_matches`, is a cross-check: it counts the log lines that contain any known PQC name, so it can exceed the PQC records. After the last day, the file has a `TOTAL` row for each measure.
 
 Hybrid TLS accounts for 66.7% (2/3) of the selected groups and 50% (1/2) of the established sessions with a recorded group. A selected group does not show that the handshake completed, so report the two rates separately.
 
@@ -573,16 +573,16 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 |---|---|
 | `network-prefixes.csv` | /16 network prefix of the clients and servers |
 | `domains.csv` | registered domain, such as `example.org` |
-| `asn-adoption.csv` | network number (ASN); for full coverage, give an offline [ip2asn](https://iptoasn.com/) table with `--asn-tsv FILE` |
+| `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; without one, TLS is left out and SSH names only a few large networks |
 | `ports-services.csv` | port and service |
 | `ssh-versions.csv` | SSH software version |
-| `tls-readiness.csv` | certificate size and session resumption, by domain |
+| `tls-readiness.csv` | session resumption, by domain; the certificate size column always says `(unknown)`, because Zeek logs do not give it |
 
-These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
+These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains) and `--us-only` (networks that the table places in the United States). PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 
 ### Community reports
 
-PQSee keeps every result on your computer. Only `pqsee contribute` (short: `pqsee -c`) sends anything: it measures for 300 seconds, adds `community-pqc-adoption-<id>.csv` and `community-pqc-adoption-<id>-metadata.csv` to the output folder, and sends both to the PQSee intake service. Besides the algorithm counts, the two files hold the OS, kernel, CPU, link speed, and the network (ASN) and city-level location from IPinfo, which sees your public IP address. They hold no addresses, host names or packets. Stopping early with `q` or Ctrl-C still sends the report of the traffic so far. If the upload fails, PQSee opens the [intake page](https://ncsa.github.io/pqsee/intake/) with the report filled in. The [community guide](../../community-pqc-adoption/README.md) lists every column. To contribute from each node of a Kubernetes cluster, use the [node agent](../../deploy/k8s/README.md).
+PQSee keeps every result on your computer. Only `pqsee contribute` (short: `pqsee -c`) sends anything: it measures for 300 seconds, adds `community-pqc-adoption-<id>.csv` and `community-pqc-adoption-<id>-metadata.csv` to the output folder, and sends both to the PQSee intake service. Besides the algorithm counts, the two files hold the OS, kernel, CPU, link speed, and the network (ASN) and city-level location from IPinfo, which sees your public IP address. They hold no addresses, host names or packets. Stopping early with `q` or Ctrl-C still sends the report of the traffic so far. If the upload fails, PQSee opens the [intake page](https://ncsa.github.io/pqsee/intake/) with the report filled in. It then exits with status 3, as it does when the capture had no TLS, SSH or X.509 record to report. The [community guide](../../community-pqc-adoption/README.md) lists every column. To contribute from each node of a Kubernetes cluster, use the [node agent](../../deploy/k8s/README.md).
 
 ## 8. Your own captures and logs
 

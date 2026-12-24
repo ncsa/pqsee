@@ -9,7 +9,8 @@ set -uo pipefail
 INTERFACE="${INTERFACE:-auto}"
 DURATION_SECONDS="${DURATION_SECONDS:-300}"
 INTERVAL_SECONDS="${INTERVAL_SECONDS:-3600}"
-CLUSTER_LABEL="${CLUSTER_LABEL:-k8s}"
+# An empty label means no note.
+CLUSTER_LABEL="${CLUSTER_LABEL-k8s}"
 NOTE="${COMMUNITY_NOTE:-${CLUSTER_LABEL}}"
 CIDR="${CIDR:-}"
 # Connections tracked at once, TCP and QUIC each; bounds memory (see daemonset.yaml).
@@ -69,9 +70,9 @@ cycle() {
   echo "[pqsee-agent] pqsee ${args[*]}"
   local status=0
   run pqsee "${args[@]}" || status=$?
-  # Status 3: pqsee captured and tried to send several times, without success.
+  # Status 3: pqsee captured, but every upload failed or there was nothing to report.
   if [[ "${status}" -eq 3 ]]; then
-    echo "[pqsee-agent] the report was not sent; its CSVs are in the log above" >&2
+    echo "[pqsee-agent] the report was not sent; the log above says why and holds its CSVs, if any" >&2
   elif [[ "${status}" -ne 0 ]]; then
     echo "[pqsee-agent] pqsee exited with status ${status}" >&2
   fi

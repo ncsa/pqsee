@@ -6,10 +6,11 @@
 //! with Verus 0.2026.12.06.d8ac11a and Rust 1.100.1. Cargo builds the same
 //! functions without the specifications. The proofs cover the twelve-byte
 //! header layout (identifier, flags, and the four section counts, each a
-//! 16-bit big-endian word) and the TCP length prefix only. Callers decide
-//! whether a message is a response worth logging, and parse the question
-//! and record sections, following name compression pointers themselves
-//! (§4.1.4); that loop, with its string building, stays unverified.
+//! 16-bit big-endian word), the response code, and the TCP length prefix
+//! with the scan for whole messages. `dnsname.rs` proves the offsets of
+//! compressed names (§4.1.4). Callers decide whether a message is a response
+//! worth logging, and parse the question and record sections; those loops,
+//! with their string building, stay unverified.
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 

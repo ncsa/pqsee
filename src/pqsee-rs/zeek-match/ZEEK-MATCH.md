@@ -61,7 +61,9 @@ Out of scope:
 | PQSee | built from this branch (`pqsee --version` recorded) | the parser under test |
 | pqsee-tools | built from this branch (`src/pqsee-tools`) | the comparator (`zeek-compare`) and the stale-entry check (`zeek-stale`) |
 
-The harness snapshots all three versions into every report directory.
+The harness writes the versions of Zeek, PQSee and pqsee-tools into every report
+directory, and the version of the `openssl` command, which can differ from the
+OpenSSL that Zeek was built with.
 A Zeek or OpenSSL upgrade that changes a string is a register/triage
 event (below), never a silent test edit.
 

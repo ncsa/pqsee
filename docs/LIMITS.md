@@ -86,6 +86,9 @@ ways:
 - The final message gives the total. From 1% it adds that the counts may miss
   handshakes.
 
+On Windows the count covers only the packets that PQSee's own queue gave up.
+Packet Monitor's losses are not counted, so no drops shown there does not mean none.
+
 The share is the drops among all packets the kernel had: dropped plus read.
 A dropped handshake packet means a missing ClientHello, ServerHello or
 certificate. That handshake then drops out of both the PQC count and the
@@ -102,6 +105,10 @@ PQSee bounds what it keeps per connection and in total.
 | QUIC connections tracked at once | 1,000,000, or `--max-connections` | the least recently active connection ends early |
 | Out-of-order bytes per TCP direction | 4 MiB | that direction counts as lost |
 | Out-of-order bytes across all connections | 256 MiB | the connection that goes over gives up the streams it holds back |
+| Unfinished TLS handshake message per direction | 16 MiB | the message must end within its declared length, which has 24 bits |
+| Unfinished SSH packet per direction | 8 MiB; no limit with `--zeek 8` | the length is cut to the limit, as in Zeek 9 |
+| Unfinished SSH version line per direction | 64 KiB | the connection is not SSH; PQSee stops reading it |
+| Unfinished QUIC CRYPTO data per direction | 16.6 KiB; 1 MiB with `--zeek 8` | PQSee stops reading the connection |
 | IP fragments per datagram | 512 fragments, 128 KiB | later fragments of that datagram are ignored |
 | IP datagrams waiting for fragments | 4,096 datagrams, 64 MiB, 60 seconds | the oldest datagram is given up |
 
@@ -125,6 +132,10 @@ common. TLS analysis stops at the end of the handshake, and PQSee stops
 reassembling a connection once no analyzer wants its data. Only connections
 still in their handshake, or in the first bytes PQSee inspects to find one,
 hold data back.
+
+The unfinished messages and packets in the table arrive in order, so they have no
+common budget: many connections that each send a huge one could still use much
+memory. Ordinary handshakes take a few kilobytes.
 
 At the end of a run PQSee prints a note if it ended connections early or gave
 up streams.

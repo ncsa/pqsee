@@ -219,7 +219,7 @@ pub const LITE_CONNECTIONS: usize = 5_000;
 pub struct Features {
     /// The ssl.log fields of Zeek's optional `policy/protocols/ssl/ssl-log-ext`.
     pub ssl_log_ext: bool,
-    /// What pqsee parses beyond Zeek: `pqsee.*` fields, STARTTLS, TLCP,
+    /// What pqsee parses beyond Zeek: `pqsee.*` fields, STARTTLS,
     /// connections seen without their SYN, and SSH offers.
     /// Implies `ssl_log_ext`.
     pub extended: bool,

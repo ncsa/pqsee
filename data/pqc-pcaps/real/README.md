@@ -212,4 +212,4 @@ Parsed 1 capture: 2294 packets (2278 TCP, 16 UDP, 0 tunneled, 0 other), 103 conn
 
 The tables are also in [`tls-handshakes.csv`](tls-handshakes.csv), [`starttls-handshakes.csv`](starttls-handshakes.csv), [`ssh-sessions.csv`](ssh-sessions.csv) and [`dnssec-answers.csv`](dnssec-answers.csv); the report tables are in [`results/`](results).
 
-Not covered: QUIC (no QUIC server is installed on this machine), and a post-quantum certificate in clear (no installed TLS library uses ML-DSA below TLS 1.3).
+Not covered: QUIC (no QUIC server is installed on this machine), and a server's own post-quantum certificate in clear (no installed TLS library uses ML-DSA below TLS 1.3).

@@ -651,13 +651,16 @@
     textarea.addEventListener("input", updateStats);
 
     // `pqsee contribute` opens this page, when its upload fails, with the report in the fragment
-    // (#csv=...). Browsers do not send the fragment to the server, so the report
+    // (#run=...&csv=...). Browsers do not send the fragment to the server, so the report
     // leaves the machine only when the contributor selects Submit CSV.
-    const prefill = new URLSearchParams(window.location.hash.slice(1)).get("csv");
+    // The run ID lets the service recognize a report that it received after all.
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const prefill = fragment.get("csv");
+    const runId = prefill && /^[0-9a-f]{32}$/.test(fragment.get("run") || "") ? fragment.get("run") : null;
     if (prefill) {
       textarea.value = prefill;
       updateStats();
-      setStatus("ok", "PQSee filled in your report and its metadata. Review them, delete anything you do not want to share, then select Submit CSV.");
+      setStatus("ok", "PQSee filled in your report and its metadata. Review them, then select Submit CSV. To share less, empty the kernel or cpu value but keep its line, or delete the whole metadata part, from section,field,value on.");
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
 
@@ -682,7 +685,7 @@
         const response = await fetch(INTAKE_API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ report_csv: report, metadata_csv: metadata, pqsee_version: version }),
+          body: JSON.stringify({ report_csv: report, metadata_csv: metadata, pqsee_version: version, ...(runId && csv === prefill.trim() ? { run_id: runId } : {}) }),
         });
         const answer = await response.json().catch(() => ({}));
         if (!response.ok) {

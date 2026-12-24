@@ -46,6 +46,8 @@ const IGNORE_VIOLATIONS_AFTER: u64 = 10 * 1024;
 /// RFC 9846's record limit: Zeek's bound on a handshake message and, in
 /// Zeek 9, on the CRYPTO stream range.
 const MAX_CRYPTO_DATA_SIZE: u64 = (1 << 14) + 256;
+/// The furthest CRYPTO byte buffered in any mode.
+const MAX_CRYPTO_OFFSET: u64 = 1 << 20;
 const MAX_INITIAL_PAYLOAD: u64 = 10_000;
 
 /// Versions `QUIC.spicy` parses; any other version is a parse error.
@@ -322,6 +324,10 @@ fn frames_of(v9: bool, frames: &[u8], sink: &mut CryptoSink, ctx: &mut Ctx, tls:
                 let offset = r.varint()?;
                 let length = r.varint()?;
                 if v9 && length > 0 && offset.saturating_add(length) > MAX_CRYPTO_DATA_SIZE {
+                    return Err(Stop::Violation);
+                }
+                // Zeek 8 has no limit. Without one, scattered offsets would fill the memory.
+                if offset.saturating_add(length) > MAX_CRYPTO_OFFSET {
                     return Err(Stop::Violation);
                 }
                 let data = r.take(length)?;

@@ -127,7 +127,7 @@ These packages install `pqsee` for every user of the machine. After that, type `
 | <sub>Windows</sub> | <sub>[winget](#user-content-windows-winget), waiting for Microsoft's approval</sub> | <sub>x86-64, ARM64</sub> |
 | <sub>Arch Linux</sub> | <sub>[PKGBUILD](#user-content-arch-linux), not in the AUR</sub> | <sub>x86-64, ARM64</sub> |
 | <sub>Alpine Linux</sub> | <sub>[APK](#user-content-alpine-linux) (`.apk`)</sub> | <sub>x86-64, ARM64</sub> |
-| <sub>NixOS and Nix</sub> | <sub>[Flake](#user-content-nix)</sub> | <sub>x86-64, ARM64, Apple silicon, Intel Mac</sub> |
+| <sub>NixOS and Nix</sub> | <sub>[Flake](#user-content-nix)</sub> | <sub>x86-64, ARM64, Apple silicon</sub> |
 | <sub>FreeBSD 14 and later</sub> | <sub>[pkg](#user-content-freebsd) (`.pkg`)</sub> | <sub>x86-64</sub> |
 | <sub>OpenWrt and Ubiquiti routers</sub> | <sub>[Router guide](docs/ROUTERS.md)</sub> | <sub>x86-64, ARM64, ARMv7, MIPS</sub> |
 | <sub>Docker, Podman and Apptainer</sub> | <sub>[Container image](docs/PLATFORMS.md#containers)</sub> | <sub>x86-64, ARM64, ARMv7, RISC-V, IBM Power, IBM Z</sub> |
@@ -357,7 +357,7 @@ PQSee reads untrusted network traffic, so we check its critical parts in two way
 
 **Formal verification** proves properties for every input, within stated assumptions.
 
-- [Verus](src/pqsee-rs/VERUS.md) checks the Rust code that ships: 89 functions and lemmas in 14 modules. They cover the decoding of TLS, QUIC, SSH, DNS and X.509 fields, IP fragment reassembly, and the limits on connections and buffered data.
+- [Verus](src/pqsee-rs/VERUS.md) checks the Rust code that ships: 89 proof obligations (functions, lemmas, loops and constants) in 14 modules. They cover the decoding of TLS, QUIC, SSH, DNS and X.509 fields, IP fragment reassembly, and the limits on connections and buffered data.
 - [ReFlex](ReFlex.md) checks a separate port of the stream logic: TCP reassembly, TLS handshake buffering and QUIC CRYPTO reassembly. Comparison tests support that the port matches the Rust code; they do not prove it.
 
 **Testing** covers the whole program on sample inputs.

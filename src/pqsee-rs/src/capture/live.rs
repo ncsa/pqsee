@@ -110,6 +110,19 @@ fn pcap_record(out: &mut Vec<u8>, seconds: u64, micros: u32, wire_len: usize, da
     out.extend_from_slice(data);
 }
 
+/// Removes the leading pcap records older than `since`, in microseconds since
+/// 1970, and returns how many. Queued packets are in the order of their times.
+fn leave_out_before(records: &mut Vec<u8>, since: u64) -> u64 {
+    let word = |at: usize| records[at..at + 4].try_into().map(u32::from_le_bytes).expect("four bytes");
+    let (mut at, mut count) = (0, 0);
+    while at + 16 <= records.len() && u64::from(word(at)) * 1_000_000 + u64::from(word(at + 4)) < since {
+        at += 16 + word(at + 8) as usize;
+        count += 1;
+    }
+    records.drain(..at.min(records.len()));
+    count
+}
+
 /// What a platform's packet source gives the stream.
 trait Source {
     fn linktype(&self) -> u32;
@@ -131,6 +144,10 @@ struct Stream<S: Source> {
     /// The time limit, and when it ends: it starts with the first read.
     seconds: Option<f64>,
     deadline: Option<Instant>,
+    /// When the first read came, in microseconds since 1970. The kernel queues
+    /// packets from the moment the interface opens; those before this are left out,
+    /// such as the location lookup of a community report.
+    since: Option<u64>,
     finished: bool,
     /// When the drop count was last asked of the kernel.
     drops_checked: Instant,
@@ -163,6 +180,10 @@ impl<S: Source> Stream<S> {
 
 impl<S: Source> Read for Stream<S> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let since = *self.since.get_or_insert_with(|| {
+            let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            since.as_micros() as u64
+        });
         // A limit too far away to represent means no limit.
         if let Some(seconds) = self.seconds.take() {
             self.deadline = Duration::try_from_secs_f64(seconds.max(0.0)).ok().and_then(|limit| Instant::now().checked_add(limit));
@@ -179,7 +200,12 @@ impl<S: Source> Read for Stream<S> {
             }
             let room = self.packet_limit.map_or(u64::MAX, |limit| limit - self.packets);
             match self.source.receive(&mut self.pending, room) {
-                Ok(count) => self.packets += count,
+                Ok(count) => {
+                    self.packets += count - leave_out_before(&mut self.pending, since);
+                    if !self.pending.is_empty() {
+                        self.since = Some(0);
+                    }
+                }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
@@ -226,6 +252,7 @@ pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
             packet_limit: config.packets,
             seconds: config.seconds,
             deadline: None,
+            since: None,
             finished: false,
             drops_checked: Instant::now(),
         }))
@@ -376,7 +403,12 @@ mod platform {
                 // SAFETY: maps the ring the kernel just made for this socket.
                 let map = unsafe { libc::mmap(std::ptr::null_mut(), size, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd, 0) };
                 if map == libc::MAP_FAILED {
-                    return Err(io::Error::last_os_error());
+                    last = io::Error::last_os_error();
+                    // Release the ring, or the kernel keeps filling it and recvfrom sees nothing.
+                    // SAFETY: an all-zero tpacket_req3 is valid and asks for no ring.
+                    let none: libc::tpacket_req3 = unsafe { mem::zeroed() };
+                    set(fd, libc::SOL_PACKET, libc::PACKET_RX_RING, &none)?;
+                    continue;
                 }
                 return Ok(Ring { map: map.cast(), block_size: BLOCK_SIZE as usize, blocks: blocks as usize, current: 0 });
             }
@@ -518,6 +550,16 @@ mod platform {
                 if unsafe { libc::poll(&mut wait, 1, POLL.as_millis() as libc::c_int) } < 0 {
                     let error = io::Error::last_os_error();
                     return if error.kind() == io::ErrorKind::Interrupted { Ok(0) } else { Err(error) };
+                }
+                // The interface went down: recvfrom would fail, and poll would return at once forever.
+                if wait.revents & libc::POLLERR != 0 {
+                    let mut code: libc::c_int = 0;
+                    let mut size = mem::size_of::<libc::c_int>() as libc::socklen_t;
+                    // SAFETY: SO_ERROR fills one int of the size given.
+                    check(unsafe { libc::getsockopt(self.fd, libc::SOL_SOCKET, libc::SO_ERROR, (&mut code as *mut libc::c_int).cast(), &mut size) })?;
+                    if code != 0 {
+                        return Err(io::Error::from_raw_os_error(code));
+                    }
                 }
                 return Ok(ring.read_block(out, max, self.loopback));
             }
@@ -858,6 +900,7 @@ mod tests {
             packet_limit: Some(1),
             seconds: Some(3600.0),
             deadline: None,
+            since: Some(0),
             finished: false,
             drops_checked: Instant::now(),
         };
@@ -865,6 +908,19 @@ mod tests {
         let before = Instant::now();
         stream.read_exact(&mut [0; 24]).unwrap();
         assert!(stream.deadline.unwrap() >= before + Duration::from_secs(3600));
+    }
+
+    #[test]
+    fn packets_queued_before_the_first_read_are_left_out() {
+        let mut records = Vec::new();
+        for (seconds, micros) in [(10, 0), (10, 999_999), (11, 0), (10, 5)] {
+            pcap_record(&mut records, seconds, micros, 60, &[1; 60]);
+        }
+        assert_eq!(leave_out_before(&mut records, 11_000_000), 2);
+        // Only the queue at the start counts: a clock set back later loses nothing.
+        assert_eq!((records.len(), records[0]), (2 * 76, 11));
+        records.clear();
+        assert_eq!(leave_out_before(&mut records, 11_000_000), 0);
     }
 
     #[test]
@@ -879,6 +935,7 @@ mod tests {
             packet_limit: Some(2),
             seconds: None,
             deadline: None,
+            since: Some(0),
             finished: false,
             drops_checked: Instant::now(),
         };

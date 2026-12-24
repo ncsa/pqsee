@@ -59,7 +59,7 @@ The corrected sink checks the stored length on every delivery.
 
 | Check | Result |
 |---|---|
-| Verus on PQSee's 12 parser modules | 46 functions verified, 0 errors |
+| Verus on PQSee's 12 parser modules | 46 obligations verified, 0 errors |
 | Verus on the connection limits and fragment reassembly | 43 obligations verified, 0 errors |
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |

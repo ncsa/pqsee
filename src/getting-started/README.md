@@ -140,7 +140,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 - A record with several PQC algorithms counts once.
 - Client offers never count as PQC in use.
 - Each percentage divides PQC records by the records that name an algorithm. A dash means there are none yet.
-- The APPLICATION row combines TLS and SSH key exchanges. QUIC has its own row.
+- The APPLICATION row combines TLS and SSH key exchanges. QUIC key shares have their own row as they pass; when a QUIC connection ends, its handshake also counts as TLS.
 - **Unique PQC Seen** counts different algorithms, out of the 1,253 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 1,288 identifiers; the other 35 are classical.
 - With Encrypted Client Hello, PQSee shows the server’s address instead of its name.
 
@@ -156,7 +156,7 @@ This step does not need administrator rights.
 ./pqsee analyze capture.pcap --extended
 ```
 
-`--extended` adds DNSSEC, client offers, QUIC on unusual ports, and the names in the [PQC catalog](../../CATALOG.md). `pqsee live` turns it on for you.
+`--extended` adds DNSSEC, client offers, TLS after STARTTLS, and the names in the [PQC catalog](../../CATALOG.md). `pqsee live` turns it on for you.
 
 **Zeek logs** (a folder with `ssl.log`, `ssh.log` or `x509.log`)
 

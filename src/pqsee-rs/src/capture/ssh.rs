@@ -29,6 +29,9 @@ use super::{Ctx, Features, Kind, ZeekVersion};
 use crate::extended::Named;
 
 const MAX_PACKET_LENGTH: u32 = 8 * 1024 * 1024;
+/// The longest version or banner line kept while its end is missing. RFC 4253
+/// allows 255 bytes; a stream past this is not SSH.
+const MAX_VERSION_LINE: usize = 64 * 1024;
 const MAX_KEXINIT_ALGORITHMS: usize = 100;
 const IGNORE_VIOLATIONS_AFTER: u64 = 10 * 1024;
 const MSG_NEWKEYS: u8 = 21;
@@ -134,6 +137,8 @@ pub(crate) struct Ssh {
     buffers: [Vec<u8>; 2],
     /// binpac's CR_OR_LF_1: a CR ended the last line and an LF may follow.
     after_cr: [bool; 2],
+    /// Bytes of an unfinished version line already searched for its end.
+    scanned: [usize; 2],
     state: [State; 2],
     version: Version,
     version_client: Version,
@@ -267,6 +272,7 @@ impl Ssh {
             stopped: false,
             buffers: [Vec::new(), Vec::new()],
             after_cr: [false; 2],
+            scanned: [0; 2],
             state: [State::VersionExchange; 2],
             version: Version::Unknown,
             version_client: Version::Unknown,
@@ -521,7 +527,7 @@ impl Ssh {
         self.kex_known = kex_state(self.zeek, algorithm).is_some();
         let state = match kex_state(self.zeek, algorithm) {
             Some(state) => Some(state),
-            None if self.features.extended => Some(extended_kex_state(algorithm)),
+            None if self.features.extended || !self.zeek.is_compat() => Some(extended_kex_state(algorithm)),
             None => None,
         };
         if let Some(state) = state {
@@ -554,7 +560,13 @@ impl Ssh {
             }
             let buffer = &buffer[skip..];
             if state == State::VersionExchange {
-                let Some(end) = buffer.iter().position(|b| *b == b'\r' || *b == b'\n') else {
+                let searched = std::mem::take(&mut self.scanned[side]).min(buffer.len());
+                let Some(end) = buffer[searched..].iter().position(|b| *b == b'\r' || *b == b'\n').map(|i| searched + i) else {
+                    if buffer.len() > MAX_VERSION_LINE {
+                        self.stopped = true;
+                        break;
+                    }
+                    self.scanned[side] = buffer.len();
                     at += skip;
                     break;
                 };
@@ -882,6 +894,31 @@ mod tests {
         assert_eq!(kex_state(ZeekVersion::V8, b"mlkem768x25519-sha256"), None);
         assert_eq!(kex_state(ZeekVersion::V8, b"sntrup761x25519-sha512@openssh.com"), Some(State::KexEcc));
         assert_eq!(kex_state(ZeekVersion::V9, b"x25519-kyber-512r3-sha256-d00@amazon.com"), None);
+    }
+
+    #[test]
+    fn an_endless_version_line_ends_the_analyzer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = super::super::Sink {
+            local: Vec::new(),
+            writer: super::super::writer::HourlyWriter::new(dir.path()),
+            known_certs: Default::default(),
+            summary: Default::default(),
+            live: None,
+        };
+        let conn = super::super::ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 22 };
+        let mut ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+        let mut ssh = Ssh::new(ZeekVersion::Native, Features::default());
+        // A line in many pieces still parses.
+        for piece in [&b"SSH-2.0-"[..], b"Open", b"SSH_10.0\r", b"\n"] {
+            ssh.deliver(&mut ctx, true, piece).unwrap();
+        }
+        assert!(ssh.active() && ssh.state[1] == State::KexInit && ssh.buffers[1].is_empty());
+        for _ in 0..100 {
+            ssh.deliver(&mut ctx, false, &[b'A'; 1400]).unwrap();
+            assert!(ssh.buffers[0].len() <= MAX_VERSION_LINE);
+        }
+        assert!(!ssh.active() && ssh.buffers[0].is_empty());
     }
 
     #[test]

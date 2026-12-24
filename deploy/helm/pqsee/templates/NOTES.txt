@@ -1,10 +1,13 @@
 PQSee {{ .Chart.AppVersion }} runs on each Linux node.
 {{ if .Values.communityReport }}
 Each node sends a community report to the PQSee intake service after every
-capture. To send nothing: helm upgrade --set communityReport=false
+capture. To send nothing:
+
+  helm upgrade {{ .Release.Name }} oci://ghcr.io/ncsa/charts/pqsee --version {{ .Chart.Version }} \
+    -n {{ .Release.Namespace }} --reuse-values --set communityReport=false
 {{ else }}
 Nothing is sent. The results of each capture are in the pod logs.
 {{ end }}
 The first capture starts within {{ .Values.startDelaySeconds }} seconds and lasts {{ .Values.durationSeconds }} seconds:
 
-  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -f
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -f --max-log-requests 100 --tail=-1

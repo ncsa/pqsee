@@ -42,7 +42,7 @@ impl Interface {
     fn ts(&self, ticks: u64) -> f64 {
         let tps = self.ticks_per_second.max(1);
         let micros = (u128::from(ticks % tps) * 1_000_000 / u128::from(tps)) as u64;
-        timeval((ticks / tps) as i64 + self.offset, micros)
+        timeval(((ticks / tps) as i64).saturating_add(self.offset), micros)
     }
 }
 
@@ -64,7 +64,17 @@ fn u32_at(b: &[u8], at: usize, big: bool) -> u32 {
 fn read_exact_or_eof(input: &mut dyn BufRead, buf: &mut [u8]) -> io::Result<bool> {
     let mut filled = 0;
     while filled < buf.len() {
-        match input.read(&mut buf[filled..])? {
+        let count = match input.read(&mut buf[filled..]) {
+            // Ctrl-C while standard input waits ends the capture; the file is not damaged.
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {
+                if super::live::stopped() {
+                    return Ok(false);
+                }
+                continue;
+            }
+            count => count?,
+        };
+        match count {
             0 if filled == 0 => return Ok(false),
             0 => return Err(invalid("truncated capture file")),
             n => filled += n,
@@ -73,6 +83,8 @@ fn read_exact_or_eof(input: &mut dyn BufRead, buf: &mut [u8]) -> io::Result<bool
     Ok(true)
 }
 
+/// The longest record or block read, 64 MiB.
+const MAX_BLOCK: usize = 0x0400_0000;
 const PCAPNG_SHB: u32 = 0x0A0D_0D0A;
 
 impl Reader {
@@ -142,7 +154,7 @@ impl Reader {
             _ => return Err(invalid("bad pcapng byte-order magic")),
         };
         let total = u32_at(&head, 0, big_endian) as usize;
-        if total < 28 || !total.is_multiple_of(4) {
+        if total < 28 || !total.is_multiple_of(4) || total > MAX_BLOCK {
             return Err(invalid("bad pcapng section header length"));
         }
         let mut rest = vec![0u8; total - 12];
@@ -163,7 +175,7 @@ impl Reader {
                 let seconds = u32_at(&header, 0, big_endian);
                 let fraction = u32_at(&header, 4, big_endian);
                 let captured = u32_at(&header, 8, big_endian) as usize;
-                if captured > 0x0400_0000 {
+                if captured > MAX_BLOCK {
                     return Err(invalid("implausible pcap record length"));
                 }
                 self.buffer.resize(captured, 0);
@@ -197,7 +209,7 @@ impl Reader {
                     _ => return Err(invalid("bad pcapng byte-order magic")),
                 };
                 let total = u32_at(&head, 4, big) as usize;
-                if total < 28 || !total.is_multiple_of(4) {
+                if total < 28 || !total.is_multiple_of(4) || total > MAX_BLOCK {
                     return Err(invalid("bad pcapng section header length"));
                 }
                 let mut rest = vec![0u8; total - 12];
@@ -209,7 +221,7 @@ impl Reader {
             }
             let block_type = u32_at(&head, 0, big_endian);
             let total = u32_at(&head, 4, big_endian) as usize;
-            if total < 12 || !total.is_multiple_of(4) || total > 0x0400_0000 {
+            if total < 12 || !total.is_multiple_of(4) || total > MAX_BLOCK {
                 return Err(invalid("bad pcapng block length"));
             }
             self.buffer.resize(total - 8, 0);
@@ -275,5 +287,21 @@ impl Reader {
                 _ => continue,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hostile_pcapng_values_neither_panic_nor_allocate() {
+        let face = Interface { linktype: 1, ticks_per_second: 1, offset: i64::MAX };
+        assert!(face.ts(u64::MAX >> 1).is_finite());
+        // A section header that claims 4 GiB.
+        let mut file = PCAPNG_SHB.to_le_bytes().to_vec();
+        file.extend(0xffff_fffcu32.to_le_bytes());
+        file.extend([0x4d, 0x3c, 0x2b, 0x1a]);
+        assert!(Reader::from_read(Box::new(io::Cursor::new(file))).is_err());
     }
 }

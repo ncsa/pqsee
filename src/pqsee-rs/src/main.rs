@@ -458,6 +458,7 @@ fn parse_interface(config: &capture::live::Config, options: &capture::Options, i
     })?;
     let seconds = started.elapsed().as_secs_f64().round() as u64;
     let footer = info.map(|host| host.report(&parsed));
+    warn_damaged(&parsed);
     require_records(&parsed, &format!("on {}", config.interface), footer.as_deref())?;
     eprintln!("Parsed the live capture: {parsed}");
     Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: Some(parsed), seconds, footer })
@@ -534,8 +535,8 @@ fn community_details(interface: &str) -> report::CommunityCapture {
     }
 }
 
-/// The exit status when the report was saved but the intake service did not
-/// get it, so that a script can tell this from a failed capture.
+/// The exit status when the intake service got no report, because the upload
+/// failed or the capture had nothing to report, so that a script can tell this from a failed capture.
 const NOT_SENT: u8 = 3;
 
 fn main() -> ExitCode {
@@ -557,6 +558,8 @@ fn main() -> ExitCode {
         _ => None,
     };
     let mut community_csv = None;
+    // The contributor asked to send a report, and the service did not get one.
+    let mut nothing_sent = false;
     let mut footer = None;
     match command {
         Command::Analyze {
@@ -659,6 +662,7 @@ fn main() -> ExitCode {
             // Opened before the location lookup: without the right to capture
             // there is no report, and so nothing to look up.
             let mut community_host = None;
+            let native_dates = live.is_some() || captures.is_some() || (input.is_dir() && capture::has_plain_logs(&input));
             if contribute && let Some(config) = &live {
                 if let Err(error) = config.open() {
                     eprintln!("Live capture failed: {error}");
@@ -731,7 +735,10 @@ fn main() -> ExitCode {
                         );
                         community_csv = Some(exported);
                     }
-                    Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
+                    Ok(None) => {
+                        eprintln!("No TLS, SSH or X.509 totals to include in the community report, so nothing was sent.");
+                        nothing_sent = true;
+                    }
                     Err(error) => {
                         eprintln!("Could not save the community report: {error}");
                         return ExitCode::FAILURE;
@@ -739,7 +746,9 @@ fn main() -> ExitCode {
                 }
             }
             if summary || captures.is_some() || live.is_some() {
-                match report::adoption_summary(&published.directory) {
+                // The folders of a Zeek archive follow the clock of the sensor.
+                let clock = if native_dates { " (UTC)" } else { "" };
+                match report::adoption_summary(&published.directory, clock, view_catalog) {
                     Ok(text) => print!("{text}"),
                     Err(error) => eprintln!("Could not summarize {}: {error}", published.directory.display()),
                 }
@@ -838,6 +847,9 @@ fn main() -> ExitCode {
     if let Some(exported) = community_csv
         && !community::share_intake(&exported.csv, &exported.metadata_csv)
     {
+        nothing_sent = true;
+    }
+    if nothing_sent {
         return ExitCode::from(NOT_SENT);
     }
     ExitCode::SUCCESS

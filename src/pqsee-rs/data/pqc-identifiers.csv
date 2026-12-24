@@ -310,7 +310,7 @@ tls-sigscheme,0x0A06,mldsa65_ecdsa_secp384r1_sha512,,ML-DSA,composite-signature,
 tls-sigscheme,0x0A07,mldsa87_ecdsa_secp384r1_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
 tls-sigscheme,0x0A08,mldsa87_ecdsa_secp521r1_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
 tls-sigscheme,0x0A09,mldsa44_ed25519_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
-tls-sigscheme,0x0A0A,mldsa65_ed25519_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
+tls-sigscheme,0x0A0A,mldsa65_ed25519_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending;unsure,also a GREASE value (RFC 8701): clients offer it at random
 tls-sigscheme,0x0A0B,mldsa87_ed448_shake256,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
 tls-sigscheme,0x0A0C,mldsa44_rsa2048_pkcs15_sha256,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,
 tls-sigscheme,0x0A0D,mldsa65_rsa3072_pkcs15_sha512,,ML-DSA,composite-signature,IETF,draft,NIST;CRYPTREC-draft;KCMVP,https://datatracker.ietf.org/doc/draft-ietf-tls-composite-mldsa/,iana-pending,

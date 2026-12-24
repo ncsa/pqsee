@@ -66,6 +66,7 @@ mkdir -p "$RESULTS"
     echo "zeek: $ZEEK_VERSION"
     echo "openssl-cli: $(openssl version 2>/dev/null || echo none)"
     echo "pqsee: $("$PQSEE_BIN" --version 2>&1 | head -1)"
+    echo "pqsee-tools: $(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/src/pqsee-tools/Cargo.toml" | head -1), commit $(git -C "$ROOT" describe --always --dirty 2>/dev/null || echo unknown)"
     echo "profile: $PROFILE tier: $TIER"
 } > "$RESULTS/versions.txt"
 
@@ -102,10 +103,19 @@ for rel in $FILES; do
     mkdir -p "$work/zeek" "$work/pqsee"
     # Parser exit codes are not the verdict (both may warn on odd
     # captures); the comparator judges the logs they produced.
+    zeek_ok=1
+    pqsee_ok=1
     (cd "$work/zeek" && timeout 600 "$ZEEK_BIN" -C -r "$f" LogAscii::use_json=T $ZEEK_EXTRA >/dev/null 2>&1) \
-        || echo "warning: zeek exited nonzero for $rel" >&2
+        || { zeek_ok=0; echo "warning: zeek exited nonzero for $rel" >&2; }
     timeout 600 "$PQSEE_BIN" capture --zeek 9 $EXTENDED -o "$work/pqsee" "$f" >/dev/null 2>&1 \
-        || echo "warning: pqsee exited nonzero for $rel" >&2
+        || { pqsee_ok=0; echo "warning: pqsee exited nonzero for $rel" >&2; }
+    # Two parsers that both failed write equal, empty logs.
+    if [ "$zeek_ok$pqsee_ok" = 00 ]; then
+        echo "FAIL $rel (neither parser read it)"
+        fail=1
+        rm -rf "$work"
+        continue
+    fi
     name=$(echo "$rel" | tr '/' '_')
     if "$TOOLS_BIN" zeek-compare --zeek-dir "$work/zeek" --pqsee-dir "$work/pqsee" \
             --register "$HERE/known-differences.json" --profile "$PROFILE" \
@@ -126,7 +136,10 @@ echo "$PROFILE/$TIER: $passed/$total captures passed; reports in $RESULTS"
 # Tier-level register hygiene: every profile-applicable entry must have
 # suppressed at least one diff somewhere in this tier, else it is stale.
 STALE=$("$TOOLS_BIN" zeek-stale "$RESULTS" "$HERE/known-differences.json" "$PROFILE" "$TIER")
-if [ -n "$STALE" ]; then
+if [ -n "$STALE" ] && [ "$TIER" = custom ]; then
+    # A few files need not show every known difference.
+    echo "note: register entries these files do not use: $STALE"
+elif [ -n "$STALE" ]; then
     echo "FAIL: stale register entries (used nowhere in tier): $STALE" >&2
     fail=1
 fi

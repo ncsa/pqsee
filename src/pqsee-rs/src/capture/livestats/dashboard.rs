@@ -9,6 +9,7 @@
 use super::*;
 use crate::extended::{CatalogCounts, SovereignPqc};
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::mpsc::Receiver;
 use tui::Key;
 
@@ -1071,7 +1072,7 @@ impl Dashboard {
                 let label = Self::label("HOST", true, false, false, g);
                 let machine = format!("{}{d}{}", col(kernel, KERNEL), col(model, MODEL));
                 // A long CPU model leaves room for the short hint only.
-                let room = MAX_WIDTH - 4 - LABEL - machine.chars().count();
+                let room = (MAX_WIDTH - 4 - LABEL).saturating_sub(machine.chars().count());
                 let hint = ["ASN and city level location only with -c", "ASN and city only with -c"]
                     .into_iter()
                     .find(|hint| d.chars().count() + hint.len() <= room)
@@ -1286,15 +1287,7 @@ impl Dashboard {
         if !self.redact {
             return destination.to_string();
         }
-        let (host, port) = match destination.rsplit_once(':') {
-            Some((host, port)) if port.parse::<u16>().is_ok() && (!host.contains(':') || host.starts_with('[')) => (host, Some(port)),
-            _ => (destination, None),
-        };
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::hash::DefaultHasher::new();
-        host.hash(&mut hasher);
-        let masked = format!("server-{:04x}", hasher.finish() & 0xffff);
-        port.map_or(masked.clone(), |port| format!("{masked}:{port}"))
+        super::stand_in(destination)
     }
 
     /// The key exchanges by server, with who should upgrade: the server when
@@ -1451,14 +1444,14 @@ impl Dashboard {
             let title = |text: &str| vec![(Style::Title, text.to_string())];
             if self.help {
                 rule.title(1, title("KEYS"));
-                rule.title_before(fw - 5, vec![(Style::Dim, "? closes".into())]);
+                rule.title_before(fw.saturating_sub(5), vec![(Style::Dim, "? closes".into())]);
                 frame.push(rule.line());
                 for line in self.help_lines(inner, g).into_iter().take(panel) {
                     frame.push(boxed(g, vec![(line, inner)]));
                 }
             } else if self.targets {
                 rule.title(1, title("UPGRADE TARGETS"));
-                rule.title_before(fw - 5, vec![(Style::Dim, "t closes".into())]);
+                rule.title_before(fw.saturating_sub(5), vec![(Style::Dim, "t closes".into())]);
                 frame.push(rule.line());
                 for line in self.target_lines(panel, inner) {
                     frame.push(boxed(g, vec![(line, inner)]));
@@ -1549,6 +1542,15 @@ fn draw(frame: &[Line], width: usize, palette: Option<Palette>) {
     let _ = stderr.flush();
 }
 
+/// Replaces the snapshot. Often run as root, so it never writes through a link
+/// that someone else left in the folder.
+fn save_snapshot(path: &Path, text: &str) -> std::io::Result<()> {
+    if path.symlink_metadata().is_ok() {
+        std::fs::remove_file(path)?;
+    }
+    std::fs::File::create_new(path)?.write_all(text.as_bytes())
+}
+
 pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) {
     let mut view = Dashboard::new(stats);
     let unicode = utf8();
@@ -1568,6 +1570,7 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
                 snapshot = true;
             }
             view.key(key);
+            stats.redact.store(view.redact, Ordering::Relaxed);
             if matches!(key, Key::Pause | Key::Faster | Key::Slower) {
                 deadline = Instant::now();
             }
@@ -1597,7 +1600,7 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
                     text.push('\n');
                 }
                 view.notice = Some(
-                    match std::fs::write("pqsee-live-snapshot.txt", text) {
+                    match save_snapshot(Path::new("pqsee-live-snapshot.txt"), &text) {
                         Ok(()) => "Saved pqsee-live-snapshot.txt",
                         Err(_) => "Could not save snapshot",
                     }

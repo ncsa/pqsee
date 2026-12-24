@@ -55,6 +55,35 @@ fn packets(file: &[u8]) -> Vec<Vec<u8>> {
     packets
 }
 
+/// The packets as a pcapng file, with some damage to its own blocks.
+fn pcapng(random: &mut Random, linktype: [u8; 4], packets: &[Vec<u8>]) -> Vec<u8> {
+    let mut file = Vec::new();
+    let mut block = |kind: u32, body: &[u8]| {
+        let total = (12 + body.len().next_multiple_of(4)) as u32;
+        file.extend(kind.to_le_bytes());
+        file.extend(total.to_le_bytes());
+        file.extend(body);
+        file.resize(file.len().next_multiple_of(4), 0);
+        file.extend(total.to_le_bytes());
+    };
+    block(0x0A0D_0D0A, &[&0x1A2B_3C4Du32.to_le_bytes()[..], &[1, 0, 0, 0], &[0xff; 8]].concat());
+    // The interface, with a time resolution and an offset from the edges of their ranges.
+    let resolution = [6u8, 9, 0, 0x7f, 0xff][random.below(5)];
+    let offset = [0i64, 1, -1, i64::MAX, i64::MIN][random.below(5)];
+    let options = [&[9, 0, 1, 0, resolution, 0, 0, 0, 14, 0, 8, 0][..], &offset.to_le_bytes(), &[0; 4]].concat();
+    block(1, &[&linktype[..2], &[0; 6], &options].concat());
+    for packet in packets {
+        let ticks = random.next() >> random.below(64);
+        let head = [0, (ticks >> 32) as u32, ticks as u32].map(u32::to_le_bytes).concat();
+        block(6, &[&head[..], &packet[8..16], &packet[RECORD_HEADER..]].concat());
+    }
+    for _ in 0..random.below(3) {
+        let at = random.below(file.len());
+        file[at] = random.next() as u8;
+    }
+    file
+}
+
 fn damage(random: &mut Random, packets: &mut Vec<Vec<u8>>) {
     for _ in 0..1 + random.below(8) {
         if packets.is_empty() {
@@ -118,13 +147,18 @@ fn damaged_captures_never_break_the_parser() {
         damage(&mut random, &mut packets);
         let scratch = tempfile::tempdir().unwrap();
         let input = scratch.path().join("damaged.pcap");
-        std::fs::write(&input, [&file[..FILE_HEADER], &packets.concat()].concat()).unwrap();
+        let damaged = if run % 4 == 3 {
+            pcapng(&mut random, file[20..24].try_into().unwrap(), &packets)
+        } else {
+            [&file[..FILE_HEADER], &packets.concat()].concat()
+        };
+        std::fs::write(&input, damaged).unwrap();
         let (zeek, features) = match run % 3 {
             0 => (ZeekVersion::Native, Features::extended()),
             1 => (ZeekVersion::V8, Features::default()),
             _ => (ZeekVersion::V9, Features::default()),
         };
-        let options = Options { zeek, local_networks: Vec::new(), only: Vec::new(), features, max_connections: capture::MAX_CONNECTIONS, lite: false };
+        let options = Options { zeek, local_networks: Vec::new(), only: Vec::new(), features, max_connections: capture::MAX_CONNECTIONS, lite: run % 5 == 4 };
         let case = format!("PQSEE_FUZZ_SEED={} on {}", seed.wrapping_add(run), path.display());
         let began = Instant::now();
         // An error is a fine answer to a damaged capture; a panic is not.

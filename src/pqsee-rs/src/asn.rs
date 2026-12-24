@@ -59,12 +59,9 @@ pub fn is_edu_asn_org(org: &str) -> bool {
     EDU_ASN_RE.is_match(org) && !EDU_ASN_EXCLUDE_RE.is_match(org)
 }
 
-/// Built-in fallback ranges, used by the Python loader when the table is empty.
-const BUILTIN_ASN_PREFIXES: [(&str, &str, &str, &str); 19] = [
-    ("100.64.0.0/16", "AS64496", "Example University", "R&E"),
-    ("100.65.0.0/16", "AS64496", "Example University", "R&E"),
-    ("100.66.0.0/16", "AS64497", "Example Research Center", "R&E"),
-    ("100.67.0.0/16", "AS64496", "Example University", "R&E"),
+/// Built-in fallback ranges of a few large networks, used by the Python loader
+/// (SSH) when the table is empty. TLS records have no fallback.
+const BUILTIN_ASN_PREFIXES: [(&str, &str, &str, &str); 15] = [
     ("198.124.0.0/15", "AS293", "ESnet (Energy Sciences Network)", "R&E"),
     ("198.128.0.0/15", "AS293", "ESnet (Energy Sciences Network)", "R&E"),
     ("163.253.0.0/16", "AS11537", "Internet2", "R&E"),
@@ -261,9 +258,11 @@ mod tests {
     #[test]
     fn python_loader_falls_back_to_builtin_ranges() {
         let table = PyTable::from_lines([], false);
-        let PyLookup::Range(i) = table.lookup("100.66.1.1".parse().unwrap()) else { panic!() };
-        assert_eq!(table.range(i).asn, "AS64497");
+        let PyLookup::Range(i) = table.lookup("163.253.1.1".parse().unwrap()) else { panic!() };
+        assert_eq!(table.range(i).asn, "AS11537");
         assert_eq!(table.range(i).eco, "R&E");
+        // Shared address space belongs to no organization.
+        assert_eq!(table.lookup("100.64.1.1".parse().unwrap()), PyLookup::Unmapped);
     }
 
     #[test]

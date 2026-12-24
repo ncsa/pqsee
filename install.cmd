@@ -33,6 +33,10 @@ goto collect
 
 set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.18"
 set "asset=pqsee-Windows-x86_64.exe"
+if /i "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 (
+    echo No PQSee binary for 32-bit Windows. 1>&2
+    exit /b 1
+)
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"
 if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "asset=pqsee-Windows-aarch64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
@@ -48,7 +52,7 @@ move /y "%stage%\%asset%" pqsee.exe >nul || goto fail
 goto %mode%
 
 :install
-echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH --summary, or as Administrator .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 300
+echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH --summary, or as Administrator .\pqsee.exe live
 goto done
 
 :sample
@@ -77,10 +81,17 @@ rem The default options, minus any the caller passes: pqsee rejects a
 rem repeated option. The caller's interface replaces -i auto, and
 rem --packets replaces the 300-second limit.
 set "options="
+rem pqsee live takes --plain and --output; the other options are those of pqsee analyze.
+echo(%args% | findstr.exe /c:" --plain" /c:" -o" /c:" --output" >nul && goto view
 for %%f in (--live --extended --system-info --tui) do call :default %%f
 echo(%args% | findstr.exe /c:" -i" /c:" --interface" >nul || set "options=%options% -i auto"
 echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 300"
 .\pqsee.exe analyze%options%%args%
+goto finish
+
+:view
+echo(%args% | findstr.exe /i /c:"--duration" >nul || set "options= --duration 300"
+.\pqsee.exe live%options%%args%
 goto finish
 
 rem A community report: pqsee contribute measures for 300 seconds on the

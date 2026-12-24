@@ -3,8 +3,8 @@
 //! Zeek's dns.log gives the algorithm number of DNSKEY and DS records only as
 //! text inside `answers` ("DNSKEY 13", "DS 13 2") and does not log the
 //! algorithm of an RRSIG record, which is the signature itself. This parser
-//! reads DNS responses on UDP and TCP port 53 and writes a `dnssec` log: one
-//! record per message, record type, zone and algorithm, with the largest key
+//! reads DNS responses on UDP and TCP ports 53 and 5353 and writes a `dnssec`
+//! log: one record per message, record type, zone and algorithm, with the largest key
 //! or signature seen. The size tells a post-quantum signature from a
 //! classical one even when its algorithm number is private or unassigned.
 //!

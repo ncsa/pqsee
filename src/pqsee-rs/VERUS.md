@@ -13,11 +13,11 @@ and compiles the verified body as written.
 | Module | Public specification | Decoders | Production caller |
 |---|---|---|---|
 | `handshake.rs` | TLS Handshake framing, RFC 9846 §4 | message type and 24-bit length; whole-message drain scan | `tls.rs`, `udp.rs` (QUIC crypto stream) |
-| `record.rs` | TLS record layer, RFC 9846 §5.1 | content type, legacy version, 16-bit length | `tls.rs` |
+| `record.rs` | TLS record layer, RFC 9846 §5.1 | content type, legacy version, 16-bit length | `tls.rs`, for the length; it reads type and version itself |
 | `tlsbody.rs` | Hello and certificate bodies, RFC 9846 §4.2.2, §4.2.3, §4.3, §4.5.1 | ClientHello/ServerHello field layout, one extension step, one certificate entry | `tls.rs` |
 | `varint.rs` | QUIC variable-length integers, RFC 9000 §16 | value and encoded size (1, 2, 4, or 8 bytes) | `udp.rs` |
 | `sshpacket.rs` | SSH binary packet protocol, RFC 4253 §6 | `packet_length` framing and `padding_length` accounting | `ssh.rs` |
-| `kexinit.rs` | SSH KEXINIT and name-lists, RFC 4253 §7.1, §4.2 | string ranges of the ten lists; one comma-split step | `ssh.rs` |
+| `kexinit.rs` | SSH KEXINIT and name-lists, RFC 4253 §7.1, §4.2 | string ranges of the first eight lists, with a check that the two language lists follow; one comma-split step | `ssh.rs`, which splits the names itself when it picks the key exchange |
 | `dnsheader.rs` | DNS header and TCP framing, RFC 1035 §4.1.1, §4.2.2 | flags and four section counts; TCP length prefix; RCODE; whole-message drain scan | `dns.rs` |
 | `dnsname.rs` | DNS names and records, RFC 1035 §3.1, §4.1.3, §4.1.4 | name end offset under compression; record header fields | `dns.rs` |
 | `der.rs` | DER element framing with BER definite lengths, ITU-T X.690 §8.1.3 (non-minimal lengths accepted) | tag byte, header size, total element size; consecutive-element walk | `x509.rs` |
@@ -234,7 +234,8 @@ established, never by modeling whole connection state at once.
 ## Running the verification
 
 Download the Verus release for your platform (the results below used
-Verus 0.2026.12.13.c2ee748 with Rust 1.100.1), then from this directory:
+Verus 0.2026.12.13.c2ee748 with Rust 1.100.1; the module headers name the version
+that first verified each), then from this directory:
 
 ```
 ./verify-verus.sh /path/to/verus
@@ -247,7 +248,7 @@ verus --crate-type lib src/capture/tlsbody.rs
 ```
 
 The script checks all fourteen modules. At the time of writing the total is
-89 verified functions and lemmas with 0 errors: `handshake` 5, `record` 2, `varint` 1,
+89 verified proof obligations (functions, lemmas, loops and constants) with 0 errors: `handshake` 5, `record` 2, `varint` 1,
 `sshpacket` 2, `dnsheader` 6, `der` 4, `tlsbody` 4, `kexinit` 4,
 `expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7, `bounded` 19, `fragments` 24.
 

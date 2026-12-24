@@ -209,9 +209,9 @@ $title.
 
 PQSee measures the use of post-quantum cryptography in network traffic. It is a free, open-source command-line tool from the National Center for Supercomputing Applications (NCSA). The source is at https://github.com/$repo, under the Apache-2.0 license.
 
-The installer is the portable x64 executable of the [GitHub release](https://github.com/$repo/releases/tag/$tag).
+The installers are the portable x64 and ARM64 executables of the [GitHub release](https://github.com/$repo/releases/tag/$tag).
 
-[This run](https://github.com/$repo/actions/runs/$run) on Windows Server 2025 validated the manifest, installed it with \`winget install --manifest\`, ran \`pqsee\` and uninstalled it.
+[This run](https://github.com/$repo/actions/runs/$run) on Windows Server 2025 validated the manifest, installed the x64 one with \`winget install --manifest\`, ran \`pqsee\` and uninstalled it.
 
 ## ✅ Checklist
 

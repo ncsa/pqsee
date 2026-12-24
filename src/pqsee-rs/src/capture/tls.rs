@@ -142,7 +142,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A certificate in the connection's chain: Zeek's `fa_file` with its x509 info.
 /// The fields `policy/protocols/ssl/ssl-log-ext.zeek` adds to SSL::Info.
 #[derive(Default)]
 struct LogExt {
@@ -254,6 +253,7 @@ struct Extra {
     client_signature_bytes: Option<u16>,
 }
 
+/// A certificate in the connection's chain: Zeek's `fa_file` with its x509 info.
 struct ChainEntry {
     certificate: Option<Certificate>,
 }
