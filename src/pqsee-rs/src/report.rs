@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::analyze::Counts;
 use crate::catalog::{Labels, CATALOG, FAILED, MISSING};
+use crate::identifiers::{Catalog, Protocol};
 use crate::pyfmt::{write_table, Cell};
 use crate::row;
 
@@ -283,6 +284,26 @@ pub fn adoption_summary(directory: &Path) -> io::Result<String> {
         text.push('\n');
     }
     text += "Counts include only records that name an algorithm; certificates count once per day.\n";
+    // The labels counted above are fixed, so that reports stay comparable. Say when
+    // the identifier catalog of --extended names more groups in the same logs.
+    let mut more: Vec<(u64, &str, &str)> = algorithms
+        .iter()
+        .filter(|r| r.len() == 4 && r[0] == "ssl" && r[1] == "curve" && !CATALOG.is_pq("curve", &r[2]))
+        .filter_map(|r| {
+            let code = r[2].strip_prefix("unknown-")?.parse().ok()?;
+            let id = Catalog::builtin().code(Protocol::TlsGroup, code).filter(|id| id.kind != "classical")?;
+            Some((r[3].parse().unwrap_or(0), r[2].as_str(), id.name.as_str()))
+        })
+        .collect();
+    more.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+    if !more.is_empty() {
+        let total: u64 = more.iter().map(|m| m.0).sum();
+        let mut names: Vec<String> = more.iter().take(3).map(|(n, label, name)| format!("{label} = {name} {n}")).collect();
+        if more.len() > 3 {
+            names.push(format!("+{} more", more.len() - 3));
+        }
+        text += &format!("TLS key exchanges with other PQC identifiers, not counted above but counted by --extended: {total} ({}).\n", names.join(", "));
+    }
     Ok(text)
 }
 
@@ -312,6 +333,17 @@ mod summary_tests {
         assert!(text.starts_with("PQC adoption, 2025-01-02 (UTC):\n"), "{text}");
         assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
+        assert!(!text.contains("not counted above"), "{text}");
+
+        // 12109 is in the identifier catalog only, 65074 in both lists, 60000 in neither and 29 is x25519.
+        std::fs::write(
+            dir.path().join("algorithm-totals.csv"),
+            "h\nssl,curve,unknown-12109,3\nssl,curve,unknown-65074,2\nssl,curve,unknown-60000,1\nssl,curve,unknown-29,1\n",
+        )
+        .unwrap();
+        let text = adoption_summary(dir.path()).unwrap();
+        assert!(text.contains("not counted above but counted by --extended: 3 (unknown-12109 = "), "{text}");
+        assert!(!text.contains("unknown-60000") && !text.contains("unknown-65074 = "), "{text}");
     }
 }
 
