@@ -4,6 +4,8 @@ The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and 
 
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
+[![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South Korea and China. The United States has the entries credited to NIST. Russia has candidates without identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.](assets/sovereign-map.svg)](#sovereign-pqc-signatures)
+
 The PQSee catalog names 1010 identifiers of 48 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 35 identifiers of 5 families (GOST, SM2, SM3, SM4, bign) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
 
 [![The PQSee catalog by protocol, type, algorithm family, origin and status](pqc-catalog.png)](docs/pdf/pqc-catalog.pdf)

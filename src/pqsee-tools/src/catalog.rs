@@ -59,7 +59,7 @@ fn get<'a>(row: &'a Row, column: &str) -> &'a str {
 
 // ---------------------------------------------------------------- the page
 
-// The world map in the section on national algorithms.
+// The world map of national algorithms.
 const SOVEREIGN_MAP: &str = "assets/sovereign-map.svg";
 // National programs outside NIST, by the catalog's `origin`.
 const SOVEREIGN: [&str; 4] = ["China", "Korea", "Japan", "Russia"];
@@ -348,11 +348,7 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
     let mut parts = vec![
         "### Sovereign PQC signatures".to_string(),
         String::new(),
-        format!(
-            "![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South \
-             Korea and China. The United States has the entries credited to NIST. Russia has candidates without \
-             identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.]({SOVEREIGN_MAP})"
-        ),
+        sovereign_map(),
         String::new(),
         "*Countries with national post-quantum algorithms or guidance. Bright blue marks identifiers that PQSee labels \
          sovereign. The U.S. count covers the entries credited to NIST; many entries from open-source projects also use \
@@ -747,6 +743,15 @@ fn section(catalog: &Catalog) -> String {
     parts.join("\n")
 }
 
+/// The world map, which the page shows at the top and in the section on national algorithms.
+fn sovereign_map() -> String {
+    format!(
+        "![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South \
+         Korea and China. The United States has the entries credited to NIST. Russia has candidates without \
+         identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.]({SOVEREIGN_MAP})"
+    )
+}
+
 /// The whole page. `preface` is the hand-written text between the title and
 /// the generated part of the current page, which the page keeps.
 fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
@@ -754,7 +759,10 @@ fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
     let classical: Vec<&Row> = catalog.all.iter().filter(|r| get(r, "kind") == "classical").collect();
     let mut national: Vec<&str> = classical.iter().map(|r| get(r, "family")).collect::<HashSet<_>>().into_iter().collect();
     national.sort_unstable();
-    let mut out = format!("# PQSee PQC catalog\n\n{preface}{GENERATED}\n\n");
+    let mut out = format!(
+        "# PQSee PQC catalog\n\n{preface}{GENERATED}\n\n[{}](#sovereign-pqc-signatures)\n\n",
+        sovereign_map()
+    );
     let _ = write!(
         out,
         "The PQSee catalog names {} identifiers of {} algorithm families: TLS groups, signature schemes and \
