@@ -6,24 +6,18 @@
 
 <p align="center">
   <a href="https://github.com/ncsa/pqsee/releases/latest"><img src="https://img.shields.io/github/v/release/ncsa/pqsee?label=release&amp;logo=github&amp;cacheSeconds=300" alt="Latest GitHub release"></a>
-  <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/v/pqsee.svg?logo=rust&amp;logoColor=white&amp;label=crates.io&amp;color=orange&amp;cacheSeconds=300" alt="PQSee version on crates.io"></a>
-  <a href="https://github.com/ncsa/pqsee/actions/workflows/release.yml"><img src="https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main" alt="Release builds"></a>
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/d/pqsee?logo=rust&amp;logoColor=white&amp;label=downloads&amp;cacheSeconds=3600" alt="crates.io downloads"></a>
   <a href="https://github.com/verus-lang/verus"><img src="https://img.shields.io/badge/formal%20verification-Verus-blue" alt="Formal verification with Verus"></a>
-  <a href="https://pcao3.web.engr.illinois.edu/files/ieee-qce-camera.pdf"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202024-00629B" alt="IEEE QCE 2024 paper (PDF)"></a>
   <a href="https://arxiv.org/abs/2604.24869"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202026-00629B" alt="IEEE QCE 2026 paper (arXiv)"></a>
 </p>
 
 <p align="center">
   <a href="#live-pqc-capture">Demo</a> ·
   <a href="src/getting-started/README.md">Getting Started</a> ·
+  <a href="https://postquantum.web.illinois.edu/">postquantum.web.illinois.edu</a> ·
   <a href="CATALOG.md">PQC Catalog</a> ·
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
-
-<h3 align="center">
-  <a href="https://postquantum.web.illinois.edu/">postquantum.web.illinois.edu</a>
-</h3>
 
 **PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [975 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
