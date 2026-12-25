@@ -22,7 +22,7 @@
 </p>
 
 <h3 align="center">
-  <a href="https://postquantum.web.illinois.edu/">Technical Details of PQSee: postquantum.web.illinois.edu</a>
+  <a href="https://postquantum.web.illinois.edu/">postquantum.web.illinois.edu</a>
 </h3>
 
 **PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [975 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
