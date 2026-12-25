@@ -59,6 +59,8 @@ fn get<'a>(row: &'a Row, column: &str) -> &'a str {
 
 // ---------------------------------------------------------------- the page
 
+// The world map in the section on national algorithms.
+const SOVEREIGN_MAP: &str = "assets/sovereign-map.svg";
 // National programs outside NIST, by the catalog's `origin`.
 const SOVEREIGN: [&str; 4] = ["China", "Korea", "Japan", "Russia"];
 // Conservative KEMs outside the NIST selection that European agencies approve.
@@ -345,6 +347,16 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
     };
     let mut parts = vec![
         "### Sovereign PQC signatures".to_string(),
+        String::new(),
+        format!(
+            "![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South \
+             Korea and China. Russia has candidates without identifiers. Germany, France, the Netherlands and Czechia \
+             include FrodoKEM in national guidance.]({SOVEREIGN_MAP})"
+        ),
+        String::new(),
+        "*Countries with national post-quantum algorithms or guidance. Dark blue marks identifiers that PQSee labels \
+         sovereign. Country outlines: [Natural Earth](https://www.naturalearthdata.com/).*"
+            .to_string(),
         String::new(),
         "These tables cover national programs, research proposals and algorithms that national agencies recommend. \
          Some have registered identifiers: IANA assigned TLS group `4590` (`0x11EE`) to `curveSM2MLKEM768` (combining \
@@ -1255,6 +1267,16 @@ mod tests {
         let current = std::fs::read_to_string(root().join("CATALOG.md")).expect("CATALOG.md");
         assert!(preface(&current).starts_with("The [**sovereign PQC** tables]"));
         assert!(write_page(&root(), true).expect("page"), "CATALOG.md is stale; run {PAGE_COMMAND}");
+    }
+
+    #[test]
+    fn the_sovereign_map_has_the_catalog_counts() {
+        let map = std::fs::read_to_string(root().join(SOVEREIGN_MAP)).expect("sovereign map");
+        let rows = csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv"));
+        for (origin, label) in [("Japan", "Japan"), ("Korea", "South Korea"), ("China", "China")] {
+            let count = rows.iter().filter(|r| get(r, "origin") == origin && get(r, "kind") != "classical").count();
+            assert!(map.contains(&format!(">{label}, {count} identifiers<")), "{SOVEREIGN_MAP}: {label} is not {count}");
+        }
     }
 
     #[test]

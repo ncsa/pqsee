@@ -801,6 +801,10 @@ DNSSEC signatures are identified by the algorithm number of DNSKEY, DS and RRSIG
 
 ### Sovereign PQC signatures
 
+![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South Korea and China. Russia has candidates without identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.](assets/sovereign-map.svg)
+
+*Countries with national post-quantum algorithms or guidance. Dark blue marks identifiers that PQSee labels sovereign. Country outlines: [Natural Earth](https://www.naturalearthdata.com/).*
+
 These tables cover national programs, research proposals and algorithms that national agencies recommend. Some have registered identifiers: IANA assigned TLS group `4590` (`0x11EE`) to `curveSM2MLKEM768` (combining classical SM2 with NIST ML-KEM-768; IANA cites expired revision `-03` with `Recommended=N` and `DTLS-OK=N`, while active revision `-04`, dated 21 December 2026, requests `DTLS-OK=Y`), and ISO/IEC 18033-2:2006/Amd 2:2026 assigns `1.0.18033.2.2.7.*` to FrodoKEM. None of the other non-NIST primitives listed here has an IANA-assigned TLS code point; they use draft names, library-specific OIDs, private-use TLS values that implementations can reuse, or no identifier in this catalog. At runtime, `pqsee` treats `China`, `Japan`, `Korea` and `Russia` as sovereign origins; this documentation section also groups FrodoKEM and Classic McEliece under European agency recommendations. Keep algorithm origin, library assignment, agency recommendation and observed network location separate. Zeek 9.0.2 names group `4590` (`curveSM2MLKEM768`), logs an unfamiliar selected TLS group as `unknown-<number>`, logs unknown client signature offers as numbers with `policy/protocols/ssl/ssl-log-ext`, and logs unknown certificate signature OIDs as empty strings.
 
 | Country or bloc | Body or program | Algorithms or profiles | Approach | What PQSee searches for |
