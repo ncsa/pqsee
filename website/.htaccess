@@ -1,0 +1,10 @@
+# BEGIN PQSee page (written by website/tools/publish.sh)
+<Files "connection.php">
+  SSLOptions +StdEnvVars
+</Files>
+RewriteEngine On
+# Let's Encrypt checks files in .well-known, so leave that folder on plain HTTP.
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://postquantum.web.illinois.edu%{REQUEST_URI} [R=301,L]
+# END PQSee page

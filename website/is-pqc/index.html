@@ -1,0 +1,286 @@
+<!doctype html>
+<!-- Built by tools/make-is-pqc.py. Edit that file or the home page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-quantum connection check | PQSee</title>
+<meta name="description" content="See whether your browser reached this page with post-quantum cryptography, and how PQSee measures it on a network.">
+<link rel="icon" type="image/png" href="../assets/pqsee-logo.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="University of Illinois Urbana-Champaign">
+<meta property="og:title" content="Post-quantum connection check | PQSee">
+<meta property="og:description" content="See whether your browser reached this page with post-quantum cryptography, and how PQSee measures it on a network.">
+<link rel="canonical" href="https://postquantum.web.illinois.edu/is-pqc/">
+<meta property="og:url" content="https://postquantum.web.illinois.edu/is-pqc/">
+<meta property="og:image" content="https://postquantum.web.illinois.edu/assets/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#13294B">
+<link rel="preload" as="font" type="font/woff2" href="../fonts/TeXGyreHeros-Regular.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="../fonts/TeXGyreHeros-Bold.woff2" crossorigin>
+<link rel="stylesheet" href="../fonts/stylesheet.css">
+<link rel="stylesheet" href="../assets/saari-base.css">
+<link rel="stylesheet" href="../assets/pqsee.css">
+</head>
+<body class="check">
+
+<header class="site-header">
+  <nav class="topnav" aria-label="Primary">
+    <div class="topnav-container">
+      <a class="topnav-name" href="../">PQSee</a>
+      <div class="topnav-right">
+        <div class="topnav-menu" id="topnavMenu">
+          <a class="topnav-link" href="#conn">Your Connection</a>
+          <a class="topnav-link" href="#handshake">How It Works</a>
+          <a class="topnav-link" href="#try">Try It</a>
+          <a class="topnav-link" href="#limits">Limits</a>
+          <a class="topnav-link" href="../">About PQSee</a>
+        </div>
+        <span class="brand-divider"></span>
+        <a aria-label="University of Illinois Urbana-Champaign" class="topnav-logo-right" href="https://illinois.edu/">
+          <img alt="University of Illinois" class="illinois-logo" src="../assets/illinois.svg" width="150" height="26">
+        </a>
+        <button aria-label="Toggle navigation" aria-expanded="false" aria-controls="topnavMenu" class="topnav-toggle" id="topnavToggle" type="button">
+          <span class="tbar"></span><span class="tbar"></span><span class="tbar"></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<figure class="pq-cover" id="top">
+  <div class="flow-stage" id="flow">
+    <img id="flowSphere" src="../assets/pqsee-cover.svg" width="2800" height="560" fetchpriority="high" alt="">
+    <canvas id="flowCanvas" role="img" aria-label="Animation. Your connection to this website passes through a glowing sphere labeled PQSee, which marks it as post-quantum or classical. The result is in the text below."></canvas>
+    <span class="flow-in browsers" aria-hidden="true">Browser</span>
+    
+    <div class="flow-out pq">
+      <strong>Post-quantum</strong>
+      <small>Built to resist quantum attack</small>
+    </div>
+    <svg class="fridge" id="fridge" viewBox="0 -22 120 170" role="img" aria-label="A quantum computer, drawn as a gold cooling tower. A shield separates it from the post-quantum traffic above. Its rays reach the classical traffic below."><defs><linearGradient id="fridgeTop"><stop offset="0" stop-color="#a87424"/><stop offset=".45" stop-color="#ffe9ae"/><stop offset="1" stop-color="#b9822d"/></linearGradient><linearGradient id="fridgeEdge"><stop offset="0" stop-color="#6f4812"/><stop offset=".4" stop-color="#e2b257"/><stop offset="1" stop-color="#70490f"/></linearGradient></defs><path d="M53 100h14v13a7 2.4 0 0 1-14 0z" fill="url(#fridgeEdge)"/><ellipse class="fridge-chip" cx="60" cy="115" rx="4.5" ry="2" fill="#ff8f45"/><path d="M47 82V100" stroke="#c9963f" stroke-width="1.6"/><path d="M73 82V100" stroke="#c9963f" stroke-width="1.6"/><path d="M52 82C47 88.0 57 94.0 52 100" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M57 82C52 88.0 62 94.0 57 100" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M63 82C68 88.0 58 94.0 63 100" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M68 82C73 88.0 63 94.0 68 100" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M43 97v4a17 2.9 0 0 0 34 0v-4z" fill="url(#fridgeEdge)"/><ellipse cx="60" cy="97" rx="17" ry="2.9" fill="url(#fridgeTop)"/><path d="M38 58V80" stroke="#c9963f" stroke-width="1.6"/><path d="M82 58V80" stroke="#c9963f" stroke-width="1.6"/><path d="M45 58C40 66.0 50 72.0 45 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M51 58C46 66.0 56 72.0 51 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M57 58C52 66.0 62 72.0 57 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M63 58C68 66.0 58 72.0 63 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M69 58C74 66.0 64 72.0 69 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M75 58C80 66.0 70 72.0 75 80" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M33 77v5a27 4.6 0 0 0 54 0v-5z" fill="url(#fridgeEdge)"/><ellipse cx="60" cy="77" rx="27" ry="4.6" fill="url(#fridgeTop)"/><path d="M28 34V56" stroke="#c9963f" stroke-width="1.6"/><path d="M92 34V56" stroke="#c9963f" stroke-width="1.6"/><path d="M36 34C31 42.0 41 48.0 36 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M44 34C39 42.0 49 48.0 44 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M52 34C47 42.0 57 48.0 52 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M60.1 34C65.1 42.0 55.1 48.0 60.1 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M68 34C73 42.0 63 48.0 68 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M76 34C81 42.0 71 48.0 76 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M84 34C89 42.0 79 48.0 84 56" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M23 53v5a37 6.3 0 0 0 74 0v-5z" fill="url(#fridgeEdge)"/><ellipse cx="60" cy="53" rx="37" ry="6.3" fill="url(#fridgeTop)"/><path d="M18 8V32" stroke="#c9963f" stroke-width="2"/><path d="M40 8V32" stroke="#c9963f" stroke-width="2"/><path d="M80 8V32" stroke="#c9963f" stroke-width="2"/><path d="M102 8V32" stroke="#c9963f" stroke-width="2"/><path d="M27 8C22 17.0 32 23.0 27 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M33 8C28 17.0 38 23.0 33 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M50 8C45 17.0 55 23.0 50 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M70 8C75 17.0 65 23.0 70 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M87 8C92 17.0 82 23.0 87 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M93 8C98 17.0 88 23.0 93 32" stroke="#f3d694" stroke-width="1" fill="none"/><path d="M12 28v5a48 8.2 0 0 0 96 0v-5z" fill="url(#fridgeEdge)"/><ellipse cx="60" cy="28" rx="48" ry="8.2" fill="url(#fridgeTop)"/><path d="M6 5v4a54 9.2 0 0 0 108 0v-4z" fill="url(#fridgeEdge)"/><ellipse cx="60" cy="5" rx="54" ry="9.2" fill="url(#fridgeTop)"/><g class="fridge-rays" stroke="#ff8f45" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 4"><path d="M54 119L38 142"/><path d="M60 121V146"/><path d="M66 119L82 142"/></g><path d="M4 -7Q60 -31 116 -7" fill="none" stroke="#5cc8ff" stroke-width="3.5" stroke-linecap="round"/></svg>
+    <div class="flow-out cl">
+      <strong>Classical</strong>
+      <small>Can be recorded now, decrypted later</small>
+    </div>
+    <button type="button" class="flow-pause" id="flowPause">Pause</button>
+  </div>
+  <figcaption><div>The animation shows only your connection to this website. <span>A large enough quantum computer (gold) could break classical methods.</span></div></figcaption>
+</figure>
+
+<div class="page">
+  <main>
+  <div class="story">
+    <h1>Post-quantum check of your connection</h1>
+    <section class="conn" id="conn" aria-label="Your connection to this page">
+  <div class="conn-main" role="status"><b id="connTitle">Your connection to this page (illinois.edu)</b>
+  <div class="wire" id="connWire" aria-hidden="true" hidden>
+    <div class="end"><svg viewBox="0 0 64 48"><rect x="2" y="3" width="60" height="42" rx="3"/><path d="M2 14H62M8 8.5h.01M13 8.5h.01M18 8.5h.01M14 24H50M14 31H50M14 38H36"/></svg>Your browser</div>
+    <div class="line"><span class="algo"><em id="wireKind"></em><code id="wireAlgo"></code></span>
+      <span class="msgs"><i></i><i></i><i></i></span><span class="msgs back"><i></i><i></i><i></i></span>
+      <code class="suite" id="wireSuite"></code></div>
+    <div class="end"><svg viewBox="0 0 64 48"><rect x="12" y="3" width="40" height="12" rx="2"/><rect x="12" y="18" width="40" height="12" rx="2"/><rect x="12" y="33" width="40" height="12" rx="2"/><path d="M19 9h.01M19 24h.01M19 39h.01M28 9H45M28 24H45M28 39H45"/></svg>illinois.edu</div>
+    <img class="block-i" src="../assets/illinois-block-i-primary.svg" width="33" height="48" alt="Block I in Illini orange with a blue outline">
+  </div>
+  <p><span id="connText">The connection check needs JavaScript.</span><sup><a href="#conn-fn" id="conn-ref" aria-label="Footnote 1">1</a></sup></p></div>
+  <p class="conn-fn" id="conn-fn"><sup>1</sup> Both the client (your browser) and the server (this website) must support post-quantum cryptography and agree on a method during the handshake. If either side does not support it, the connection uses a classical method.</p>
+</section>
+  </div>
+
+  <div class="cols">
+  <div>
+  <div class="part"><h2 id="technical">Technical detail</h2><p>How PQSee measures connections on a network. <a href="../">About the project</a></p></div>
+  <article aria-labelledby="technical">
+<p>The check above asks this web server about one connection. <a href="https://github.com/ncsa/pqsee">PQSee</a>, a free tool from the University of Illinois, reads handshakes from network traffic. One computer that runs it can measure connections to many servers, without access to those servers.</p>
+
+<h2 id="handshake">Post-quantum key exchange in the handshake</h2>
+<p>Chrome and OpenSSH use hybrid key exchange. The two sides run a classical method, such as X25519, together with a post-quantum one, such as ML-KEM <a class="cite-ref" href="../#ref-3">[3]</a>. An attacker must break both to recover the session key.</p>
+<p>The handshake carries the name of the method unencrypted, so an observer can identify it without a key. PQSee reads the fields below.</p>
+<div class="compare-wrap">
+  <table class="compare-tbl">
+    <thead><tr><th>Protocol</th><th>What PQSee reads</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>TLS and QUIC</td><td>Key exchange group</td><td><code>X25519MLKEM768</code></td></tr>
+      <tr><td>SSH</td><td>Key exchange and server host key</td><td><code>mlkem768x25519-sha256</code></td></tr>
+      <tr><td>X.509 certificates</td><td>Public key and signature algorithm</td><td><code>ML-DSA-65</code></td></tr>
+      <tr><td>DNSSEC</td><td>Signature and key algorithm numbers, with <code>--extended</code></td><td><code>18</code> (ML-DSA-44)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>Hybrid keys are larger. An X25519 key is 32 bytes. In the hybrid group <code>X25519MLKEM768</code>, the client sends 1,216 bytes and the server returns 1,120 <a class="cite-ref" href="../#ref-4">[4]</a>.</p>
+
+<h3 id="wire">Bytes that identify the method</h3>
+<p>In TLS 1.3, the server’s answer includes a key share. We recorded one with PQSee and OpenSSL 4.1.1. It starts with these four bytes:</p>
+<div class="compare-wrap">
+  <table class="compare-tbl small">
+    <thead><tr><th>Bytes</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>11 ec</code></td><td>The group <code>X25519MLKEM768</code>, number <code>0x11EC</code></td></tr>
+      <tr><td><code>04 60</code></td><td>The length of the key that follows, 1,120 bytes</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>PQSee looks up the number in its <a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">catalog of 975 post-quantum identifiers</a> and records the connection as post-quantum. The classical group X25519 has the number <code>0x001D</code>.</p>
+
+<h2 id="pipeline">Traffic processing pipeline</h2>
+<p>PQSee is a single program written in Rust. It accepts a live network interface, a packet capture, or logs from the network monitor Zeek.</p>
+<figure class="demo" id="pipeline-figure">
+  <div class="scroll" tabindex="0" role="region" aria-label="Pipeline figure"><a href="../assets/pipeline.svg"><img src="../assets/pipeline.svg" width="780" height="374" alt="PQSee pipeline in four steps: traffic from an interface, capture files or Zeek logs; a packet parser; an analysis that counts algorithms against the catalog; and local results. Only the command pqsee contribute sends data, to the PQSee intake service."></a></div>
+  <figcaption>The four steps in PQSee. The thick arrow marks the one path off the computer. Select the figure to enlarge it. Adapted from the <a href="https://github.com/ncsa/pqsee#architecture-and-data-pipeline">PQSee repository</a>, with the 0.3.18 catalog counts.</figcaption>
+</figure>
+<p>The parser unwraps tunnels, joins IP fragments and puts TCP and QUIC data back in order. It then reads the handshake fields. Zeek logs skip the parser and go directly to the analysis, which looks up each algorithm in the catalog. PQSee counts offered, chosen and signed algorithms separately.</p>
+<p>The live dashboard shows traffic as it arrives, as in the <a href="#dashboard">recording below</a>. CSV files record daily counts, with the numerator and denominator of each percentage.</p>
+
+<h2 id="counting">Rules for counting connections</h2>
+<p>PQSee divides the records that use a post-quantum algorithm by all records that name an algorithm. A record with several post-quantum algorithms counts once. An offer from a client does not count as use, because the server may choose a classical method.</p>
+<p>The dashboard lists the servers it saw and the side that needs an upgrade:</p>
+<div class="compare-wrap">
+  <table class="compare-tbl small">
+    <thead><tr><th>Upgrade</th><th>What PQSee saw</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Server</td><td>The client offered a post-quantum method and the server chose a classical one</td><td>Update the server’s TLS library or OpenSSH, or turn on its hybrid groups</td></tr>
+      <tr><td>Client</td><td>The client did not offer a post-quantum method</td><td>Update the browser, library or SSH client</td></tr>
+      <tr><td>Unknown</td><td>The client’s offer was not visible</td><td>Check both sides</td></tr>
+      <tr><td>None</td><td>The connection already uses a post-quantum method</td><td>Nothing</td></tr>
+    </tbody>
+  </table>
+</div>
+<figure class="demo" id="dashboard">
+  <a href="../assets/live-demo.svg"><img src="../assets/live-demo.svg" width="1032" height="768" alt="Animated recording of the PQSee dashboard in a terminal, counting TLS, SSH, DNSSEC and QUIC handshakes."></a>
+  <figcaption>The PQSee dashboard during a 30-second demonstration, recorded with version 0.3.13. We chose the mix of algorithms and ran the test traffic inside one computer.</figcaption>
+</figure>
+
+<h2 id="try">Running PQSee on sample data</h2>
+<p>Run this command in an empty folder. It downloads PQSee and analyzes a small set of sample data, without administrator rights.</p>
+
+<div class="seg" role="group" aria-label="Choose your system">
+  <button type="button" data-os="unix" aria-pressed="true">macOS, Linux, WSL 2</button>
+  <button type="button" data-os="win" aria-pressed="false">Windows</button>
+  <button type="button" data-os="brew" aria-pressed="false">Homebrew</button>
+</div>
+<div class="cmd"><pre id="cmd" tabindex="0">curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh &amp;&amp; bash install.sh sample</pre><button type="button" class="copy-btn" data-copy="#cmd">Copy</button></div>
+<p>To measure your own traffic, follow the <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>. Measure only networks that you have permission to monitor.</p>
+
+<h2 id="own">Measuring your own network</h2>
+<p>After the sample run, use the same program on your own traffic. On Windows, type <code>.\pqsee.exe</code> in place of <code>./pqsee</code>.</p>
+<h3>Live traffic</h3>
+<p>This command opens the dashboard for five minutes. It needs administrator rights. Open a website while it runs, because PQSee measures connections that start during the capture.</p>
+<div class="cmd"><pre id="cmd-live" tabindex="0">sudo ./pqsee live --duration 300</pre><button type="button" class="copy-btn" data-copy="#cmd-live">Copy</button></div>
+<h3>Packet captures</h3>
+<p>The <code>--extended</code> option adds DNSSEC, the offers from clients and QUIC on unusual ports.</p>
+<div class="cmd"><pre id="cmd-pcap" tabindex="0">./pqsee analyze capture.pcap --extended</pre><button type="button" class="copy-btn" data-copy="#cmd-pcap">Copy</button></div>
+<h3>Zeek logs</h3>
+<p>PQSee reads a folder of <code>ssl.log</code>, <code>ssh.log</code> and <code>x509.log</code> files in JSON format.</p>
+<div class="cmd"><pre id="cmd-zeek" tabindex="0">./pqsee analyze /path/to/zeek-logs --summary</pre><button type="button" class="copy-btn" data-copy="#cmd-zeek">Copy</button></div>
+<p>To measure more than one computer, run PQSee on a machine that receives a copy of the network’s traffic from a mirror port or tap. Results stay on your computer. Only <code>pqsee contribute</code> <a href="../#privacy">sends a report</a>. The <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md">detailed guide</a> explains the output files.</p>
+
+<h2 id="capture">Adoption measures in a test recording</h2>
+<p>The post-quantum share of a network depends on the measure. We analyzed a recording of 2,294 packets, in which browsers, SSH clients and other software connect to test servers on one machine. The share ranges from 14.3% (1/7) to 85.7% (6/7) across the measures below.</p>
+
+<figure class="chart" id="capture-chart">
+  <h3>Post-quantum share by measure</h3>
+  <p class="sub">Test recording of 2,294 packets. Point at a bar, or tab to it, for the counts.</p>
+  <div class="scroll"></div>
+  <details class="data"><summary>Show the counts</summary>
+  <div class="compare-wrap"><table class="compare-tbl small">
+    <thead><tr><th>Measure</th><th>Post-quantum</th><th>Total</th><th>Most common algorithm</th></tr></thead>
+    <tbody>
+      <tr><td>TLS, offered by clients</td><td>55</td><td>80</td><td>X25519MLKEM768</td></tr>
+      <tr><td>TLS, chosen</td><td>21</td><td>70</td><td>X25519MLKEM768</td></tr>
+      <tr><td>SSH key exchange, chosen</td><td>4</td><td>7</td><td>mlkem768x25519-sha256</td></tr>
+      <tr><td>SSH server host key</td><td>1</td><td>7</td><td>ssh-mldsa44-ed25519@openssh.com</td></tr>
+      <tr><td>Certificate public key</td><td>3</td><td>7</td><td>ML-DSA-87</td></tr>
+      <tr><td>Certificate signature</td><td>6</td><td>7</td><td>ML-DSA-87</td></tr>
+    </tbody>
+  </table></div></details>
+  <figcaption>From <code>pqsee analyze --extended</code>, version 0.3.18. We gave several test servers post-quantum certificates, so these shares describe the test setup.</figcaption>
+</figure>
+
+<p>Clients offered a post-quantum group in 68.8% (55/80) of TLS handshakes. Of the connections that agreed on a group, 30.0% (21/70) used a post-quantum one. Most of the difference comes from servers that did not support the new groups.</p>
+<p>PQSee reports key exchange and signatures separately because they protect against different attacks. Key exchange keeps recorded traffic secret from a future attacker. Signatures prove the identity of the server at the time of the connection.</p>
+
+<h2 id="limits">Measurement limits</h2>
+<p>PQSee measures the traffic that passes the machine where it runs, for as long as it runs. Results from one location do not describe a whole organization.</p>
+<p>TLS 1.3 encrypts certificates, so PQSee sees them mainly in TLS 1.2 traffic. A connection with post-quantum key exchange can still use a classical certificate. A client that offers a post-quantum algorithm may also end up with a classical one, so PQSee reports offers and choices separately.</p>
+<p>Volunteers submit the community reports. The reports cannot establish a global adoption rate.</p>
+
+<p>The <a href="../#technical">PQSee page</a> covers the catalog, the verification of the parsers, published adoption rates and the effect of certificate size on delay.</p>
+  </article>
+  </div>
+
+  <aside>
+    <h2>Resources</h2>
+    <a href="https://github.com/ncsa/pqsee">Code on GitHub</a>
+    <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>
+    <a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">Algorithm catalog</a>
+    <a href="https://github.com/ncsa/pqsee/blob/main/docs/pdf/pqsee-tutorial.pdf">Tutorial slides (PDF)</a>
+    <a href="https://iti.illinois.edu/research/quantum-research">Quantum risk research at ITI</a>
+    <a href="../#bibtex">Cite this work</a>
+    <h2>Technical facts</h2>
+    <dl class="aside-facts">
+      <dt>Current release</dt><dd>0.3.18, December 2026</dd>
+      <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
+      <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509 and DNSSEC</dd>
+      <dt>Catalog</dt><dd>975 post-quantum identifiers, <a href="../#sovereign">124 of them sovereign</a></dd>
+      <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenWrt and Ubiquiti routers</dd>
+      <dt>Proofs</dt><dd>89 Verus obligations on shipped code; 84 ReFlex obligations on a port</dd>
+      <dt>Funding</dt><dd>NSF Grant No. 2430244</dd>
+    </dl>
+  </aside>
+  </div>
+  </main>
+</div>
+
+<div class="nsf-footer-meta">
+  <ul>
+    <li><strong>Last updated:</strong> <time datetime="2026-12-25">December 25, 2026</time></li>
+    <li><strong>Project site:</strong> <a href="https://pqsee.com/">pqsee.com</a></li>
+  </ul>
+</div>
+
+<footer class="illinois-footer">
+  <div class="footer-inner">
+    <div class="footer-agency">
+      <div class="footer-agency-head">
+        <a aria-label="University of Illinois Urbana-Champaign" href="https://illinois.edu/"><img alt="" class="footer-block-i" src="../assets/illinois-block-i.png" width="26" height="36" loading="lazy"></a>
+        <div><a class="footer-link-primary" href="https://www.ncsa.illinois.edu/">National Center for Supercomputing Applications (NCSA)</a></div>
+      </div>
+      <address class="footer-address">
+        University of Illinois Urbana-Champaign<br>
+        1205 W. Clark St., Urbana, IL 61801<br>
+        Contact: <a href="mailto:pcao3@illinois.edu">pcao3@illinois.edu</a>
+      </address>
+    </div>
+    <div class="footer-col">
+      <h3>On this page</h3>
+      <ul>
+        <li><a href="#conn">Your connection</a></li>
+        <li><a href="#handshake">Handshake fields</a></li>
+        <li><a href="#counting">Counting rules</a></li>
+        <li><a href="#own">Your own network</a></li>
+        <li><a href="#limits">Limits</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h3>Resources</h3>
+      <ul>
+        <li><a href="https://github.com/ncsa/pqsee">PQSee on GitHub</a></li>
+        <li><a href="https://pqsee.com/">pqsee.com</a></li>
+        <li><a href="https://fabric-testbed.net/">FABRIC testbed</a></li>
+        <li><a href="https://zeek.org/">Zeek</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="nsf-footer-secondary">
+    <div class="nsf-footer-secondary-inner">
+      <div><strong>&copy; 2026 PQSee team.</strong> University of Illinois Urbana-Champaign.</div>
+      <button class="back-to-top-btn" data-scroll-top type="button">Return to top</button>
+    </div>
+  </div>
+</footer>
+<script src="../assets/pqsee.js"></script>
+</body>
+</html>
