@@ -50,7 +50,7 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#notes">Limits</a></li>
       \2''', foot, count=1, flags=re.S)
 foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
-foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="module" src="demo.js"></script>')
+foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="application/json" id="vm-files">{}</script>\n<script type="module" src="demo.js"></script>')
 
 fabric = (ROOT / 'tools/demo/fabric-map.svg').read_text()  # drawn by tools/make-fabric.py
 route = {name: (ms, f'{int(km):,}') for name, ms, km in re.findall(r'id="route-(\w+)" data-ms="(\d+)" data-km="(\d+)"', fabric)}

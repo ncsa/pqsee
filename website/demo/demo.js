@@ -8,8 +8,9 @@ $$('a', menu).forEach(a => a.addEventListener('click', () => { menu.classList.re
 $$('[data-scroll-top]').forEach(b => b.addEventListener('click', () => scrollTo({ top: 0 })));
 
 const COLS = 103, ROWS = 37;
-const VM = new URL('vm/', import.meta.url), VERSION = new URL(import.meta.url).search; // the publish script's version tag
-const file = name => new URL(name + VERSION, VM).href;
+// Browsers keep the machine's files. The publish script lists a fingerprint of each file, so a changed file gets a new address.
+const VM = new URL('vm/', import.meta.url), TAGS = JSON.parse($('#vm-files').textContent);
+const file = name => new URL(name + (TAGS[name] ? '?v=' + TAGS[name] : ''), VM).href;
 const state = (t, live = false) => { $('#state').textContent = t; $('#state').classList.toggle('live', live); }; // live: a green dot
 const ENV = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' };
 let vm, dash, busy = Promise.resolve();

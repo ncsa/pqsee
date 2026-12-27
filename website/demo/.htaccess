@@ -3,3 +3,13 @@ AddType application/javascript .mjs
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE application/javascript text/css text/plain
 </IfModule>
+# Files of the virtual machine: an address with a fingerprint never changes its content, so browsers may keep it for a year.
+# Browsers ask again about the other files, and the server answers without sending them when they are unchanged.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(bin|erofs|mjs|js|css)$">
+    Header set Cache-Control "no-cache"
+    <If "%{QUERY_STRING} =~ /^v=[0-9a-f]{8,12}$/">
+      Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+  </FilesMatch>
+</IfModule>
