@@ -21,8 +21,8 @@
 .cover[hidden] { display: none; }
 .cover p { margin: 0; max-width: 460px; color: #d5dcea; font: 15px/1.5 var(--sans); }
 .cover a { color: #fff; }
-.cover .start-btn { margin: 0; padding: 14px 26px; border-color: #fff; background: #fff; color: var(--navy); font-size: 18px; cursor: pointer; }
-.cover .start-btn:hover, .cover .start-btn:focus-visible { border-color: #d5dcea; background: #d5dcea; color: var(--navy); }
+.cover .start-btn { margin: 0; padding: 14px 26px; border-color: #238049; background: #238049; color: #fff; font-size: 18px; cursor: pointer; }
+.cover .start-btn:hover, .cover .start-btn:focus-visible { border-color: #1b683a; background: #1b683a; color: #fff; }
 .cover progress { width: min(320px, 80%); height: 8px; accent-color: #58a6ff; }
 .keys { min-height: 3.2em; margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
 .keys kbd { padding: 1px 5px; border: 1px solid var(--line-strong); background: var(--paper); font: 13px/1.3 ui-monospace, Menlo, Consolas, monospace; }
