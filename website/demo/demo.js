@@ -99,7 +99,7 @@ async function boot() {
   Terminal = xterm.Terminal;
   step('Starting Linux');
   vm = await sdk.createKernel({ kernel, distro: file('alpine.erofs'), worker: true, memoryMiB: 512, memoryFallbackMiB: [384, 256], log: () => {} });
-  vm.exited.then(() => { state('The machine stopped. Reload the page to start again.'); enable(false); });
+  vm.exited.then(() => { state('The machine stopped. Reload the page to start again.'); looping = false; enable(false); });
   step('Adding PQSee, OpenSSL and OpenSSH');
   const done = async p => { const r = await p; if (r.exitCode) throw new Error(r.stderr || `exit ${r.exitCode}`); };
   await done(sh('tar', ['-xzf', '-', '-C', '/'], { input: extra, timeout: 60000 }));
@@ -117,6 +117,7 @@ async function boot() {
   $('#cover').hidden = true;
   enable(true);
   screenDash.focus({ preventScroll: true });
+  background(true);
 }
 
 const enable = on => $$('.machine button, .machine input, .machine select').forEach(e => { e.disabled = !on; });
@@ -153,13 +154,36 @@ $$('[data-run]').forEach(b => b.addEventListener('click', () => queue(async () =
   add(b.dataset.name, 'Two programs finished the exchange.');
 })));
 
+/* Background traffic: a loop of post-quantum and classical connections, through the same queue as the messages */
+const LOOP = ['say alice pq', 'say bob classical', 'recorded dnssec', 'say alice tls12', 'say bob hybrid', 'quic classical www.example.com',
+  'say alice classical', 'say bob ssh', 'recorded smaug', 'say bob tls12', 'quic pq www.youtube.com', 'say alice pqca',
+  'say alice hybrid', 'say bob ssh-classical', 'recorded ssh', 'say alice classical', 'say bob pq', 'say bob pqca'];
+let looping = false, playing = false, turn = 0, run = 0;
+async function loop() {
+  const mine = ++run; // a quick pause and resume must not leave two loops
+  while (looping && mine === run) {
+    if (!playing && !document.hidden) {
+      const [command, ...args] = LOOP[turn++ % LOOP.length].split(' ');
+      if (command === 'say') args.push('background message');
+      await (busy = busy.then(() => looping && !playing ? sh(command, args, { timeout: 20000 }) : null).catch(() => {}));
+    }
+    await new Promise(done => setTimeout(done, 1200));
+  }
+}
+function background(on) {
+  $('#loop').textContent = on ? 'Pause background traffic' : 'Resume background traffic';
+  if (on && !looping) { looping = true; loop(); }
+  looping = on;
+}
+$('#loop').addEventListener('click', () => background(!looping));
+
 $$('[data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
 $('#again').addEventListener('click', () => { show('dash'); dashboard(); });
 
 /* The demonstration sends traffic and presses the dashboard's keys, as in the recording */
 const KEYS = [[6, '4'], [6.3, 'd'], [12, 'd'], [13, '3'], [13.3, 'd'], [17, 'd'], [18, 'h'], [21, 'h'], [22, 't'], [28, 't']];
 $('#play').addEventListener('click', async () => {
-  $('#play').disabled = $('#again').disabled = true;
+  $('#play').disabled = $('#again').disabled = playing = true;
   show('dash');
   try {
     await busy;
@@ -172,7 +196,7 @@ $('#play').addEventListener('click', async () => {
     await Promise.all([sh('traffic', [], { timeout: 120000 }), ...keys]);
     if (dash?.program === program) state('Demonstration finished. The dashboard is still running.');
   } catch (e) { state(String(e.message || e).slice(0, 120)); }
-  $('#play').disabled = $('#again').disabled = false;
+  $('#play').disabled = $('#again').disabled = playing = false;
 });
 
 $('#boot').addEventListener('click', () => boot().catch(e => {

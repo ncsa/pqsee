@@ -82,6 +82,7 @@ body = f'''<div class="page demo-page" id="top">
       <div class="talk">
         <button type="button" class="start-btn" id="play" disabled>Play the 30-second demonstration</button>
         <p class="fine">Restarts the dashboard and makes about 100 connections, similar to the <a href="../#dashboard">recording on the PQSee page</a>.</p>
+        <p class="fine">Before and after it, a loop of post-quantum and classical connections runs in the background. <button type="button" class="link" id="loop" disabled>Pause background traffic</button></p>
         <h2>Messages between two programs</h2>
         <label for="method">Connection</label>
         <select id="method" disabled>
@@ -109,7 +110,7 @@ body = f'''<div class="page demo-page" id="top">
     <div class="under">
     <h2 id="inside">Programs in the virtual machine</h2>
     <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a Linux kernel compiled to WebAssembly. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other.</p>
-    <p>Each message starts a new client program for the sender. The client connects to a server program that belongs to the other person, and the two agree on their cryptography in a handshake. The list shows the text that the server received.</p>
+    <p>Each message starts a new client program for the sender. The client connects to a server program that belongs to the other person, and the two agree on their cryptography in a handshake. The list shows the text that the server received. It leaves out the background traffic.</p>
     <div class="compare-wrap">
       <table class="compare-tbl small">
         <thead><tr><th>Traffic</th><th>Source</th></tr></thead>

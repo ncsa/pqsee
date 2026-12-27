@@ -38,7 +38,8 @@
 .talk .seg { margin: 0 0 14px; }
 .talk .seg button { padding: 7px 10px; font-size: 13.5px; }
 .talk #play { width: 100%; margin: 0; cursor: pointer; }
-.talk #play + .fine { margin-bottom: 16px; }
+.talk #loop { opacity: 1; }
+.talk .fine:has(#loop) { margin-bottom: 16px; }
 .fine { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .under { max-width: 780px; }
 @media (max-width: 1080px) { .machine { grid-template-columns: minmax(0, 1fr); gap: 24px 0; } }
