@@ -173,8 +173,8 @@
   const IMG = { h: 560, x: 1398, y: 270.5, r: 200 }, sphere = document.getElementById('flowSphere'); // the sphere, in image pixels
   const PQ = '92,200,255', CL = '255,143,69', RAW = '205,214,230';
   let W = 0, H = 0, seen = [], tick = 0, parts = [], named = { pq: 0, cl: 0 }, n = 0, due = 0, last = 0, paused = false, visible = true, raf = 0, rings = [];
-  // Windows reports reduced motion when "Animation effects" is off. Play anyway, at half speed; the Pause button stops it.
-  const PACE = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.5 : 1;
+  // Windows reports reduced motion when "Animation effects" is off. Play anyway, but slower; the Pause button stops it.
+  const PACE = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.5 : 0.72;
   const mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
   let L = { x: 0, y: 0, r: 1 };
 
