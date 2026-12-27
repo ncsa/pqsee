@@ -1,11 +1,11 @@
 # pqsee
 
-[![Latest GitHub release](https://img.shields.io/github/v/release/ncsa/pqsee?label=release&logo=github&cacheSeconds=300)](https://github.com/ncsa/pqsee/releases/latest)
-[![PQSee version on crates.io](https://img.shields.io/crates/v/pqsee.svg?logo=rust&logoColor=white&label=crates.io&color=orange&cacheSeconds=300)](https://crates.io/crates/pqsee)
+[![Latest GitHub release](https://badgen.net/github/release/ncsa/pqsee?icon=github&label=release)](https://github.com/ncsa/pqsee/releases/latest)
+[![PQSee version on crates.io](https://badgen.net/crates/v/pqsee?icon=rust&label=crates.io&color=orange)](https://crates.io/crates/pqsee)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
-[![crates.io downloads](https://img.shields.io/crates/d/pqsee?logo=rust&logoColor=white&label=downloads&cacheSeconds=3600)](https://crates.io/crates/pqsee)
-[![License: Apache-2.0](https://img.shields.io/crates/l/pqsee?cacheSeconds=86400)](https://github.com/ncsa/pqsee/blob/main/src/pqsee-rs/LICENSE)
-[![Formal verification with Verus](https://img.shields.io/badge/formal%20verification-Verus-blue)](https://github.com/verus-lang/verus)
+[![crates.io downloads](https://badgen.net/crates/d/pqsee?icon=rust&label=downloads)](https://crates.io/crates/pqsee)
+[![License: Apache-2.0](https://badgen.net/badge/license/Apache-2.0/blue)](https://github.com/ncsa/pqsee/blob/main/src/pqsee-rs/LICENSE)
+[![Formal verification with Verus](https://badgen.net/badge/formal%20verification/Verus/blue)](https://github.com/verus-lang/verus)
 
 `pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md) covers raw Zeek logs and live capture, and [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md) shows each command with the output that it prints.
 

@@ -7,8 +7,8 @@
 <p align="center">
   <a href="https://github.com/ncsa/pqsee/releases/latest"><img src="https://badgen.net/github/release/ncsa/pqsee?icon=github&amp;label=release" alt="Latest GitHub release"></a>
   <a href="https://crates.io/crates/pqsee"><img src="https://badgen.net/crates/d/pqsee?icon=rust&amp;label=downloads" alt="crates.io downloads"></a>
-  <a href="https://github.com/verus-lang/verus"><img src="https://img.shields.io/badge/formal%20verification-Verus-blue" alt="Formal verification with Verus"></a>
-  <a href="https://arxiv.org/abs/2604.24869"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202026-00629B" alt="IEEE QCE 2026 paper (arXiv)"></a>
+  <a href="https://github.com/verus-lang/verus"><img src="https://badgen.net/badge/formal%20verification/Verus/blue" alt="Formal verification with Verus"></a>
+  <a href="https://arxiv.org/abs/2604.24869"><img src="https://badgen.net/badge/publication/IEEE%20QCE%202026/00629B" alt="IEEE QCE 2026 paper (arXiv)"></a>
 </p>
 
 <p align="center">
