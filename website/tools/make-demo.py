@@ -60,16 +60,9 @@ body = f'''<div class="page demo-page" id="top">
 
     <section class="machine" id="machine" aria-label="Virtual machine">
       <div class="screen">
-        <div class="bar">
-          <div class="tabs" role="group" aria-label="Terminal">
-            <button type="button" data-view="dash" aria-pressed="true">PQSee dashboard</button>
-            <button type="button" data-view="shell" aria-pressed="false" disabled>Linux shell</button>
-          </div>
-          <span id="state" role="status">Not started</span>
-        </div>
+        <div class="bar"><h2>PQSee dashboard</h2><span id="state" role="status">Not started</span></div>
         <div class="glass">
           <div class="term" id="dash"></div>
-          <div class="term" id="shell" hidden></div>
           <div class="cover" id="cover">
             <button type="button" class="start-btn" id="boot">Start the virtual machine</button>
             <p id="coverNote">Downloads about {MB} MB and takes a few seconds to start.</p>
@@ -78,11 +71,26 @@ body = f'''<div class="page demo-page" id="top">
         </div>
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
       </div>
-
+      <div class="screen">
+        <div class="bar"><h2>Linux shell</h2></div>
+        <div class="glass"><div class="term" id="shell"></div></div>
+        <p class="keys">Click the shell and type a command. PQSee sees its connections, too.</p>
+      </div>
       <div class="talk">
+        <div>
+        <h2>Demonstration</h2>
         <button type="button" class="start-btn" id="play" disabled>Play the 30-second demonstration</button>
         <p class="fine">Restarts the dashboard and makes about 100 connections, similar to the <a href="../#dashboard">recording on the PQSee page</a>.</p>
         <p class="fine">Before and after it, a loop of post-quantum and classical connections runs in the background. <button type="button" class="link" id="loop" disabled>Pause background traffic</button></p>
+        <h3>Other traffic</h3>
+        <div class="seg">
+          <button type="button" data-run="quic pq www.youtube.com" data-name="QUIC handshake" disabled>QUIC</button>
+          <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake from South Korea" disabled>SMAUG-T5</button>
+          <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
+          <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
+        </div>
+        </div>
+        <div>
         <h2>Messages between two programs</h2>
         <label for="method">Connection</label>
         <select id="method" disabled>
@@ -96,13 +104,10 @@ body = f'''<div class="page demo-page" id="top">
         </select>
         {person('Alice', 'Bob')}
         {person('Bob', 'Alice')}
+        </div>
+        <div>
+        <h2>Messages received</h2>
         <ol id="log" aria-live="polite" aria-label="Messages received"><li class="empty">Received messages appear here.</li></ol>
-        <h3>Other traffic</h3>
-        <div class="seg">
-          <button type="button" data-run="quic pq www.youtube.com" data-name="QUIC handshake" disabled>QUIC</button>
-          <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake from South Korea" disabled>SMAUG-T5</button>
-          <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
-          <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
         </div>
       </div>
     </section>

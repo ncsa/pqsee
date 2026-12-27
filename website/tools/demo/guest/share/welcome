@@ -1,5 +1,8 @@
-This is a Linux virtual machine inside your browser. It has no network.
-  say alice pq "hello"         send a message with post-quantum cryptography
-  say bob classical "hello"    the same without it
-  recorded smaug               repeat a recorded South Korean handshake
-  pqsee live -i lo             open the dashboard here
+Linux in your browser, without a network. Try:
+
+  say alice pq "hello"       post-quantum message
+  say bob classical "hello"  classical message
+  recorded smaug             South Korean handshake
+  openssl list -tls-groups   key exchange methods
+  pqsee analyze --help       PQSee on files
+

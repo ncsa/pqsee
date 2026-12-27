@@ -35,22 +35,20 @@ async function download(name) {
   }));
 }
 
-function terminal(box) {
-  const wide = $('.glass').clientWidth - 16 >= 700;
+function terminal(box, rows, size) {
+  const room = box.parentElement.clientWidth - 18;
   const term = new Terminal({
-    cols: COLS, rows: ROWS, fontSize: 12, lineHeight: 1.12, scrollback: 2000, cursorBlink: true,
+    cols: COLS, rows, fontSize: size || 12, lineHeight: 1.12, scrollback: 2000, cursorBlink: true,
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace",
     theme: { background: '#0d1117', foreground: '#c9d1d9', cursor: '#c9d1d9', selectionBackground: '#264f78' }
   });
-  const hidden = box.hidden;
-  box.hidden = false;
   term.open(box);
-  if (wide) { // the largest text that fits the box
-    const fit = ($('.glass').clientWidth - 18) / $('.xterm-screen', box).offsetWidth;
-    term.options.fontSize = Math.min(16, Math.floor(12 * fit * 4) / 4);
-    while ($('.xterm-screen', box).offsetWidth > $('.glass').clientWidth - 16 && term.options.fontSize > 9) term.options.fontSize -= .25;
+  const width = () => $('.xterm-screen', box).offsetWidth;
+  if (size) term.resize(Math.max(40, Math.min(COLS, Math.floor(room / (width() / COLS)))), rows); // the shell: as many columns as fit
+  else if (room >= 600) { // the dashboard: the largest text that fits
+    term.options.fontSize = Math.min(16, Math.floor(12 * room / width() * 4) / 4);
+    while (width() > room && term.options.fontSize > 9) term.options.fontSize -= .25;
   }
-  box.hidden = hidden;
   return term;
 }
 let Terminal;
@@ -78,12 +76,6 @@ async function dashboard(...more) {
 }
 let screenDash, screenShell;
 
-function show(view) {
-  $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
-  $('#dash').hidden = view !== 'dash'; $('#shell').hidden = view !== 'shell';
-  (view === 'dash' ? screenDash : screenShell)?.focus();
-}
-
 async function boot() {
   $('#boot').hidden = true; $('#load').hidden = false;
   const step = t => { state(t); $('#coverNote').textContent = t; };
@@ -106,11 +98,11 @@ async function boot() {
   step('Making keys and starting servers');
   await done(sh('demo-setup', [], { timeout: 60000 }));
 
-  screenDash = terminal($('#dash')); screenShell = terminal($('#shell'));
+  screenDash = terminal($('#dash'), ROWS); screenShell = terminal($('#shell'), innerWidth > 1180 ? ROWS : 14, screenDash.options.fontSize);
   await dashboard();
   const shell = async () => {
     const login = await vm.spawn('sh', ['-c', 'cat /usr/share/pqsee-demo/welcome; exec sh -l'],
-      { user: 'root', cwd: '/root', cols: COLS, rows: ROWS, env: ENV });
+      { user: 'root', cwd: '/root', cols: screenShell.cols, rows: screenShell.rows, env: ENV });
     attach(screenShell, login).then(shell).catch(() => {});
   };
   await shell();
@@ -177,14 +169,12 @@ function background(on) {
 }
 $('#loop').addEventListener('click', () => background(!looping));
 
-$$('[data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
-$('#again').addEventListener('click', () => { show('dash'); dashboard(); });
+$('#again').addEventListener('click', () => dashboard());
 
 /* The demonstration sends traffic and presses the dashboard's keys, as in the recording */
 const KEYS = [[6, '4'], [6.3, 'd'], [12, 'd'], [13, '3'], [13.3, 'd'], [17, 'd'], [18, 'h'], [21, 'h'], [22, 't'], [28, 't']];
 $('#play').addEventListener('click', async () => {
   $('#play').disabled = $('#again').disabled = playing = true;
-  show('dash');
   try {
     await busy;
     const program = await dashboard();
