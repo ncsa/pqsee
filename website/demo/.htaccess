@@ -1,0 +1,5 @@
+# Browsers load modules only with a JavaScript type, and this server does not know .mjs.
+AddType application/javascript .mjs
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/javascript text/css text/plain
+</IfModule>

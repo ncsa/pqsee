@@ -194,7 +194,11 @@ main > .part { margin-top: 56px; }
 /* Links to the connection check and the tool, at the top of the home page */
 .start { display: grid; grid-template-columns: 1fr 1fr; margin: 24px 0 0; border-top: 4px solid #d1480b; background: #e6f1fa; }
 .start > div { display: flex; flex-direction: column; align-items: flex-start; padding: 18px 22px 22px; }
-.start > div + div { border-left: 1px solid #bcd3e6; }
+.start > .try { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px 24px; padding: 20px 22px; border-bottom: 1px solid #bcd3e6; }
+.start > .try p { flex: 1; margin: 0; }
+.start > .try + div + div { border-left: 1px solid #bcd3e6; }
+.start-btn.big { flex: none; margin: 0; padding: 17px 28px; border-color: #c13f08; background: #c13f08; font-size: 20px; }
+.start-btn.big:hover, .start-btn.big:focus-visible { border-color: #9a3206; background: #9a3206; }
 .start h2 { margin: 0 0 6px; font: 700 21px/1.3 var(--serif); color: var(--navy); }
 .start p { margin: 0 0 16px; font: 16px/1.5 var(--sans); color: var(--ink); }
 .start-btn { margin-top: auto; padding: 11px 20px; border: 2px solid var(--navy); background: var(--navy); color: #fff; font: 700 16px/1.25 var(--sans); text-decoration: none; }
@@ -203,7 +207,7 @@ main > .part { margin-top: 56px; }
 .start-btn:hover, .start-btn:focus-visible { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
 .start-btn.check-btn:hover, .start-btn.check-btn:focus-visible { background: #0d3b20; border-color: #0d3b20; }
 .start-btn:focus-visible { outline: 3px solid #d1480b; outline-offset: 2px; }
-@media (max-width: 640px) { .start { grid-template-columns: 1fr; } .start > div + div { border-left: 0; border-top: 1px solid #bcd3e6; } .start-btn { align-self: stretch; text-align: center; } }
+@media (max-width: 640px) { .start { grid-template-columns: 1fr; } .start > .try { flex-direction: column; align-items: stretch; } .start > .try + div + div { border-left: 0; border-top: 1px solid #bcd3e6; } .start-btn { align-self: stretch; text-align: center; } }
 .key-points { margin-top: 26px; }
 
 /* World map and pipeline figure */

@@ -33,7 +33,7 @@ conn = cut('<section class="conn"', '</section>')
 handshake = section('handshake').replace(conn, '').strip()
 try_it = re.sub(r'<!-- Hidden on request.*?</figure>', '', section('try'), flags=re.S).strip()
 pipeline = swap(section('pipeline'), 'recording in the overview', 'recording below')
-dashboard = cut('<figure class="demo" id="dashboard">', '</figure>')
+dashboard = cut('<figure class="demo" id="dashboard">', '</figure>').replace('href="demo/"', 'href="../demo/"')
 
 TITLE = 'Post-quantum connection check | PQSee'
 ABOUT = 'See whether your browser reached this page with post-quantum cryptography, and how PQSee measures it on a network.'

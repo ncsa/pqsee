@@ -1,0 +1,5 @@
+#!/bin/sh
+# recorded smaug|ssh|smtp|ftp|dnssec: two processes repeat a recorded conversation from the PQSee samples.
+status=1
+for file in /usr/share/pqsee-demo/recorded/"${1:?smaug, ssh, smtp, ftp or dnssec}"-*; do replay "$file" && status=0; done
+exit $status

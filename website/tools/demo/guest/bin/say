@@ -1,0 +1,25 @@
+#!/bin/sh
+# say alice|bob pq|hybrid|classical|tls12|pqca|ssh|ssh-classical TEXT
+# The sender starts a client process, which connects to the other person's server
+# and sends TEXT. The script prints what was negotiated and what the server received.
+[ $# = 3 ] || { sed -n '2,4s/^# //p' "$0"; exit 2; }
+cd /run/demo || exit 1
+case $1 in alice) n=4 ssh=2221;; bob) n=5 ssh=2231;; *) echo "unknown sender: $1" >&2; exit 2;; esac
+case $2 in
+  pq) port=9${n}43;; tls12) port=9${n}44;; classical) port=9${n}45;; hybrid) port=9${n}46;; pqca) port=9${n}47;;
+  ssh) kex=mlkem768x25519-sha256;; ssh-classical) kex=curve25519-sha256;;
+  *) echo "unknown method: $2" >&2; exit 2;;
+esac
+if [ -n "${kex-}" ]; then
+  got=$(printf '%s\n' "$3" | ssh -v -i user -p $ssh -o KexAlgorithms=$kex -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "tee -a /run/demo/$ssh.log" 2> $ssh.client) || exit 1
+  echo "port $ssh"
+  sed -n 's/^debug1: kex: algorithm: /key exchange /p; s/^debug1: kex: host key algorithm: /signature /p' $ssh.client | tr -d '\r'
+else
+  before=$(wc -c < $port.log)
+  printf '%s\n' "$3" | openssl s_client -connect 127.0.0.1:$port -servername $1.demo.test -brief -nocommands -no_ign_eof > /dev/null 2> $port.client || exit 1
+  for i in $(seq 40); do [ "$(wc -c < $port.log)" -gt "$before" ] && break; sleep 0.05; done
+  got=$(tail -c +$((before + 1)) $port.log)
+  echo "port $port"
+  sed -n 's/^Protocol version: /protocol /p; s/^Negotiated TLS1.3 group: /key exchange /p; s/^Peer Temp Key: \([^,]*\).*/key exchange \1/p; s/^Signature type: /signature /p; s/^Peer signature type: /signature /p' $port.client
+fi
+echo "received $got"

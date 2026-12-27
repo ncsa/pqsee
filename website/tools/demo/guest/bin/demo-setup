@@ -1,0 +1,30 @@
+#!/bin/sh
+# Make keys and start the servers that receive messages. Every key is made here, in the virtual machine.
+set -eu
+D=/run/demo; mkdir -p $D /var/lib/nginx/tmp /var/log/nginx /run/sshd /root/.ssh; cd $D
+P256="-newkey ec -pkeyopt ec_paramgen_curve:P-256"
+req() { openssl req -nodes "$@" 2>/dev/null; }
+
+req -x509 $P256 -keyout ec.key -out ec.crt -subj /CN=hybrid.demo.test
+req -x509 -newkey mldsa87 -keyout ca.key -out ca.crt -subj "/CN=Demo ML-DSA CA"
+req -newkey mldsa65 -keyout pq.key -out pq.csr -subj /CN=pq.demo.test
+openssl x509 -req -in pq.csr -CA ca.crt -CAkey ca.key -out pq.crt 2>/dev/null
+req $P256 -keyout pqca.key -out pqca.csr -subj /CN=pqca.demo.test
+openssl x509 -req -in pqca.csr -CA ca.crt -CAkey ca.key -out pqca.crt 2>/dev/null
+
+ssh-keygen -q -t ed25519 -N '' -f host; ssh-keygen -q -t ed25519 -N '' -f user
+cp user.pub /root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys
+
+# One OpenSSL server for each kind of connection. Bob listens on 944x and Alice on 954x.
+mkfifo idle; sleep 2147483647 > idle &
+serve() { port=$1; shift; openssl s_server -accept 127.0.0.1:$port -quiet "$@" < idle > $port.log 2>/dev/null & }
+for n in 4 5; do
+  serve 9${n}43 -cert pq.crt -key pq.key -cert_chain ca.crt -tls1_3 -groups X25519MLKEM768:X25519
+  serve 9${n}44 -cert ec.crt -key ec.key -tls1_2
+  serve 9${n}45 -cert ec.crt -key ec.key -tls1_3 -groups X25519:P-256
+  serve 9${n}46 -cert ec.crt -key ec.key -tls1_3 -groups X25519MLKEM768:X25519
+  serve 9${n}47 -cert pqca.crt -key pqca.key -cert_chain ca.crt -tls1_2
+done
+for port in 2221 2231; do "$(command -v sshd)" -p $port -h $D/host -o ListenAddress=127.0.0.1 -o PidFile=none -o PasswordAuthentication=no; done
+nginx -c /usr/share/pqsee-demo/nginx.conf
+for i in $(seq 50); do nc -z 127.0.0.1 9547 && nc -z 127.0.0.1 9443 && break; sleep 0.1; done

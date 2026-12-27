@@ -1,0 +1,183 @@
+/* Boots the virtual machine and connects the page to it. The machine gets no network device. */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+/* Page furniture, as in assets/pqsee.js */
+const tog = $('#topnavToggle'), menu = $('#topnavMenu');
+tog.addEventListener('click', () => tog.setAttribute('aria-expanded', String(menu.classList.toggle('open'))));
+$$('a', menu).forEach(a => a.addEventListener('click', () => { menu.classList.remove('open'); tog.setAttribute('aria-expanded', 'false'); }));
+$$('[data-scroll-top]').forEach(b => b.addEventListener('click', () => scrollTo({ top: 0 })));
+
+const COLS = 103, ROWS = 37;
+const VM = new URL('vm/', import.meta.url), VERSION = new URL(import.meta.url).search; // the publish script's version tag
+const file = name => new URL(name + VERSION, VM).href;
+const state = t => { $('#state').textContent = t; };
+const ENV = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' };
+let vm, dash, busy = Promise.resolve();
+
+const NEEDS = 'This demonstration needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.';
+const supported = () => typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function' && typeof DecompressionStream === 'function';
+const RECORDING = ' <a href="../#dashboard">Watch a recording of the dashboard</a> instead.';
+if (!supported()) { $('#boot').hidden = true; $('#coverNote').innerHTML = NEEDS + RECORDING; }
+
+/* Downloads with one progress bar for all of them */
+const got = new Map();
+async function download(name) {
+  const r = await fetch(file(name));
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  const entry = { now: 0, all: +r.headers.get('content-length') || 0 };
+  got.set(name, entry);
+  return r.body.pipeThrough(new TransformStream({
+    transform(chunk, out) {
+      entry.now += chunk.length; out.enqueue(chunk);
+      const all = [...got.values()];
+      $('#load').value = all.reduce((s, e) => s + e.now, 0) / Math.max(1, all.reduce((s, e) => s + e.all, 0));
+    }
+  }));
+}
+
+function terminal(box) {
+  const wide = $('.glass').clientWidth - 16 >= 700;
+  const term = new Terminal({
+    cols: COLS, rows: ROWS, fontSize: 12, lineHeight: 1.12, scrollback: 2000, cursorBlink: true,
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace",
+    theme: { background: '#0d1117', foreground: '#c9d1d9', cursor: '#c9d1d9', selectionBackground: '#264f78' }
+  });
+  const hidden = box.hidden;
+  box.hidden = false;
+  term.open(box);
+  if (wide) { // the largest text that fits the box
+    const fit = ($('.glass').clientWidth - 18) / $('.xterm-screen', box).offsetWidth;
+    term.options.fontSize = Math.min(16, Math.floor(12 * fit * 4) / 4);
+    while ($('.xterm-screen', box).offsetWidth > $('.glass').clientWidth - 16 && term.options.fontSize > 9) term.options.fontSize -= .25;
+  }
+  box.hidden = hidden;
+  return term;
+}
+let Terminal;
+
+/* Show a program on a terminal until the program ends */
+async function attach(term, program) {
+  const input = term.onData(text => Promise.resolve(program.write(text)).catch(() => {}));
+  try { for await (const bytes of program.output) await new Promise(done => term.write(bytes, done)); } catch { /* the program was closed */ }
+  input.dispose();
+}
+
+const sh = (file, args, opts = {}) => vm.exec(file, args, { user: 'root', cwd: '/root', ...opts });
+
+async function dashboard(...more) {
+  const old = dash;
+  dash = undefined;
+  if (old) { old.program.kill('SIGKILL'); await Promise.race([old.done, new Promise(done => setTimeout(done, 2000))]); }
+  screenDash.reset();
+  const program = await vm.spawn('sh', ['-c', 'exec pqsee live -i lo --output "/tmp/results-$$" "$@"', 'pqsee', ...more],
+    { user: 'root', cols: COLS, rows: ROWS, env: ENV });
+  const mine = dash = { program, done: null };
+  mine.done = attach(screenDash, program).then(() => { if (dash === mine) state('Dashboard ended. Restart it below.'); });
+  state('Running');
+  return program;
+}
+let screenDash, screenShell;
+
+function show(view) {
+  $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  $('#dash').hidden = view !== 'dash'; $('#shell').hidden = view !== 'shell';
+  (view === 'dash' ? screenDash : screenShell)?.focus();
+}
+
+async function boot() {
+  $('#boot').hidden = true; $('#load').hidden = false;
+  const step = t => { state(t); $('#coverNote').textContent = t; };
+  step('Downloading');
+  const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: file('xterm.css') });
+  document.head.append(css);
+  const [sdk, xterm, kernel, extra] = await Promise.all([
+    import(file('web.js')), import(file('xterm.js')),
+    download('kernel.bin'), download('guest.bin').then(body => new Response(body).arrayBuffer())
+      .then(b => new Uint8Array(b)),
+    new Promise(done => { css.onload = css.onerror = done; })
+  ].map((p, i) => i === 2 ? p.then(body => new Response(body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } })).then(r => r.arrayBuffer()).then(b => new Uint8Array(b)) : p));
+  Terminal = xterm.Terminal;
+  step('Starting Linux');
+  vm = await sdk.createKernel({ kernel, distro: file('alpine.erofs'), worker: true, memoryMiB: 512, memoryFallbackMiB: [384, 256], log: () => {} });
+  vm.exited.then(() => { state('The machine stopped. Reload the page to start again.'); enable(false); });
+  step('Adding PQSee, OpenSSL and OpenSSH');
+  const done = async p => { const r = await p; if (r.exitCode) throw new Error(r.stderr || `exit ${r.exitCode}`); };
+  await done(sh('tar', ['-xzf', '-', '-C', '/'], { input: extra, timeout: 60000 }));
+  step('Making keys and starting servers');
+  await done(sh('demo-setup', [], { timeout: 60000 }));
+
+  screenDash = terminal($('#dash')); screenShell = terminal($('#shell'));
+  await dashboard();
+  const shell = async () => {
+    const login = await vm.spawn('sh', ['-c', 'cat /usr/share/pqsee-demo/welcome; exec sh -l'],
+      { user: 'root', cwd: '/root', cols: COLS, rows: ROWS, env: ENV });
+    attach(screenShell, login).then(shell).catch(() => {});
+  };
+  await shell();
+  $('#cover').hidden = true;
+  enable(true);
+  screenDash.focus({ preventScroll: true });
+}
+
+const enable = on => $$('.machine button, .machine input, .machine select').forEach(e => { e.disabled = !on; });
+
+/* One message at a time, so that each one gets its own answer */
+const queue = job => (busy = busy.then(job).catch(e => add('Failed', String(e.message || e).slice(0, 200))));
+
+function add(text, detail, kind) {
+  const li = document.createElement('li'), small = document.createElement('small');
+  if (kind) { li.className = kind; const b = document.createElement('b'); b.textContent = kind === 'pqc' ? 'Post-quantum key' : 'Classical key'; small.append(b, ', ' + detail); }
+  else small.textContent = detail;
+  li.append(text, small);
+  $('#log .empty')?.remove();
+  $('#log').append(li);
+  $('#log').scrollTop = 1e6;
+}
+
+$$('.sender').forEach(form => form.addEventListener('submit', e => {
+  e.preventDefault();
+  const from = form.dataset.from, input = $('input', form), text = input.value.trim(), method = $('#method').value;
+  if (!text) return;
+  queue(async () => {
+    const r = await sh('say', [from, method, text], { timeout: 20000 });
+    if (r.exitCode) throw new Error(r.stderr || 'The message did not arrive.');
+    const f = Object.fromEntries(r.stdout.split('\n').filter(Boolean).map(l => { const m = /^(port|protocol|key exchange|signature|received) (.*)$/.exec(l); return m ? [m[1], m[2]] : ['', '']; }));
+    const names = from === 'alice' ? 'Alice to Bob: ' : 'Bob to Alice: ';
+    add(names + f.received, `${f['key exchange']}, signature ${f.signature}`, /mlkem|sntrup/i.test(f['key exchange']) ? 'pqc' : 'classical');
+  });
+}));
+$$('[data-run]').forEach(b => b.addEventListener('click', () => queue(async () => {
+  const [command, ...args] = b.dataset.run.split(' ');
+  const r = await sh(command, args, { timeout: 20000 });
+  if (r.exitCode) throw new Error('The handshake did not finish.');
+  add(b.dataset.name, 'Two programs finished the exchange.');
+})));
+
+$$('[data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+$('#again').addEventListener('click', () => { show('dash'); dashboard(); });
+
+/* The demonstration sends traffic and presses the dashboard's keys, as in the recording */
+const KEYS = [[6, '4'], [6.3, 'd'], [12, 'd'], [13, '3'], [13.3, 'd'], [17, 'd'], [18, 'h'], [21, 'h'], [22, 't'], [28, 't']];
+$('#play').addEventListener('click', async () => {
+  $('#play').disabled = $('#again').disabled = true;
+  show('dash');
+  try {
+    await busy;
+    const program = await dashboard();
+    state('Playing the demonstration');
+    const keys = KEYS.map(([at, key]) => new Promise(done => setTimeout(async () => {
+      if (dash?.program === program) try { await program.write(key); } catch { /* the dashboard was closed */ }
+      done();
+    }, at * 1000)));
+    await Promise.all([sh('traffic', [], { timeout: 120000 }), ...keys]);
+    if (dash?.program === program) state('Demonstration finished. The dashboard is still running.');
+  } catch (e) { state(String(e.message || e).slice(0, 120)); }
+  $('#play').disabled = $('#again').disabled = false;
+});
+
+$('#boot').addEventListener('click', () => boot().catch(e => {
+  console.error(e);
+  $('#load').hidden = true; $('#boot').hidden = false; $('#boot').textContent = 'Try again';
+  state('Could not start');
+  $('#coverNote').textContent = 'The machine did not start. ' + String(e.message || e).slice(0, 200);
+}));

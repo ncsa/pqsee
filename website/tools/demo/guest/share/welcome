@@ -1,0 +1,5 @@
+This is a Linux virtual machine inside your browser. It has no network.
+  say alice pq "hello"         send a message with post-quantum cryptography
+  say bob classical "hello"    the same without it
+  recorded smaug               repeat a recorded South Korean handshake
+  pqsee live -i lo             open the dashboard here

@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Build demo/index.html: the page shell comes from index.html, the text from this file.
+
+tools/publish.sh runs this before each upload. tools/demo/build.py makes the files in demo/vm.
+"""
+import pathlib, re
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+HOME = (ROOT / 'index.html').read_text()
+URL = 'https://postquantum.web.illinois.edu/'
+BLOB = 'https://github.com/ncsa/pqsee/blob/main'
+size = sum(p.stat().st_size for p in (ROOT / 'demo/vm').rglob('*') if p.is_file())
+assert size, 'run tools/demo/build.py first'
+MB = round(size / 1e6)
+
+TITLE = 'Try PQSee in your browser'
+ABOUT = 'Start a Linux virtual machine in your browser, send messages between two programs, and watch PQSee measure their cryptography.'
+
+
+def swap(text, old, new):
+    assert text.count(old) == 1, (text.count(old), old)
+    return text.replace(old, new)
+
+
+head = HOME[:HOME.index('<header class="site-header">')]
+head = re.sub(r'<title>.*?</title>', f'<title>{TITLE}</title>', head)
+head = re.sub(r'(<meta property="og:title" content=")[^"]*', rf'\g<1>{TITLE}', head)
+head = re.sub(r'(<meta (?:name="description"|property="og:description") content=")[^"]*', rf'\g<1>{ABOUT}', head)
+head = head.replace(f'href="{URL}"', f'href="{URL}demo/"').replace(f'content="{URL}"', f'content="{URL}demo/"')
+head = swap(head, '</head>', '<link rel="stylesheet" href="demo.css">\n</head>')
+
+header = HOME[HOME.index('<header class="site-header">'):HOME.index('</header>') + 9]
+header = swap(header, 'class="topnav-name" href="#top"', 'class="topnav-name" href="../"')
+header = re.sub(r'(id="topnavMenu">).*?(</div>)', r'''\1
+          <a class="topnav-link" href="#machine">Demonstration</a>
+          <a class="topnav-link" href="#inside">How It Works</a>
+          <a class="topnav-link" href="../is-pqc/">Your Connection</a>
+          <a class="topnav-link" href="../#try">Install</a>
+          <a class="topnav-link" href="../">About PQSee</a>
+        \2''', header, count=1, flags=re.S)
+
+foot = HOME[HOME.index('<div class="nsf-footer-meta">'):]
+foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
+        <li><a href="#machine">Demonstration</a></li>
+        <li><a href="#inside">Programs in the machine</a></li>
+        <li><a href="#notes">Limits</a></li>
+      \2''', foot, count=1, flags=re.S)
+foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
+foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="module" src="demo.js"></script>')
+
+person = lambda name, other: f'''<form class="sender" data-from="{name.lower()}">
+          <label for="{name.lower()}Text">{name} writes to {other}</label>
+          <div><input id="{name.lower()}Text" type="text" maxlength="200" autocomplete="off" value="Hello {other}" disabled><button class="ctl" type="submit" disabled>Send</button></div>
+        </form>'''
+
+body = f'''<div class="page demo-page" id="top">
+  <main>
+    <h1>Try PQSee in your browser</h1>
+    <p class="lead">Start a Linux virtual machine on this page and send messages between two programs. PQSee reads the traffic between them and counts the connections that use post-quantum cryptography. Nothing is installed, and your messages stay in your browser.</p>
+
+    <section class="machine" id="machine" aria-label="Virtual machine">
+      <div class="screen">
+        <div class="bar">
+          <div class="tabs" role="group" aria-label="Terminal">
+            <button type="button" data-view="dash" aria-pressed="true">PQSee dashboard</button>
+            <button type="button" data-view="shell" aria-pressed="false" disabled>Linux shell</button>
+          </div>
+          <span id="state" role="status">Not started</span>
+        </div>
+        <div class="glass">
+          <div class="term" id="dash"></div>
+          <div class="term" id="shell" hidden></div>
+          <div class="cover" id="cover">
+            <button type="button" class="start-btn" id="boot">Start the virtual machine</button>
+            <p id="coverNote">Downloads about {MB} MB and takes a few seconds to start.</p>
+            <progress id="load" max="1" value="0" hidden></progress>
+          </div>
+        </div>
+        <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
+      </div>
+
+      <div class="talk">
+        <button type="button" class="start-btn" id="play" disabled>Play the 30-second demonstration</button>
+        <p class="fine">Restarts the dashboard and makes about 100 connections, similar to the <a href="../#dashboard">recording on the PQSee page</a>.</p>
+        <h2>Messages between two programs</h2>
+        <label for="method">Connection</label>
+        <select id="method" disabled>
+          <option value="pq">TLS 1.3, post-quantum key and certificate</option>
+          <option value="hybrid">TLS 1.3, post-quantum key, classical certificate</option>
+          <option value="classical">TLS 1.3, classical</option>
+          <option value="tls12">TLS 1.2, classical</option>
+          <option value="pqca">TLS 1.2, certificate from a post-quantum CA</option>
+          <option value="ssh">SSH, post-quantum key</option>
+          <option value="ssh-classical">SSH, classical</option>
+        </select>
+        {person('Alice', 'Bob')}
+        {person('Bob', 'Alice')}
+        <ol id="log" aria-live="polite" aria-label="Messages received"><li class="empty">Received messages appear here.</li></ol>
+        <h3>Other traffic</h3>
+        <div class="seg">
+          <button type="button" data-run="quic pq www.youtube.com" data-name="QUIC handshake" disabled>QUIC</button>
+          <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake from South Korea" disabled>SMAUG-T5</button>
+          <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
+          <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="under">
+    <h2 id="inside">Programs in the virtual machine</h2>
+    <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a Linux kernel compiled to WebAssembly. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other.</p>
+    <p>Each message starts a new client program for the sender. The client connects to a server program that belongs to the other person, and the two agree on their cryptography in a handshake. The list shows the text that the server received.</p>
+    <div class="compare-wrap">
+      <table class="compare-tbl small">
+        <thead><tr><th>Traffic</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>TLS messages</td><td>OpenSSL 3.5.10 clients and servers. The keys are made in your browser each time.</td></tr>
+          <tr><td>SSH messages</td><td>OpenSSH 10.3 clients and servers</td></tr>
+          <tr><td>QUIC handshakes</td><td>OpenSSL clients and an nginx server</td></tr>
+          <tr><td>SMAUG-T5, DNSSEC, ML-DSA host key, SMTP and FTP</td><td>Recorded or constructed messages from the <a href="{BLOB}/data/pqc-pcaps/README.md">PQSee samples</a>, sent again by two programs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The Linux shell has the same tools. For example, <code>say alice pq "hello"</code> sends a message, and <code>openssl</code> and <code>ssh</code> accept their usual options.</p>
+
+    <h2 id="notes">Limits</h2>
+    <ul>
+      <li>We chose the mix of algorithms. The percentages describe this demonstration, and they do not measure the internet.</li>
+      <li>The machine has no network connection, so it cannot see the traffic of your computer. To measure your own network, <a href="../#try">install PQSee</a>.</li>
+      <li>Reloading the page erases the machine.</li>
+      <li>The page needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.</li>
+    </ul>
+    <p class="fine">The machine contains free software from other projects. See the <a href="vm/LICENSES.txt">licenses and sources</a>.</p>
+    </div>
+  </main>
+</div>
+
+'''
+
+page = head + header + '\n\n' + body + foot
+page = re.sub(r'((?:src|href)=")(assets|fonts)/', r'\1../\2/', page)
+ids = set(re.findall(r'\bid="([^"]+)"', page))
+missing = set(re.findall(r'href="#([^"]+)"', page)) - ids
+missing |= set(re.findall(r'href="\.\./#([^"]+)"', page)) - set(re.findall(r'\bid="([^"]+)"', HOME))
+assert not missing, missing
+page = page.replace('<!doctype html>\n', '<!doctype html>\n<!-- Built by tools/make-demo.py. Edit that file or the home page. -->\n', 1)
+out = ROOT / 'demo' / 'index.html'
+out.write_text(page)
+print('wrote', out)

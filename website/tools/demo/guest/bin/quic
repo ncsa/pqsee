@@ -1,0 +1,4 @@
+#!/bin/sh
+# quic pq|classical NAME: one QUIC handshake between OpenSSL and nginx.
+case ${1-pq} in pq) port=443;; *) port=8443;; esac
+echo | timeout 5 openssl s_client -quic -alpn h3 -connect 127.0.0.1:$port -servername "${2-quic.demo.test}" -brief 2>&1 | grep -aq 'CONNECTION ESTABLISHED'
