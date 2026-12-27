@@ -161,37 +161,38 @@
 (() => {
   'use strict';
   const fig = document.getElementById('flow'), cv = document.getElementById('flowCanvas'), ctx = cv.getContext('2d');
-  const RATE = 16, SPEED = 0.21, SLOW = 0.45; // streaks per second, share of the path per second, pace after the sphere
+  const RATE = 3.3, SPEED = 0.19, SLOW = 0.72; // packets per second (half as many on phones), share of the path per second, pace after the sphere
   const MIX = 0.5, WINDOW = 80; // simulated chance that a connection is post-quantum; the percentages cover this many recent connections
   const outPq = document.getElementById('sharePq'), outCl = document.getElementById('shareCl');
-  // Example labels: TLS and certificate identifiers that PQSee recognizes (CATALOG.md and community-classical.csv).
+  // Example packets: identifiers that PQSee recognizes (CATALOG.md and community-classical.csv), with the first bytes that carry them on the wire.
+  // Key exchange groups come with the length of the client's key; signatures with their TLS code or certificate OID.
   const NAMES = {
-    pq: ['X25519MLKEM768', 'mldsa65', 'SecP256r1MLKEM768', 'mldsa44', 'SecP384r1MLKEM1024', 'slhdsa_sha2_128s', 'MLKEM1024', 'mldsa87'],
-    cl: ['x25519', 'ecdsa-with-SHA256', 'secp256r1', 'rsaEncryption', 'secp384r1', 'ffdhe2048', 'x448'],
+    pq: [['X25519MLKEM768', '11ec04c0'], ['mldsa65', '0905'], ['SecP256r1MLKEM768', '11eb04e1'], ['mldsa44', '0904'], ['SecP384r1MLKEM1024', '11ed0681'], ['slhdsa_sha2_128s', '0911'], ['MLKEM1024', '02020620'], ['mldsa87', '0906']],
+    cl: [['x25519', '001d0020'], ['ecdsa-with-SHA256', '2a8648ce3d040302'], ['secp256r1', '0017004104'], ['rsaEncryption', '2a864886f70d010101'], ['secp384r1', '0018006104'], ['ffdhe2048', '01000100'], ['x448', '001e0038']],
   };
   const IMG = { h: 560, x: 1398, y: 270.5, r: 200 }, sphere = document.getElementById('flowSphere'); // the sphere, in image pixels
   const PQ = '92,200,255', CL = '255,143,69', RAW = '205,214,230';
-  let W = 0, H = 0, tags = [], seen = [], tick = 0, parts = [], named = { pq: 0, cl: 0, web: 0, browser: 0 }, n = 0, due = 0, last = 0, paused = false, visible = true, raf = 0, rings = [];
+  let W = 0, H = 0, seen = [], tick = 0, parts = [], named = { pq: 0, cl: 0 }, n = 0, due = 0, last = 0, paused = false, visible = true, raf = 0, rings = [];
   // Windows reports reduced motion when "Animation effects" is off. Play anyway, at half speed; the Pause button stops it.
   const PACE = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.5 : 1;
   const mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
   let L = { x: 0, y: 0, r: 1 };
 
-  // The connection check page shows no simulated traffic, only one highlighted streak with the key exchange of the visitor's own connection.
+  // The connection check page shows no simulated traffic, only one highlighted packet with the key exchange of the visitor's own connection.
   // It moves slowly, stops in the sphere and again after it, and pulses about once a second while it waits.
   const YOU = { speed: 0.13, stops: [[0.55, 3], [0.86, 3]], gap: 1.5, beat: 1.1 };
   const SOLO = document.body.classList.contains('check');
   let you = null;
   document.addEventListener('pq-connection', e => {
     if (!SOLO) return;
-    you = { pq: e.detail.pq, name: e.detail.name, a: 0.32, b: 0.5, t: 0, stop: 0, wait: 0, clock: 0 };
+    you = { pq: e.detail.pq, name: e.detail.name, hex: bytes(e.detail.name, 7), a: 0.32, b: 0.5, t: 0, stop: 0, wait: 0, clock: 0 };
     draw();
   });
   function stepYou(dt) {
     you.clock += dt;
     if (you.wait > 0) {
       const beat = Math.floor(you.clock * YOU.beat);
-      if (you.t < 1 && beat !== you.beat) { you.beat = beat; const [x, y] = pos(you, you.t); rings.push({ x, y, t: 0, pq: you.pq, big: 2.4 }); }
+      if (you.t < 1 && beat !== you.beat) { you.beat = beat; const [x, y] = pos(you, you.t); rings.push({ x, y, t: 0, pq: you.pq, big: 1.6, w: W < 680 ? 150 : 200, h: 24 }); }
       you.wait -= dt;
       if (you.wait <= 0 && you.t >= 1) { you.t = 0; you.stop = 0; }
       return;
@@ -201,7 +202,7 @@
     if (next && you.t >= next[0]) { you.t = next[0]; you.wait = next[1]; you.stop++; you.clock = 0; you.beat = -1; }
     else if (you.t >= 1) { you.t = 1; you.wait = YOU.gap; }
   }
-  // Where the label of the highlighted streak goes: center, width, height.
+  // Where the label of the highlighted packet goes: center, width, height.
   function youBox() {
     // Phones get two lines, to the right of the "Browsers" and "Websites" tags.
     const small = W < 680, lines = small ? ['Your connection', you.name] : [`Your connection: ${you.name}`], lh = small ? 14 : 19, h = lines.length * lh + 6;
@@ -209,21 +210,13 @@
     ctx.font = `700 ${small ? 11 : 14}px "SF Mono", Menlo, Consolas, monospace`;
     const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + (small ? 12 : 18);
     const below = you.pq && H * 0.17 < h + 20; // no room above the post-quantum exit on a short cover
-    return { x: Math.max(left + w / 2, Math.min(W * (small ? 0.64 : 0.68) - w / 2, x)), y: below ? y + h / 2 + 15 : Math.max(h / 2 + 3, y - h / 2 - 15), w, h, lh, lines };
+    return { x: Math.max(left + w / 2, Math.min(W * (small ? 0.64 : 0.68) - w / 2, x)), y: below ? y + h / 2 + 22 : Math.max(h / 2 + 3, y - h / 2 - 22), w, h, lh, lines };
   }
   function drawYou() {
     const c = you.t >= 0.55 ? (you.pq ? PQ : CL) : '255,255,255', fade = Math.min(1, you.t * 10, (1 - you.t) * 10);
     if (fade <= 0) return;
     const pulse = you.wait > 0 ? 0.5 + 0.5 * Math.cos(you.clock * YOU.beat * 2 * Math.PI) : 1, [x, y] = pos(you, you.t), q = youBox();
-    for (let k = 0; k < 16; k++) {
-      const t1 = you.t - k * 0.009, t2 = t1 - 0.009;
-      if (t2 < 0) break;
-      ctx.strokeStyle = `rgba(${c},${fade * (0.9 - k * 0.055)})`; ctx.lineWidth = 6 - k * 0.3;
-      ctx.beginPath(); ctx.moveTo(...pos(you, t1)); ctx.lineTo(...pos(you, t2)); ctx.stroke();
-    }
-    ctx.fillStyle = `rgba(${c},${fade * (0.15 + 0.3 * pulse)})`; ctx.beginPath(); ctx.arc(x, y, 12 + 5 * pulse, 0, 7); ctx.fill();
-    ctx.fillStyle = `rgba(255,255,255,${fade})`; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();
-    ctx.fillStyle = `rgba(${c},${fade})`; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
+    packet(you, x, y, you.t, fade, W < 680 ? 1.15 : 1.3, pulse);
     ctx.globalAlpha = fade * (0.45 + 0.55 * pulse);
     ctx.fillStyle = '#fff'; ctx.strokeStyle = `rgb(${you.pq ? PQ : CL})`; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.roundRect(q.x - q.w / 2, q.y - q.h / 2, q.w, q.h, 4); ctx.fill(); ctx.stroke();
@@ -232,26 +225,45 @@
     ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
 
+  // The bytes of a packet: the code of its algorithm, then other bytes that depend on the packet.
+  function bytes(name, seed) {
+    let h = (NAMES.pq.concat(NAMES.cl).find(e => e[0] === name) || ['', ''])[1], x = seed * 2654435761 >>> 0;
+    while (h.length < 40) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; h += (x >>> 24).toString(16).padStart(2, '0'); }
+    return h.match(/../g);
+  }
+  /* One packet: a header, and a body with bytes. The sphere reads the bytes and shows the name of the algorithm. */
+  function packet(p, x, y, t, fade, scale = 1, glow = 0) {
+    const small = W < 680, size = (small ? 8.5 : 11) * scale, ch = size * 0.602, h = Math.round(size * 1.75), pad = size * 0.5;
+    const chars = small ? Math.max(11, p.name.length) : 18, head = 3 * ch + 2 * pad, w = head + chars * ch + 2 * pad;
+    const read = Math.max(0, Math.min(1, (t - 0.46) / 0.09)), c = read > 0 ? (p.pq ? PQ : CL) : RAW;
+    const x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
+    // Letters replace the bytes from left to right.
+    const hex = p.hex.slice(0, Math.floor((chars + 1) / 3)).join(' ').padEnd(chars), name = p.name.padEnd(chars), k = Math.round(read * chars);
+    ctx.globalAlpha = fade;
+    if (glow) { ctx.fillStyle = `rgba(${c},${0.16 + 0.2 * glow})`; ctx.fillRect(x0 - 5, y0 - 5, w + 10, h + 10); }
+    ctx.fillStyle = read > 0 ? (p.pq ? '#0a2c4d' : '#43200c') : '#141d38'; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = `rgb(${c})`; ctx.fillRect(x0, y0, head, h);
+    ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = 1.2; ctx.strokeRect(x0, y0, w, h);
+    ctx.font = `600 ${size}px "SF Mono", Menlo, Consolas, monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0a1230'; ctx.fillText('TLS', x0 + pad, y + 0.5);
+    ctx.fillStyle = read > 0 ? '#fff' : '#cdd6e6'; ctx.fillText(name.slice(0, k) + hex.slice(k), x0 + head + pad, y + 0.5);
+    ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+    return [w, h];
+  }
+
   function spawn(t = 0) {
     n++;
-    // Take turns between the two groups.
-    const web = n % 2, k = n >> 1, a = (k * 0.7548776662) % 1;
-    const p = { t, pq: Math.random() < MIX, a: web ? 0.56 + 0.44 * a : 0.44 * a, b: (n * 0.5698402910) % 1, v: 0.92 + 0.16 * ((n * 0.3247) % 1) };
-    // Label a few streaks. Each label gets its own lane and the same speed, so labels do not overlap.
-    const small = W < 680, lanes = web ? (small ? [0.7, 0.97] : [0.69, 0.83, 0.97]) : (small ? [0.02] : [0.04, 0.2, 0.36]);
-    if (n % (small ? 15 : 7) === 0) {
-      const kind = p.pq ? 'pq' : 'cl';
-      p.b = ((named[kind] * 2) % 5) / 4; p.show = 1;
-      p.name = NAMES[kind][named[kind]++ % NAMES[kind].length];
-      p.a = lanes[named[web ? 'web' : 'browser']++ % lanes.length]; p.v = 1;
-    }
-    parts.push(p);
+    // Take turns between the two groups. Each packet gets a lane on the way in and another on the way out, so packets rarely overlap.
+    const small = W < 680, web = n % 2, k = n >> 1, pq = Math.random() < MIX, kind = pq ? 'pq' : 'cl', i = named[kind]++;
+    const lanes = web ? (small ? [0.62, 0.95, 0.78] : [0.58, 0.86, 0.72, 1]) : (small ? [0.02, 0.3, 0.16] : [0, 0.28, 0.14, 0.42]);
+    const [name] = NAMES[kind][i % NAMES[kind].length];
+    parts.push({ t, pq, a: lanes[k % lanes.length], b: (i * 2 % 5) / 4, v: 1, name, hex: bytes(name, n) });
   }
   function pos(p, t) {
     const mid = 0.55, yL = L.y + (p.a - 0.5) * L.r * 1.25;
     if (t < mid) { const u = t / mid; return [L.x * u, mix(H * (0.15 + 0.72 * p.a), yL, ease(u))]; }
-    const u = (t - mid) / (1 - mid), y1 = H * ((p.pq ? 0.17 : 0.82) + (p.b - 0.5) * 0.25);
-    return [mix(L.x, W * (W < 680 ? 0.62 : 0.66), u), mix(yL, y1, ease(u))];
+    const u = (t - mid) / (1 - mid), y1 = H * ((p.pq ? 0.17 : 0.82) + (p.b - 0.5) * 0.3);
+    return [mix(L.x, W * (W < 680 ? 0.48 : 0.62), u), mix(yL, y1, ease(u))];
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
@@ -268,53 +280,28 @@
     const g = ctx.createRadialGradient(L.x, L.y, L.r * 0.2, L.x, L.y, L.r * 1.5);
     g.addColorStop(0, 'rgba(92,200,255,.20)'); g.addColorStop(1, 'rgba(92,200,255,0)');
     ctx.fillStyle = g; ctx.fillRect(L.x - L.r * 1.5, L.y - L.r * 1.5, L.r * 3, L.r * 3);
-    for (const p of parts) {
-      const seen = p.t > 0.55, c = seen ? (p.pq ? PQ : CL) : RAW, fade = Math.min(1, p.t * 9, (1 - p.t) * 9);
-      const [x, y] = pos(p, p.t);
-      for (let k = 0; k < 6; k++) {
-        const t1 = p.t - k * 0.009, t2 = p.t - (k + 1) * 0.009;
-        if (t2 < 0) break;
-        ctx.strokeStyle = `rgba(${c},${fade * (0.75 - k * 0.12)})`; ctx.lineWidth = 3 - k * 0.3;
-        ctx.beginPath(); ctx.moveTo(...pos(p, t1)); ctx.lineTo(...pos(p, t2)); ctx.stroke();
-      }
-      ctx.fillStyle = `rgba(${c},${fade * 0.22})`; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();
-      ctx.fillStyle = `rgba(${c},${fade})`; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill();
-    }
-    // Labels stay with their streaks through the sphere. Where two would overlap, the newer one fades out for a moment.
-    const small = W < 680, size = small ? 11 : H < 340 ? 12.5 : 14.5, edge = L.x - L.r * 0.707 - 41;
-    const taken = [...tags, W > 980 ? [edge - 74, edge, L.y - L.r * 0.707 - 13] : [L.x - 30, L.x + 30, L.y - L.r * 1.31]];
-    ctx.font = `600 ${size}px "SF Mono", Menlo, Consolas, monospace`; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    for (const p of parts) {
-      if (!p.name) continue;
-      const [x, y0] = pos(p, p.t), y = y0 - 10, w = ctx.measureText(p.name).width, lx = Math.max(8, x - w);
-      const hit = taken.some(q => lx < q[1] + 6 && lx + w > q[0] - 6 && Math.abs(y - q[2]) < size + 3);
-      p.show = Math.max(0, Math.min(1, p.show + (hit ? -0.12 : 0.06)));
-      if (!hit) taken.push([lx, lx + w, y]);
-      const fade = p.show * Math.min(1, p.t * 12, (1 - p.t) * 12);
-      if (!fade) continue;
-      ctx.strokeStyle = `rgba(6,10,32,${fade * 0.9})`; ctx.lineWidth = 5; ctx.strokeText(p.name, lx, y);
-      ctx.fillStyle = `rgba(${p.pq ? '140,216,255' : '255,176,120'},${fade})`; ctx.fillText(p.name, lx, y);
-    }
+    // The newest packets are drawn first, so a packet that PQSee has read stays on top.
+    for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; packet(p, ...pos(p, p.t), p.t, Math.min(1, p.t * 9, (1 - p.t) * 9)); }
     ctx.globalAlpha = 1;
     for (const r of rings) {
       ctx.strokeStyle = `rgba(${r.pq ? PQ : CL},${0.7 * (1 - r.t)})`; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(r.x, r.y, 4 + 13 * r.t * (r.big || 1), 0, 7); ctx.stroke();
+      const gw = r.w / 2 + 12 * r.t * (r.big || 1), gh = r.h / 2 + 12 * r.t * (r.big || 1); ctx.strokeRect(r.x - gw, r.y - gh, 2 * gw, 2 * gh);
     }
     ctx.fillStyle = '#fff'; ctx.font = `700 ${W > 980 ? 22 : 16}px "TeX Gyre Heros", Helvetica, Arial, sans-serif`;
     if (W > 980) {
       const d = L.r * 0.707, x = L.x - d, y = L.y - d;
       ctx.strokeStyle = '#6cc4f5'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 18, y - 18); ctx.lineTo(x - 34, y - 18); ctx.stroke();
-      ctx.textAlign = 'right'; ctx.fillText('PQSee', x - 41, y - 10);
+      ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0a1533'; ctx.lineWidth = 7; ctx.strokeText('PQSee', x - 41, y - 10); ctx.fillText('PQSee', x - 41, y - 10);
     } else { ctx.textAlign = 'center'; ctx.fillText('PQSee', L.x, L.y - L.r * 1.31); }
     if (you) drawYou();
   }
   function step(dt) {
-    if (!SOLO) due += dt * RATE;
+    if (!SOLO) due += dt * RATE * (W < 680 ? 0.5 : 1);
     while (due >= 1) { due--; spawn(); }
     for (const p of parts) {
       const was = p.t; p.t += dt * SPEED * p.v * (was < 0.55 ? 1 : SLOW);
-      if (was < 0.55 && p.t >= 0.55) { const [x, y] = pos(p, 0.55); rings.push({ x, y, t: 0, pq: p.pq }); seen.push(p.pq); }
+      if (was < 0.55 && p.t >= 0.55) seen.push(p.pq);
     }
     seen = seen.slice(-WINDOW); tick += dt;
     if (tick > 0.4 && seen.length) {
@@ -334,12 +321,10 @@
     cancelAnimationFrame(raf);
     if (!paused && visible) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
-  function reset() { parts = []; rings = []; seen = []; named = { pq: 0, cl: 0, web: 0, browser: 0 }; n = 0; due = 0; for (let i = 0; i < 340; i++) step(1 / 40); draw(); }
+  function reset() { parts = []; rings = []; seen = []; named = { pq: 0, cl: 0 }; n = 0; due = 0; for (let i = 0; i < 340; i++) step(1 / 40); draw(); }
   function size() {
     const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
     W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); rings = [];
-    // Text on the cover that labels must not cover: left, right, baseline.
-    tags = [...fig.querySelectorAll('.flow-in, .flow-pause')].map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.right - r.left, (q.top + q.bottom) / 2 - r.top + 5]; });
     const k = sphere.offsetHeight / IMG.h;
     L = { x: sphere.offsetLeft + IMG.x * k, y: sphere.offsetTop + IMG.y * k, r: IMG.r * k };
     draw();
