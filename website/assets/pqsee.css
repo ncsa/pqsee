@@ -195,6 +195,7 @@ main > .part { margin-top: 56px; }
 .start { display: grid; grid-template-columns: 1fr 1fr; margin: 24px 0 0; border-top: 4px solid #d1480b; background: #e6f1fa; }
 .start > div { display: flex; flex-direction: column; align-items: flex-start; padding: 18px 22px 22px; }
 .start > .try { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px 24px; padding: 20px 22px; border-bottom: 1px solid #bcd3e6; }
+.start > .try:last-child { border-bottom: 0; }
 .start > .try p { flex: 1; margin: 0; }
 .start > .try + div + div { border-left: 1px solid #bcd3e6; }
 .start-btn.big { flex: none; margin: 0; padding: 17px 28px; border-color: #c13f08; background: #c13f08; font-size: 20px; }

@@ -34,6 +34,7 @@ handshake = section('handshake').replace(conn, '').strip()
 try_it = re.sub(r'<!-- Hidden on request.*?</figure>', '', section('try'), flags=re.S).strip()
 pipeline = swap(section('pipeline'), 'recording in the overview', 'recording below')
 dashboard = cut('<figure class="demo" id="dashboard">', '</figure>').replace('href="demo/"', 'href="../demo/"')
+demo_box = cut('<div class="try">', '</div>').replace('href="demo/"', 'href="../demo/"')
 
 TITLE = 'Post-quantum connection check | PQSee'
 ABOUT = 'See whether your browser reached this page with post-quantum cryptography, and how PQSee measures it on a network.'
@@ -62,7 +63,7 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#limits">Limits</a></li>
       \2''', foot, count=1, flags=re.S)
 
-foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-25">December 25, 2026</time>', foot, count=1)
+foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
 
 cover = cut('<figure class="pq-cover"', '</figure>')
 cover = re.sub(r'<figcaption>.*?</figcaption>', '<figcaption><div>The animation shows only your connection to this website. <span>A large enough quantum computer (gold) could break classical methods.</span></div></figcaption>', cover, flags=re.S)
@@ -81,6 +82,9 @@ body = f'''{cover}
   <div class="story">
     <h1>Post-quantum check of your connection</h1>
     {conn}
+    <div class="start">
+      {demo_box}
+    </div>
   </div>
 
   <div class="cols">
