@@ -82,18 +82,6 @@ body = f'''<div class="page demo-page" id="top">
       </div>
       </div>
       <div class="beside">
-      <div class="screen">
-        <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It runs pre-installed PQSee and traces.</h2></div>
-        <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
-        <div class="keys">
-          <div class="seg">
-            <button type="button" data-type="cd; pqsee analyze examples/lab.pcap" disabled>Analyze a packet capture</button>
-            <button type="button" data-type="cd; pqsee analyze examples/zeek-logs --summary" disabled>Analyze Zeek logs</button>
-            <button type="button" data-type="cd; cat examples/README" disabled>More commands</button>
-          </div>
-          <p>These buttons type a command in the shell. You can also click the shell and type your own. See the <a href="#files">example files</a>.</p>
-        </div>
-      </div>
       <div class="talk">
         <div class="fabric" id="fabric">
         <div class="map">
@@ -151,6 +139,18 @@ body = f'''<div class="page demo-page" id="top">
           <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
           <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
         </div>
+        </div>
+      </div>
+      <div class="screen">
+        <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It runs pre-installed PQSee and traces.</h2></div>
+        <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
+        <div class="keys">
+          <div class="seg">
+            <button type="button" data-type="cd; pqsee analyze examples/lab.pcap" disabled>Analyze a packet capture</button>
+            <button type="button" data-type="cd; pqsee analyze examples/zeek-logs --summary" disabled>Analyze Zeek logs</button>
+            <button type="button" data-type="cd; cat examples/README" disabled>More commands</button>
+          </div>
+          <p>These buttons type a command in the shell. You can also click the shell and type your own. See the <a href="#files">example files</a>.</p>
         </div>
       </div>
       </div>
