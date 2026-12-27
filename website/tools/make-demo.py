@@ -66,7 +66,8 @@ body = f'''<div class="page demo-page" id="top">
     <p class="lead">This page starts a Linux virtual machine in your browser. Send messages between two programs in it. PQSee reads the traffic between them and counts the connections that use post-quantum cryptography. Nothing is installed, and your messages stay in your browser.</p>
 
     <section class="machine" id="machine" aria-label="Virtual machine">
-      <div class="screen">
+      <div class="lane-left">
+      <div class="screen float">
         <div class="bar"><h2>PQSee dashboard</h2><span id="state" role="status">Starting</span></div>
         <div class="glass">
           <div class="term" id="dash"></div>
@@ -79,6 +80,8 @@ body = f'''<div class="page demo-page" id="top">
         </div>
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
       </div>
+      </div>
+      <div class="beside">
       <div class="screen">
         <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It runs pre-installed PQSee and traces.</h2></div>
         <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
@@ -91,8 +94,51 @@ body = f'''<div class="page demo-page" id="top">
           <p>These buttons type a command in the shell. You can also click the shell and type your own. See the <a href="#files">example files</a>.</p>
         </div>
       </div>
-      <p class="safe"><b>Isolated from your computer.</b> <a href="https://github.com/pithings/unkernel">unkernel</a> is Linux 7.x built as a single wasm module with a real MMU. It runs on your device, inside the browser’s sandbox. This machine has no network connection and cannot read the files on your computer. Closing the page erases it. The kernel and PQSee are open source.</p>
       <div class="talk">
+        <div class="fabric" id="fabric">
+        <div class="map">
+          <h2>New York to Los Angeles on the FABRIC testbed</h2>
+          {fabric}
+          <p class="fine"><span class="key super-key"></span>Super core <span class="key link-key"></span>Other links <span class="key route-key"></span>Path of the message. Sites, links and map style from the <a href="https://portal.fabric-testbed.net/resources/overview">FABRIC portal</a>.</p>
+        </div>
+        </div>
+        <div>
+        <h2>Messages between two programs</h2>
+        <div class="pair"><div>
+        <label for="method">Connection</label>
+        <select id="method" disabled>
+          <option value="pq">TLS 1.3, post-quantum key and certificate</option>
+          <option value="hybrid">TLS 1.3, post-quantum key, classical certificate</option>
+          <option value="classical">TLS 1.3, classical</option>
+          <option value="tls12">TLS 1.2, classical</option>
+          <option value="pqca">TLS 1.2, certificate from a post-quantum CA</option>
+          <option value="ssh">SSH, post-quantum key</option>
+          <option value="ssh-classical">SSH, classical</option>
+        </select>
+        </div><div>
+        <label for="distance">New York to Los Angeles</label>
+        <select id="distance" disabled>
+          <option value="north">Through Chicago, {route['north'][0]} ms each way</option>
+          <option value="south">Through Dallas, {route['south'][0]} ms each way</option>
+          <option value="">Same computer, no delay</option>
+        </select>
+        </div></div>
+        <div class="pair">
+        {person('Alice', 'Bob')}
+        {person('Bob', 'Alice')}
+        </div>
+        </div>
+        <div>
+          <h2>Path of the last message</h2>
+          <p id="pathNote">Send a message to see its trips between Alice and Bob.</p>
+          <ol id="trips" aria-label="Trips between Alice and Bob"></ol>
+          <button type="button" class="ctl" id="replay" hidden>Replay</button>
+          <p class="fine"><b>The delay is simulated in your browser.</b> The messages do not cross FABRIC, and the times are not FABRIC measurements. See <a href="#distance-notes">how we estimated the delay</a>.</p>
+        </div>
+        <div>
+        <h2>Messages received</h2>
+        <ol id="log" aria-live="polite" aria-label="Messages received"><li class="empty">Received messages appear here.</li></ol>
+        </div>
         <div>
         <h2>Demonstration</h2>
         <button type="button" class="start-btn" id="play" disabled>Play the 30-second demonstration</button>
@@ -106,46 +152,9 @@ body = f'''<div class="page demo-page" id="top">
           <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
         </div>
         </div>
-        <div>
-        <h2>Messages between two programs</h2>
-        <label for="method">Connection</label>
-        <select id="method" disabled>
-          <option value="pq">TLS 1.3, post-quantum key and certificate</option>
-          <option value="hybrid">TLS 1.3, post-quantum key, classical certificate</option>
-          <option value="classical">TLS 1.3, classical</option>
-          <option value="tls12">TLS 1.2, classical</option>
-          <option value="pqca">TLS 1.2, certificate from a post-quantum CA</option>
-          <option value="ssh">SSH, post-quantum key</option>
-          <option value="ssh-classical">SSH, classical</option>
-        </select>
-        <label for="distance">Distance</label>
-        <select id="distance" disabled>
-          <option value="north">New York to Los Angeles through Chicago, {route['north'][0]} ms each way</option>
-          <option value="south">New York to Los Angeles through Dallas, {route['south'][0]} ms each way</option>
-          <option value="">Same computer, no delay</option>
-        </select>
-        {person('Alice', 'Bob')}
-        {person('Bob', 'Alice')}
-        </div>
-        <div>
-        <h2>Messages received</h2>
-        <ol id="log" aria-live="polite" aria-label="Messages received"><li class="empty">Received messages appear here.</li></ol>
-        </div>
       </div>
-      <div class="fabric" id="fabric">
-        <div class="map">
-          <h2>New York to Los Angeles on the FABRIC testbed</h2>
-          {fabric}
-          <p class="fine"><span class="key super-key"></span>Super core <span class="key link-key"></span>Other links <span class="key route-key"></span>Path of the message. Sites, links and map style from the <a href="https://portal.fabric-testbed.net/resources/overview">FABRIC portal</a>.</p>
-        </div>
-        <div>
-          <h2>Path of the last message</h2>
-          <p id="pathNote">Send a message to see its trips between Alice and Bob.</p>
-          <ol id="trips" aria-label="Trips between Alice and Bob"></ol>
-          <button type="button" class="ctl" id="replay" hidden>Replay</button>
-          <p class="fine"><b>The delay is simulated in your browser.</b> The messages do not cross FABRIC, and the times are not FABRIC measurements. See <a href="#distance-notes">how we estimated the delay</a>.</p>
-        </div>
       </div>
+      <p class="safe"><b>Isolated from your computer.</b> <a href="https://github.com/pithings/unkernel">unkernel</a> is Linux 7.x built as a single wasm module with a real MMU. It runs on your device, inside the browser’s sandbox. This machine has no network connection and cannot read the files on your computer. Closing the page erases it. The kernel and PQSee are open source.</p>
     </section>
 
     <div class="under">

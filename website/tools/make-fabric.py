@@ -62,7 +62,7 @@ supers = {frozenset(p) for p in part('usa_lines_super')}
 links = ''.join(line(a, b) for a, b in part('lines') if a in shown and b in shown and frozenset((a, b)) not in supers)
 core = ''.join(line(*p) for p in part('usa_lines_super'))
 dots = names = ''
-PLACE = {'Seattle': (0, -13), 'Salt Lake City': (0, -13), 'StarLight': (0, -13), 'Washington': (12, 18), 'Kansas City': (0, 22), 'New York': (16, 20), 'Los Angeles': (-16, 24)}
+PLACE = {'Seattle': (0, -13), 'Salt Lake City': (0, -13), 'StarLight': (0, -13), 'Washington': (-22, 24), 'Kansas City': (0, 22), 'New York': (16, 20), 'Los Angeles': (-16, 24)}
 for name in shown:
     x, y = xy(at[name]); big = kind[name] == 'us_core'
     dots += f'<g class="{"core" if big else "edge"}"><title>{name}</title>' + (f'<circle class="halo" cx="{x:.0f}" cy="{y:.0f}" r="11"/>' if big else '') + f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{6 if big else 3.5}"/></g>'
@@ -71,7 +71,7 @@ for name in shown:
 people = ''
 for who, site, dx, dy, anchor in (('Alice', 'New York', 20, 26, 'start'), ('Bob', 'Los Angeles', -22, 20, 'end')):
     x, y = xy(at[site])
-    people += f'<g class="person" id="at-{who.lower()}"><circle class="ring" cx="{x:.0f}" cy="{y:.0f}" r="17"/><text x="{x + dx:.0f}" y="{y + dy:.0f}" text-anchor="{anchor}">{who}<tspan x="{x + dx:.0f}" dy="17">{site}</tspan></text></g>'
+    people += f'<g class="person" id="at-{who.lower()}"><circle class="ring" cx="{x:.0f}" cy="{y:.0f}" r="17"/><text x="{x + dx:.0f}" y="{y + dy:.0f}" text-anchor="{anchor}">{who}<tspan x="{x + dx:.0f}" dy="1.2em">{site}</tspan></text></g>'
 svg = f'''<svg id="fabricMap" viewBox="0 0 {W} {H}" role="img" aria-label="Map of FABRIC testbed sites in the United States. Alice is in New York and Bob is in Los Angeles.">
 <path class="land" d="{land}"/><path class="link" d="{links}"/><path class="super" d="{core}"/>{routes}
 {dots}<g class="names">{names}</g>{people}

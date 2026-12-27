@@ -2,9 +2,10 @@
 .demo-page h1 { margin-top: 0; }
 .demo-page .lead { font-size: 18px; line-height: 1.55; }
 .machine { --w: min(100vw - 64px, 1640px); display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); gap: 24px 16px; width: var(--w); margin: 20px 0 34px calc(50% - var(--w) / 2); scroll-margin-top: 80px; }
-/* Title, terminal and notes share their rows, so both terminals end at the same height. */
-.screen { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--navy); }
+/* The dashboard stays in view on the left. The shell, the map and the controls scroll past it on the right. */
+.lane-left, .screen, .beside { min-width: 0; }
+@media (min-width: 1181px) and (min-height: 600px) { .float { position: sticky; top: 72px; } }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; background: var(--navy); }
 .bar h2 { text-wrap: balance; margin: 0; padding: 10px 16px; border: 0; font: 700 14px/1.3 var(--sans); color: #fff; }
 .bar a { color: #fff; }
 #state { padding-right: 14px; font: 13px/1.3 var(--sans); color: #d5dcea; text-align: right; }
@@ -14,6 +15,7 @@
 .cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; background: #0d1117; text-align: center; }
 /* Same shape as the running dashboard, so the page does not move at the start */
 @media (min-width: 681px) { .glass:has(> #cover:not([hidden])) { aspect-ratio: 784 / 571; } }
+@media (min-width: 1181px) { .glass:has(> #shellCover:not([hidden])) { aspect-ratio: 577 / 571; } }
 /* Before the start: a dimmed picture of each terminal, and a darker spot behind the button and its text */
 .cover > * { position: relative; }
 .cover .preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; opacity: .42; }
@@ -36,8 +38,10 @@ div.keys p { margin: 8px 0 0; }
 .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .link:disabled { color: var(--muted); cursor: default; }
 .safe { grid-column: 1 / -1; margin: 0; padding: 16px 20px; background: #e3f3e6; font-size: 16px; line-height: 1.55; color: var(--ink); }
-.talk { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; padding-top: 20px; border-top: 1px solid var(--line-strong); }
-.talk h2, .fabric h2 { margin: 0 0 12px; padding: 0; border: 0; font: 700 21px/1.3 var(--serif); }
+.talk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 26px; }
+.pair { display: grid; align-items: end; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.pair:has(#method) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } .pair .sender { margin: 0; } .pair + .pair { margin-top: 12px; }
+.talk h2 { margin: 0 0 12px; padding: 0; border: 0; font: 700 21px/1.3 var(--serif); }
 .talk h3 { margin: 16px 0 8px; font: 700 15px/1.3 var(--sans); }
 .talk label { display: block; margin: 0 0 4px; font: 600 14px/1.4 var(--sans); }
 .talk select, .talk input { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid #71767a; border-radius: 0; background: #fff; color: var(--ink); font: 15px/1.3 var(--sans); }
@@ -45,7 +49,7 @@ div.keys p { margin: 8px 0 0; }
 .talk button:disabled { opacity: .5; cursor: default; }
 .sender { margin: 12px 0 0; }
 .sender div { display: flex; gap: 6px; }
-#log { box-sizing: border-box; height: 216px; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--line-strong); list-style: none; }
+#log { box-sizing: border-box; height: 170px; margin: 0; padding: 0; overflow-y: auto; border: 1px solid var(--line-strong); list-style: none; }
 #log li { margin: 0; padding: 7px 10px; border-bottom: 1px solid var(--line); font: 14px/1.4 var(--sans); overflow-wrap: anywhere; }
 #log small { display: block; font-size: 12.5px; color: var(--muted); }
 #log .pqc small b { color: #0a5cab; } #log .classical small b { color: #b8400a; }
@@ -55,11 +59,10 @@ div.keys p { margin: 8px 0 0; }
 .talk #play { width: 100%; margin: 0; cursor: pointer; }
 .talk #loop { opacity: 1; }
 .talk .fine:has(#loop) { margin-bottom: 16px; }
-.talk select + label { margin-top: 12px; }
 /* The FABRIC map, in the colors of the FABRIC portal */
-.fabric { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px 32px; padding-top: 20px; border-top: 1px solid var(--line-strong); scroll-margin-top: 80px; }
-.fabric p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
-.fabric .fine { margin: 10px 0 0; font-size: 13.5px; }
+.fabric { scroll-margin-top: 80px; }
+.map { container-type: inline-size; }
+#pathNote { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
 #fabricMap { display: block; width: 100%; height: auto; background: #e8f4fb; }
 #fabricMap .land { fill: #d3e6f3; stroke: #fff; stroke-width: 1.2; }
 #fabricMap .link { fill: none; stroke: #8cc4e4; stroke-width: 1.5; }
@@ -76,6 +79,9 @@ div.keys p { margin: 8px 0 0; }
 #packet[hidden] { display: none; }
 #packet circle { stroke: #fff; stroke-width: 2; } #packet.pqc circle { fill: #0a5cab; } #packet.classical circle { fill: #b8400a; }
 #fabricMap #packet text { font-size: 15px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+/* Larger labels on a smaller map */
+@container (max-width: 720px) { #fabricMap .names, #fabricMap tspan { font-size: 20px; } #fabricMap .small { display: none; } #fabricMap .person { font-size: 27px; } #fabricMap #packet text { font-size: 22px; } #packet circle { r: 12px; } }
+@container (max-width: 430px) { #fabricMap .names, #fabricMap tspan { display: none; } #fabricMap .person { font-size: 34px; } #fabricMap #packet text { font-size: 30px; } #packet circle { r: 14px; } }
 .key { display: inline-block; width: 22px; height: 0; margin: 0 6px 3px 12px; border-top: 2px solid #8cc4e4; }
 .super-key { margin-left: 0; border-top: 5px solid #f5c518; } .route-key { border-top: 2px dashed #c2410c; }
 #trips { position: relative; max-height: 300px; margin: 0 0 10px; padding: 0; overflow-y: auto; border: 1px solid var(--line-strong); list-style: none; counter-reset: trip; font: 14px/1.4 var(--sans); }
@@ -90,5 +96,4 @@ div.keys p { margin: 8px 0 0; }
 .under ol li { margin-bottom: 14px; }
 .under pre { margin: 8px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 1180px) { .machine { --w: 100%; grid-template-columns: minmax(0, 1fr); margin-left: 0; } .screen + .screen .glass { min-height: 220px; } .keys { min-height: 0; } }
-@media (max-width: 860px) { .talk, .fabric { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 680px) { #fabricMap .names, #fabricMap tspan { display: none; } #fabricMap .person { font-size: 34px; } #fabricMap #packet text { font-size: 30px; } #packet circle { r: 14px; } .bar { flex-wrap: wrap; } #state { padding: 0 14px 8px; text-align: left; } .demo-page .lead { font-size: 17px; } }
+@media (max-width: 680px) { .pair, .pair:has(#method) { grid-template-columns: minmax(0, 1fr); } .bar { flex-wrap: wrap; } #state { padding: 0 14px 8px; text-align: left; } .demo-page .lead { font-size: 17px; } }
