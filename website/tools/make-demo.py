@@ -76,7 +76,7 @@ body = f'''<div class="page demo-page" id="top">
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
       </div>
       <div class="screen">
-        <div class="bar"><h2>Real Linux shell of a <a href="https://github.com/pithings/unkernel">WASM Linux VM</a> in your browser</h2></div>
+        <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It boots to a shell in less than a second.</h2></div>
         <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
         <div class="keys">
           <div class="seg">

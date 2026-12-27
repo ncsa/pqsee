@@ -5,7 +5,7 @@
 /* Title, terminal and notes share their rows, so both terminals end at the same height. */
 .screen { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; min-width: 0; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--navy); }
-.bar h2 { margin: 0; padding: 10px 16px; border: 0; font: 700 14px/1.3 var(--sans); color: #fff; }
+.bar h2 { text-wrap: balance; margin: 0; padding: 10px 16px; border: 0; font: 700 14px/1.3 var(--sans); color: #fff; }
 .bar a { color: #fff; }
 #state { padding-right: 14px; font: 13px/1.3 var(--sans); color: #d5dcea; text-align: right; }
 #state.live::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: #3fb950; }
