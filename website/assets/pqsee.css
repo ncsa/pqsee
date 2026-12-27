@@ -128,6 +128,16 @@ details.data summary { cursor: pointer; color: var(--accent); font-weight: 600; 
 .part a { color: #fff; text-decoration: underline; }
 article[aria-labelledby="technical"] > h2:first-child { margin-top: 0; }
 main > .part { margin-top: 56px; }
+/* The technical part: a short table of contents, and a heading for each of its four groups */
+.toc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 22px; margin: 0 0 34px; font: 15px/1.45 var(--sans); }
+.toc > div > a { font-weight: 700; color: var(--navy); }
+.toc ul { margin: 6px 0 0; padding: 0; list-style: none; } .toc li { margin: 0 0 5px; font-size: 14px; }
+.boilerplate { scroll-margin-top: 60px; }
+.group { margin: 58px 0 26px; padding: 14px 18px; border-top: 4px solid var(--navy); background: #f0f1f5; scroll-margin-top: 80px; }
+.group h2 { margin: 0; padding: 0; border: 0; font: 700 20px/1.35 var(--sans); color: var(--navy); }
+.group p { margin: 2px 0 0; font: 15px/1.5 var(--sans); }
+.toc + .group { margin-top: 0; } .group + h2 { margin-top: 0; }
+@media (max-width: 760px) { .toc { grid-template-columns: 1fr 1fr; gap: 18px 22px; } }
 /* Photos set beside the text */
 .side { width: 46%; margin: 6px 0 16px; }
 .side.right { float: right; margin-left: 26px; }

@@ -21,7 +21,7 @@ def cut(start, end, keep_end=True):
 def section(name):
     """A section of the technical part, from its heading to the next one."""
     a = HOME.index(f'<h2 id="{name}">')
-    return HOME[a:re.compile(r'<h2 id=|<section class="boilerplate"').search(HOME, a + 5).start()].strip()
+    return HOME[a:re.compile(r'<h2 id=|<div class="group"|<section class="boilerplate"').search(HOME, a + 5).start()].strip()
 
 
 def swap(text, old, new):

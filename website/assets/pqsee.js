@@ -369,7 +369,12 @@
     document.getElementById('wireAlgo').textContent = algo;
     document.getElementById('wireSuite').textContent = suite;
     document.getElementById('connWire').hidden = false;
+    // The box grew. A link such as /#try is still scrolling to the old position, so aim again unless the reader has moved.
+    const target = !moved && location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView();
   };
+  let moved = false;
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true; }, { once: true, passive: true });
   show('', 'Checking your connection to this page (illinois.edu)', ['This takes a moment.']);
   const unknown = () => show('', `${HERE} could not be checked`, ['The server did not report which key exchange the connection uses.']);
   fetch(SOURCE, { cache: 'no-store', credentials: 'omit' })
