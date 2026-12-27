@@ -50,6 +50,7 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
 foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
 foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="module" src="demo.js"></script>')
 
+size = lambda *names: round(sum(p.stat().st_size for n in names for p in (ROOT / 'demo/vm').glob(n)) / 1e6)
 person = lambda name, other: f'''<form class="sender" data-from="{name.lower()}">
           <label for="{name.lower()}Text">{name} writes to {other}</label>
           <div><input id="{name.lower()}Text" type="text" maxlength="200" autocomplete="off" value="Hello {other}" disabled><button class="ctl" type="submit" disabled>Send</button></div>
@@ -68,14 +69,14 @@ body = f'''<div class="page demo-page" id="top">
           <div class="cover" id="cover">
             <img class="preview" src="preview-dashboard.webp" alt="" width="1868" height="1440">
             <button type="button" class="start-btn" id="boot">Start the virtual machine</button>
-            <p id="coverNote">Downloads about {MB} MB and takes a few seconds to start.</p>
+            <p id="coverNote">Downloads a WebAssembly Linux virtual machine, about {MB} MB, and starts it in a few seconds. <small>Linux kernel {size("kernel.bin")} MB, Alpine Linux {size("alpine.erofs")} MB, PQSee with OpenSSL, OpenSSH and nginx {size("guest.bin")} MB, JavaScript {size("*.js", "_chunks*/*")} MB</small></p>
             <progress id="load" max="1" value="0" hidden></progress>
           </div>
         </div>
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
       </div>
       <div class="screen">
-        <div class="bar"><h2>Real Linux shell of a WASM Linux VM in your browser</h2></div>
+        <div class="bar"><h2>Real Linux shell of a <a href="https://github.com/pithings/unkernel">WASM Linux VM</a> in your browser</h2></div>
         <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
         <div class="keys">
           <div class="seg">
@@ -84,6 +85,7 @@ body = f'''<div class="page demo-page" id="top">
             <button type="button" data-type="cd; cat examples/README" disabled>More commands</button>
           </div>
           <p>These buttons type a command in the shell. You can also click the shell and type your own. See the <a href="#files">example files</a>.</p>
+          <p><b>Isolated from your computer.</b> <a href="https://github.com/pithings/unkernel">unkernel</a> is a real Linux 7.x kernel compiled to WebAssembly. It runs on your device, inside the browser’s sandbox. This machine has no network connection and cannot read the files on your computer. Closing the page erases it. The kernel and PQSee are open source.</p>
         </div>
       </div>
       <div class="talk">
@@ -138,7 +140,7 @@ body = f'''<div class="page demo-page" id="top">
     <p>The option <code>--extended</code> prints more tables, and <code>cat examples/README</code> lists more commands. The same files are on GitHub: <a href="{BLOB}/data/tutorial/lab.pcap">lab.pcap</a> and the <a href="{BLOB.replace('/blob/','/tree/')}/data/zeek-logs/zeek-9.0.2">Zeek logs</a>. To analyze your own files, <a href="../#try">install PQSee</a>.</p>
 
     <h2 id="inside">Programs in the virtual machine</h2>
-    <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a Linux kernel compiled to WebAssembly. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other. The clock uses the time zone of your browser.</p>
+    <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a real Linux 7.x kernel compiled to WebAssembly. The system calls, scheduler, memory management and TCP/IP are Linux’s own compiled code. The kernel runs unmodified 64-bit ARM programs on an emulated processor. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other. The clock uses the time zone of your browser.</p>
     <p>Each message starts a new client program for the sender. The client connects to a server program that belongs to the other person, and the two agree on their cryptography in a handshake. The list shows the text that the server received. It leaves out the background traffic.</p>
     <div class="compare-wrap">
       <table class="compare-tbl small">
@@ -157,7 +159,7 @@ body = f'''<div class="page demo-page" id="top">
     <ul>
       <li>We chose the mix of algorithms. The percentages describe this demonstration, and they do not measure the internet.</li>
       <li>The machine has no network connection, so it cannot see the traffic of your computer. To measure your own network, <a href="../#try">install PQSee</a>.</li>
-      <li>Reloading the page erases the machine.</li>
+      <li>The machine keeps its files in memory. Reloading or closing the page erases them.</li>
       <li>The page needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.</li>
     </ul>
     <p class="fine">The machine contains free software from other projects. See the <a href="vm/LICENSES.txt">licenses and sources</a>.</p>
