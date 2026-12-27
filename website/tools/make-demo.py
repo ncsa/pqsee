@@ -59,24 +59,24 @@ person = lambda name, other: f'''<form class="sender" data-from="{name.lower()}"
 body = f'''<div class="page demo-page" id="top">
   <main>
     <h1>Try PQSee in your browser</h1>
-    <p class="lead">Start a Linux virtual machine on this page and send messages between two programs. PQSee reads the traffic between them and counts the connections that use post-quantum cryptography. Nothing is installed, and your messages stay in your browser.</p>
+    <p class="lead">This page starts a Linux virtual machine in your browser. Send messages between two programs in it. PQSee reads the traffic between them and counts the connections that use post-quantum cryptography. Nothing is installed, and your messages stay in your browser.</p>
 
     <section class="machine" id="machine" aria-label="Virtual machine">
       <div class="screen">
-        <div class="bar"><h2>PQSee dashboard</h2><span id="state" role="status">Not started</span></div>
+        <div class="bar"><h2>PQSee dashboard</h2><span id="state" role="status">Starting</span></div>
         <div class="glass">
           <div class="term" id="dash"></div>
           <div class="cover" id="cover">
             <img class="preview" src="preview-dashboard.webp" alt="" width="1868" height="1440">
-            <button type="button" class="start-btn" id="boot">Start the virtual machine</button>
-            <p id="coverNote">Downloads a WebAssembly Linux virtual machine, about {MB} MB, and starts it in a few seconds. <small>Linux kernel {size("kernel.bin")} MB, Alpine Linux {size("alpine.erofs")} MB, PQSee with OpenSSL, OpenSSH and nginx {size("guest.bin")} MB, JavaScript {size("*.js", "_chunks*/*")} MB</small></p>
-            <progress id="load" max="1" value="0" hidden></progress>
+            <button type="button" class="start-btn" id="boot" hidden>Try again</button>
+            <p id="coverNote"><span id="step">Starting a WebAssembly Linux virtual machine, about {MB} MB</span> <small>Linux kernel {size("kernel.bin")} MB, Alpine Linux {size("alpine.erofs")} MB, PQSee with OpenSSL, OpenSSH and nginx {size("guest.bin")} MB, JavaScript {size("*.js", "_chunks*/*")} MB</small></p>
+            <progress id="load" max="1" value="0"></progress>
           </div>
         </div>
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>
       </div>
       <div class="screen">
-        <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It boots to a shell in less than a second.</h2></div>
+        <div class="bar"><h2>A <a href="https://github.com/pithings/unkernel">real Linux kernel</a>, compiled to WebAssembly. It runs pre-installed PQSee and traces.</h2></div>
         <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
         <div class="keys">
           <div class="seg">
@@ -126,7 +126,7 @@ body = f'''<div class="page demo-page" id="top">
 
     <div class="under">
     <h2 id="files">Example files for PQSee</h2>
-    <p>PQSee also reads saved traffic: packet captures (PCAP files) and logs from the <a href="https://zeek.org/">Zeek</a> network monitor. The folder <code>examples</code> in the machine has a packet capture and three Zeek logs. Start the machine, then type these commands in the Linux shell.</p>
+    <p>PQSee also reads saved traffic: packet captures (PCAP files) and logs from the <a href="https://zeek.org/">Zeek</a> network monitor. The folder <code>examples</code> in the machine has a packet capture and three Zeek logs. Type these commands in the Linux shell.</p>
     <ol>
       <li>Analyze a packet capture from a test network. It holds 103 connections.
         <pre><code>pqsee analyze examples/lab.pcap</code></pre>

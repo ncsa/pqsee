@@ -1,4 +1,4 @@
-"""Take the pictures behind the Start button: website/demo/preview-dashboard.webp and preview-shell.webp.
+"""Take the pictures that show while the machine starts: website/demo/preview-dashboard.webp and preview-shell.webp.
 
 Usage: uv run --with playwright --with pillow python3 tools/demo/preview.py [ADDRESS OF THE DEMONSTRATION]
 Needs Google Chrome. Run it again when the dashboard changes.
@@ -13,7 +13,6 @@ with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome')
     page = browser.new_page(viewport={'width': 1700, 'height': 1100}, device_scale_factor=2)
     page.goto(page_address)
-    page.click('#boot')
     page.wait_for_selector('#cover', state='hidden', timeout=45000)
     page.click('[data-type*="lab.pcap"]')
     page.wait_for_timeout(32000)  # the background traffic fills the dashboard

@@ -17,7 +17,7 @@ let vm, dash, busy = Promise.resolve();
 const NEEDS = 'This demonstration needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.';
 const supported = () => typeof WebAssembly === 'object' && typeof WebAssembly.Suspending === 'function' && typeof DecompressionStream === 'function';
 const RECORDING = ' <a href="../#dashboard">Watch a recording of the dashboard</a> instead.';
-if (!supported()) { $('#boot').hidden = true; $('#coverNote').innerHTML = NEEDS + RECORDING; }
+if (!supported()) { $('#load').hidden = true; $('#coverNote').innerHTML = NEEDS + RECORDING; state('Not started'); }
 
 /* Downloads with one progress bar for all of them */
 const got = new Map();
@@ -78,8 +78,8 @@ let screenDash, screenShell, login;
 
 async function boot() {
   $('#boot').hidden = true; $('#load').hidden = false;
-  const step = t => { state(t); $('#coverNote').textContent = t; };
-  step('Downloading');
+  const step = t => { state(t); $('#step').textContent = t; };
+  state('Downloading');
   const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: file('xterm.css') });
   document.head.append(css);
   const [sdk, xterm, kernel, extra] = await Promise.all([
@@ -108,7 +108,6 @@ async function boot() {
   await shell();
   $('#cover').hidden = $('#shellCover').hidden = true;
   enable(true);
-  screenDash.focus({ preventScroll: true });
   background(true);
 }
 
@@ -195,9 +194,12 @@ $('#play').addEventListener('click', async () => {
   $('#play').disabled = $('#again').disabled = playing = false;
 });
 
-$('#boot').addEventListener('click', () => boot().catch(e => {
+/* The machine starts with the page. The button appears only after a failed start. */
+const start = () => boot().catch(e => {
   console.error(e);
-  $('#load').hidden = true; $('#boot').hidden = false; $('#boot').textContent = 'Try again';
+  $('#load').hidden = true; $('#boot').hidden = false;
   state('Could not start');
-  $('#coverNote').textContent = 'The machine did not start. ' + String(e.message || e).slice(0, 200);
-}));
+  $('#step').textContent = 'The machine did not start. ' + String(e.message || e).slice(0, 200);
+});
+$('#boot').addEventListener('click', start);
+if (supported()) start();
