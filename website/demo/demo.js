@@ -74,7 +74,7 @@ async function dashboard(...more) {
   state('Running');
   return program;
 }
-let screenDash, screenShell;
+let screenDash, screenShell, login;
 
 async function boot() {
   $('#boot').hidden = true; $('#load').hidden = false;
@@ -96,12 +96,12 @@ async function boot() {
   const done = async p => { const r = await p; if (r.exitCode) throw new Error(r.stderr || `exit ${r.exitCode}`); };
   await done(sh('tar', ['-xzf', '-', '-C', '/'], { input: extra, timeout: 60000 }));
   step('Making keys and starting servers');
-  await done(sh('demo-setup', [], { timeout: 60000 }));
+  await done(sh('demo-setup', [Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'], { timeout: 60000 }));
 
   screenDash = terminal($('#dash'), ROWS); screenShell = terminal($('#shell'), innerWidth > 1180 ? ROWS : 14, screenDash.options.fontSize);
   await dashboard();
   const shell = async () => {
-    const login = await vm.spawn('sh', ['-c', 'cat /usr/share/pqsee-demo/welcome; exec sh -l'],
+    login = await vm.spawn('sh', ['-c', 'cat /usr/share/pqsee-demo/welcome; exec sh -l'],
       { user: 'root', cwd: '/root', cols: screenShell.cols, rows: screenShell.rows, env: ENV });
     attach(screenShell, login).then(shell).catch(() => {});
   };
@@ -168,6 +168,12 @@ function background(on) {
   looping = on;
 }
 $('#loop').addEventListener('click', () => background(!looping));
+
+/* Buttons that type a command in the shell. Ctrl-U first removes a half-typed line. */
+$$('[data-type]').forEach(b => b.addEventListener('click', () => {
+  Promise.resolve(login.write('\x15' + b.dataset.type + '\n')).catch(() => {});
+  screenShell.scrollToBottom(); screenShell.focus();
+}));
 
 $('#again').addEventListener('click', () => dashboard());
 

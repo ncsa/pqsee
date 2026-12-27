@@ -4,7 +4,7 @@ import { createKernel, directBackend, fetchDistro, nodeFs } from "unkernel";
 import { copyFileSync } from "node:fs";
 
 const [stage, out] = process.argv.slice(2);
-const PACKAGES = "openssl openssh-client-default openssh-keygen openssh-server nginx";
+const PACKAGES = "openssl openssh-client-default openssh-keygen openssh-server nginx tzdata";
 const image = await fetchDistro("alpine");
 const vm = await createKernel({
   distro: image, net: directBackend(), log: () => {},
@@ -23,9 +23,10 @@ const { stdout, stderr, exitCode } = await vm.exec("sh", ["-euc", `
   done
   cp /mnt/stage/bin/* /usr/local/bin/; chmod 755 /usr/local/bin/*
   mkdir -p /usr/share/pqsee-demo; cp -R /mnt/stage/share/* /usr/share/pqsee-demo/
+  cp -R /mnt/stage/examples /root/; chmod -R u=rwX,go=rX /root/examples
   cd /
   { cat /tmp/files; echo etc/passwd; echo etc/group; echo etc/shadow; echo lib/apk/db/installed; echo etc/apk/world
-    find usr/local/bin usr/share/pqsee-demo -type f; } | sort -u | while read -r f; do if [ -L "$f" ] || [ -f "$f" ]; then echo "$f"; fi; done > /tmp/tar
+    find usr/local/bin usr/share/pqsee-demo root/examples -type f; } | sort -u | while read -r f; do if [ -L "$f" ] || [ -f "$f" ]; then echo "$f"; fi; done > /tmp/tar
   tar -czf /tmp/guest.tgz -T /tmp/tar
   cp /tmp/guest.tgz /mnt/out/guest.bin; cp /tmp/list /mnt/out/packages.txt
 `], { user: "root" });

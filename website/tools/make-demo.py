@@ -33,6 +33,7 @@ header = HOME[HOME.index('<header class="site-header">'):HOME.index('</header>')
 header = swap(header, 'class="topnav-name" href="#top"', 'class="topnav-name" href="../"')
 header = re.sub(r'(id="topnavMenu">).*?(</div>)', r'''\1
           <a class="topnav-link" href="#machine">Demonstration</a>
+          <a class="topnav-link" href="#files">Example Files</a>
           <a class="topnav-link" href="#inside">How It Works</a>
           <a class="topnav-link" href="../is-pqc/">Your Connection</a>
           <a class="topnav-link" href="../#try">Install</a>
@@ -42,6 +43,7 @@ header = re.sub(r'(id="topnavMenu">).*?(</div>)', r'''\1
 foot = HOME[HOME.index('<div class="nsf-footer-meta">'):]
 foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#machine">Demonstration</a></li>
+        <li><a href="#files">Example files</a></li>
         <li><a href="#inside">Programs in the machine</a></li>
         <li><a href="#notes">Limits</a></li>
       \2''', foot, count=1, flags=re.S)
@@ -74,7 +76,14 @@ body = f'''<div class="page demo-page" id="top">
       <div class="screen">
         <div class="bar"><h2>Linux shell</h2></div>
         <div class="glass"><div class="term" id="shell"></div></div>
-        <p class="keys">Click the shell and type a command. PQSee sees its connections, too.</p>
+        <div class="keys">
+          <div class="seg">
+            <button type="button" data-type="cd; pqsee analyze examples/lab.pcap" disabled>Analyze a packet capture</button>
+            <button type="button" data-type="cd; pqsee analyze examples/zeek-logs --summary" disabled>Analyze Zeek logs</button>
+            <button type="button" data-type="cd; cat examples/README" disabled>More commands</button>
+          </div>
+          <p>These buttons type a command in the shell. You can also click the shell and type your own. See the <a href="#files">example files</a>.</p>
+        </div>
       </div>
       <div class="talk">
         <div>
@@ -113,8 +122,22 @@ body = f'''<div class="page demo-page" id="top">
     </section>
 
     <div class="under">
+    <h2 id="files">Example files for PQSee</h2>
+    <p>PQSee also reads saved traffic: packet captures (PCAP files) and logs from the <a href="https://zeek.org/">Zeek</a> network monitor. The folder <code>examples</code> in the machine has a packet capture and three Zeek logs. Start the machine, then type these commands in the Linux shell.</p>
+    <ol>
+      <li>Analyze a packet capture from a test network. It holds 103 connections.
+        <pre><code>pqsee analyze examples/lab.pcap</code></pre>
+        PQSee finds a post-quantum key exchange in 25.8% (17/66) of the TLS connections and 57.1% (4/7) of the SSH connections.</li>
+      <li>Analyze three Zeek logs: <code>ssl.log</code>, <code>ssh.log</code> and <code>x509.log</code>.
+        <pre><code>pqsee analyze examples/zeek-logs --summary</code></pre>
+        The result is 54.5% (6/11) for TLS and 50.0% (3/6) for SSH.</li>
+      <li>Read the results as a table of comma-separated values. The first analysis writes to <code>pqsee-results</code>, the second to <code>pqsee-results-2</code>.
+        <pre><code>cat pqsee-results/daily-adoption.csv</code></pre></li>
+    </ol>
+    <p>The option <code>--extended</code> prints more tables, and <code>cat examples/README</code> lists more commands. The same files are on GitHub: <a href="{BLOB}/data/tutorial/lab.pcap">lab.pcap</a> and the <a href="{BLOB.replace('/blob/','/tree/')}/data/zeek-logs/zeek-9.0.2">Zeek logs</a>. To analyze your own files, <a href="../#try">install PQSee</a>.</p>
+
     <h2 id="inside">Programs in the virtual machine</h2>
-    <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a Linux kernel compiled to WebAssembly. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other.</p>
+    <p>The machine runs Alpine Linux on <a href="https://github.com/pithings/unkernel">unkernel</a>, a Linux kernel compiled to WebAssembly. PQSee 0.3.18 in the machine is the same file that we release for 64-bit ARM computers. It captures packets on the loopback interface, <code>lo</code>, where programs on one computer talk to each other. The clock uses the time zone of your browser.</p>
     <p>Each message starts a new client program for the sender. The client connects to a server program that belongs to the other person, and the two agree on their cryptography in a handshake. The list shows the text that the server received. It leaves out the background traffic.</p>
     <div class="compare-wrap">
       <table class="compare-tbl small">

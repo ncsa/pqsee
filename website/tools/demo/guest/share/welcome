@@ -1,8 +1,7 @@
 Linux in your browser, without a network. Try:
 
-  say alice pq "hello"       post-quantum message
-  say bob classical "hello"  classical message
-  recorded smaug             South Korean handshake
-  openssl list -tls-groups   key exchange methods
-  pqsee analyze --help       PQSee on files
+  pqsee analyze examples/lab.pcap              packet capture
+  pqsee analyze examples/zeek-logs --summary   Zeek logs
+  say alice pq "hello"                         a message
+  cat examples/README                          more commands
 

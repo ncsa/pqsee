@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory() as temporary:
         samples.write(DATA / 'tutorial/lab.pcap', recorded / name, port)
     samples.write(DATA / 'pqc-pcaps/tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap', recorded / 'smaug', 443)
 
+    shutil.copy(DATA / 'tutorial/lab.pcap', stage / 'examples')
+    shutil.copytree(DATA / 'zeek-logs/zeek-9.0.2', stage / 'examples' / 'zeek-logs')
+
     (work / 'package.json').write_text('{"private": true}')
     run('npm', 'install', '--ignore-scripts', '--no-fund', '--no-audit', '--silent', f'unkernel@{UNKERNEL}', f'@xterm/xterm@{XTERM}', cwd=work)
     assert UNKERNEL_INTEGRITY in (work / 'package-lock.json').read_text(), 'the unkernel package changed'

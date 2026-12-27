@@ -1,0 +1,23 @@
+Example files for PQSee
+
+  lab.pcap    Packet capture from a test network: 103 connections
+  zeek-logs/  ssl.log, ssh.log and x509.log from Zeek 9.0.2
+
+1. Analyze the packet capture:
+     pqsee analyze examples/lab.pcap
+2. Show more tables:
+     pqsee analyze examples/lab.pcap --extended
+3. Analyze the Zeek logs, summary only:
+     pqsee analyze examples/zeek-logs --summary
+4. List the result folders. Each analysis makes a new one:
+     ls -d pqsee-results*
+5. Read the first results as comma-separated values:
+     cat pqsee-results/daily-adoption.csv
+6. Look at one Zeek record:
+     head -n 1 examples/zeek-logs/ssl.log
+
+Messages between two programs:
+     say alice pq "hello"         post-quantum
+     say bob classical "hello"    classical
+     recorded smaug               South Korean handshake
+     openssl list -tls-groups     key exchange methods

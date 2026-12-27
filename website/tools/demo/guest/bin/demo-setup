@@ -1,6 +1,9 @@
 #!/bin/sh
 # Make keys and start the servers that receive messages. Every key is made here, in the virtual machine.
 set -eu
+# The time zone of the browser, for example America/Chicago. Without a known name the clock shows UTC.
+zone=/usr/share/zoneinfo/${1:-UTC}
+if [ -f "$zone" ]; then ln -sf "$zone" /etc/localtime; echo "${1:-UTC}" > /etc/timezone; fi
 D=/run/demo; mkdir -p $D /var/lib/nginx/tmp /var/log/nginx /run/sshd /root/.ssh; cd $D
 P256="-newkey ec -pkeyopt ec_paramgen_curve:P-256"
 req() { openssl req -nodes "$@" 2>/dev/null; }
