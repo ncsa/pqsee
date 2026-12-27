@@ -37,7 +37,7 @@ div.keys p { margin: 8px 0 0; }
 .link:disabled { color: var(--muted); cursor: default; }
 .safe { grid-column: 1 / -1; margin: 0; padding: 16px 20px; background: #e3f3e6; font-size: 16px; line-height: 1.55; color: var(--ink); }
 .talk { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; padding-top: 20px; border-top: 1px solid var(--line-strong); }
-.talk h2 { margin: 0 0 12px; padding: 0; border: 0; font: 700 21px/1.3 var(--serif); }
+.talk h2, .fabric h2 { margin: 0 0 12px; padding: 0; border: 0; font: 700 21px/1.3 var(--serif); }
 .talk h3 { margin: 16px 0 8px; font: 700 15px/1.3 var(--sans); }
 .talk label { display: block; margin: 0 0 4px; font: 600 14px/1.4 var(--sans); }
 .talk select, .talk input { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid #71767a; border-radius: 0; background: #fff; color: var(--ink); font: 15px/1.3 var(--sans); }
@@ -55,11 +55,40 @@ div.keys p { margin: 8px 0 0; }
 .talk #play { width: 100%; margin: 0; cursor: pointer; }
 .talk #loop { opacity: 1; }
 .talk .fine:has(#loop) { margin-bottom: 16px; }
+.talk select + label { margin-top: 12px; }
+/* The FABRIC map, in the colors of the FABRIC portal */
+.fabric { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px 32px; padding-top: 20px; border-top: 1px solid var(--line-strong); scroll-margin-top: 80px; }
+.fabric p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.fabric .fine { margin: 10px 0 0; font-size: 13.5px; }
+#fabricMap { display: block; width: 100%; height: auto; background: #e8f4fb; }
+#fabricMap .land { fill: #d3e6f3; stroke: #fff; stroke-width: 1.2; }
+#fabricMap .link { fill: none; stroke: #8cc4e4; stroke-width: 1.5; }
+#fabricMap .super { fill: none; stroke: #f5c518; stroke-width: 6; }
+#fabricMap .route { display: none; fill: none; stroke: #c2410c; stroke-width: 2; stroke-dasharray: 7 5; }
+#fabricMap .route.on { display: inline; }
+#fabricMap .core circle { fill: #2196c9; } #fabricMap .core .halo { opacity: .28; }
+#fabricMap .edge circle { fill: #8cc4e4; }
+#fabricMap text { fill: var(--ink); font-family: var(--sans); font-size: inherit; }
+#fabricMap .names { font-size: 14px; font-weight: 700; text-anchor: middle; }
+#fabricMap .small { font-size: 12px; font-weight: 400; }
+#fabricMap .person { font-size: 18px; font-weight: 700; } #fabricMap tspan { font-size: 14px; }
+#fabricMap .ring { fill: none; stroke: #e8590c; stroke-width: 4; }
+#packet[hidden] { display: none; }
+#packet circle { stroke: #fff; stroke-width: 2; } #packet.pqc circle { fill: #0a5cab; } #packet.classical circle { fill: #b8400a; }
+#fabricMap #packet text { font-size: 15px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.key { display: inline-block; width: 22px; height: 0; margin: 0 6px 3px 12px; border-top: 2px solid #8cc4e4; }
+.super-key { margin-left: 0; border-top: 5px solid #f5c518; } .route-key { border-top: 2px dashed #c2410c; }
+#trips { position: relative; max-height: 300px; margin: 0 0 10px; padding: 0; overflow-y: auto; border: 1px solid var(--line-strong); list-style: none; counter-reset: trip; font: 14px/1.4 var(--sans); }
+#trips:empty { display: none; }
+#trips li { margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--line); counter-increment: trip; }
+#trips li:last-child { border-bottom: 0; }
+#trips li::before { content: counter(trip); display: inline-block; width: 1.8em; color: var(--muted); }
+#trips .now { background: #fdeee3; } #trips .next { color: var(--muted); }
 .fine { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
 .under { max-width: 780px; }
 .under h2 { scroll-margin-top: 84px; }
 .under ol li { margin-bottom: 14px; }
 .under pre { margin: 8px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 1180px) { .machine { --w: 100%; grid-template-columns: minmax(0, 1fr); margin-left: 0; } .screen + .screen .glass { min-height: 220px; } .keys { min-height: 0; } }
-@media (max-width: 860px) { .talk { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 680px) { .bar { flex-wrap: wrap; } #state { padding: 0 14px 8px; text-align: left; } .demo-page .lead { font-size: 17px; } }
+@media (max-width: 860px) { .talk, .fabric { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 680px) { #fabricMap .names, #fabricMap tspan { display: none; } #fabricMap .person { font-size: 34px; } #fabricMap #packet text { font-size: 30px; } #packet circle { r: 14px; } .bar { flex-wrap: wrap; } #state { padding: 0 14px 8px; text-align: left; } .demo-page .lead { font-size: 17px; } }

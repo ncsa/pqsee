@@ -109,6 +109,7 @@ async function boot() {
   $('#cover').hidden = $('#shellCover').hidden = true;
   enable(true);
   background(true);
+  watchMap();
 }
 
 const enable = on => $$('.machine button, .machine input, .machine select').forEach(e => { e.disabled = !on; });
@@ -126,18 +127,79 @@ function add(text, detail, kind) {
   $('#log').scrollTop = 1e6;
 }
 
+let sent = false;
+const send = (from, text) => queue(async () => {
+  sent = true;
+  const route = $('#route-' + ($('#distance').value || 'none')), ms = route ? +route.dataset.ms : 0;
+  const r = await sh('say', [from, $('#method').value, text, ...(ms ? [String(ms)] : [])], { timeout: 20000 });
+  if (r.exitCode) throw new Error(r.stderr || 'The message did not arrive.');
+  const f = Object.fromEntries(r.stdout.split('\n').map(l => /^(port|protocol|key exchange|signature|start|arrived|received) (.*)$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]]));
+  const kind = /mlkem|sntrup/i.test(f['key exchange']) ? 'pqc' : 'classical', names = from === 'alice' ? 'Alice to Bob' : 'Bob to Alice';
+  const trips = ms ? tripsOf(r.stdout, f.arrived - f.start) : [];
+  add(`${names}: ${f.received}`, `${f['key exchange']}, signature ${f.signature}` + (ms ? `, ${trips.length * ms} ms on the path` : ''), kind);
+  show({ from, names, kind, route, ms, trips });
+});
 $$('.sender').forEach(form => form.addEventListener('submit', e => {
   e.preventDefault();
-  const from = form.dataset.from, input = $('input', form), text = input.value.trim(), method = $('#method').value;
-  if (!text) return;
-  queue(async () => {
-    const r = await sh('say', [from, method, text], { timeout: 20000 });
-    if (r.exitCode) throw new Error(r.stderr || 'The message did not arrive.');
-    const f = Object.fromEntries(r.stdout.split('\n').filter(Boolean).map(l => { const m = /^(port|protocol|key exchange|signature|received) (.*)$/.exec(l); return m ? [m[1], m[2]] : ['', '']; }));
-    const names = from === 'alice' ? 'Alice to Bob: ' : 'Bob to Alice: ';
-    add(names + f.received, `${f['key exchange']}, signature ${f.signature}`, /mlkem|sntrup/i.test(f['key exchange']) ? 'pqc' : 'classical');
-  });
+  const text = $('input', form).value.trim();
+  if (text) send(form.dataset.from, text);
 }));
+
+/* The map. "flight SIDE TRIP BYTES SENT ARRIVED" is one piece of data; the client (c) sends on odd trips, the server on even ones.
+   Trips 1 and 2 open the TCP connection. The message is in the client's last data, or for SSH the last data before it was received. */
+function tripsOf(output, received) {
+  const flights = [...output.matchAll(/^flight (\w) (\d+) (\d+) \S+ (\S+)$/gm)].map(m => ({ side: m[1], trip: +m[2], bytes: +m[3], at: +m[4] }));
+  const last = Math.max(2, ...flights.filter(f => f.side === 'c' && !(f.at > received + 2)).map(f => f.trip));
+  return Array.from({ length: last }, (_, i) => {
+    const bytes = flights.filter(f => f.trip === i + 1).reduce((sum, f) => sum + f.bytes, 0), size = `${bytes.toLocaleString('en-US')} bytes`;
+    const text = i === 0 ? 'Open the TCP connection' : i === 1 ? 'TCP connection accepted' + (bytes ? `, ${size}` : '') : !bytes ? 'Acknowledgment' : i === last - 1 ? `${size}, with the message` : size;
+    return { client: i % 2 === 0, text, size: bytes ? size : '' };
+  });
+}
+const SLOW = 20, still = matchMedia('(prefers-reduced-motion: reduce)');
+let shown, frame;
+const markRoute = () => $$('.route').forEach(r => r.classList.toggle('on', r.id === 'route-' + $('#distance').value));
+$('#distance').addEventListener('change', markRoute); markRoute();
+function show(message) {
+  const { from, names, route, ms, trips } = shown = message;
+  $('#replay').hidden = !route || still.matches;
+  $('#pathNote').textContent = route ? `${names}: ${trips.length} trips × ${ms} ms = ${trips.length * ms} ms on the path.` : `${names}: both programs are on the same computer, so there is no delay.`;
+  $('#trips').replaceChildren(...trips.map(t => {
+    const li = document.createElement('li'), way = document.createElement('b');
+    way.textContent = t.client === (from === 'alice') ? 'Alice → Bob ' : 'Bob → Alice ';
+    li.append(way, t.text);
+    return li;
+  }));
+  play();
+}
+function play() {
+  cancelAnimationFrame(frame);
+  const { from, kind, route, ms, trips } = shown, packet = $('#packet'), label = $('text', packet), rows = $$('#trips li');
+  const stop = () => { packet.setAttribute('hidden', ''); rows.forEach(r => r.classList.remove('now', 'next')); };
+  stop();
+  if (!route || still.matches) return;
+  packet.setAttribute('class', kind);
+  const length = route.getTotalLength(), start = performance.now();
+  const step = now => {
+    const at = Math.max(0, now - start) / (ms * SLOW), i = Math.floor(at), t = trips[i];
+    if (!t) return stop();
+    const along = t.client === (from === 'alice') ? at - i : 1 - at + i, p = route.getPointAtLength(length * along);
+    packet.setAttribute('transform', `translate(${p.x} ${p.y})`); packet.removeAttribute('hidden');
+    label.textContent = t.size;
+    rows.forEach((r, n) => { r.classList.toggle('now', n === i); r.classList.toggle('next', n > i); });
+    const list = $('#trips'), row = rows[i]; // a long list follows the packet
+    if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight || row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+    frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+$('#replay').addEventListener('click', play);
+/* The first time the map is on the screen, Alice says hello */
+const watchMap = () => new IntersectionObserver((seen, watch) => {
+  if (!seen.some(e => e.isIntersecting)) return;
+  watch.disconnect();
+  if (!sent) send('alice', 'Hello Bob');
+}, { threshold: .5 }).observe($('#fabricMap'));
 $$('[data-run]').forEach(b => b.addEventListener('click', () => queue(async () => {
   const [command, ...args] = b.dataset.run.split(' ');
   const r = await sh(command, args, { timeout: 20000 });

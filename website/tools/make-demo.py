@@ -33,6 +33,7 @@ header = HOME[HOME.index('<header class="site-header">'):HOME.index('</header>')
 header = swap(header, 'class="topnav-name" href="#top"', 'class="topnav-name" href="../"')
 header = re.sub(r'(id="topnavMenu">).*?(</div>)', r'''\1
           <a class="topnav-link" href="#machine">Demonstration</a>
+          <a class="topnav-link" href="#fabric">Map</a>
           <a class="topnav-link" href="#files">Example Files</a>
           <a class="topnav-link" href="#inside">How It Works</a>
           <a class="topnav-link" href="../is-pqc/">Your Connection</a>
@@ -45,11 +46,14 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#machine">Demonstration</a></li>
         <li><a href="#files">Example files</a></li>
         <li><a href="#inside">Programs in the machine</a></li>
+        <li><a href="#distance-notes">Simulated distance</a></li>
         <li><a href="#notes">Limits</a></li>
       \2''', foot, count=1, flags=re.S)
 foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
 foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="module" src="demo.js"></script>')
 
+fabric = (ROOT / 'tools/demo/fabric-map.svg').read_text()  # drawn by tools/make-fabric.py
+route = {name: (ms, f'{int(km):,}') for name, ms, km in re.findall(r'id="route-(\w+)" data-ms="(\d+)" data-km="(\d+)"', fabric)}
 size = lambda *names: round(sum(p.stat().st_size for n in names for p in (ROOT / 'demo/vm').glob(n)) / 1e6)
 person = lambda name, other: f'''<form class="sender" data-from="{name.lower()}">
           <label for="{name.lower()}Text">{name} writes to {other}</label>
@@ -114,12 +118,32 @@ body = f'''<div class="page demo-page" id="top">
           <option value="ssh">SSH, post-quantum key</option>
           <option value="ssh-classical">SSH, classical</option>
         </select>
+        <label for="distance">Distance</label>
+        <select id="distance" disabled>
+          <option value="north">New York to Los Angeles through Chicago, {route['north'][0]} ms each way</option>
+          <option value="south">New York to Los Angeles through Dallas, {route['south'][0]} ms each way</option>
+          <option value="">Same computer, no delay</option>
+        </select>
         {person('Alice', 'Bob')}
         {person('Bob', 'Alice')}
         </div>
         <div>
         <h2>Messages received</h2>
         <ol id="log" aria-live="polite" aria-label="Messages received"><li class="empty">Received messages appear here.</li></ol>
+        </div>
+      </div>
+      <div class="fabric" id="fabric">
+        <div class="map">
+          <h2>New York to Los Angeles on the FABRIC testbed</h2>
+          {fabric}
+          <p class="fine"><span class="key super-key"></span>Super core <span class="key link-key"></span>Other links <span class="key route-key"></span>Path of the message. Sites, links and map style from the <a href="https://portal.fabric-testbed.net/resources/overview">FABRIC portal</a>.</p>
+        </div>
+        <div>
+          <h2>Path of the last message</h2>
+          <p id="pathNote">Send a message to see its trips between Alice and Bob.</p>
+          <ol id="trips" aria-label="Trips between Alice and Bob"></ol>
+          <button type="button" class="ctl" id="replay" hidden>Replay</button>
+          <p class="fine"><b>The delay is simulated in your browser.</b> The messages do not cross FABRIC, and the times are not FABRIC measurements. See <a href="#distance-notes">how we estimated the delay</a>.</p>
         </div>
       </div>
     </section>
@@ -153,11 +177,17 @@ body = f'''<div class="page demo-page" id="top">
         </tbody>
       </table>
     </div>
-    <p>The Linux shell has the same tools. For example, <code>say alice pq "hello"</code> sends a message, and <code>openssl</code> and <code>ssh</code> accept their usual options.</p>
+    <p>The Linux shell has the same tools. For example, <code>say alice pq "hello"</code> sends a message, <code>say alice pq "hello" 30</code> adds a delay of 30 ms each way, and <code>openssl</code> and <code>ssh</code> accept their usual options.</p>
+
+    <h2 id="distance-notes">Simulated distance</h2>
+    <p><a href="https://fabric-testbed.net/">FABRIC</a> is a testbed for network research with sites across the United States. The map places Alice at its New York site and Bob at its Los Angeles site. In the virtual machine, the receiving server runs in a second Linux network. A small relay program connects the two networks and delays the data in each direction.</p>
+    <p>We estimated the delay from the map. The path through StarLight in Chicago and Salt Lake City is {route['north'][1]} km in straight lines between sites. We multiplied it by 1.5 because cables take longer routes, and divided it by 204 km per ms, the speed of light in glass fiber. The result is {route['north'][0]} ms each way, or {2 * int(route['north'][0])} ms for a round trip. The path through Washington, Atlanta and Dallas is {route['south'][1]} km, which gives {route['south'][0]} ms. For comparison, other networks report round trips of about <a href="https://hatsnet.io/docs/network/latency/nyc-new-york">58 ms</a> and <a href="https://wondernetwork.com/pings/New%20York/Los%20Angeles">66 ms</a> between the two cities.</p>
+    <p>Distance makes the number of trips visible. A message over classical TLS 1.3 arrives on the fifth trip, after {5 * int(route['north'][0])} ms on the path. A post-quantum key exchange keeps the five trips. With post-quantum certificates, a TLS 1.3 message arrives on the seventh trip, after {7 * int(route['north'][0])} ms, because the certificates are larger than the 14,480 bytes that TCP sends at first. The server waits for an acknowledgment before it sends the rest.</p>
 
     <h2 id="notes">Limits</h2>
     <ul>
       <li>We chose the mix of algorithms. The percentages describe this demonstration, and they do not measure the internet.</li>
+      <li>The simulated distance has no packet loss, queues or bandwidth limit. The times on the path leave out computing time. The background traffic and the 30-second demonstration have no added delay.</li>
       <li>The machine has no network connection, so it cannot see the traffic of your computer. To measure your own network, <a href="../#try">install PQSee</a>.</li>
       <li>The machine keeps its files in memory. Reloading or closing the page erases them.</li>
       <li>The page needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.</li>

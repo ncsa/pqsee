@@ -18,16 +18,10 @@ openssl x509 -req -in pqca.csr -CA ca.crt -CAkey ca.key -out pqca.crt 2>/dev/nul
 ssh-keygen -q -t ed25519 -N '' -f host; ssh-keygen -q -t ed25519 -N '' -f user
 cp user.pub /root/.ssh/authorized_keys; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys
 
-# One OpenSSL server for each kind of connection. Bob listens on 944x and Alice on 954x.
-mkfifo idle; sleep 2147483647 > idle &
-serve() { port=$1; shift; openssl s_server -accept 127.0.0.1:$port -quiet "$@" < idle > $port.log 2>/dev/null & }
-for n in 4 5; do
-  serve 9${n}43 -cert pq.crt -key pq.key -cert_chain ca.crt -tls1_3 -groups X25519MLKEM768:X25519
-  serve 9${n}44 -cert ec.crt -key ec.key -tls1_2
-  serve 9${n}45 -cert ec.crt -key ec.key -tls1_3 -groups X25519:P-256
-  serve 9${n}46 -cert ec.crt -key ec.key -tls1_3 -groups X25519MLKEM768:X25519
-  serve 9${n}47 -cert pqca.crt -key pqca.key -cert_chain ca.crt -tls1_2
-done
-for port in 2221 2231; do "$(command -v sshd)" -p $port -h $D/host -o ListenAddress=127.0.0.1 -o PidFile=none -o PasswordAuthentication=no; done
+# The servers start twice: here, and in a second network, which stands for a computer far away. The fiber program connects the two.
+mkfifo idle; sleep 2147483647 > idle 2> /dev/null &
+sh /usr/share/pqsee-demo/servers.sh
+unshare -n sh -c 'ip link set lo up; echo $$ > far.pid; sh /usr/share/pqsee-demo/servers.sh far-; exec sleep 2147483647' < /dev/null > /dev/null 2>&1 &
 nginx -c /usr/share/pqsee-demo/nginx.conf
 for i in $(seq 50); do nc -z 127.0.0.1 9547 && nc -z 127.0.0.1 9443 && break; sleep 0.1; done
+for i in $(seq 50); do [ -s far.pid ] && nsenter -t "$(cat far.pid)" -n nc -z 127.0.0.1 2231 && break; sleep 0.1; done

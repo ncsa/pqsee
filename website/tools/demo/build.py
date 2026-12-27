@@ -35,8 +35,9 @@ with tempfile.TemporaryDirectory() as temporary:
 
     run('gh', 'release', 'download', f'v{PQSEE}', '--repo', 'ncsa/pqsee', '-p', f'pqsee-{PQSEE}-Linux-aarch64', '-O', stage / 'bin' / 'pqsee')
     assert hashlib.sha256((stage / 'bin' / 'pqsee').read_bytes()).hexdigest() == PQSEE_SHA256, 'the PQSee program changed'
-    run('rustc', '--edition', '2021', '-O', '-C', 'strip=symbols', '-C', 'panic=abort', '--target', 'aarch64-unknown-linux-musl',
-        '-C', 'linker=rust-lld', '-C', 'link-self-contained=yes', HERE / 'replay.rs', '-o', stage / 'bin' / 'replay')
+    for name in ('replay', 'fiber'):
+        run('rustc', '--edition', '2021', '-O', '-C', 'strip=symbols', '-C', 'panic=abort', '--target', 'aarch64-unknown-linux-musl',
+            '-C', 'linker=rust-lld', '-C', 'link-self-contained=yes', HERE / f'{name}.rs', '-o', stage / 'bin' / name)
 
     samples.write(DATA / 'tutorial/dns.pcap', recorded / 'dnssec', 53)
     for name, port in (('ssh', 2222), ('smtp', 2525), ('ftp', 2121)):
@@ -74,6 +75,8 @@ PQSee {PQSEE}: https://github.com/ncsa/pqsee/tree/v{PQSEE}
 unkernel {UNKERNEL} (the Linux kernel, BusyBox and the machine), GPL-2.0; its JavaScript files, MIT:
   https://github.com/pithings/unkernel/tree/v{UNKERNEL}
 xterm.js {XTERM}, MIT: https://github.com/xtermjs/xterm.js/tree/{XTERM}
+The map of the FABRIC testbed on the page: sites, links and colors from the FABRIC portal, MIT:
+  https://github.com/fabric-testbed/fabric-portal. Outlines from Natural Earth, public domain: https://www.naturalearthdata.com/
 Alpine Linux 3.24 base image, from the unkernel release above: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.24-stable
 
 Alpine Linux packages added to the base image (package | license | build files and source addresses)
@@ -82,7 +85,7 @@ Alpine Linux packages added to the base image (package | license | build files a
         ('unkernel: third-party software', kit / 'THIRD-PARTY.md'),
         ('GNU General Public License, version 2 (Linux, BusyBox, unkernel)', kit / 'LICENSE'),
         ('MIT License (unkernel JavaScript files)', kit / 'LICENSE-MIT'),
-        ('MIT License (xterm.js)', term / 'LICENSE'))))
+        ('MIT License (xterm.js)', term / 'LICENSE'), ('MIT License (FABRIC portal)', HERE / 'fabric-LICENSE.txt'))))
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(new, OUT)
 
