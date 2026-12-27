@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="460" height="100" viewBox="0 0 460 100" role="img" aria-label="Try PQSee in your browser at postquantum.web.illinois.edu. Linux virtual machine in WebAssembly, nothing to install.">
-  <rect width="460" height="100" rx="6" fill="#14532d"/>
-  <path d="M30 36v28l23-14z" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="50" viewBox="0 0 460 50" role="img" aria-label="Try PQSee in your browser at postquantum.web.illinois.edu. Linux virtual machine in WebAssembly, nothing to install.">
+  <rect width="460" height="50" rx="5" fill="#14532d"/>
+  <path d="M15 16v18l15-9z" fill="#fff"/>
   <g fill="#fff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
-    <text x="72" y="36" font-size="25" font-weight="700" textLength="330">Try PQSee in your browser</text>
-    <text x="72" y="59" font-size="15.5">Linux VM in WebAssembly, nothing to install</text>
-    <text x="72" y="82" font-size="15.5" font-weight="700">postquantum.web.illinois.edu</text>
+    <text x="42" y="22" font-size="17" font-weight="700">Try PQSee in your browser</text>
+    <text x="42" y="39" font-size="12.5"><tspan font-weight="700">postquantum.web.illinois.edu</tspan> · WASM Linux VM, nothing to install</text>
   </g>
 </svg>
