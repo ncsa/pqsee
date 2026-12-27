@@ -10,7 +10,7 @@ $$('[data-scroll-top]').forEach(b => b.addEventListener('click', () => scrollTo(
 const COLS = 103, ROWS = 37;
 const VM = new URL('vm/', import.meta.url), VERSION = new URL(import.meta.url).search; // the publish script's version tag
 const file = name => new URL(name + VERSION, VM).href;
-const state = t => { $('#state').textContent = t; };
+const state = (t, live = false) => { $('#state').textContent = t; $('#state').classList.toggle('live', live); }; // live: a green dot
 const ENV = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' };
 let vm, dash, busy = Promise.resolve();
 
@@ -71,7 +71,7 @@ async function dashboard(...more) {
     { user: 'root', cols: COLS, rows: ROWS, env: ENV });
   const mine = dash = { program, done: null };
   mine.done = attach(screenDash, program).then(() => { if (dash === mine) state('Dashboard ended. Restart it below.'); });
-  state('Running');
+  state('Running', true);
   return program;
 }
 let screenDash, screenShell, login;
@@ -106,7 +106,7 @@ async function boot() {
     attach(screenShell, login).then(shell).catch(() => {});
   };
   await shell();
-  $('#cover').hidden = true;
+  $('#cover').hidden = $('#shellCover').hidden = true;
   enable(true);
   screenDash.focus({ preventScroll: true });
   background(true);
@@ -184,13 +184,13 @@ $('#play').addEventListener('click', async () => {
   try {
     await busy;
     const program = await dashboard();
-    state('Playing the demonstration');
+    state('Playing the demonstration', true);
     const keys = KEYS.map(([at, key]) => new Promise(done => setTimeout(async () => {
       if (dash?.program === program) try { await program.write(key); } catch { /* the dashboard was closed */ }
       done();
     }, at * 1000)));
     await Promise.all([sh('traffic', [], { timeout: 120000 }), ...keys]);
-    if (dash?.program === program) state('Demonstration finished. The dashboard is still running.');
+    if (dash?.program === program) state('Demonstration finished. The dashboard is still running.', true);
   } catch (e) { state(String(e.message || e).slice(0, 120)); }
   $('#play').disabled = $('#again').disabled = playing = false;
 });

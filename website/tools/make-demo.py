@@ -66,6 +66,7 @@ body = f'''<div class="page demo-page" id="top">
         <div class="glass">
           <div class="term" id="dash"></div>
           <div class="cover" id="cover">
+            <img class="preview" src="preview-dashboard.webp" alt="" width="1868" height="1440">
             <button type="button" class="start-btn" id="boot">Start the virtual machine</button>
             <p id="coverNote">Downloads about {MB} MB and takes a few seconds to start.</p>
             <progress id="load" max="1" value="0" hidden></progress>
@@ -75,7 +76,7 @@ body = f'''<div class="page demo-page" id="top">
       </div>
       <div class="screen">
         <div class="bar"><h2>Linux shell</h2></div>
-        <div class="glass"><div class="term" id="shell"></div></div>
+        <div class="glass"><div class="term" id="shell"></div><div class="cover" id="shellCover"><img class="preview" src="preview-shell.webp" alt="" width="1374" height="1440"></div></div>
         <div class="keys">
           <div class="seg">
             <button type="button" data-type="cd; pqsee analyze examples/lab.pcap" disabled>Analyze a packet capture</button>

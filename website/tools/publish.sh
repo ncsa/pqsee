@@ -21,7 +21,7 @@ for page in (root / 'index.html', root / 'is-pqc' / 'index.html', root / 'demo' 
 demo = root / 'demo'
 mark = hashlib.sha256(b''.join(p.read_bytes() for p in sorted(demo.rglob('*')) if p.is_file() and p.name != 'index.html')).hexdigest()[:8]
 page = demo / 'index.html'
-page.write_text(re.sub(r'((?:src|href)="demo\.(?:js|css))"', rf'\1?v={mark}"', page.read_text()))
+page.write_text(re.sub(r'((?:src|href)="(?:demo\.(?:js|css)|preview-[a-z]+\.webp))"', rf'\1?v={mark}"', page.read_text()))
 PY
 SSH="/usr/bin/ssh -o ConnectTimeout=20"
 # No --delete: cPanel keeps its own files in public_html.
