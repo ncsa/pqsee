@@ -198,6 +198,12 @@ main > .part { margin-top: 56px; }
 .start > .try:last-child { border-bottom: 0; }
 .start > .try p { flex: 1; margin: 0; }
 .start > .try + div + div { border-left: 1px solid #bcd3e6; }
+/* The same link in the menu bar, in a lighter green that stands out on navy */
+.topnav-link.try-link { margin-left: 8px; background: #238049; color: #fff; font-weight: 700; }
+.topnav-link.try-link:hover, .topnav-link.try-link:focus-visible { background: #1b683a; }
+.topnav-link.try-link::after { display: none; }
+@media (min-width: 961px) and (max-width: 1080px) { .topnav-link { padding: 8px 6px; font-size: 13.5px; } .topnav-link::after { left: 6px; right: 6px; } }
+@media (max-width: 960px) { .topnav-link.try-link { box-sizing: border-box; width: calc(100% - 36px); margin: 8px 18px 0; } }
 .start-btn.big { flex: none; margin: 0; padding: 17px 28px; border-color: #14532d; background: #14532d; font-size: 20px; }
 .start-btn.big:hover, .start-btn.big:focus-visible { border-color: #0d3b20; background: #0d3b20; }
 .start h2 { margin: 0 0 6px; font: 700 21px/1.3 var(--serif); color: var(--navy); }

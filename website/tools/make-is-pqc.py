@@ -49,9 +49,10 @@ header = swap(header, 'class="topnav-name" href="#top"', 'class="topnav-name" hr
 header = re.sub(r'(id="topnavMenu">).*?(</div>)', r'''\1
           <a class="topnav-link" href="#conn">Your Connection</a>
           <a class="topnav-link" href="#handshake">How It Works</a>
-          <a class="topnav-link" href="#try">Try It</a>
+          <a class="topnav-link" href="#try">Run PQSee</a>
           <a class="topnav-link" href="#limits">Limits</a>
           <a class="topnav-link" href="../">About PQSee</a>
+          <a class="topnav-link try-link" href="../demo/">Try PQSee in your browser</a>
         \2''', header, count=1, flags=re.S)
 
 foot = HOME[HOME.index('<div class="nsf-footer-meta">'):]
