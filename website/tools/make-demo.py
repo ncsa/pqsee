@@ -74,8 +74,9 @@ body = f'''<div class="page demo-page" id="top">
           <div class="cover" id="cover">
             <img class="preview" src="preview-dashboard.webp" alt="" width="1868" height="1440">
             <button type="button" class="start-btn" id="boot" hidden>Try again</button>
-            <p id="coverNote"><span id="step">Starting a WebAssembly Linux virtual machine, about {MB} MB</span> <small>Linux kernel {size("kernel.bin")} MB, Alpine Linux {size("alpine.erofs")} MB, PQSee with OpenSSL, OpenSSH and nginx {size("guest.bin")} MB, JavaScript {size("*.js", "_chunks*/*")} MB</small></p>
-            <progress id="load" max="1" value="0"></progress>
+            <p id="coverNote"><span id="step">Starting a WebAssembly Linux virtual machine, about {MB} MB</span> <small>Linux kernel {size("kernel.bin")} MB, Alpine Linux {size("alpine.erofs")} MB, PQSee with OpenSSL, OpenSSH and nginx {size("guest.bin")} MB, JavaScript {size("*.js", "_chunks*/*")} MB. The first start takes about 11 seconds on a laptop with a 20 Mbps connection. Later starts take about 4 seconds, because the browser keeps the files.</small></p>
+            <progress id="load" max="1" value="0" aria-label="Start of the virtual machine"></progress>
+            <p id="eta"></p>
           </div>
         </div>
         <p class="keys">Click the dashboard, then press <kbd>j</kbd> or <kbd>k</kbd> to select a row, <kbd>d</kbd> for details, <kbd>t</kbd> for upgrade targets, <kbd>c</kbd> for the chart or <kbd>?</kbd> for help. <button type="button" class="link" id="again" disabled>Restart the dashboard</button></p>

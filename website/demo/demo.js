@@ -20,7 +20,44 @@ const supported = () => typeof WebAssembly === 'object' && typeof WebAssembly.Su
 const RECORDING = ' <a href="../#dashboard">Watch a recording of the dashboard</a> instead.';
 if (!supported()) { $('#load').hidden = true; $('#coverNote').innerHTML = NEEDS + RECORDING; state('Not started'); }
 
-/* Downloads with one progress bar for all of them */
+/* One progress bar and one estimate for the whole start: the download, then the three steps after it.
+   The seconds were measured on a laptop. The time to unpack the programs corrects the last step for a slower computer. */
+const SECONDS = { linux: .1, programs: 1, servers: 3.1 };
+const progress = {
+  begin() { got.clear(); this.first = this.since = performance.now(); this.stage = 'download'; this.most = 0; this.pace = 1; this.samples = []; this.timer = setInterval(() => this.draw(), 100); this.draw(); },
+  enter(stage) {
+    const now = performance.now();
+    if (this.stage === 'programs') this.pace = Math.min(8, Math.max(.7, (now - this.since) / 1000 / SECONDS.programs));
+    this.stage = stage; this.since = now; this.draw();
+  },
+  end() { clearInterval(this.timer); $('#eta').textContent = ''; },
+  // Seconds left, or nothing while the download speed is unknown
+  left() {
+    const spent = (performance.now() - this.since) / 1000, names = Object.keys(SECONDS), at = names.indexOf(this.stage);
+    const later = names.slice(at + 1).reduce((sum, name) => sum + SECONDS[name] * this.pace, 0);
+    if (at < 0) {
+      const files = [...got.values()], now = files.reduce((sum, f) => sum + f.now, 0), all = files.reduce((sum, f) => sum + f.all, 0);
+      if (files.length < 2 || !now || !all) return;
+      if (now >= all) return later;
+      this.samples.push([spent, now]);
+      while (spent - this.samples[0][0] > 3) this.samples.shift(); // the speed of the last three seconds
+      const [then, had] = this.samples[0];
+      return spent - then < .8 || now === had ? undefined : (all - now) * (spent - then) / (now - had) + later;
+    }
+    const usual = SECONDS[this.stage] * this.pace, knee = usual * .8;
+    this.late = spent > usual * 2 + 1;
+    return later + (spent < knee ? usual - spent : usual * .2 * Math.exp((knee - spent) / (usual * .2))); // a late step slows the bar and does not fill it
+  },
+  draw() {
+    this.late = false;
+    const left = this.left(), spent = (performance.now() - this.first) / 1000;
+    if (left !== undefined) this.most = Math.max(this.most, spent / (spent + left));
+    $('#load').value = this.most;
+    const n = Math.ceil(left);
+    $('#eta').textContent = left === undefined ? 'Estimating the time left' : this.late ? 'This step takes longer than usual on this computer'
+      : n > 90 ? `About ${Math.round(n / 60)} minutes left` : `About ${Math.max(1, n)} second${n > 1 ? 's' : ''} left`;
+  }
+};
 const got = new Map();
 async function download(name) {
   const r = await fetch(file(name));
@@ -30,8 +67,6 @@ async function download(name) {
   return r.body.pipeThrough(new TransformStream({
     transform(chunk, out) {
       entry.now += chunk.length; out.enqueue(chunk);
-      const all = [...got.values()];
-      $('#load').value = all.reduce((s, e) => s + e.now, 0) / Math.max(1, all.reduce((s, e) => s + e.all, 0));
     }
   }));
 }
@@ -79,8 +114,9 @@ let screenDash, screenShell, login;
 
 async function boot() {
   $('#boot').hidden = true; $('#load').hidden = false;
-  const step = t => { state(t); $('#step').textContent = t; };
+  const step = (t, stage) => { state(t); $('#step').textContent = t; progress.enter(stage); };
   state('Downloading');
+  progress.begin();
   const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: file('xterm.css') });
   document.head.append(css);
   const [sdk, xterm, kernel, extra] = await Promise.all([
@@ -90,13 +126,13 @@ async function boot() {
     new Promise(done => { css.onload = css.onerror = done; })
   ].map((p, i) => i === 2 ? p.then(body => new Response(body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } })).then(r => r.arrayBuffer()).then(b => new Uint8Array(b)) : p));
   Terminal = xterm.Terminal;
-  step('Starting Linux');
+  step('Starting Linux', 'linux');
   vm = await sdk.createKernel({ kernel, distro: file('alpine.erofs'), worker: true, memoryMiB: 512, memoryFallbackMiB: [384, 256], log: () => {} });
   vm.exited.then(() => { state('The machine stopped. Reload the page to start again.'); looping = false; enable(false); });
-  step('Adding PQSee, OpenSSL and OpenSSH');
+  step('Adding PQSee, OpenSSL and OpenSSH', 'programs');
   const done = async p => { const r = await p; if (r.exitCode) throw new Error(r.stderr || `exit ${r.exitCode}`); };
   await done(sh('tar', ['-xzf', '-', '-C', '/'], { input: extra, timeout: 60000 }));
-  step('Making keys and starting servers');
+  step('Making keys and starting servers', 'servers');
   await done(sh('demo-setup', [Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'], { timeout: 60000 }));
 
   screenDash = terminal($('#dash'), ROWS); screenShell = terminal($('#shell'), innerWidth > 1180 ? ROWS : 14, screenDash.options.fontSize);
@@ -107,6 +143,7 @@ async function boot() {
     attach(screenShell, login).then(shell).catch(() => {});
   };
   await shell();
+  progress.end();
   $('#cover').hidden = $('#shellCover').hidden = true;
   enable(true);
   background(true);
@@ -260,6 +297,7 @@ $('#play').addEventListener('click', async () => {
 /* The machine starts with the page. The button appears only after a failed start. */
 const start = () => boot().catch(e => {
   console.error(e);
+  progress.end();
   $('#load').hidden = true; $('#boot').hidden = false;
   state('Could not start');
   $('#step').textContent = 'The machine did not start. ' + String(e.message || e).slice(0, 200);
