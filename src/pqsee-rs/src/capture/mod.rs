@@ -440,7 +440,13 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
         }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    Ok(found.into_iter().map(|(_, path)| path).collect())
+    let found = found.into_iter().map(|(_, path)| path).collect();
+    Ok(crate::gz::without_copies(found, |path: &PathBuf| path, |path| without_gz(path)))
+}
+
+/// The name of a file before compression.
+fn without_gz(path: &Path) -> PathBuf {
+    if path.extension().is_some_and(|extension| extension == "gz") { path.with_extension("") } else { path.to_path_buf() }
 }
 
 /// What a directory of unrotated Zeek logs must hold to be read.
@@ -473,7 +479,7 @@ pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
     let not_json = || io::Error::new(io::ErrorKind::InvalidData, NOT_JSON_LOGS);
     let mut writer = writer::HourlyWriter::new(output);
     let mut records = 0;
-    for (kind, path) in plain_logs(dir) {
+    for (kind, path) in crate::gz::without_copies(plain_logs(dir), |(_, path)| path, |(kind, _)| kind.name()) {
         let mut visit = |line: &[u8]| -> io::Result<()> {
             if line.iter().all(u8::is_ascii_whitespace) {
                 return Ok(());

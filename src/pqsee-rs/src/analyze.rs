@@ -80,6 +80,9 @@ pub struct Archive {
     pub proto: Proto,
     size: u64,
     mtime_ns: i128,
+    hour: u32,
+    /// Another archive has the same hour, which counts once.
+    same_hour: bool,
 }
 
 #[cfg(unix)]
@@ -212,10 +215,17 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnss
             _ => Proto::X509,
         };
         let (size, mtime_ns) = file_state(&path)?;
-        archives.push(Archive { path, day: format!("{year:04}-{month:02}-{day:02}"), proto, size, mtime_ns });
+        archives.push(Archive { path, day: format!("{year:04}-{month:02}-{day:02}"), proto, size, mtime_ns, hour, same_hour: false });
     }
     if archives.is_empty() {
         return Err(Failure::General);
+    }
+    // An hour can have two files, as the time in the name has two forms.
+    let hour = |archive: &Archive| (archive.day.clone(), archive.proto.name(), archive.hour);
+    let mut archives = gz::without_copies(archives, |archive| &archive.path, hour);
+    let mut seen = HashSet::new();
+    for archive in &mut archives {
+        archive.same_hour = !seen.insert(hour(archive));
     }
     Ok(archives)
 }
@@ -316,12 +326,9 @@ fn set(value: &str) -> bool {
     !value.is_empty() && value != "-"
 }
 
-/// The TLS group of a record that has its number and no `curve`. The numbers are those of
-/// PQSee's `pqsee.group` and of Zeek's ssl-log-ext policy.
-pub(crate) fn group_without_name(curve: &Option<Val>, group: &Option<Val>, key_share: &Option<Val>) -> Option<u16> {
-    if curve.as_ref().and_then(Val::as_str).is_some_and(set) {
-        return None;
-    }
+/// The number of a record's TLS group, from PQSee's `pqsee.group` or Zeek's ssl-log-ext policy.
+/// It decides, as in the extended report: a log can lack the name or write it in another way.
+pub(crate) fn group_number(group: &Option<Val>, key_share: &Option<Val>) -> Option<u16> {
     let code = |value: &Option<Val>| value.as_ref().and_then(Val::as_int).and_then(|code| u16::try_from(code).ok());
     code(group).or_else(|| code(key_share))
 }
@@ -496,7 +503,7 @@ fn scan(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result
 
 fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result<Counts, ScanError> {
     archive.check()?;
-    let mut n = Counts { hours: 1, ..Counts::default() };
+    let mut n = Counts { hours: u64::from(!archive.same_hour), ..Counts::default() };
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
     let catalog = &*CATALOG;
     let mut names = catalog_names.then(CatalogNames::default);
@@ -507,8 +514,8 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
     let (mut exchanges, mut host_keys) = (Names::default(), Names::default());
     // The TLS groups of the handshakes that did not complete, and of those that did: by name, and
-    // by number where the log has no name.
-    let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[HashMap<u16, u64>; 2]>::default());
+    // by number and name where the log has the number.
+    let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[HashMap<(u16, String), u64>; 2]>::default());
     // Certificates by the text and the OID of the key and the signature algorithm.
     let (mut keys, mut signatures) = (HashMap::<(String, String), u64>::new(), HashMap::<(String, String), u64>::new());
 
@@ -522,8 +529,11 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                 let [version, cipher, curve, established, group, key_share] =
                     parse_row(line, &["version", "cipher", "curve", "established", "pqsee.group", "server_key_share_group"]).map_err(|_| ScanError)?;
                 let Some(Val::Bool(established)) = established else { return Err(ScanError) };
-                match group_without_name(&curve, &group, &key_share) {
-                    Some(code) => *numbered[usize::from(established)].entry(code).or_default() += 1,
+                match group_number(&group, &key_share) {
+                    Some(code) => {
+                        let text = curve.as_ref().and_then(Val::as_str).unwrap_or("").to_string();
+                        *numbered[usize::from(established)].entry((code, text)).or_default() += 1;
+                    }
                     None => curves[usize::from(established)].add(&curve),
                 }
                 let key = vec![
@@ -602,15 +612,15 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
         Ok(())
     };
     for (established, (named, numbered)) in curves.into_iter().zip(numbered).enumerate() {
-        let named = named.0.into_iter().map(|(name, count)| (name, None, count));
-        let numbered = numbered.into_iter().map(|(code, count)| (group_name(code.into()), Some(code), count));
-        for (name, code, count) in named.chain(numbered) {
+        let named = named.0.into_iter().map(|(text, count)| (text.clone(), text, None, count));
+        let numbered = numbered.into_iter().map(|((code, text), count)| (group_name(code.into()), text, Some(code), count));
+        for (name, text, code, count) in named.chain(numbered) {
             // The number finds the entry also in a catalog that has another name for it.
             let id = match code {
                 Some(code) => identifiers.code(Protocol::TlsGroup, code.into()),
                 None => transition::identifier_in(identifiers, "curve", &name),
             };
-            n.other("curve", if code.is_none() { &name } else { "" }, &name, id, count);
+            n.other("curve", &text, if text.starts_with("unknown-") { &text } else { &name }, id, count);
             if let Some(verdict) = transition::classify("curve", &name) {
                 *n.transition.entry(("curve", verdict)).or_default() += count;
             }
@@ -809,6 +819,37 @@ mod tests {
         };
         assert_eq!(names(&custom), expected("MyLabel", "OtherLabel"));
         assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
+    }
+
+    #[test]
+    fn an_hour_counts_once_and_a_copy_not_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("2026-12-31");
+        fs::create_dir(&day).unwrap();
+        let write = |name: &str, groups: &[&str]| {
+            let file = fs::File::create(day.join(name)).unwrap();
+            let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+            for group in groups {
+                io::Write::write_all(&mut gz, format!("{{\"curve\":\"{group}\",\"established\":true}}\n").as_bytes()).unwrap();
+            }
+            gz.finish().unwrap();
+        };
+        let counted = || {
+            let mut all = Counts::default();
+            for archive in discover(dir.path(), None, None).unwrap_or_else(|_| panic!()) {
+                all.merge(&scan_archive(&archive, Catalog::builtin(), false).unwrap());
+            }
+            (all.hours, all.algorithms.values().sum::<u64>())
+        };
+        // Windows allows no colons in names, so an hour has one file there.
+        write("ssl.10_00_00-11_00_00.log.gz", &["x25519"]);
+        let other = if cfg!(windows) { return } else { "ssl.10:00:00-11:00:00.log.gz" };
+        write(other, &["x25519"]);
+        assert_eq!(counted(), (1, 1));
+        write(other, &["x25519", "secp256r1"]);
+        assert_eq!(counted(), (1, 3));
+        write("ssl.11_00_00-12_00_00.log.gz", &["x25519"]);
+        assert_eq!(counted(), (2, 4));
     }
 
     #[test]

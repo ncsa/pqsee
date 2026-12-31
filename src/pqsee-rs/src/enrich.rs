@@ -33,8 +33,8 @@ use std::sync::LazyLock;
 use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
-use crate::analyze::{certificate_value, group_without_name, Proto};
-use crate::asn::{is_edu_asn_org, PyLookup, PyTable};
+use crate::analyze::{certificate_value, group_number, Proto};
+use crate::asn::{PyLookup, PyTable};
 use crate::capture::tls::group_name;
 use crate::identifiers::Catalog;
 use crate::transition;
@@ -345,6 +345,11 @@ impl Context {
     }
 }
 
+/// An error if a log line is not text. Without its broken bytes, a name could become another one.
+fn check_text(line: usize, bytes: &[u8]) -> io::Result<()> {
+    std::str::from_utf8(bytes).map(|_| ()).map_err(|_| io::Error::other(format!("line {line} is not valid UTF-8")))
+}
+
 /// The error for a log line that is not a JSON object.
 fn not_json(line: usize) -> io::Error {
     io::Error::other(format!(
@@ -387,6 +392,7 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let mut number = 0;
     gz::for_each_line(path, |line| {
         number += 1;
+        check_text(number, line)?;
         if line.trim_ascii().is_empty() || line[0] == b'#' {
             return Ok::<_, io::Error>(());
         }
@@ -395,8 +401,8 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         else {
             return Err(not_json(number));
         };
-        // As in the analysis, the number names the group of a record without a name.
-        let numbered = group_without_name(&curve, &group, &key_share).map(|code| group_name(code.into()));
+        // As in the analysis, the number decides.
+        let numbered = group_number(&group, &key_share).map(|code| group_name(code.into()));
         let curve = curves.id(match (&numbered, field_str(&curve)) {
             (Some(name), _) => name.as_str(),
             (None, Some(text)) if !text.is_empty() && text != "-" => text,
@@ -521,6 +527,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut number = 0;
     gz::for_each_line(path, |raw| {
         number += 1;
+        check_text(number, raw)?;
         // Python reads text with universal newlines, so a bare \r also ends a line.
         for piece in raw.split(|b| *b == b'\r') {
             let decoded = decode_ignore(piece);
@@ -649,7 +656,7 @@ fn read_text_lines(path: &Path) -> io::Result<Vec<String>> {
 }
 
 /// The rows of the ASN table that the enricher keeps for this run.
-fn filter_asn_lines(lines: Vec<String>, us_only: bool, edu_only: bool) -> Vec<String> {
+fn filter_asn_lines(lines: Vec<String>, us_only: bool) -> Vec<String> {
     lines
         .into_iter()
         .filter(|line| {
@@ -658,7 +665,6 @@ fn filter_asn_lines(lines: Vec<String>, us_only: bool, edu_only: bool) -> Vec<St
                 && parts[2] != "0"
                 && parts[2] != "AS0"
                 && (!us_only || py_strip(parts[3]).to_uppercase() == "US")
-                && (!edu_only || is_edu_asn_org(parts[4]))
         })
         .collect()
 }
@@ -711,7 +717,8 @@ fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
         }
     }
     files.sort();
-    files
+    // The time in a name has two forms, so a folder can hold an hour two times.
+    gz::without_copies(files, |(path, _)| path, |(path, _)| path.to_string_lossy().replace(':', "_"))
 }
 
 /// Replaces entities with fewer than `min_count` records by an "Other" bucket, then orders rows
@@ -829,7 +836,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let asn_tsv = options.asn_tsv.clone().or_else(default_asn_tsv);
     let filtered = match &asn_tsv {
         Some(path) if path.exists() => {
-            Some(filter_asn_lines(read_text_lines(path)?, options.us_only, options.edu_only))
+            Some(filter_asn_lines(read_text_lines(path)?, options.us_only))
         }
         _ => None,
     };
@@ -863,6 +870,9 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let (edu, min_count) = (options.edu_only, options.min_count);
     // A record adds one to a domain or an ASN.
     let once = Counter::new();
+    // The row of the entities below the minimum takes no place among the top ones.
+    let other = format!("Other (<{min_count})");
+    let rest = |key: &Key| key[1].text() == other;
 
     let prefix_rows: Vec<Vec<Cell>> =
         apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
@@ -874,12 +884,12 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
 
     let domain_filtered = apply_k_anon(&tables.domains, &once, 1..3, min_count);
     let allowed = most_common(
-        domain_filtered.iter().filter(|(k, _)| !edu || k[1].text().ends_with(".edu")).map(|(k, n)| (k[1].text(), *n)),
+        domain_filtered.iter().filter(|(k, _)| !rest(k) && (!edu || k[1].text().ends_with(".edu"))).map(|(k, n)| (k[1].text(), *n)),
         options.top_domains,
     );
     let domain_rows: Vec<Vec<Cell>> = domain_filtered
         .iter()
-        .filter(|(k, _)| allowed.contains(k[1].text()))
+        .filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k)))
         .map(|(k, n)| count_row(k, *n, 4))
         .collect();
     write_table(
@@ -890,11 +900,11 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
 
     let asn_filtered = apply_k_anon(&tables.asns, &once, 1..4, min_count);
     let allowed = most_common(
-        asn_filtered.iter().filter(|(k, _)| !(edu && k[1].text().starts_with("Other"))).map(|(k, n)| (k[1].text(), *n)),
+        asn_filtered.iter().filter(|(k, _)| !rest(k)).map(|(k, n)| (k[1].text(), *n)),
         options.top_asns,
     );
     let asn_rows: Vec<Vec<Cell>> =
-        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text())).map(|(k, n)| count_row(k, *n, 5)).collect();
+        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k))).map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("asn-adoption.csv"),
         &["protocol", "asn", "as_org", "ecosystem", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -1116,6 +1126,43 @@ mod tests {
         for file in ["network-prefixes.csv", "ports-services.csv"] {
             assert_eq!(read(file).lines().count(), 1, "{file}");
         }
+    }
+
+    #[test]
+    fn a_broken_byte_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, line) in [("ssl", &b"{\"curve\":\"x25519\",\"other\":\"\xff\"}"[..]), ("ssh", b"{\"kex_alg\":\"mlkem768x\xff25519-sha256\"}"), ("x509", b"\xff")] {
+            let path = dir.path().join(format!("{name}.a.log.gz"));
+            let mut gz = flate2::write::GzEncoder::new(fs::File::create(&path).unwrap(), flate2::Compression::fast());
+            io::Write::write_all(&mut gz, line).unwrap();
+            gz.finish().unwrap();
+            let proto = match name { "ssl" => Proto::Ssl, "ssh" => Proto::Ssh, _ => Proto::X509 };
+            let table = dir.path().join("asn.tsv");
+            fs::write(&table, "").unwrap();
+            let options = Options { asn_tsv: Some(table), ..Options::default() };
+            let error = enrich_files(&[(path, proto)], &dir.path().join("out"), &options).err().unwrap().to_string();
+            assert!(error.ends_with("line 1 is not valid UTF-8"), "{error}");
+        }
+    }
+
+    #[test]
+    fn the_row_of_small_domains_takes_no_top_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = |domain: &str| format!("{{\"curve\":\"x25519\",\"server_name\":\"{domain}\"}}\n");
+        let log = line("big.com").repeat(3) + &line("mid.com").repeat(2) + &["a", "b", "c", "d"].map(|d| line(&format!("{d}.com"))).concat();
+        let out = enriched(dir.path(), &[(Proto::Ssl, log)], Options { min_count: 2, top_domains: 1, ..Options::default() }).unwrap();
+        let text = fs::read_to_string(out.join("domains.csv")).unwrap();
+        let domains: Vec<_> = text.lines().skip(1).map(|row| row.split(',').nth(1).unwrap()).collect();
+        assert_eq!(domains, ["Other (<2)", "big.com"]);
+    }
+
+    #[test]
+    fn the_number_of_a_group_decides() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = "{\"curve\":\"x25519mlkem768\",\"server_key_share_group\":4588,\"id.resp_p\":443}\n";
+        let out = enriched(dir.path(), &[(Proto::Ssl, log.into())], Options::default()).unwrap();
+        let ports = fs::read_to_string(out.join("ports-services.csv")).unwrap();
+        assert!(ports.contains(&format!(",X25519MLKEM768,{PQC_POSTURE},1,1,")), "{ports}");
     }
 
     #[test]

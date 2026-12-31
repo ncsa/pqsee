@@ -32,7 +32,7 @@ use std::net::IpAddr;
 
 use super::bounded::Bounded;
 use super::decode::{micros, Segment, ACK, FIN, RST, SYN};
-use super::dns::{is_dns_port, DnsTcp};
+use super::dns::{dns_start, is_dns_port, DnsTcp};
 use super::ssh::Ssh;
 use super::tls::Tls;
 use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
@@ -589,7 +589,8 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
             // missing, goes on if this side starts as its protocol does. Else it logs what it has.
             let started = conn.dpd.as_ref().is_none_or(|dpd| dpd.size > 0);
             conn.undecided.append(&mut chunk);
-            if started && !tls_alert(&conn.undecided) && may_start(&conn.undecided) {
+            let dns = if conn.dns.is_some() { dns_start(&conn.undecided, is_orig) } else { Some(false) };
+            if dns.is_none() || (started && !tls_alert(&conn.undecided) && may_start(&conn.undecided)) {
                 return Ok(());
             }
             chunk = std::mem::take(&mut conn.undecided);
@@ -606,7 +607,7 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
                 ssh.finish(&mut ctx)?;
                 ended |= started;
             }
-            if let Some(mut dns) = conn.dns.take() {
+            if dns != Some(true) && let Some(mut dns) = conn.dns.take() {
                 dns.finish(&mut ctx)?;
             }
             // The connection has its record, so the bytes kept for detection do not start a second one.
@@ -992,6 +993,36 @@ pub(crate) mod tests {
                 assert_eq!((conn.info.resp_p, conn.partial, conn.ssh.is_some()), (2222, false, ssh), "{zeek} {with_syn}");
             }
         }
+    }
+
+    #[test]
+    fn dnssec_over_tcp_needs_no_syn_ack() {
+        // A response with one DNSKEY of ML-DSA-44's private number, after its length.
+        let mut response = vec![0x12, 0x34, 0x84, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 48, 0, 1];
+        response.extend([0, 0, 48, 0, 1, 0, 0, 14, 16, 0, 8, 1, 1, 3, 13, 1, 2, 3, 4]);
+        let message = [&(response.len() as u16).to_be_bytes()[..], &response].concat();
+        let query = [&[0, 17, 0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0][..], &[0, 48, 0, 1]].concat();
+        // The SYN or not, and where the response is cut.
+        for with_syn in [true, false] {
+            for split in 1..message.len() {
+                let dir = tempfile::tempdir().unwrap();
+                let mut sink = test_sink(dir.path());
+                let mut table = Table::new(ZeekVersion::Native, Features::extended(), 10, false);
+                if with_syn {
+                    table.packet(1.0, &segment_to(53, 5, SYN, b""), &mut sink).unwrap();
+                }
+                table.packet(1.1, &segment_to(53, 6, ACK, &query), &mut sink).unwrap();
+                let from_dns = |seq, payload| Segment { sport: 53, ..reply(1000, seq, ACK, payload) };
+                table.packet(1.2, &from_dns(71, &message[..split]), &mut sink).unwrap();
+                table.packet(1.3, &from_dns(71 + split as u32, &message[split..]), &mut sink).unwrap();
+                table.finish(&mut sink).unwrap();
+                assert_eq!(sink.summary.dnssec, 1, "{with_syn} {split}");
+            }
+        }
+        // Not the start of a message: a capture that begins in the middle.
+        assert_eq!(dns_start(&message[3..], false), Some(false));
+        assert_eq!(dns_start(&message, true), Some(false));
+        assert_eq!([0, 7, 8].map(|n| dns_start(&message[..n], false)), [None, None, Some(true)]);
     }
 
     #[test]

@@ -628,7 +628,7 @@ fn the_report_counts_what_its_metadata_counts() {
     let file = std::fs::File::create(day.join("ssl.10_00_00-11_00_00.log.gz")).unwrap();
     let mut log = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
     // The number of the group in place of its name, as PQSee and as Zeek's ssl-log-ext write it.
-    for (group, established) in [(r#""pqsee.group":4588"#, true), (r#""server_key_share_group":4588"#, false), (r#""curve":"x25519""#, true), (r#""curve":"-""#, true)] {
+    for (group, established) in [(r#""pqsee.group":4588"#, true), (r#""server_key_share_group":4588"#, false), (r#""curve":"x25519""#, true), (r#""curve":"-""#, true), (r#""curve":"x25519mlkem768","server_key_share_group":4588"#, false)] {
         writeln!(log, r#"{{"ts":1798624800.0,{group},"established":{established}}}"#).unwrap();
     }
     log.finish().unwrap();
@@ -651,7 +651,7 @@ fn the_report_counts_what_its_metadata_counts() {
     // ML-DSA-65 counts above where the log has its name, and here where it has only the OID.
     assert_eq!(other("certificate.sig_alg", "ML-DSA-65"), Some(1));
     assert_eq!(other("certificate.key_alg", "ML-DSA-65"), Some(1));
-    assert_eq!(other("curve", "X25519MLKEM768"), Some(2));
+    assert_eq!(other("curve", "X25519MLKEM768"), Some(3));
     let capture = Capture { labels: Some(published.labels), ..Capture::default() };
     let report = write_report(&output, &capture, || Some(Location::default())).unwrap().unwrap();
     assert!(report.csv.contains("SSH,hybrid_key_exchange,3,3,1,33.333333,1,0,"), "{}", report.csv);
@@ -659,11 +659,11 @@ fn the_report_counts_what_its_metadata_counts() {
     assert!(report.csv.contains(",bike-l1-sha512 (OQS),BIKE,kem,OQS,experimental,1,"), "{}", report.csv);
     assert!(report.csv.contains("X.509,certificate_signature,6,5,3,60.000000,"), "{}", report.csv);
     assert!(report.csv.contains("X.509,certificate_public_key,6,6,1,16.666667,"), "{}", report.csv);
-    assert!(report.csv.contains("TLS,hybrid_key_exchange,4,3,2,66.666667,"), "{}", report.csv);
+    assert!(report.csv.contains("TLS,hybrid_key_exchange,5,4,3,75.000000,"), "{}", report.csv);
     assert!(report.csv.contains("TLS,hybrid_key_exchange_established_only,3,2,1,50.000000,"), "{}", report.csv);
     assert!(report.csv.contains(",haetae2 (Bouncy Castle),HAETAE,signature,Korea,"), "{}", report.csv);
     assert!(!report.csv.contains("private"));
-    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,3/5", "extended,X.509.certificate_public_key.in_use,1/6", "extended,TLS.key_exchange.in_use,2/3"] {
+    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,3/5", "extended,X.509.certificate_public_key.in_use,1/6", "extended,TLS.key_exchange.in_use,3/4"] {
         assert!(report.metadata_csv.contains(line), "{line}\n{}", report.metadata_csv);
     }
     // The default counts stay those of the fixed labels.

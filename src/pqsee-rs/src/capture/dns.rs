@@ -37,6 +37,19 @@ pub(crate) const DNS_PORT: u16 = 53;
 pub(crate) fn is_dns_port(port: u16) -> bool {
     matches!(port, DNS_PORT | 5353)
 }
+/// Whether a TCP stream from one side starts with a DNS message: `None` while `h` is too short to
+/// tell. A message has a length, an ID, flags that show a query or a response, and a question count.
+pub(crate) fn dns_start(h: &[u8], from_client: bool) -> Option<bool> {
+    let header = h.iter().enumerate().take(8).all(|(i, &b)| match i {
+        1 => u16::from_be_bytes([h[0], b]) >= 12,
+        4 => (b & 0x80 == 0) == from_client && (b >> 3) & 0x0F <= 6,
+        5 => b & 0x40 == 0,
+        6 => b == 0,
+        7 => b <= 1,
+        _ => true,
+    });
+    if header && h.len() < 8 { None } else { Some(header) }
+}
 const TYPE_DS: u16 = 43;
 const TYPE_RRSIG: u16 = 46;
 const TYPE_DNSKEY: u16 = 48;

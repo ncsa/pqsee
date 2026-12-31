@@ -3,6 +3,7 @@
 //! The table follows the Python loader of the first PQSee enricher, which used it for
 //! SSH. TLS had a loader in C++ that read fewer tables.
 
+use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::LazyLock;
 
@@ -77,6 +78,34 @@ const BUILTIN_ASN_PREFIXES: [(&str, &str, &str, &str); 15] = [
     ("54.0.0.0/11", "AS16509", "Amazon AWS", "Cloud"),
 ];
 
+/// Gives all ranges of a number the name that most of its addresses have, so that a network which
+/// the table spells in two ways is one row.
+fn one_name_per_network(ranges: &mut [PyRange]) {
+    let mut first: HashMap<&str, &str> = HashMap::new();
+    let mut spelled: HashMap<String, BTreeMap<String, u64>> = HashMap::new();
+    for range in &*ranges {
+        if *first.entry(&range.asn).or_insert(&range.org) != range.org {
+            spelled.entry(range.asn.clone()).or_default();
+        }
+    }
+    if spelled.is_empty() {
+        return;
+    }
+    for range in &*ranges {
+        if let Some(names) = spelled.get_mut(&range.asn) {
+            *names.entry(range.org.clone()).or_default() += u64::from(range.end.saturating_sub(range.start)) + 1;
+        }
+    }
+    for range in ranges {
+        let Some(names) = spelled.get(&range.asn) else { continue };
+        // The first in the alphabet of equally common names.
+        if let Some((name, _)) = names.iter().rev().max_by_key(|(_, addresses)| **addresses) {
+            range.org.clone_from(name);
+            range.eco = classify_org(name);
+        }
+    }
+}
+
 pub struct PyRange {
     start: u32,
     end: u32,
@@ -110,11 +139,12 @@ impl PyTable {
         let mut ranges = Vec::new();
         for line in lines {
             let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() < 5 || parts[2] == "0" || parts[2] == "AS0" {
+            if parts.len() < 5 {
                 continue;
             }
+            let Some(number) = parts[2].trim().trim_start_matches("AS").parse::<u32>().ok().filter(|n| *n > 0) else { continue };
             let (Ok(start), Ok(end)) = (parts[0].parse::<Ipv4Addr>(), parts[1].parse::<Ipv4Addr>()) else { continue };
-            let asn = if parts[2].starts_with("AS") { parts[2].to_string() } else { format!("AS{}", parts[2]) };
+            let asn = format!("AS{number}");
             let org = match py_strip(parts[4]) {
                 "" => "Unknown".to_string(),
                 org => org.to_string(),
@@ -139,6 +169,7 @@ impl PyTable {
 
     fn sorted(mut ranges: Vec<PyRange>, edu_only: bool) -> Self {
         ranges.sort_by_key(|r| r.start);
+        one_name_per_network(&mut ranges);
         if edu_only {
             for range in &mut ranges {
                 range.edu = is_edu_asn_org(&range.org);
@@ -187,6 +218,21 @@ mod tests {
         assert_eq!(table.lookup("9.9.9.9".parse().unwrap()), PyLookup::Unmapped);
         assert_eq!(table.lookup("10.1.1.1".parse().unwrap()), PyLookup::Private);
         assert_eq!(table.lookup("::1".parse().unwrap()), PyLookup::V6);
+    }
+
+    #[test]
+    fn a_network_has_one_name() {
+        let rows = [
+            "8.8.8.0\t8.8.8.255\t64512\tUS\tExample University",
+            "8.8.9.0\t8.8.9.255\tAS64512\tUS\tEXAMPLE UNIVERSITY",
+            "8.8.16.0\t8.8.31.255\t064512\tUS\tExample University",
+            "9.9.9.0\t9.9.9.255\t64513\tUS\tb",
+            "9.9.10.0\t9.9.10.255\t64513\tUS\ta",
+        ];
+        let table = PyTable::from_lines(rows, false);
+        let names: Vec<_> = table.ranges.iter().map(|r| (r.asn.as_str(), r.org.as_str(), r.eco)).collect();
+        assert_eq!(names[..3], [("AS64512", "Example University", "R&E"); 3]);
+        assert_eq!(names[3..], [("AS64513", "a", "Other"); 2]);
     }
 
     #[test]
