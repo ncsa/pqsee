@@ -19,7 +19,7 @@ concurrency:
 jobs:
   test:
     name: ${{ matrix.crate }} on ${{ matrix.runner }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && vars.LINUX_RUNNER || matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -47,7 +47,7 @@ jobs:
   # Longer than the test above, with other damage every week.
   damaged-captures:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

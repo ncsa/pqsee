@@ -14,7 +14,7 @@ jobs:
   # Fail, rather than skip, when started from another branch, so the run
   # does not show green without building anything.
   main-only:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 1
     steps:
       - name: Release only from main
@@ -33,7 +33,7 @@ jobs:
   build:
     needs: docs
     name: Test and build ${{ matrix.platform }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && vars.LINUX_RUNNER || matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -118,7 +118,7 @@ jobs:
   cross:
     needs: docs
     name: Build for ${{ matrix.system }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -201,7 +201,7 @@ jobs:
   node-agent:
     name: Test the Kubernetes node agent image
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -247,7 +247,7 @@ jobs:
   container:
     name: Test the container image and the Helm chart
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -279,7 +279,7 @@ jobs:
   packages:
     name: Build, sign and install the packages
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       NFPM_VERSION: 2.49.2
@@ -346,7 +346,7 @@ jobs:
   draft:
     name: Prepare unpublished release
     needs: [build, cross, node-agent, container, packages]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     permissions:
       contents: write
     steps:
