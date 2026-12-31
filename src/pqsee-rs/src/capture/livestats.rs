@@ -35,6 +35,7 @@ use super::Kind;
 use crate::analyze::{Proto, SummaryVerdict};
 use crate::extended::{dnssec_name, LiveTally, Measure, Named};
 use crate::identifiers::Catalog;
+use crate::transition::{self, Priority};
 
 mod components;
 mod dashboard;
@@ -326,6 +327,8 @@ enum Style {
     Info,
     /// Bold orange: a sovereign PQC algorithm is in the traffic.
     Alert,
+    /// Bold red: an algorithm that the guidance disallows now.
+    Urgent,
 }
 
 /// The colors of a rendered line: the classic terminal colors, or MATRIX
@@ -348,6 +351,7 @@ impl Style {
                 Style::Warn => "\x1b[91;40m",
                 Style::Info => "\x1b[92;40m",
                 Style::Alert => "\x1b[1;38;5;208;40m",
+                Style::Urgent => "\x1b[1;38;5;196;40m",
             };
         }
         match self {
@@ -360,6 +364,7 @@ impl Style {
             Style::Warn => "\x1b[33m",
             Style::Info => "\x1b[36m",
             Style::Alert => "\x1b[1;38;5;208m",
+            Style::Urgent => "\x1b[1;38;5;196m",
         }
     }
 }
@@ -607,6 +612,8 @@ struct Counts {
     records: u64,
     /// The algorithms in use: (line, name) → (records, tag).
     names: HashMap<(Slot, String), (u64, Tag)>,
+    /// The traditional algorithms in use, by transition priority: the times that records name each.
+    traditional: HashMap<(Priority, &'static str), u64>,
     /// The key shares of QUIC Initial packets, (post-quantum, all): of the servers, and of the clients.
     /// The record of a QUIC handshake comes when its connection ends, so the view counts the key shares.
     quic: [(u64, u64); 2],
@@ -968,6 +975,26 @@ fn link_name(linktype: u32) -> &'static str {
 }
 
 /// The IANA name of a classical TLS signature scheme, or its code point.
+/// The transition priority and the name of a traditional algorithm in a log record.
+fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<(Priority, &'static str)> {
+    let field = match measure {
+        Measure::TlsGroup => "curve",
+        Measure::TlsServerSignature => "signature_scheme",
+        Measure::SshKex => "kex_alg",
+        Measure::SshHostKey => "host_key_alg",
+        Measure::CertSignature => "certificate.sig_alg",
+        Measure::DnsSignature | Measure::DnsKey => "dnssec",
+        Measure::CertKey => {
+            // The size and the curve decide.
+            let text = |key: &str| row.get(key).and_then(|value| value.as_str()).unwrap_or("");
+            let bits = row.get("certificate.key_length").and_then(|value| value.as_i64()).map(i128::from);
+            return transition::traditional_key(text("certificate.key_alg"), text("certificate.key_type"), text("certificate.curve"), bits);
+        }
+        _ => return None,
+    };
+    transition::traditional(field, name)
+}
+
 fn signature_scheme(code: u64) -> String {
     let name = match code {
         0x0201 => "rsa_pkcs1_sha1",
@@ -1226,6 +1253,12 @@ impl LiveStats {
             }
         }
         for (slot, name, tag) in seen {
+            if tag != Tag::Pqc
+                && let Slot::Measure(measure) = slot
+                && let Some(found) = traditional(measure, &name, &row)
+            {
+                *counts.traditional.entry(found).or_default() += 1;
+            }
             counts.name(slot, name, tag);
         }
     }
@@ -1288,6 +1321,10 @@ impl LiveStats {
             }
             if !wire.client {
                 counts.name(Slot::Quic, name.clone(), tag);
+                // Seen now. The record of the connection counts it later.
+                if let Some(found) = transition::traditional("curve", &name) {
+                    counts.traditional.entry(found).or_default();
+                }
             }
         }
         // The identifier as the bytes carry it, so that a reader finds it in the hexdump.

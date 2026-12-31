@@ -76,7 +76,7 @@ for name, pattern, priority, note in PARTNER:
     if priority == 'Transition quickly': quick += len(g)
 assert placed == len(NAT), (placed, len(NAT))
 pair_table = f'''<!-- sovereign pairs: made by tools/make-sovereign.py from {tag} -->
-<p>The sovereign entries include {len(NAT)} identifiers that join a post-quantum algorithm with a classical one. In {quick} of them, the classical half is a method to transition quickly.</p>
+<p>The sovereign entries include {len(NAT)} identifiers that join a post-quantum algorithm with a classical one. In {quick} of them, the classical half is a method to transition quickly. The table counts single identifiers. An entry of version {tag[1:]} can cover several of them, so <a href="#sovereign-list">the list below</a> has fewer rows.</p>
 <div class="compare-wrap">
   <table class="compare-tbl stack sov-pairs">
     <thead><tr><th>Classical half</th><th>U.S. priority</th><th>Joined with</th><th>Identifiers</th></tr></thead>

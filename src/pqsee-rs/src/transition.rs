@@ -197,6 +197,76 @@ pub fn certificate_key_fields(fields: &[Option<Val>; 4]) -> Option<Verdict> {
     certificate_key(text(0), text(1), text(2), fields[3].as_ref().and_then(Val::as_int))
 }
 
+/// The traditional algorithm behind a logged name, one for all protocols: `curve25519-sha256` in SSH
+/// and `x25519` in TLS are both X25519. A record that hides the size or the curve says so.
+fn primitive(priority: Priority, name: &str) -> &'static str {
+    let name = name.to_ascii_lowercase();
+    let has = |parts: &[&str]| parts.iter().any(|part| name.contains(part));
+    let sized = |small, large, unknown| match priority {
+        Priority::Immediate => small,
+        Priority::After2028 => large,
+        _ => unknown,
+    };
+    if has(&["ed25519"]) {
+        "Ed25519"
+    } else if has(&["25519"]) {
+        "X25519"
+    } else if has(&["ed448"]) {
+        "Ed448"
+    } else if has(&["x448", "curve448"]) {
+        "X448"
+    } else if has(&["brainpool"]) {
+        "Brainpool curves"
+    } else if has(&["sm2"]) {
+        "SM2"
+    } else if name.starts_with("gc256") || name.starts_with("gc512") {
+        "GOST curves"
+    } else if has(&["nistp256", "secp256r1", "prime256v1", "p-256", "ecdsap256"]) {
+        "P-256"
+    } else if has(&["nistp384", "secp384r1", "p-384", "ecdsap384"]) {
+        "P-384"
+    } else if has(&["nistp521", "secp521r1", "p-521"]) {
+        "P-521"
+    } else if has(&["rsa"]) {
+        sized("RSA under 2048", "RSA 2048+", "RSA")
+    } else if has(&["diffie-hellman", "ffdhe", "gss-group", "gss-gex"]) {
+        sized("DH under 2048", "DH 2048+", "DH")
+    } else if has(&["ecdsa", "ec"]) {
+        // "sect" and "secp" are the other named curves.
+        sized("Curves under 224", "Other curves", if priority == Priority::Quick { "Other curves" } else { "ECDSA" })
+    } else if has(&["dsa", "dss"]) {
+        "DSA"
+    } else {
+        "Other"
+    }
+}
+
+/// The priority and the algorithm of a traditional name in a log field, for the groups of the live
+/// view. `None` for a post-quantum algorithm and for a name that no rule lists.
+pub fn traditional(field: &str, value: &str) -> Option<(Priority, &'static str)> {
+    // The rules cover the log fields. TLS 1.2 signature schemes name a hash with RSA or ECDSA, but not the size or curve.
+    let priority = match field {
+        "signature_scheme" => match value {
+            "ed25519" | "ed448" => Priority::Quick,
+            _ if value.contains("brainpool") || value.starts_with("sm2") => Priority::Quick,
+            _ if value.starts_with("dsa_") => Priority::Immediate,
+            _ if value.starts_with("rsa_") => Priority::Undetermined,
+            _ if value.starts_with("ecdsa_") => return Some((Priority::Undetermined, "ECDSA")),
+            _ => return None,
+        },
+        _ if catalogued(field, value).is_some() => return None,
+        _ => rule(field, value)?.priority,
+    };
+    Some((priority, primitive(priority, value)))
+}
+
+/// As [`traditional`], for a certificate's public key, which its curve or size decides.
+pub fn traditional_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<(Priority, &'static str)> {
+    let verdict = certificate_key(key_alg, key_type, curve, bits)?;
+    let listed = !matches!(verdict.priority, Priority::Pqc | Priority::PqcNotNist) && verdict.label != UNLISTED;
+    listed.then(|| (verdict.priority, primitive(verdict.priority, verdict.label)))
+}
+
 /// The priority of a name that the live view shows, whichever protocol it is from.
 pub fn of_name(name: &str) -> Option<Priority> {
     const FIELDS: [&str; 5] = ["curve", "kex_alg", "host_key_alg", "certificate.sig_alg", "dnssec"];
@@ -294,6 +364,51 @@ mod tests {
         assert_eq!(of("dsaEncryption", "dsa", "", Some(2048)), Some((Priority::Immediate, "DSA")));
         assert_eq!(of("ML-DSA-65", "", "", None).map(|v| v.0), Some(Priority::Pqc));
         assert_eq!(of("", "", "", None), None);
+    }
+
+    #[test]
+    fn the_live_view_counts_one_algorithm_across_protocols() {
+        use Priority::*;
+        for (field, value, expected) in [
+            ("curve", "x25519", Some((Quick, "X25519"))),
+            ("kex_alg", "curve25519-sha256@libssh.org", Some((Quick, "X25519"))),
+            ("host_key_alg", "ssh-ed25519", Some((Quick, "Ed25519"))),
+            ("dnssec", "ECDSAP256SHA256", Some((Quick, "P-256"))),
+            ("host_key_alg", "ecdsa-sha2-nistp256", Some((Quick, "P-256"))),
+            ("curve", "brainpoolP256r1", Some((Quick, "Brainpool curves"))),
+            ("curve", "curveSM2", Some((Quick, "SM2"))),
+            ("curve", "secp256k1", Some((Quick, "Other curves"))),
+            ("curve", "sect163k1", Some((Immediate, "Curves under 224"))),
+            ("curve", "secp384r1", Some((After2028, "P-384"))),
+            ("curve", "ffdhe2048", Some((After2028, "DH 2048+"))),
+            ("kex_alg", "diffie-hellman-group1-sha1", Some((Immediate, "DH under 2048"))),
+            ("kex_alg", "diffie-hellman-group-exchange-sha256", Some((Undetermined, "DH"))),
+            ("host_key_alg", "ssh-dss", Some((Immediate, "DSA"))),
+            ("host_key_alg", "rsa-sha2-512", Some((Undetermined, "RSA"))),
+            ("certificate.sig_alg", "sha256WithRSAEncryption", Some((Undetermined, "RSA"))),
+            ("certificate.sig_alg", "ecdsa-with-SHA256", Some((Undetermined, "ECDSA"))),
+            ("signature_scheme", "ecdsa_secp256r1_sha256", Some((Undetermined, "ECDSA"))),
+            ("signature_scheme", "rsa_pss_rsae_sha256", Some((Undetermined, "RSA"))),
+            ("curve", "X25519MLKEM768", None),
+            ("curve", "curveSM2MLKEM768", None),
+            ("kex_alg", "sntrup761x25519-sha512", None),
+            ("curve", "secret-name", None),
+        ] {
+            assert_eq!(traditional(field, value), expected, "{field} {value}");
+        }
+        let key = |alg, kind, curve, bits| traditional_key(alg, kind, curve, bits);
+        assert_eq!(key("rsaEncryption", "rsa", "", Some(1024)), Some((Immediate, "RSA under 2048")));
+        assert_eq!(key("rsaEncryption", "rsa", "", Some(4096)), Some((After2028, "RSA 2048+")));
+        assert_eq!(key("rsaEncryption", "", "", None), Some((Undetermined, "RSA")));
+        assert_eq!(key("id-ecPublicKey", "ecdsa", "prime256v1", Some(256)), Some((Quick, "P-256")));
+        assert_eq!(key("id-ecPublicKey", "ecdsa", "prime192v1", Some(192)), Some((Immediate, "Curves under 224")));
+        assert_eq!(key("id-ecPublicKey", "", "", None), Some((Undetermined, "ECDSA")));
+        assert_eq!(key("dsaEncryption", "dsa", "", Some(2048)), Some((Immediate, "DSA")));
+        assert_eq!(key("ML-DSA-65", "", "", None), None);
+        // Each rule has a group and a name of its own.
+        for r in RULES.iter() {
+            assert_ne!(primitive(r.priority, r.name), "Other", "{}", r.name);
+        }
     }
 
     /// Text from a log never becomes a label.

@@ -30,7 +30,7 @@ TOOLS = [
 ]
 assert all(set(t[2]) <= set(ALL) for t in TOOLS) and len(set(ALL)) == 35
 e = html.escape
-label = 'Map of twelve network tools. ' + ' '.join(f'{n}: {len(f)} algorithm families, {len(p)} protocols.' for n, p, f, _, _ in TOOLS)
+label = 'Map of twelve network tools. ' + ' '.join(f'{n}: {len(f)} algorithm famil{"y" if len(f) == 1 else "ies"}, {len(p)} protocol{"" if len(p) == 1 else "s"}.' for n, p, f, _, _ in TOOLS)
 
 def draw(kind, W, L, first, dx, unit, r, zone, own, axis):
     """One drawing: `wide` for most screens, `narrow` for phones."""

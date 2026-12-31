@@ -8,6 +8,7 @@
 
 - PQSee marks each classical algorithm with its transition priority under the U.S. guidance of December 30, 2026: NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) of five agencies. P-256, X25519 and Ed25519 are to be replaced quickly. P-384, P-521 and RSA of 2,048 bits or more have until the end of 2028 before NIST deprecates them.
 - The priorities are in the new table [`transition-status.csv`](https://github.com/ncsa/pqsee/blob/v1.0.0/src/getting-started/DETAILS.md#transition-statuscsv), the printed summary, the live view and a new last column, `transition`, of four enriched tables. Certificates are listed by curve or key size. The priorities do not change the PQC counts.
+- The live view counts the algorithms in use in the new panel `Algorithms Seen`: to mitigate now, to replace quickly, to replace after 2028, of unknown size, and sovereign PQC. Press `d` twice to list them. It takes the place of the panel `Unique PQC Seen`, whose total stays in the bottom line.
 
 ## Counts that can change
 

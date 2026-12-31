@@ -252,7 +252,19 @@ sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 
 The dashboard opens in the NEON theme when the terminal is a modern emulator with UTF-8, such as one that sets `TERM=xterm-256color` or `COLORTERM=truecolor`. Other terminals, such as the Linux console, get the classic theme. Press `v` to cycle through the classic, NEON and MATRIX themes, or start with `PQSEE_THEME=classic`, `neon` or `matrix`.
 
-The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan and Korea that the traffic uses, of the 124 in the catalog. The row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, and again to list each sovereign PQC algorithm with its origin, type and record count. A third press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
+The `Algorithms Seen` panel counts the classical algorithms in use by their priority in the U.S. guidance of December 30, 2026, and the sovereign PQC:
+
+| Row | Algorithms |
+|---|---|
+| `Mitigate now` | DSA, RSA and Diffie-Hellman under 2,048 bits, curves under 224 bits |
+| `Quickly` | P-256, X25519, Ed25519 and the other curves except P-384 and P-521 |
+| `After 2028` | P-384, P-521, and RSA and Diffie-Hellman of 2,048 bits or more |
+| `Size not known` | RSA, Diffie-Hellman or ECDSA in a record that does not show the size or the curve |
+| `Sovereign PQC` | Post-quantum algorithms of national programs and research in Asia, of the 167 identifiers in the [catalog](../../CATALOG.md) |
+
+Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH are both X25519. A hybrid counts as PQC only. A zero does not cover what PQSee cannot read: VPN key exchanges, such as IKE groups 22 to 24, and pairing-based cryptography. A tall terminal also shows the PQC identifiers seen of each type.
+
+The sovereign row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, again to list those of each priority, and a third time to list each sovereign PQC algorithm with its origin, type and record count. The next press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
 We recorded the 30-second demo above step 1 with PQSee 0.3.13 in the NEON theme on the Mac’s loopback interface. The catalog of that version had 935 PQC identifiers, so the recording shows that number.
 
@@ -319,7 +331,7 @@ The title line gives the file name, and its clock shows the time in the capture:
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1,288 entries (1,253 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1,331 entries (1,296 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -667,7 +679,7 @@ Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confir
 
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
-PQSee's [catalog](../../CATALOG.md) names 1,253 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,246 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
+PQSee's [catalog](../../CATALOG.md) names 1,296 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,289 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
 
 ## Error messages
 

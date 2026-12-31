@@ -8,7 +8,6 @@
 //! counters. Key presses and resizes only redraw them.
 use super::*;
 use crate::extended::{CatalogCounts, SovereignPqc};
-use crate::transition::{self, Priority};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
@@ -50,6 +49,13 @@ const COUNT: usize = 5;
 const NAME_MIN: usize = 12;
 /// A catalog row: a type, then the identifiers seen of those listed.
 const CATALOG: usize = 23;
+/// The groups of traditional algorithms in the panel, most urgent first.
+const GROUPS: [(Priority, &str); 4] = [
+    (Priority::Immediate, "Mitigate now"),
+    (Priority::Quick, "Quickly"),
+    (Priority::After2028, "After 2028"),
+    (Priority::Undetermined, "Size not known"),
+];
 /// Lines that list the algorithms of the selected row.
 const DETAIL_ROWS: usize = 5;
 const CHART_MAX: usize = 15;
@@ -236,6 +242,15 @@ fn priority(name: &str) -> (Style, &'static str) {
     }
 }
 
+/// The color of a priority group that has algorithms in use.
+fn group_style(priority: Priority) -> Style {
+    match priority {
+        Priority::Immediate => Style::Urgent,
+        Priority::Quick => Style::Warn,
+        _ => Style::Plain,
+    }
+}
+
 fn ratio((part, all): (u64, u64)) -> String {
     format!("{}/{}", compact(part), compact(all))
 }
@@ -257,6 +272,18 @@ struct Sample {
     unique: usize,
     /// Sovereign PQC entries in use of all, and those in use.
     sovereign: (CatalogCounts, Vec<SovereignPqc>),
+    /// The traditional algorithms of each of `GROUPS`, most used first.
+    groups: [Vec<(&'static str, u64)>; 4],
+}
+
+/// What the lines under the table list.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum List {
+    /// The algorithms of the selected row.
+    Row,
+    /// The traditional algorithms by transition priority.
+    Groups,
+    Sovereign,
 }
 
 impl Sample {
@@ -296,6 +323,12 @@ impl Sample {
             catalog_size: counts.tally.pqc_catalog_entries(),
             unique,
             sovereign: counts.tally.pqc_sovereign(),
+            groups: GROUPS.map(|(priority, _)| {
+                let mut group: Vec<(&'static str, u64)> =
+                    counts.traditional.iter().filter(|((p, _), _)| *p == priority).map(|(&(_, name), &n)| (name, n)).collect();
+                group.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+                group
+            }),
         }
     }
 }
@@ -310,8 +343,7 @@ struct Dashboard {
     paused: bool,
     help: bool,
     detail: bool,
-    /// The detail lists the sovereign PQC in use instead of the row's algorithms.
-    sovereign: bool,
+    list: List,
     hex: bool,
     layer: Option<u8>,
     measure: usize,
@@ -404,7 +436,7 @@ impl Dashboard {
             paused: false,
             help: false,
             detail: false,
-            sovereign: false,
+            list: List::Row,
             hex: false,
             layer: None,
             measure: 0,
@@ -482,7 +514,7 @@ impl Dashboard {
                     self.help = false;
                 } else if self.detail {
                     self.detail = false;
-                    self.sovereign = false;
+                    self.list = List::Row;
                     self.offset = 0;
                 } else {
                     self.layer = None;
@@ -493,7 +525,7 @@ impl Dashboard {
             Key::Layers => {
                 self.layer = None;
                 self.detail = false;
-                self.sovereign = false;
+                self.list = List::Row;
                 self.hex = false;
                 self.help = false;
                 self.measure = 0;
@@ -505,7 +537,7 @@ impl Dashboard {
                     self.select(APPLICATION);
                     return;
                 };
-                self.sovereign = false;
+                self.list = List::Row;
                 let count = self.measures(APPLICATION).count().max(1);
                 let inside = layer == APPLICATION;
                 if key == Key::ScrollDown {
@@ -529,27 +561,25 @@ impl Dashboard {
                 }
                 self.offset = 0;
             }
-            // d opens the row's algorithms, then the sovereign PQC in use, if any, then closes.
+            // d opens the row's algorithms, then the priority groups, then the sovereign PQC in use, if any, then closes.
             Key::ToggleDetail => {
                 self.layer = Some(current);
-                if !self.detail {
-                    self.detail = true;
-                    self.sovereign = false;
-                } else if !self.sovereign && self.sample.sovereign.0.used > 0 {
-                    self.sovereign = true;
-                } else {
-                    self.detail = false;
-                    self.sovereign = false;
-                }
+                let sovereign = self.sample.sovereign.0.used > 0;
+                (self.detail, self.list) = match self.list {
+                    _ if !self.detail => (true, List::Row),
+                    List::Row => (true, List::Groups),
+                    List::Groups if sovereign => (true, List::Sovereign),
+                    _ => (false, List::Row),
+                };
                 self.offset = 0;
             }
             Key::PageUp | Key::PageDown => {
                 self.layer = Some(current);
                 self.detail = true;
-                let count = if self.sovereign {
-                    self.sample.sovereign.1.len()
-                } else {
-                    self.selected().map_or(0, |m| m.names.len())
+                let count = match self.list {
+                    List::Row => self.selected().map_or(0, |m| m.names.len()),
+                    List::Groups => 0,
+                    List::Sovereign => self.sample.sovereign.1.len(),
                 };
                 self.offset = if key == Key::PageUp {
                     self.offset.saturating_sub(1)
@@ -846,8 +876,10 @@ impl Dashboard {
         if !self.detail {
             return Vec::new();
         }
-        if self.sovereign {
-            return self.sovereign_lines(inner);
+        match self.list {
+            List::Row => {}
+            List::Groups => return self.group_lines(inner),
+            List::Sovereign => return self.sovereign_lines(inner),
         }
         let Some(m) = self.selected() else {
             return Vec::new();
@@ -882,6 +914,29 @@ impl Dashboard {
                 format!("     +{} more, press . to scroll", rest.len() - shown),
             ));
         }
+        lines
+    }
+
+    /// The traditional algorithms in use, one line for each priority, and what PQSee does not check.
+    fn group_lines(&self, inner: usize) -> Vec<Line> {
+        let title = Line::of(Style::Title, "     ALGORITHMS SEEN IN ALL ROWS");
+        let groups = GROUPS
+            .iter()
+            .zip(&self.sample.groups)
+            .filter(|(_, group)| !group.is_empty())
+            .map(|(&(priority, label), group)| {
+                let names: Vec<String> = group
+                    .iter()
+                    .map(|&(name, n)| if n == 0 { name.to_string() } else { format!("{name} {}", compact(n)) })
+                    .collect();
+                let line = Line::of(group_style(priority), format!("     {label:<16}")).add(Style::Plain, names.join(" · "));
+                fitted(line, inner)
+            });
+        let mut lines: Vec<Line> = std::iter::once(fitted(title, inner)).chain(groups).collect();
+        if lines.len() == 1 {
+            lines.push(Line::of(Style::Dim, "     No classical algorithms observed yet"));
+        }
+        lines.push(fitted(Line::of(Style::Dim, "     Not checked: VPN key exchanges, pairing-based cryptography"), inner));
         lines
     }
 
@@ -1171,7 +1226,8 @@ impl Dashboard {
         lines
     }
 
-    // Six kinds when they fit, otherwise KEMs and signatures with a total.
+    /// The traditional algorithms in use by transition priority and the sovereign PQC. Below a rule, when
+    /// there is room: the PQC identifiers seen, as KEMs and signatures or in all six kinds, with a total.
     fn catalog_lines(&self, rows: usize, g: &Glyphs) -> Vec<Line> {
         // The counts end at the panel's edge, so a total of four digits moves them left.
         let row = |label: &str, counts: CatalogCounts| {
@@ -1181,51 +1237,48 @@ impl Dashboard {
                 .add(if counts.used == 0 { Style::Dim } else { Style::Good }, format!("{:>used$}", counts.used))
                 .add(Style::Dim, total)
         };
-        // A sovereign PQC algorithm in use turns its row bold orange.
-        let sovereign = |counts: CatalogCounts| {
-            if counts.used == 0 {
-                row("Sovereign PQC", counts)
-            } else {
-                Line::of(Style::Alert, format!("{:<13}{:>3} of {:>3}", "Sovereign PQC", counts.used, counts.total))
-            }
-        };
-        let mut lines = Vec::new();
-        let mut total = CatalogCounts::default();
-        for counts in self.sample.catalog.values() {
-            total.total += counts.total;
-            total.used += counts.used;
-        }
-        // Each type and the sovereign row; Total, also in the key line, when there is room.
-        if rows > self.sample.catalog.len() {
-            for (kind, label) in components::TYPES {
-                if let Some(&counts) = self.sample.catalog.get(kind) {
-                    lines.push(row(label, counts));
-                }
-            }
-        } else {
-            for (suffix, label) in [("kem", "All KEMs"), ("signature", "All sigs.")] {
-                let mut counts = CatalogCounts::default();
-                for (kind, part) in &self.sample.catalog {
-                    if kind.ends_with(suffix) {
-                        counts.total += part.total;
-                        counts.used += part.used;
-                    }
-                }
-                lines.push(row(label, counts));
-            }
-        }
-        // A rule sets the sovereign row apart: its algorithms are also counted
-        // in the types above. Total, also in the key line, comes with the rule.
-        if rows >= lines.len() + 3 {
-            lines.push(row("Total", total));
-        }
-        if rows >= lines.len() + 2 {
-            lines.push(Line::of(Style::Dim, g.rule.repeat(CATALOG)));
-        }
+        let mut lines: Vec<Line> = GROUPS
+            .iter()
+            .zip(&self.sample.groups)
+            .map(|(&(priority, label), group)| {
+                let style = if group.is_empty() { Style::Dim } else { group_style(priority) };
+                Line::of(style, format!("{label}{:>1$}", group.len(), CATALOG - label.len()))
+            })
+            .collect();
         // The sovereign row stays when the panel is short.
         lines.truncate(rows.saturating_sub(1));
-        if rows > 0 {
-            lines.push(sovereign(self.sample.sovereign.0));
+        // A sovereign PQC algorithm in use turns its row bold orange.
+        let sovereign = self.sample.sovereign.0;
+        lines.push(if sovereign.used == 0 {
+            row("Sovereign PQC", sovereign)
+        } else {
+            Line::of(Style::Alert, format!("{:<13}{:>3} of {:>3}", "Sovereign PQC", sovereign.used, sovereign.total))
+        });
+        let sum = |suffix: &str| {
+            let mut sum = CatalogCounts::default();
+            for (_, part) in self.sample.catalog.iter().filter(|(kind, _)| kind.ends_with(suffix)) {
+                sum.total += part.total;
+                sum.used += part.used;
+            }
+            sum
+        };
+        let room = rows.saturating_sub(lines.len());
+        if room >= 3 {
+            lines.push(Line::of(Style::Dim, g.rule.repeat(CATALOG)));
+            if room > self.sample.catalog.len() {
+                for (kind, label) in components::TYPES {
+                    if let Some(&counts) = self.sample.catalog.get(kind) {
+                        lines.push(row(label, counts));
+                    }
+                }
+            } else {
+                lines.push(row("All KEMs", sum("kem")));
+                lines.push(row("All sigs.", sum("signature")));
+            }
+            // Total is also in the key line.
+            if lines.len() < rows {
+                lines.push(row("Total PQC", sum("")));
+            }
         }
         lines.resize_with(rows, Line::default);
         lines
@@ -1236,7 +1289,7 @@ impl Dashboard {
             (g.arrows.0, "move the cursor"),
             ("1-4", "jump to a layer"),
             (g.arrows.1, "previous/next layer"),
-            ("d", "row algorithms, sovereign"),
+            ("d", "row, priority, sovereign"),
             (", .", "scroll that list"),
             ("h", "wire header bytes"),
             ("t", "upgrade targets"),
@@ -1425,7 +1478,7 @@ impl Dashboard {
         } else if self.targets {
             1 + self.sample.targets.len().clamp(1, TARGET_ROWS)
         } else if split {
-            self.sample.catalog.len() + 3
+            GROUPS.len() + 1 + 1 + self.sample.catalog.len() + 1
         } else {
             MAX_EVENTS
         };
@@ -1481,7 +1534,7 @@ impl Dashboard {
             } else if split {
                 rule.mark(divider, g.tee.0);
                 rule.title(1, title("RECENT PQC EVENTS"));
-                rule.title(divider + 1, title("Unique PQC Seen"));
+                rule.title(divider + 1, title("Algorithms Seen"));
                 frame.push(rule.line());
                 let catalog = self.catalog_lines(panel, g);
                 for (event, catalog) in self.event_lines(panel, events).into_iter().zip(catalog) {
@@ -1707,14 +1760,14 @@ mod tests {
         assert!(lines[6].contains("1/2 ███░░░  50.0%       1/2 ✓X25519MLKEM768    1"), "{}", lines[6]);
         assert!(lines[5].contains("key exchanges"));
         assert!(lines[15].contains("INTERNET + LINK    Ethernet ·      4,200 frames ·   4.2 MB ·   0.0 kbit/s"), "{}", lines[15]);
-        assert!(lines[16].starts_with("┣━ RECENT PQC EVENTS ━") && lines[16].contains("┳━ Unique PQC Seen ━"), "{}", lines[16]);
+        assert!(lines[16].starts_with("┣━ RECENT PQC EVENTS ━") && lines[16].contains("┳━ Algorithms Seen ━"), "{}", lines[16]);
         // The row that INTERNET gave up shows one more event.
         for (line, (event, catalog)) in lines[17..22].iter().zip([
             // The newest event comes first.
-            ("Signature    MLDSA44", "All KEMs       2 of 405"),
-            ("Signature    ML-DSA-65", "All sigs.      2 of 891"),
-            ("Signature    MLDSA44", "Total         4 of 1296"),
-            ("Signature    ML-DSA-65", "───────────────────────"),
+            ("Signature    MLDSA44", "Mitigate now          0"),
+            ("Signature    ML-DSA-65", "Quickly               3"),
+            ("Signature    MLDSA44", "After 2028            0"),
+            ("Signature    ML-DSA-65", "Size not known        1"),
             ("Hybrid KEM   X25519 + ML-KEM-768", "Sovereign PQC  0 of 167"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
@@ -1734,7 +1787,7 @@ mod tests {
         view.key(Key::ToggleChart);
         let expanded = screen(&view, 80, 24);
         assert!(expanded[1].starts_with("┣━ LAYER") && expanded[2].contains("APPLICATION"));
-        assert!(expanded[16..].iter().any(|line| line.contains("Stateful sig   0 of   9")));
+        assert!(expanded[16..].iter().any(|line| line.contains("All KEMs       2 of 405")));
         assert!(row(&expanded, "Sovereign PQC").contains("0 of 167"));
         view.key(Key::ToggleChart);
         assert_eq!(screen(&view, 80, 24), lines);
@@ -1861,7 +1914,7 @@ mod tests {
         let first = lines.iter().position(|l| l.contains("23:07:05")).unwrap();
         assert!(lines[first].starts_with("┃ 23:07:05 Signature    ML-DSA-65"), "{}", lines[first]);
         assert!(lines[first + 1].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first + 1]);
-        assert!(lines[first].ends_with("┃ All KEMs       1 of 405 ┃"), "{}", lines[first]);
+        assert!(lines[first].ends_with("┃ Mitigate now          0 ┃"), "{}", lines[first]);
     }
 
     #[test]
@@ -1936,7 +1989,7 @@ mod tests {
         view.refresh_sample(&stats);
         assert!(view.history.is_empty());
         assert!(screen(&view, 80, 24)[2].contains("Waiting for protocol records"));
-        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("Unique PQC Seen"));
+        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("Algorithms Seen"));
         assert!(screen(&view, 80, 24)[17].contains("Waiting for PQC use"));
         stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
         view.refresh_sample(&stats);
@@ -2189,7 +2242,7 @@ mod tests {
             for rows in [4, 15, 20, 23, 24, 25, 26, 27, 28, 30, 32, 34, 40, 60] {
                 let lines = screen(&view, cols, rows);
                 let text = lines.join("\n");
-                assert!(text.matches(" Unique PQC Seen ━").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
+                assert!(text.matches(" Algorithms Seen ━").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
                 let fw = (cols - 1).min(MAX_WIDTH);
                 let left = (cols - 1 - fw) / 2;
                 for (_, name, _) in LAYERS {
@@ -2198,7 +2251,7 @@ mod tests {
                     assert_eq!(line.chars().count(), left + fw, "{line}");
                 }
                 if cols >= 80 && rows >= 24 {
-                    assert!(text.contains("Unique PQC Seen") && text.contains("RECENT PQC EVENTS"));
+                    assert!(text.contains("Algorithms Seen") && text.contains("RECENT PQC EVENTS"));
                     assert!(text.contains("very-long-al"), "{text}");
                 }
             }
@@ -2211,7 +2264,7 @@ mod tests {
         assert_eq!(view.sample.catalog.len(), 6);
         assert_eq!(view.sample.catalog_size, 1296);
         view.key(Key::ToggleChart);
-        let lines = screen(&view, 80, 24);
+        let lines = screen(&view, 80, 30);
         for (name, total) in [
             ("KEM", 166),
             ("Hybrid KEM", 239),
@@ -2227,6 +2280,50 @@ mod tests {
     }
 
     #[test]
+    fn the_panel_groups_traditional_algorithms_by_priority() {
+        let stats = stats(true);
+        let mut view = Dashboard::new(&stats);
+        view.chart = false;
+        view.key(Key::ToggleDetail);
+        view.key(Key::ToggleDetail);
+        assert!(row(&screen(&view, 80, 24), "No classical algorithms").contains("observed yet"));
+        for curve in ["x25519", "x25519", "secp256r1", "secp384r1", "X25519MLKEM768", "curveSM2MLKEM768"] {
+            stats.record(Kind::Ssl, &format!(r#"{{"curve":"{curve}"}}"#));
+        }
+        // The same algorithm in SSH, and DSA.
+        stats.record(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","host_key_alg":"ssh-dss"}"#);
+        // The key size of a certificate decides.
+        for bits in [1024, 2048, 4096] {
+            stats.record(Kind::X509, &format!(r#"{{"certificate.key_alg":"rsaEncryption","certificate.key_type":"rsa","certificate.key_length":{bits}}}"#));
+        }
+        stats.record(Kind::X509, r#"{"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption"}"#);
+        view.refresh_sample(&stats);
+        let lines = screen(&view, 110, 40);
+        for (label, n) in [("Mitigate now", 2), ("Quickly", 2), ("After 2028", 2), ("Size not known", 1)] {
+            assert!(lines.iter().any(|line| line.ends_with(&format!("┃ {label}{n:>0$} ┃", 23 - label.len()))), "{label}\n{}", lines.join("\n"));
+        }
+        assert!(row(&lines, "RSA under 2048").contains("Mitigate now    DSA 1 · RSA under 2048 1"));
+        assert!(row(&lines, "P-256").contains("Quickly         X25519 3 · P-256 1"));
+        assert!(row(&lines, "P-384").contains("After 2028      RSA 2048+ 2 · P-384 1"));
+        assert!(row(&lines, "RSA 2 ").contains("Size not known  RSA 2"));
+        assert!(lines.iter().any(|line| line.contains("ALGORITHMS SEEN IN ALL ROWS")));
+        assert!(row(&lines, "Not checked").contains("VPN key exchanges, pairing-based"));
+        // Red, yellow and dim: a group without algorithms stays quiet.
+        let color = |view: &Dashboard, code: &str| view.frame(109, 40, &UTF8).iter().any(|line| line.render(109, true).contains(code));
+        assert!(color(&view, "\x1b[1;38;5;196mMitigate now"));
+        assert!(!color(&Dashboard::new(&super::super::tests::stats(true)), "\x1b[1;38;5;196m"));
+
+        // A QUIC key share shows its algorithm before the record of the connection.
+        let quic = super::super::tests::stats(true);
+        quic.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(29), name: "x25519", bytes: &[] });
+        view.refresh_sample(&quic);
+        assert_eq!(view.sample.groups[1], [("X25519", 0)]);
+        quic.record(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic"}"#);
+        view.refresh_sample(&quic);
+        assert_eq!(view.sample.groups[1], [("X25519", 1)]);
+    }
+
+    #[test]
     fn sovereign_pqc_turns_its_row_orange_and_d_lists_it() {
         let stats = stats(true);
         let mut view = Dashboard::new(&stats);
@@ -2239,10 +2336,12 @@ mod tests {
                 .map(|line| line.contains("\x1b[1;38;5;208mSovereign PQC"))
         };
         assert_eq!(orange(&view), Some(false));
-        // d alone opens the row's algorithms and closes again without sovereign PQC.
+        // d opens the row's algorithms, then the groups, and closes without sovereign PQC.
         view.key(Key::ToggleDetail);
         view.key(Key::ToggleDetail);
-        assert!(!view.detail && !view.sovereign);
+        assert_eq!((view.detail, view.list), (true, List::Groups));
+        view.key(Key::ToggleDetail);
+        assert_eq!((view.detail, view.list), (false, List::Row));
 
         stats.record(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
         view.refresh_sample(&stats);
@@ -2260,22 +2359,23 @@ mod tests {
             assert!(line.contains("SOVEREIGN PQC 1") || line.contains("SOV 1"), "{line}");
         }
 
-        // d: the row's algorithms, then the sovereign PQC, then closed.
+        // d: the row's algorithms, then the groups, then the sovereign PQC, then closed.
         view.key(Key::ToggleDetail);
-        assert!(view.detail && !view.sovereign);
+        assert_eq!((view.detail, view.list), (true, List::Row));
         view.key(Key::ToggleDetail);
-        assert!(view.detail && view.sovereign);
+        view.key(Key::ToggleDetail);
+        assert_eq!((view.detail, view.list), (true, List::Sovereign));
         let lines = screen(&view, 80, 24);
         let title = row(&lines, "SOVEREIGN PQC 1 of 167");
         assert!(title.starts_with("┃      SOVEREIGN"), "{title}");
         assert!(row(&lines, "curveSM2MLKEM768  China").contains("China · Hybrid KEM · 1 record"));
         view.key(Key::ToggleDetail);
-        assert!(!view.detail && !view.sovereign);
+        assert_eq!((view.detail, view.list), (false, List::Row));
         // Moving the cursor returns the detail to the rows.
         view.key(Key::ToggleDetail);
         view.key(Key::ToggleDetail);
         view.key(Key::ScrollDown);
-        assert!(view.detail && !view.sovereign);
+        assert_eq!((view.detail, view.list), (true, List::Row));
     }
 
     #[test]
@@ -2310,10 +2410,10 @@ mod tests {
         );
         let mut view = Dashboard::new(&stats);
         view.chart = false;
-        let lines = screen(&view, 80, 24);
+        let lines = screen(&view, 80, 30);
         assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 239 ┃"));
         assert!(row(&lines, "┃ Signature ").ends_with("1 of 479 ┃"));
-        assert!(lines[23].ends_with("2/1296 Unique PQC Seen"));
+        assert!(row(&lines, "q quit").ends_with("2/1296 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
