@@ -1333,7 +1333,7 @@ mod tests {
         let logs = [
             // Custom, custom under another name, a fixed label that it lacks, and one that only the built-in catalog has.
             (Proto::Ssl, [0xfeff, 0x11EE, 0x11EC, 0xFE47].map(tls).concat()),
-            (Proto::Ssh, "{\"kex_alg\":\"example-kem@example.org\",\"id.resp_p\":22}\n{\"kex_alg\":\"kyber-512-sha256\",\"id.resp_p\":22}\n".into()),
+            (Proto::Ssh, "{\"kex_alg\":\"example-kem@example.org\",\"id.resp_p\":22}\n{\"kex_alg\":\"bike-l1-sha512\",\"id.resp_p\":22}\n".into()),
             (Proto::X509, "{\"certificate.sig_alg\":\"\",\"pqsee.sig_alg_oid\":\"1.2.3.4\",\"san.dns\":[\"b.example.net\"]}\n".into()),
         ];
         let out = enriched(dir.path(), &logs, Options { min_count: 1, catalog, ..Options::default() }).unwrap();

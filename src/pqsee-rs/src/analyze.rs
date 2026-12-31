@@ -884,6 +884,37 @@ mod tests {
         assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
     }
 
+    /// All tables of a run use the catalog that it was given.
+    #[test]
+    fn a_run_uses_one_catalog() {
+        let catalog: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            ssh-kex,example-kem@example.org,ExampleSSH,,Example,kem,Example,experimental,,local\n").unwrap()));
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("logs/2026-12-31");
+        fs::create_dir_all(&day).unwrap();
+        let file = fs::File::create(day.join("ssh.10_00_00-11_00_00.log.gz")).unwrap();
+        let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+        io::Write::write_all(&mut gz, br#"{"kex_alg":"example-kem@example.org","id.resp_p":22}"#).unwrap();
+        gz.finish().unwrap();
+        let output = dir.path().join("results");
+        let options = Options {
+            input: dir.path().join("logs"),
+            output: Some(output.clone()),
+            start: None,
+            end: None,
+            jobs: 1,
+            enrich: true,
+            min_count: 1,
+            asn_tsv: None,
+            extended: Some(catalog),
+        };
+        run(&options).unwrap_or_else(|_| panic!());
+        for table in ["ports-services", "transition-status"] {
+            let text = fs::read_to_string(output.join(format!("{table}.csv"))).unwrap();
+            assert!(text.contains("post-quantum-not-nist"), "{table}: {text}");
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_day_that_cannot_be_read_is_an_error() {
