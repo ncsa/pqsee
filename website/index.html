@@ -109,6 +109,7 @@
       <h2 id="key-points">Key points</h2>
       <ul>
         <li>Large quantum computers are expected to break much of the public-key cryptography that protects internet traffic. Post-quantum replacements are already in browsers and in tools for remote login.</li>
+        <li>In December 2026, U.S. agencies warned that <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">new mathematical findings also put some of today’s cryptography at risk</a>. They <a href="#priority">listed the algorithms to replace first</a>.</li>
         <li>PQSee is a free tool that reads the opening messages of each connection and <a href="#capture">counts the connections that use the new cryptography</a>. It does not decrypt traffic.</li>
         <li>Results stay on your computer unless you run <a href="#privacy">a separate command that shares a report</a>.</li>
         <li>Organizations that are planning the move can read the <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">news article from the National Center for Supercomputing Applications (NCSA)</a>. They can also use the <a href="https://iti.illinois.edu/research/quantum-research">Quantum Risk Research</a> forum and resources from the Information Trust Institute at Illinois.</li>
@@ -127,7 +128,9 @@
 
       <p>OpenSSH, a common tool for logging in to remote machines, has offered a post-quantum exchange by default since 2022. A connection uses the new method only when both ends support it. When a new browser reaches an old server, the two fall back to the old method.</p>
 
-      <p>On December 2, 2026, the National Security Agency <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">urged operators of national security systems</a> to speed up their move to post-quantum methods.</p>
+      <p>On December 2, 2026, the National Security Agency <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">urged operators of national security systems</a> to speed up their move to post-quantum methods. On December 30, NSA and four other federal agencies <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">named the algorithms to replace first</a>. The list includes P-256 and Ed25519, two common elliptic-curve methods. The agencies cited recent mathematical findings, so the concern no longer depends on a future quantum computer alone.</p>
+
+      <p>The National Institute of Standards and Technology (NIST) <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">remains confident in its post-quantum standards</a>. Connections that pair a classical method with the NIST standard ML-KEM still count as post-quantum in PQSee.</p>
 
       <h2 id="differs">Adoption differs between networks</h2>
       <p>Cloudflare reported in September 2026 that <a href="https://blog.cloudflare.com/post-quantum-visibility/">about 70% of the browser traffic</a> reaching its network used post-quantum key exchange. About 15% of the servers that it connects to supported it. Published figures like these do not show the share on any other network. An operator needs a local measurement.</p>
@@ -190,7 +193,7 @@
   <article aria-labelledby="technical">
 
 <nav class="toc" aria-label="Technical detail">
-  <div><a href="#how">How PQSee works</a><ul><li><a href="#handshake">Handshake fields</a></li><li><a href="#pipeline">Processing pipeline</a></li><li><a href="#catalog">Algorithm catalog</a></li><li><a href="#sovereign">Sovereign algorithms</a></li><li><a href="#verification">Verification</a></li></ul></div>
+  <div><a href="#how">How PQSee works</a><ul><li><a href="#handshake">Handshake fields</a></li><li><a href="#pipeline">Processing pipeline</a></li><li><a href="#catalog">Algorithm catalog</a></li><li><a href="#sovereign">Sovereign algorithms</a></li><li><a href="#priority">Algorithms to replace first</a></li><li><a href="#verification">Verification</a></li></ul></div>
   <div><a href="#run">Run PQSee</a><ul><li><a href="#try">Sample data</a></li><li><a href="#privacy">Data storage and reports</a></li></ul></div>
   <div><a href="#results">Measurements</a><ul><li><a href="#capture">Test recording</a></li><li><a href="#limits">Limits</a></li><li><a href="#adoption">Published adoption</a></li><li><a href="#latency">Certificate size and delay</a></li></ul></div>
   <div><a href="#research">Related research</a><ul><li><a href="#community">Zeek and ZGrab</a></li><li><a href="#science">Supercomputing security</a></li></ul></div>
@@ -438,6 +441,21 @@
 </details>
 <!-- end sovereign tables -->
 
+<h2 id="priority">Classical algorithms to replace first</h2>
+<p>Classical algorithms no longer share one deadline. The table combines the <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">NIST transition timelines</a> <a class="cite-ref" href="#ref-7">[7]</a> with the joint statement of five federal agencies <a class="cite-ref" href="#ref-8">[8]</a>, both dated December 30, 2026.</p>
+<div class="compare-wrap">
+  <table class="compare-tbl stack">
+    <thead><tr><th>Priority</th><th>Algorithms</th><th>Status under the guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Mitigate immediately</td><td>DSA; old Diffie-Hellman groups, such as IKE groups 22 to 24; pairing-based cryptography</td><td>Named as the most vulnerable. NIST disallows new DSA signatures and new keys from these groups.</td></tr>
+      <tr><td>Transition quickly</td><td>P-256, X25519, Ed25519 and other prime-field curves except P-384 and P-521</td><td>NIST deprecates P-256 and Ed25519 now and disallows them after 2027. Its table does not list X25519, which the wording of the joint statement covers.</td></tr>
+      <tr><td>Deprecated after 2028</td><td>P-384, P-521, and RSA and Diffie-Hellman of 2,048 bits or more</td><td>Acceptable until the end of 2028. NIST plans to disallow quantum-vulnerable algorithms after 2032.</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>A hybrid such as <code>X25519MLKEM768</code> can stay in use. NIST lets a disallowed algorithm remain one part of a hybrid when another part is approved, such as ML-KEM. The SSH hybrid <code>sntrup761x25519-sha512</code> counts as post-quantum in PQSee, but sntrup761 is not a NIST standard.</p>
+<p>The next release of PQSee will show this priority for each algorithm in its reports and live view. It will also separate certificates by curve, because P-256 and P-384 have different deadlines. Version 0.3.18 counts post-quantum and classical algorithms without a priority. The new labels do not change the post-quantum counts.</p>
+
 <h2 id="verification">Verification of the traffic parsers</h2>
 <p>PQSee parses traffic from untrusted sources, so we check its most exposed code with mathematical proofs and tests. The verifier <a href="https://github.com/verus-lang/verus">Verus</a> checks 89 proof obligations in 14 modules of the shipped code. They cover how PQSee decodes lengths and fields, and how much data it holds in memory.</p>
 <p>A second set of 84 obligations, checked with <a href="https://github.com/ncsa/pqsee/blob/main/ReFlex.md">ReFlex</a>, covers how PQSee reassembles TCP, TLS and QUIC streams. These proofs apply to a separate port of the code. Tests support the match between the port and the shipped code, but no proof covers that match.</p>
@@ -519,6 +537,7 @@
 <h2 id="limits">Measurement limits</h2>
 <p>PQSee measures the traffic that passes the machine where it runs, for as long as it runs. Results from one location do not describe a whole organization.</p>
 <p>TLS 1.3 encrypts certificates, so PQSee sees them mainly in TLS 1.2 traffic. A connection with post-quantum key exchange can still use a classical certificate. A client that offers a post-quantum algorithm may also end up with a classical one, so PQSee reports offers and choices separately.</p>
+<p>PQSee does not read the key exchanges of virtual private networks (VPNs) that use IKE/IPsec or WireGuard. It cannot find the old IKE groups that the December 2026 guidance lists, and it does not detect pairing-based cryptography. Check VPN gateways separately.</p>
 <p>Volunteers submit the community reports. The reports cannot establish a global adoption rate.</p>
 
 <h2 id="adoption">Published adoption measurements</h2>
@@ -678,6 +697,8 @@
   <li id="ref-4"><span class="rnum">[4]</span><span>Internet Engineering Task Force, hybrid post-quantum key exchange groups for TLS 1.3, <a href="https://www.rfc-editor.org/rfc/rfc10024">RFC 10024</a>.</span></li>
   <li id="ref-5"><span class="rnum">[5]</span><span>Cloudflare, post-quantum visibility report, September 29, 2026, <a href="https://blog.cloudflare.com/post-quantum-visibility/">blog.cloudflare.com</a>.</span></li>
   <li id="ref-6"><span class="rnum">[6]</span><span>Information Trust Institute, University of Illinois Urbana-Champaign, “Quantum Risk Research,” accessed December 24, 2026, <a href="https://iti.illinois.edu/research/quantum-research">iti.illinois.edu</a>.</span></li>
+  <li id="ref-7"><span class="rnum">[7]</span><span>National Institute of Standards and Technology, “Cryptographic Algorithm Transition Timelines,” December 30, 2026, <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">csrc.nist.gov</a>.</span></li>
+  <li id="ref-8"><span class="rnum">[8]</span><span>Office of the Director of National Intelligence, Office of the National Cyber Director, NSA, CISA and NIST, “USG Follow-Up Joint Statement on Post-Quantum Cryptography,” December 30, 2026, <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">nist.gov</a>.</span></li>
 </ol>
   </article>
   </main>

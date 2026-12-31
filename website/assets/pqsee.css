@@ -276,3 +276,12 @@ main > .part { margin-top: 56px; }
 }
 @media (min-width: 981px) { .check .flow-stage > img { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); } }
 .check .pq-cover figcaption b { color: #fff; }
+
+/* A table of sentences: on phones each row becomes a block. */
+@media (max-width: 600px) {
+  .compare-tbl.stack thead { display: none; }
+  .compare-tbl.stack, .compare-tbl.stack tbody, .compare-tbl.stack tr, .compare-tbl.stack td { display: block; width: auto; }
+  .compare-tbl.stack tr { padding: 8px 0; border-bottom: 1px solid #dfe3ea; }
+  .compare-tbl.stack tr:last-child { border-bottom: 0; }
+  .compare-tbl.stack td { padding: 3px 10px; border: 0; white-space: normal; }
+}
