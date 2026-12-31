@@ -52,6 +52,7 @@
 - `--start` and `--end` leave out a day before its files are checked, so a wrong file name in another day no longer stops the analysis. A `dnssec.log` before rotation is read only with `--extended`.
 - PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
 - The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. Verus now checks 127 obligations in 17 modules.
+- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.0.0/ReFlex.md) now also covers packet sequences for reused ports and DNS over TCP, with 137 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
 - The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
