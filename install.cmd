@@ -51,7 +51,7 @@ set results= "%~1"
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/download/v1.0.0"
+set "base=https://github.com/ncsa/pqsee/releases/download/v1.1.0"
 set "asset=pqsee-Windows-x86_64.exe"
 if /i "%PROCESSOR_ARCHITECTURE%"=="x86" if not defined PROCESSOR_ARCHITEW6432 (
     echo No PQSee binary for 32-bit Windows. 1>&2

@@ -58,14 +58,14 @@ You can also try PQSee on sample data on your local computer. It takes one comma
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd sample"
 ```
 
 **Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
@@ -73,54 +73,54 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 <details>
 <summary><strong>All commands</strong></summary>
 
-Each command downloads [PQSee 1.0.0](https://github.com/ncsa/pqsee/releases/tag/v1.0.0), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v1.0.0/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+Each command downloads [PQSee 1.1.0](https://github.com/ncsa/pqsee/releases/tag/v1.1.0), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v1.1.0/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
 
 **Install only**
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh
 ```
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd"
 ```
 
 **Analyze a packet capture or Zeek logs** (JSON format)
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 **Capture live traffic** (needs administrator rights)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh live --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd live --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 **Create a [community report](src/getting-started/README.md#share-your-pqc-adoption-data-optional)** (needs administrator rights, looks up your approximate location through [IPinfo](https://ipinfo.io/), and sends the report to the PQSee intake service)
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh community --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh community --duration 300
 ```
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd community --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 </details>
@@ -197,8 +197,8 @@ PQSee is not in the Arch User Repository (AUR), so AUR helpers such as `yay` do 
 ### Alpine Linux
 
 ```sh
-wget https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Alpine-x86_64.apk
-doas apk add --allow-untrusted ./pqsee-1.0.0-Alpine-x86_64.apk
+wget https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Alpine-x86_64.apk
+doas apk add --allow-untrusted ./pqsee-1.1.0-Alpine-x86_64.apk
 ```
 
 On ARM64, replace `x86_64` with `aarch64`. The package is not signed, hence `--allow-untrusted`.
@@ -214,7 +214,7 @@ This builds PQSee from source. For live capture, run `sudo $(command -v pqsee) l
 ### FreeBSD
 
 ```sh
-pkg add https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-FreeBSD-x86_64.pkg
+pkg add https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-FreeBSD-x86_64.pkg
 ```
 
 Run it as root. `pqsee contribute` also needs `pkg install curl`.
@@ -337,14 +337,14 @@ Paste one command. It installs PQSee, measures your network for five minutes, an
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh community --duration 300
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh community --duration 300
 ```
 
 **Windows CMD or PowerShell** (choose "Run as administrator" when you open it)
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd community --duration 300"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 **Other systems:** install PQSee from the [list of distributions](#distributions), such as Homebrew, DNF, DEB or FreeBSD, then run:

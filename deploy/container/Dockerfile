@@ -9,7 +9,7 @@ FROM alpine:3 AS base
 RUN apk add --no-cache ca-certificates curl
 
 FROM base AS release
-ARG PQSEE_VERSION=v1.0.0
+ARG PQSEE_VERSION=v1.1.0
 ARG PQSEE_REPO=ncsa/pqsee
 ARG TARGETARCH
 # The static binary for the target processor, checked against SHA256SUMS.

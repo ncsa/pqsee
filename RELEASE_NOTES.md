@@ -1,13 +1,80 @@
 # PQSee 1.1.0
 
+## Stable from this release on
+
+- Commands, options, output files, columns and exit statuses keep working in each 1.x release. [What stays stable](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/STABILITY.md) lists them, and what can still change, such as the catalog.
+
+- PQSee is compatible with Zeek 9. The option `--zeek 8`, which wrote logs in the form of Zeek 8, is gone; `--zeek 9` stays.
+
 ## IPsec VPNs (IKEv2)
 
 - With `--extended`, PQSee reads the start of an IPsec tunnel, from captures and live traffic. The new `ike` log has the key exchange that both sides agreed on, any additional key exchange with ML-KEM, and whether both sides support a post-quantum preshared key. Zeek has no parser for IKE.
 - The results are in the extended report, in the live view, and in the new file [`extended-ike.csv`](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/DETAILS.md#ipsec-vpns), which gives the transition priority of each key exchange.
-- The [catalog](https://github.com/ncsa/pqsee/blob/v1.1.0/CATALOG.md) has three new PQC entries, for ML-KEM-512, ML-KEM-768 and ML-KEM-1024 in IKEv2. It now has 1,299.
+- The [catalog](https://github.com/ncsa/pqsee/blob/v1.1.0/CATALOG.md) has three new PQC entries, for ML-KEM-512, ML-KEM-768 and ML-KEM-1024 in IKEv2.
 - We tested the parser on nine setups of strongSwan 6.1.0, among them hybrids with ML-KEM-768 and ML-KEM-1024, ML-KEM alone, a fallback to a classical key exchange, and a refused tunnel. The log of PQSee matched what strongSwan selected in all nine. The [captures](https://github.com/ncsa/pqsee/blob/v1.1.0/data/ikev2-pcaps/README.md) are in the repository. Equipment of other vendors is not tested yet.
-- The other 395 sample captures give the same logs as with PQSee 1.0.0.
 - PQSee does not see tunnels that were set up before the capture, or whether the ML-KEM step or a preshared key was used, because that part is encrypted. It does not read IKEv1 or WireGuard. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#ikev2-ipsec-vpns) has the details.
+
+## Which algorithms to replace first
+
+- PQSee marks each classical algorithm with its transition priority under the U.S. guidance of December 30, 2026: NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) of five agencies. P-256, X25519 and Ed25519 are to be replaced quickly. P-384, P-521 and RSA of 2,048 bits or more have until the end of 2028 before NIST deprecates them. The recommendations are based on version 0.1.0 of NIST's [status data](https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.json) and on the joint statement.
+- The priorities are in the new table [`transition-status.csv`](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/DETAILS.md#transition-statuscsv), the printed summary, the live view and a new last column, `transition`, of four enriched tables. Certificates are listed by curve or key size. The priorities do not change the PQC counts.
+- The live view counts the algorithms in use in the new panel `Algorithms Seen`: to mitigate now, to replace quickly, to replace after 2028, of unknown size, and sovereign PQC. Press `d` twice to list them. It takes the place of the panel `Unique PQC Seen`, whose total stays in the bottom line.
+
+## Counts that can change
+
+- The default report counts SecP384r1MLKEM768 (TLS group 4592) as PQC. Before, only `--extended`, live and community reports did. Percentages can rise slightly on networks that use it, so analyze older logs again before you compare them with new results.
+- A new connection on reused ports counts as a new connection, as in Zeek, also when the former server opens it. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted. A connection whose SYN-ACK was captured before its SYN, or without it, is read in full on any port. Zeek does the same for TLS.
+- With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before, and a name such as `curve25519-sha256@falcon.example` counted as PQC because of its domain. Algorithms to mitigate now, such as `secp192r1`, are `Legacy / Weak`, and `domains.csv` names a certificate signature by its OID where OpenSSL has no name for it.
+- `domains.csv` and `tls-readiness.csv` find the registered domain with the [Public Suffix List](https://publicsuffix.org/). Before, sites below suffixes such as `co.nz` counted as one domain, which could then pass `--min-count`. `network-prefixes.csv` lists loopback, link-local and other reserved addresses as `Internal` for TLS, as it did for SSH.
+- A connection between two addresses of one network counts once in `asn-adoption.csv` and toward `--min-count`. Before, it counted twice, so 25 such connections passed the default minimum of 50.
+- `asn-adoption.csv` has one row name for each network number, also when the ASN table spells its owner in different ways. The `Other` row no longer takes one of the places of `--top-asns` and `--top-domains`.
+- Where a log has the number of a TLS group, the number decides in the extended and community reports, in `transition-status.csv` and in the tables of `--enrich`. Before, a name with other capitalization counted as PQC in the extended report and not in the community report. The default summary and `daily-adoption.csv` still go by the logged name, so that they stay comparable with earlier versions. In the same way, the OID decides for a certificate key whose name is not known.
+- The summary says how certificates count: once in 24 hours when PQSee reads packets, and once for each record of a Zeek log.
+- With `--edu-only`, a network has the same name and ecosystem in its TLS and SSH rows, and `ports-services.csv` leaves out SSH as it did TLS.
+- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
+- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID.
+
+## A larger catalog
+
+- The [catalog](https://github.com/ncsa/pqsee/blob/v1.1.0/CATALOG.md) has 1,299 PQC entries, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
+- New labels mark 369 identifiers as old, 31 as pending at IANA, and 72 as unsure because different projects gave them to different algorithms.
+- Sovereign algorithms, from national programs and research in Asia, account for 167 entries. Each is now one identifier: earlier versions had 124 entries, some of which covered several identifiers or repeated others. So PQSee now tells the P-256, X25519, P-384 and X448 hybrids of SMAUG-T apart. The catalog page has a world map.
+
+## Fixes
+
+- Names masked in the live view stay masked after you quit.
+- PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md) lists each one.
+- PQSee reads nested IP fragments, and live capture on Linux continues when the packet ring cannot be mapped.
+- `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing, also when the capture held no records.
+- When a live capture breaks off, for example because the interface went away, PQSee keeps the results so far, sends no community report and exits with code 1. Before, it could report success.
+- PCAP files whose header says that frames end with a checksum (FCS) are read. Before, PQSee skipped all their packets.
+- With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges. `--us-only` without a table is now an error, because the built-in ranges have no countries. `--us-only` also leaves out IPv6 addresses, because the table has no country for them.
+- The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`. Ed25519, Ed448 and SM2 keys in DNSSEC, and DSA, Brainpool and SM2 signatures in TLS 1.2, are in their priority groups. A key share shows the server name wherever the name stands in the ClientHello.
+- After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
+- `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
+- `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
+- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
+- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Damaged lines of an ASN table, and lines whose address range is reversed, are left out with a warning.
+- Captured packets with a time outside the years 1 to 9999, or without a time (pcapng Simple Packet Blocks), are left out with a warning. Before, one such packet could hide the connections after it, and packets without a time counted under January 1, 1970.
+- PQSee reads several captures together, in the order of their packet times. Before, it read one file after the other, so captures of the same hours, for example from two sensors, could put connections under a wrong day or leave out certificates. Captures of the same time keep separate connections, also when they use the same addresses.
+- `--start` and `--end` leave out a day or an hour before its files are checked, so a wrong file name there no longer stops the analysis. A `dnssec.log` before rotation is read only with `--extended`.
+- A capture in a folder whose file header is damaged or cut off is left out with a warning. Before, there was no message. A capture that PQSee may not read no longer stops the analysis of hourly archives in the same folder.
+- `--extended` stops with an error at a line of an hourly DNSSEC log that is not valid UTF-8, as PQSee does for the other logs.
+- The installer mode `live` takes `--plain` and `--output` together with the options of `pqsee analyze`, such as `--packets`. The mode `sample` no longer writes into a folder named `sample` that is already there.
+- The Kubernetes agent reads `TRUE` and `1` as `true`, and stops when `DRY_RUN` or `RUN_ONCE` has an unknown or empty value. Before, any value of `DRY_RUN` other than `true` sent reports. With `RUN_ONCE=true`, it exits with the status of `pqsee`; before, it always exited with 0.
+- `--min-count` takes a positive number. Before, 0 or a negative number kept each network and domain in the tables of `--enrich` without a message.
+- PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
+- The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. Verus now checks 127 obligations in 17 modules.
+- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.1.0/ReFlex.md) now also covers packet sequences for reused ports and DNS over TCP, with 137 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
+- The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
+- `extended-unlisted.csv` counts a record once when its list repeats an identifier.
+- PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
+- `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
+- PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS, SSH or DNSSEC connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
+- A folder that holds hourly archives next to packet captures or to logs before rotation gives a warning, and PQSee reads the archives. Before, one `ssh.log` could hide a whole archive.
+- The live view no longer lists a failed SSH negotiation as a classical algorithm, and the extended report names Zeek's `ssl-log-ext` policy only for the fields that need it.
+- Corrections to the installers, the Kubernetes and Helm files, and the documentation.
+- The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 
 [Getting Started](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/README.md) · [PQSee 1.1.0 on crates.io](https://crates.io/crates/pqsee/1.1.0)
 
@@ -39,107 +106,6 @@ Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Ze
 | Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install-router.sh) |
 
 [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v1.1.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
-
-# PQSee 1.0.0
-
-## Stable from this release on
-
-- Commands, options, output files, columns and exit statuses keep working in each 1.x release. [What stays stable](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/STABILITY.md) lists them, and what can still change, such as the catalog.
-
-- PQSee is compatible with Zeek 9. The option `--zeek 8`, which wrote logs in the form of Zeek 8, is gone; `--zeek 9` stays.
-
-## Which algorithms to replace first
-
-- PQSee marks each classical algorithm with its transition priority under the U.S. guidance of December 30, 2026: NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) of five agencies. P-256, X25519 and Ed25519 are to be replaced quickly. P-384, P-521 and RSA of 2,048 bits or more have until the end of 2028 before NIST deprecates them. The recommendations are based on version 0.1.0 of NIST's [status data](https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.json) and on the joint statement.
-- The priorities are in the new table [`transition-status.csv`](https://github.com/ncsa/pqsee/blob/v1.0.0/src/getting-started/DETAILS.md#transition-statuscsv), the printed summary, the live view and a new last column, `transition`, of four enriched tables. Certificates are listed by curve or key size. The priorities do not change the PQC counts.
-- The live view counts the algorithms in use in the new panel `Algorithms Seen`: to mitigate now, to replace quickly, to replace after 2028, of unknown size, and sovereign PQC. Press `d` twice to list them. It takes the place of the panel `Unique PQC Seen`, whose total stays in the bottom line.
-
-## Counts that can change
-
-- The default report counts SecP384r1MLKEM768 (TLS group 4592) as PQC. Before, only `--extended`, live and community reports did. Percentages can rise slightly on networks that use it, so analyze older logs again before you compare them with new results.
-- A new connection on reused ports counts as a new connection, as in Zeek, also when the former server opens it. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted. A connection whose SYN-ACK was captured before its SYN, or without it, is read in full on any port. Zeek does the same for TLS.
-- With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before, and a name such as `curve25519-sha256@falcon.example` counted as PQC because of its domain. Algorithms to mitigate now, such as `secp192r1`, are `Legacy / Weak`, and `domains.csv` names a certificate signature by its OID where OpenSSL has no name for it.
-- `domains.csv` and `tls-readiness.csv` find the registered domain with the [Public Suffix List](https://publicsuffix.org/). Before, sites below suffixes such as `co.nz` counted as one domain, which could then pass `--min-count`. `network-prefixes.csv` lists loopback, link-local and other reserved addresses as `Internal` for TLS, as it did for SSH.
-- A connection between two addresses of one network counts once in `asn-adoption.csv` and toward `--min-count`. Before, it counted twice, so 25 such connections passed the default minimum of 50.
-- `asn-adoption.csv` has one row name for each network number, also when the ASN table spells its owner in different ways. The `Other` row no longer takes one of the places of `--top-asns` and `--top-domains`.
-- Where a log has the number of a TLS group, the number decides in the extended and community reports, in `transition-status.csv` and in the tables of `--enrich`. Before, a name with other capitalization counted as PQC in the extended report and not in the community report. The default summary and `daily-adoption.csv` still go by the logged name, so that they stay comparable with earlier versions. In the same way, the OID decides for a certificate key whose name is not known.
-- The summary says how certificates count: once in 24 hours when PQSee reads packets, and once for each record of a Zeek log.
-- With `--edu-only`, a network has the same name and ecosystem in its TLS and SSH rows, and `ports-services.csv` leaves out SSH as it did TLS.
-- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
-- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID.
-
-## A larger catalog
-
-- The [catalog](https://github.com/ncsa/pqsee/blob/v1.0.0/CATALOG.md) has 1,296 PQC entries, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
-- New labels mark 369 identifiers as old, 31 as pending at IANA, and 72 as unsure because different projects gave them to different algorithms.
-- Sovereign algorithms, from national programs and research in Asia, account for 167 entries. Each is now one identifier: earlier versions had 124 entries, some of which covered several identifiers or repeated others. So PQSee now tells the P-256, X25519, P-384 and X448 hybrids of SMAUG-T apart. The catalog page has a world map.
-
-## Fixes
-
-- Names masked in the live view stay masked after you quit.
-- PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/LIMITS.md) lists each one.
-- PQSee reads nested IP fragments, and live capture on Linux continues when the packet ring cannot be mapped.
-- `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing, also when the capture held no records.
-- When a live capture breaks off, for example because the interface went away, PQSee keeps the results so far, sends no community report and exits with code 1. Before, it could report success.
-- PCAP files whose header says that frames end with a checksum (FCS) are read. Before, PQSee skipped all their packets.
-- With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges. `--us-only` without a table is now an error, because the built-in ranges have no countries. `--us-only` also leaves out IPv6 addresses, because the table has no country for them.
-- The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`. Ed25519, Ed448 and SM2 keys in DNSSEC, and DSA, Brainpool and SM2 signatures in TLS 1.2, are in their priority groups. A key share shows the server name wherever the name stands in the ClientHello.
-- After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
-- `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
-- `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
-- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
-- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Damaged lines of an ASN table, and lines whose address range is reversed, are left out with a warning.
-- Captured packets with a time outside the years 1 to 9999, or without a time (pcapng Simple Packet Blocks), are left out with a warning. Before, one such packet could hide the connections after it, and packets without a time counted under January 1, 1970.
-- PQSee reads several captures together, in the order of their packet times. Before, it read one file after the other, so captures of the same hours, for example from two sensors, could put connections under a wrong day or leave out certificates. Captures of the same time keep separate connections, also when they use the same addresses.
-- `--start` and `--end` leave out a day or an hour before its files are checked, so a wrong file name there no longer stops the analysis. A `dnssec.log` before rotation is read only with `--extended`.
-- A capture in a folder whose file header is damaged or cut off is left out with a warning. Before, there was no message. A capture that PQSee may not read no longer stops the analysis of hourly archives in the same folder.
-- `--extended` stops with an error at a line of an hourly DNSSEC log that is not valid UTF-8, as PQSee does for the other logs.
-- The installer mode `live` takes `--plain` and `--output` together with the options of `pqsee analyze`, such as `--packets`. The mode `sample` no longer writes into a folder named `sample` that is already there.
-- The Kubernetes agent reads `TRUE` and `1` as `true`, and stops when `DRY_RUN` or `RUN_ONCE` has an unknown or empty value. Before, any value of `DRY_RUN` other than `true` sent reports. With `RUN_ONCE=true`, it exits with the status of `pqsee`; before, it always exited with 0.
-- `--min-count` takes a positive number. Before, 0 or a negative number kept each network and domain in the tables of `--enrich` without a message.
-- PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
-- The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. Verus now checks 127 obligations in 17 modules.
-- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.0.0/ReFlex.md) now also covers packet sequences for reused ports and DNS over TCP, with 137 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
-- The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
-- `extended-unlisted.csv` counts a record once when its list repeats an identifier.
-- PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
-- `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
-- PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS, SSH or DNSSEC connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
-- A folder that holds hourly archives next to packet captures or to logs before rotation gives a warning, and PQSee reads the archives. Before, one `ssh.log` could hide a whole archive.
-- The live view no longer lists a failed SSH negotiation as a classical algorithm, and the extended report names Zeek's `ssl-log-ext` policy only for the fields that need it.
-- Corrections to the installers, the Kubernetes and Helm files, and the documentation.
-- The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
-
-[Getting Started](https://github.com/ncsa/pqsee/blob/v1.0.0/src/getting-started/README.md) · [PQSee 1.0.0 on crates.io](https://crates.io/crates/pqsee/1.0.0)
-
-## Download PQSee 1.0.0
-
-Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
-
-| System | Processor | Download |
-|---|---|---|
-| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Windows-x86_64.exe) |
-| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Windows-aarch64.exe) |
-| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Darwin-arm64) |
-| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Darwin-x86_64) |
-| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-x86_64) |
-| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-aarch64) |
-| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-riscv64) |
-| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-ppc64le) |
-| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-s390x) |
-| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee_1.0.0_amd64.deb) |
-| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee_1.0.0_arm64.deb) |
-| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-1.x86_64.rpm) |
-| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-1.aarch64.rpm) |
-| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Alpine-x86_64.apk) |
-| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Alpine-aarch64.apk) |
-| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-FreeBSD-x86_64.pkg) |
-| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-OpenBSD-8.0-x86_64) |
-| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-NetBSD-x86_64) |
-| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
-| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install-router.sh) |
-
-[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v1.0.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
 
 # PQSee 0.3.18
 

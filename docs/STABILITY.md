@@ -1,6 +1,6 @@
 # What stays stable in PQSee 1.x
 
-PQSee follows [semantic versioning](https://semver.org/) from 1.0.0 on. A
+PQSee follows [semantic versioning](https://semver.org/) from 1.1.0 on. A
 script that uses the parts in the first table keeps working with each 1.x
 release. A change that breaks one of them needs version 2.0.0.
 

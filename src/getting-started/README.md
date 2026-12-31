@@ -10,20 +10,20 @@ PQSee runs on macOS, Windows, Linux, FreeBSD, OpenBSD, NetBSD, routers, containe
 
 ## 1. Install PQSee and run the sample
 
-Run this in an empty folder. It downloads [PQSee 1.0.0](https://github.com/ncsa/pqsee/releases/tag/v1.0.0), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v1.0.0/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
+Run this in an empty folder. It downloads [PQSee 1.1.0](https://github.com/ncsa/pqsee/releases/tag/v1.1.0), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v1.1.0/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
 **macOS, Linux and WSL 2** (needs `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd sample"
 ```
 
 The installer picks the program for your processor: x86-64 or ARM64 on all three systems, and also RISC-V, IBM Power (little-endian) or IBM Z on Linux.
@@ -122,14 +122,14 @@ This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v1.0.0/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v1.1.0/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v1.0.0/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v1.1.0/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 </details>
@@ -203,7 +203,7 @@ Start a new connection while it runs. Press **q** or **Ctrl-C** to stop early; t
 With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-cargo install --locked --version 1.0.0 pqsee
+cargo install --locked --version 1.1.0 pqsee
 ```
 
 ## Troubleshooting and details

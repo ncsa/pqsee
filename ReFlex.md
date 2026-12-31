@@ -53,7 +53,7 @@ limit. The guarantee on delivered bytes is weaker than for 0.3.5. It says that
 every byte was observed at its own offset, no longer that each chunk comes from
 a single segment, because a chunk can now join two copies.
 
-For PQSee 1.0.0, [two components][flow] cover what happens around the streams. The flow
+For PQSee 1.1.0, [two components][flow] cover what happens around the streams. The flow
 component takes all packets between one pair of ports, in any order and with any
 flags, and gives each connection its own number in the proof. The DNS component
 takes the bytes of both sides, split in any way. It needs one fact from the flow component:
@@ -71,14 +71,14 @@ The corrected sink checks the stored length on every delivery.
 |---|---|
 | Verus on PQSee's 12 parser modules | 46 obligations verified, 0 errors |
 | Verus on the connection limits and fragment reassembly | 43 obligations verified, 0 errors |
-| Verus on the decisions about dates, connections and DNS streams, 1.0.0 | 38 obligations verified, 0 errors |
+| Verus on the decisions about dates, connections and DNS streams, 1.1.0 | 38 obligations verified, 0 errors |
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
 | The same on the 0.3.15 source | 84 proof obligations verified, 0 errors |
-| ReFlex with the flow and DNS components, 1.0.0, for 64-bit and for 32-bit processors | 137 proof obligations verified, 0 errors, both times |
-| Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13, 0.3.15, 1.0.0) input sequences matched |
+| ReFlex with the flow and DNS components, 1.1.0, for 64-bit and for 32-bit processors | 137 proof obligations verified, 0 errors, both times |
+| Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13, 0.3.15, 1.1.0) input sequences matched |
 | Flow and DNS components compared with PQSee's own `tcp.rs` | All 4,541 flows with 123,763 packets matched |
-| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 31 (1.0.0) |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 31 (1.1.0) |
 | Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 | Deliberately broken variants of `dated`, `dnsside` and `connection` | Verus rejected all 19 |
 
@@ -134,7 +134,7 @@ from the PQSee repository root.
 
 See [ReFlex PR #38](https://github.com/reflex-prover/reflex/pull/38) (0.3.5),
 [ReFlex PR #51](https://github.com/reflex-prover/reflex/pull/51) (0.3.13),
-the [branch for 1.0.0][flow], whose comparisons need `PQSEE_SOURCE` set to a PQSee 1.0.0 folder, and
+the [branch for 1.1.0][flow], whose comparisons need `PQSEE_SOURCE` set to a PQSee 1.1.0 folder, and
 the [reproduction instructions][reproduce] for the separate stream proofs,
 comparison tests and negative controls.
 
