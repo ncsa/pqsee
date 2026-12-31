@@ -39,7 +39,7 @@ The Windows command works in Command Prompt and PowerShell. Live capture needs `
 
 Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended --system-info --duration 300` with capture privileges to watch live traffic for five minutes. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top algorithm, then recent PQC events and the catalog identifiers seen. Press `t` to list the servers of the TLS, QUIC and SSH key exchanges with whether the server or the client should upgrade, and `r` to mask their names. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
 
-![PQSee dashboard in the NEON theme during a 30-second loopback capture](https://raw.githubusercontent.com/ncsa/pqsee/main/src/getting-started/demo/live-en0.svg)
+![PQSee dashboard in the NEON theme during a 30-second replay of test traffic](https://raw.githubusercontent.com/ncsa/pqsee/main/src/getting-started/demo/live-en0.svg)
 
 ## Optional community reports
 
