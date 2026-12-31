@@ -46,7 +46,13 @@ Use PQSee to build a network-based cryptographic inventory, establish a migratio
 **[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](docs/pdf/pqsee-tutorial.pdf)**
 ## Getting started
 
-Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
+PQSee works in your browser, using a lightweight Linux VM to demonstrate its parsing capabilities.
+
+<p align="center">
+  <a href="https://postquantum.web.illinois.edu/demo/"><img src="assets/try-in-browser.svg" width="460" alt="Try PQSee in your browser: a Linux virtual machine in WebAssembly, nothing to install"></a>
+</p>
+
+You can also try PQSee on sample data on your local computer. It takes one command, and you do not need administrator rights. Run it in an empty folder:
 
 **macOS, Linux and WSL 2**
 
