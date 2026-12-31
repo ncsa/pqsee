@@ -264,7 +264,7 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, exte
     }
     // An hour can have two files, as the time in the name has two forms.
     let hour = |archive: &Archive| (archive.day.clone(), archive.proto.name(), archive.hour);
-    let mut archives = gz::without_copies(archives, |archive| &archive.path, hour);
+    let mut archives = gz::without_copies(archives, |archive| &archive.path, |archive| Some(vec![hour(archive)]));
     let mut seen = HashSet::new();
     for archive in &mut archives {
         archive.same_hour = !seen.insert(hour(archive));
@@ -1036,6 +1036,16 @@ mod tests {
         assert_eq!(counted(), (1, 3));
         write("ssl.11_00_00-12_00_00.log.gz", &["x25519"]);
         assert_eq!(counted(), (2, 4));
+        // A link to the log of another hour or day adds nothing.
+        #[cfg(unix)]
+        {
+            let log = day.join("ssl.11_00_00-12_00_00.log.gz");
+            let next = dir.path().join("2027-01-01");
+            fs::create_dir(&next).unwrap();
+            fs::hard_link(&log, day.join("ssl.12_00_00-13_00_00.log.gz")).unwrap();
+            std::os::unix::fs::symlink(&log, next.join("ssl.11_00_00-12_00_00.log.gz")).unwrap();
+            assert_eq!(counted(), (2, 4));
+        }
     }
 
     #[test]

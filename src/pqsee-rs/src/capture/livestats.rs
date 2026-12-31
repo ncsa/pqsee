@@ -625,7 +625,7 @@ struct Counts {
     quic: [(u64, u64); 2],
     /// The latest handshake fields, one for each kind of field.
     wire: VecDeque<Event>,
-    // One event for each catalog match in use. Names refer to the built-in catalog.
+    // One event for each catalog match in use. Names refer to the catalog of the run.
     pqc_events: VecDeque<PqcEvent>,
     /// The QUIC connections whose PQC key exchange is an event already, by
     /// uid, so that their record at the end of the connection adds no second one.
@@ -1920,7 +1920,7 @@ mod tests {
         ] {
             assert_eq!(transition::traditional("signature_scheme", &signature_scheme(code)), Some(group), "{code:#x}");
             // The details of a row show the priority of the same name.
-            assert_eq!(transition::of_name(&signature_scheme(code)), Some(group.0), "{code:#x}");
+            assert_eq!(transition::of_name(Catalog::builtin(), &signature_scheme(code)), Some(group.0), "{code:#x}");
         }
         assert_eq!(signature_scheme(0x1234), "0x1234");
     }

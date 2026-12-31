@@ -8,16 +8,33 @@ use std::path::Path;
 
 use flate2::bufread::MultiGzDecoder;
 
+use crate::capture::file_id;
+
 /// Calls `visit` with each line of a gzip file, without the trailing `\n`.
 /// A final line without a newline is still visited. Concatenated gzip members
 /// are read in sequence, as `gzip -cd` does.
-pub fn for_each_line<E>(path: &Path, mut visit: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E>
+pub fn for_each_line<E>(path: &Path, visit: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E>
 where
     E: From<io::Error>,
 {
     let file = File::open(path)?;
     let decoder = MultiGzDecoder::new(BufReader::with_capacity(1 << 18, file));
-    let mut reader = BufReader::with_capacity(1 << 20, decoder);
+    lines(BufReader::with_capacity(1 << 20, decoder), visit)
+}
+
+/// As [`for_each_line`], also of a file that is not compressed. Its bytes decide, as `ssl.log` can be a
+/// link to `ssl.log.gz`; an empty `.gz` file is still damaged.
+pub fn for_each_plain_line<E>(path: &Path, visit: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E>
+where
+    E: From<io::Error>,
+{
+    if path.extension().is_some_and(|extension| extension == "gz") && path.metadata()?.len() == 0 {
+        return for_each_line(path, visit);
+    }
+    lines(open(path)?, visit)
+}
+
+fn lines<E: From<io::Error>>(mut reader: impl BufRead, mut visit: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
     let mut line = Vec::with_capacity(4096);
     loop {
         line.clear();
@@ -38,7 +55,7 @@ fn open(path: &Path) -> io::Result<Box<dyn BufRead>> {
     Ok(if gzip { Box::new(BufReader::with_capacity(1 << 18, MultiGzDecoder::new(file))) } else { Box::new(file) })
 }
 
-pub(crate) fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
+fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
     let (mut a, mut b) = (open(a)?, open(b)?);
     loop {
         let (left, right) = (a.fill_buf()?, b.fill_buf()?);
@@ -54,23 +71,55 @@ pub(crate) fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
     }
 }
 
-/// Leaves out each file with the content of an earlier one that has the same `key`, and says so.
-/// Files with different content can hold the records of two sensors, so they stay.
-pub fn without_copies<T, K: Eq + Hash>(files: Vec<T>, path: impl Fn(&T) -> &Path, key: impl Fn(&T) -> K) -> Vec<T> {
-    let mut kept: Vec<T> = Vec::with_capacity(files.len());
-    let mut by_key: HashMap<K, Vec<usize>> = HashMap::new();
-    for file in files {
-        let others = by_key.entry(key(&file)).or_default();
-        // A file that cannot be read stays: reading it gives the error.
-        let copied = others.iter().map(|&i| path(&kept[i])).find(|other| same_content(other, path(&file)).unwrap_or(false));
-        if let Some(original) = copied {
-            eprintln!("Warning: {} has the same content as {}, so only the latter is read.", path(&file).display(), original.display());
-            continue;
+/// Leaves out a file that is given twice, under whatever path or link, and one with the content of
+/// another one that shares a key with it, with a warning. The first of them stays. Files with different
+/// content can hold the records of two sensors, so they stay, as do equal ones without a common key.
+/// `keys` is `None` for what is no file.
+pub fn without_copies<T, K: Eq + Hash>(files: Vec<T>, path: impl Fn(&T) -> &Path, keys: impl Fn(&T) -> Option<Vec<K>>) -> Vec<T> {
+    // For each file an earlier one that it repeats, or itself.
+    let mut earlier: Vec<usize> = (0..files.len()).collect();
+    fn first(earlier: &mut [usize], mut i: usize) -> usize {
+        while earlier[i] != i {
+            earlier[i] = earlier[earlier[i]];
+            i = earlier[i];
         }
-        others.push(kept.len());
-        kept.push(file);
+        i
     }
-    kept
+    let join = |earlier: &mut [usize], a: usize, b: usize| {
+        let (a, b) = (first(earlier, a), first(earlier, b));
+        earlier[a.max(b)] = a.min(b);
+    };
+    let (mut ids, mut by_key) = (HashMap::new(), HashMap::<K, Vec<usize>>::new());
+    for (i, file) in files.iter().enumerate() {
+        let Some(keys) = keys(file) else { continue };
+        if let Some(id) = file_id(path(file)) {
+            let same = *ids.entry(id).or_insert(i);
+            join(&mut earlier, same, i);
+        }
+        for key in keys {
+            by_key.entry(key).or_default().push(i);
+        }
+    }
+    for alike in by_key.into_values().filter(|alike| alike.len() > 1) {
+        let mut different: Vec<usize> = Vec::new();
+        for b in alike {
+            // A file that cannot be read stays: reading it gives the error.
+            let copied = different.iter().copied().find(|&a| {
+                first(&mut earlier, a) == first(&mut earlier, b) || same_content(path(&files[a]), path(&files[b])).unwrap_or(false)
+            });
+            match copied {
+                Some(a) => join(&mut earlier, a, b),
+                None => different.push(b),
+            }
+        }
+    }
+    for i in 0..files.len() {
+        let original = first(&mut earlier, i);
+        if original != i {
+            eprintln!("Warning: {} has the same content as {}, so only the latter is read.", path(&files[i]).display(), path(&files[original]).display());
+        }
+    }
+    files.into_iter().enumerate().filter(|(i, _)| earlier[*i] == *i).map(|(_, file)| file).collect()
 }
 
 #[cfg(test)]
@@ -95,9 +144,46 @@ mod tests {
         let long = vec![7; 600_000];
         let files = vec![write("a", &long), write("a.gz", &long), write("b", b"x"), write("b.gz", b"xy"), write("c", &long)];
         let expected = [&files[0], &files[2], &files[3], &files[4]].map(Clone::clone);
-        assert_eq!(without_copies(files, |p| p, |p| p.with_extension("")), expected);
+        assert_eq!(without_copies(files, |p| p, |p| Some(vec![p.with_extension("")])), expected);
         // An unreadable file is not a copy.
         let missing = vec![dir.path().join("d"), dir.path().join("d")];
-        assert_eq!(without_copies(missing, |p| p, |_| 0).len(), 2);
+        assert_eq!(without_copies(missing, |p| p, |_| Some(vec![0])).len(), 2);
+        // A link is the file itself, whatever its key, also when its key shows that two others are copies.
+        #[cfg(unix)]
+        {
+            std::fs::hard_link(dir.path().join("a"), dir.path().join("link")).unwrap();
+            let files: Vec<(std::path::PathBuf, u8)> = [("a", 1), ("c", 2), ("link", 2), ("b", 3)].map(|(name, key)| (dir.path().join(name), key)).to_vec();
+            for turn in 0..files.len() {
+                let mut turned = files.clone();
+                turned.rotate_left(turn);
+                let kept = without_copies(turned, |(p, _)| p, |(_, key)| Some(vec![*key]));
+                assert_eq!(kept.len(), 2, "{kept:?}");
+                assert!(kept.contains(&files[3]));
+            }
+        }
+    }
+
+    #[test]
+    fn the_bytes_tell_whether_a_log_is_compressed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        io::Write::write_all(&mut gz, b"1\n2").unwrap();
+        let count = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            let mut lines = Vec::new();
+            for_each_plain_line(&path, |line| {
+                lines.push(line.to_vec());
+                Ok::<(), io::Error>(())
+            })
+            .map(|()| lines.concat())
+        };
+        let compressed = gz.finish().unwrap();
+        for (name, bytes) in [("ssl.log", &b"1\n2\n"[..]), ("ssl.log", &compressed), ("ssl.log.gz", &compressed), ("ssl.log.gz", b"1\n2")] {
+            assert_eq!(count(name, bytes).unwrap(), b"12", "{name}");
+        }
+        assert_eq!(count("ssl.log", b"").unwrap(), b"");
+        assert!(count("ssl.log.gz", b"").is_err());
+        assert!(count("ssl.log", &compressed[..compressed.len() - 9]).is_err());
     }
 }

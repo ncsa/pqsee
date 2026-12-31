@@ -335,8 +335,8 @@ struct Tables {
     ports: Counter,
     /// (role, software bucket) → [records, PQC records]
     ssh_versions: HashMap<(&'static str, &'static str), [u64; 2]>,
-    /// (domain, ecosystem, certificate-size bucket) → [resumed, not resumed]
-    readiness: HashMap<(String, &'static str, &'static str), [u64; 2]>,
+    /// (domain, ecosystem, certificate-size bucket) → [resumed, not resumed, not logged]
+    readiness: HashMap<(String, &'static str, &'static str), [u64; 3]>,
 }
 
 fn add(into: &mut Counter, from: Counter) {
@@ -357,10 +357,9 @@ impl Tables {
             slot[0] += a;
             slot[1] += b;
         }
-        for (key, [a, b]) in other.readiness {
+        for (key, counts) in other.readiness {
             let slot = self.readiness.entry(key).or_default();
-            slot[0] += a;
-            slot[1] += b;
+            slot.iter_mut().zip(counts).for_each(|(sum, n)| *sum += n);
         }
     }
 }
@@ -376,8 +375,13 @@ struct Algorithms {
 impl Algorithms {
     /// `entry`: as in [`transition::classify_entry`].
     fn id(&mut self, entry: Option<&'static Identifier>, field: &str, name: &str) -> u32 {
+        self.id_as(entry, field, name, name)
+    }
+
+    /// As [`Self::id`], with another name in the tables than the one that decides.
+    fn id_as(&mut self, entry: Option<&'static Identifier>, field: &str, name: &str, shown: &str) -> u32 {
         let priority = transition::classify_entry(entry, field, name).map_or("", |v| v.priority.name());
-        let row = [name, classify_posture(entry, field, name), priority].map(str::to_string);
+        let row = [shown, classify_posture(entry, field, name), priority].map(str::to_string);
         *self.ids.entry(row.clone()).or_insert_with(|| {
             self.rows.push(row);
             self.rows.len() as u32 - 1
@@ -498,7 +502,7 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let mut twice: HashMap<(u32, bool), u64> = HashMap::new();
     let mut asns: HashMap<(PyLookup, u32), u64> = HashMap::new();
     let mut ports: HashMap<(i32, u32), u64> = HashMap::new();
-    let mut resumed_counts: HashMap<u32, [u64; 2]> = HashMap::new();
+    let mut resumed_counts: HashMap<u32, [u64; 3]> = HashMap::new();
 
     let mut number = 0;
     gz::for_each_line(path, |line| {
@@ -534,8 +538,12 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
             && (!edu || (domain.len() > 4 && domain.ends_with(".edu"))) {
                 let domain = domains.id(&domain);
                 *domain_counts.entry((domain, curve)).or_default() += 1;
-                let resumed = matches!(resumed, Some(Val::Bool(true)));
-                resumed_counts.entry(domain).or_default()[usize::from(!resumed)] += 1;
+                let answer = match resumed {
+                    Some(Val::Bool(true)) => 0,
+                    Some(Val::Bool(false)) => 1,
+                    _ => 2,
+                };
+                resumed_counts.entry(domain).or_default()[answer] += 1;
             }
         if !edu
             && let Some(port) = port.as_ref().and_then(Val::as_int) {
@@ -585,12 +593,10 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         let key = algorithms.key([s("TLS"), Part::I(port.into()), s(port_service(port.into()))], c);
         *tables.ports.entry(key).or_default() += n;
     }
-    for (d, [yes, no]) in resumed_counts {
+    for (d, counts) in resumed_counts {
         let domain = domains.names[d as usize].clone();
         let eco = py_extract_etld1(&domain).1;
-        let slot = tables.readiness.entry((domain, eco, "(unknown)")).or_default();
-        slot[0] += yes;
-        slot[1] += no;
+        tables.readiness.insert((domain, eco, "(unknown)"), counts);
     }
     Ok(tables)
 }
@@ -707,7 +713,11 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                         let known = certificate_oid(text, oid);
                         let value = certificate_value(field, ctx.catalog, text, known);
                         let entry = certificate_entry(field, ctx.catalog, text, known);
-                        let kw = algorithms.id(entry, field, if value.is_empty() { MISSING } else { &value });
+                        let value = if value.is_empty() { MISSING } else { &*value };
+                        // The name of the catalog, as in transition-status.csv, joins records with the
+                        // name of an algorithm and those with only its OID.
+                        let shown = entry.filter(|id| id.is_post_quantum()).map_or(value, |id| &id.name);
+                        let kw = algorithms.id_as(entry, field, value, shown);
                         signatures.insert((name.to_string(), oid.to_string()), kw);
                         kw
                     }
@@ -842,7 +852,7 @@ fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
     }
     files.sort();
     // The time in a name has two forms, so a folder can hold an hour two times.
-    Ok(gz::without_copies(files, |(path, _)| path, |(path, _)| path.to_string_lossy().replace(':', "_")))
+    Ok(gz::without_copies(files, |(path, _)| path, |(path, _)| Some(vec![path.to_string_lossy().replace(':', "_")])))
 }
 
 /// Replaces entities with fewer than `min_count` records by an "Other" bucket, then orders rows
@@ -1054,14 +1064,15 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     )?;
 
     let mut readiness: Vec<_> = tables.readiness.into_iter().collect();
-    readiness.sort_by(|a, b| (b.1[0] + b.1[1]).cmp(&(a.1[0] + a.1[1])).then_with(|| a.0.cmp(&b.0)));
+    readiness.sort_by(|a, b| b.1.iter().sum::<u64>().cmp(&a.1.iter().sum()).then_with(|| a.0.cmp(&b.0)));
     let readiness_rows: Vec<Vec<Cell>> = readiness
         .into_iter()
-        .filter(|((domain, _, _), [yes, no])| i128::from(yes + no) >= i128::from(min_count) || domain == MISSING)
-        .map(|((domain, eco, bucket), [yes, no])| {
-            let total = yes + no;
-            let pct = if total > 0 { py_round(yes as f64 / total as f64 * 100.0, 2) } else { 0.0 };
-            row![domain, eco, bucket, total, yes, no, pct]
+        .filter(|((domain, _, _), counts)| i128::from(counts.iter().sum::<u64>()) >= i128::from(min_count) || domain == MISSING)
+        .map(|((domain, eco, bucket), [yes, no, unknown])| {
+            // The share is of the records that say it, and empty without any.
+            let known = yes + no;
+            let pct = if known > 0 { py_round(yes as f64 / known as f64 * 100.0, 2).into() } else { Cell::from("") };
+            row![domain, eco, bucket, known + unknown, yes, no, pct]
         })
         .collect();
     write_table(
@@ -1235,7 +1246,7 @@ mod tests {
         let out = dir.path().join("signatures");
         enrich_files(&[(log, Proto::X509)], &out, &Options { min_count: 1, asn_tsv: Some(table.clone()), ..Options::default() }).unwrap();
         let text = fs::read_to_string(out.join("domains.csv")).unwrap();
-        for (name, class) in [("1.3.6.1.4.1.22554.2.18.1", PQC_POSTURE), ("sha256WithRSAEncryption", "Modern Classical"), ("1.2.643.99.1", "Other"), (MISSING, "Other")] {
+        for (name, class) in [("haetae2", PQC_POSTURE), ("sha256WithRSAEncryption", "Modern Classical"), ("1.2.643.99.1", "Other"), (MISSING, "Other")] {
             assert!(text.lines().any(|line| line.contains(name) && line.contains(class)), "{name}: {text}");
         }
         // An IPv6 address has no country in the table.
@@ -1373,7 +1384,31 @@ mod tests {
         assert_eq!(ends(&ports, "TLS", &format!("curveSM2MLKEM768,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", &format!("example.org,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", ",Other,1,0,not-determined"), 1, "{ports}");
-        assert_eq!(ends(&domains, "X.509", &format!("1.2.3.4,{PQC_POSTURE},2,2,post-quantum-not-nist")), 1, "{domains}");
+        assert_eq!(ends(&domains, "X.509", &format!("ExampleSign,{PQC_POSTURE},2,2,post-quantum-not-nist")), 1, "{domains}");
+    }
+
+    /// One algorithm has one row, whether the log has its name, its OID or both.
+    #[test]
+    fn a_certificate_algorithm_has_one_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let record = |name: &str, oid: &str| format!("{{\"certificate.sig_alg\":\"{name}\",\"pqsee.sig_alg_oid\":\"{oid}\",\"san.dns\":[\"a.example.org\"]}}\n");
+        let logs = [("ML-DSA-65", ""), ("2.16.840.1.101.3.4.3.18", ""), ("", "2.16.840.1.101.3.4.3.18"), ("ML-DSA-65", "2.16.840.1.101.3.4.3.18"),
+            ("ecdsa-with-SHA256", ""), ("1.2.840.10045.4.3.2", "")].map(|(name, oid)| record(name, oid)).concat();
+        let out = enriched(dir.path(), &[(Proto::X509, logs)], Options { min_count: 1, ..Options::default() }).unwrap();
+        let domains = fs::read_to_string(out.join("domains.csv")).unwrap();
+        let rows: Vec<&str> = domains.lines().skip(1).map(|line| line.split_once("Other,").unwrap().1).collect();
+        assert_eq!(rows, ["ML-DSA-65,PQC / Hybrid,4,4,post-quantum", "ecdsa-with-SHA256,Modern Classical,2,0,not-determined"]);
+    }
+
+    /// A record that does not say whether it resumed a session is in no share.
+    #[test]
+    fn resumption_is_a_share_of_the_records_that_have_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let record = |domain: &str, resumed: &str| format!("{{\"curve\":\"x25519\",\"server_name\":\"{domain}\"{resumed}}}\n");
+        let logs = ["", ",\"resumed\":null", ",\"resumed\":true", ",\"resumed\":false"].map(|resumed| record("a.org", resumed)).concat() + &record("b.org", "");
+        let out = enriched(dir.path(), &[(Proto::Ssl, logs)], Options { min_count: 1, ..Options::default() }).unwrap();
+        let table = fs::read_to_string(out.join("tls-readiness.csv")).unwrap();
+        assert_eq!(table.lines().skip(1).collect::<Vec<_>>(), ["a.org,Other,(unknown),4,1,1,50.0", "b.org,Other,(unknown),1,0,0,"]);
     }
 
     /// Zeek writes `unknown-N` for a group and a dotted OID where it has no name. PQSee can have one.

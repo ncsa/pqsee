@@ -65,7 +65,7 @@ pub mod x509;
 mod zeek_names;
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap, HashMap, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::fmt;
 use std::io;
 use std::net::IpAddr;
@@ -467,43 +467,20 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
 /// Leaves out a capture that is given twice, under whatever path or link, and one that is the
 /// compressed copy of another one, or the reverse, with a warning. The first of them stays.
 pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
-    // The files that are one, as the position of the first.
-    let mut first: Vec<usize> = (0..captures.len()).collect();
-    let join = |first: &mut Vec<usize>, a: usize, b: usize| {
-        let (low, high) = (first[a].min(first[b]), first[a].max(first[b]));
-        first.iter_mut().filter(|at| **at == high).for_each(|at| *at = low);
-    };
-    let (mut files, mut names) = (HashMap::new(), BTreeMap::<PathBuf, Vec<usize>>::new());
-    for (i, path) in captures.iter().enumerate() {
+    // Copies have one name before compression. Equal files with other names can come from two sensors.
+    let names = |path: &PathBuf| {
         // Standard input is no file, also when a file has its name. A pipe can be read only once.
         if path == Path::new("-") || !path.is_file() {
-            continue;
+            return None;
         }
-        let Some((real, id)) = path.canonicalize().ok().and_then(|real| Some((real.clone(), file_id(&real)?))) else { continue };
-        let same = *files.entry(id).or_insert(i);
-        join(&mut first, same, i);
         // A link and its file can both have the name of a compressed copy.
+        let real = path.canonicalize().ok()?;
         let folder = path.parent().map(|folder| if folder.as_os_str().is_empty() { Path::new(".") } else { folder });
         let link = folder.and_then(|folder| folder.canonicalize().ok()).zip(path.file_name()).map(|(folder, name)| folder.join(name));
-        for name in link.into_iter().chain([real]) {
-            names.entry(without_gz(&name)).or_default().push(i);
-        }
-    }
-    // Copies have one name before compression. Equal files with other names can come from two sensors.
-    // At most two files have one, so the first of them stands for all that are not the other.
-    for alike in names.values() {
-        let a = alike[0];
-        for &b in &alike[1..] {
-            // A file that cannot be read stays: reading it gives the error.
-            if first[a] != first[b] && crate::gz::same_content(&captures[a], &captures[b]).unwrap_or(false) {
-                join(&mut first, a, b);
-            }
-        }
-    }
-    for (i, &at) in first.iter().enumerate().filter(|(i, at)| i != *at) {
-        eprintln!("Warning: {} has the same content as {}, so only the latter is read.", captures[i].display(), captures[at].display());
-    }
-    captures.into_iter().enumerate().filter(|(i, _)| first[*i] == *i).map(|(_, path)| path).collect()
+        let (real, link) = (without_gz(&real), link.map(|link| without_gz(&link)));
+        Some(link.into_iter().filter(|link| *link != real).chain([real.clone()]).collect())
+    };
+    crate::gz::without_copies(captures, |path| path, names)
 }
 
 /// What names a file or a folder itself, so that links to it are the same.
@@ -561,10 +538,9 @@ pub fn extended_plain_logs(dir: &Path) -> String {
 /// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
 /// in the UTC hour of its `ts`, and returns how many records it wrote.
 pub fn archive_plain_logs(dir: &Path, output: &Path, extended: bool) -> io::Result<u64> {
-    use std::io::BufRead;
     let mut writer = writer::HourlyWriter::new(output);
     let mut records = Ledger::new();
-    for (kind, path) in crate::gz::without_copies(plain_logs(dir, extended), |(_, path)| path, |(kind, _)| kind.name()) {
+    for (kind, path) in crate::gz::without_copies(plain_logs(dir, extended), |(_, path)| path, |(kind, _)| Some(vec![kind.name()])) {
         let mut number = 0;
         let mut visit = |line: &[u8]| -> io::Result<()> {
             number += 1;
@@ -589,13 +565,7 @@ pub fn archive_plain_logs(dir: &Path, output: &Path, extended: bool) -> io::Resu
             writer.write(record, std::str::from_utf8(line).map_err(|_| not_json())?)?;
             Ok(())
         };
-        if path.extension().is_some_and(|extension| extension == "gz") {
-            crate::gz::for_each_line(&path, &mut visit)?;
-        } else {
-            for line in io::BufReader::new(std::fs::File::open(&path)?).split(b'\n') {
-                visit(&line?)?;
-            }
-        }
+        crate::gz::for_each_plain_line(&path, &mut visit)?;
     }
     writer.finish()?;
     Ok(records.total())
@@ -1480,6 +1450,18 @@ mod plain_log_tests {
         let out = dir.path().join("archive");
         assert_eq!(archive_plain_logs(dir.path(), &out, false).unwrap(), 1);
         assert!(archive_plain_logs(dir.path(), &out, true).is_err());
+    }
+
+    /// The link has the name of a plain log and the bytes of a compressed one.
+    #[test]
+    #[cfg(unix)]
+    fn a_link_to_a_compressed_log_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut gz = flate2::write::GzEncoder::new(std::fs::File::create(dir.path().join("ssl.log.gz")).unwrap(), flate2::Compression::fast());
+        io::Write::write_all(&mut gz, b"{\"ts\":1735689600.5}\n").unwrap();
+        gz.finish().unwrap();
+        std::os::unix::fs::symlink("ssl.log.gz", dir.path().join("ssl.log")).unwrap();
+        assert_eq!(archive_plain_logs(dir.path(), &dir.path().join("archive"), false).unwrap(), 1);
     }
 
     #[test]

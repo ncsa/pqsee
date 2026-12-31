@@ -234,8 +234,8 @@ impl Columns {
 }
 
 /// The transition priority of an algorithm, for the details and the upgrade targets.
-fn priority(name: &str) -> (Style, &'static str) {
-    match transition::of_name(name) {
+fn priority(catalog: &'static Catalog, name: &str) -> (Style, &'static str) {
+    match transition::of_name(catalog, name) {
         None | Some(Priority::Undetermined | Priority::Pqc) => (Style::Dim, ""),
         Some(p @ (Priority::Immediate | Priority::Quick)) => (Style::Warn, p.short()),
         Some(p) => (Style::Dim, p.short()),
@@ -335,6 +335,9 @@ impl Sample {
 
 struct Dashboard {
     sample: Sample,
+    /// The identifier catalog of the run, and how the events show its names.
+    listed: &'static Catalog,
+    names: components::Names,
     source: String,
     replay: bool,
     extended: bool,
@@ -428,6 +431,8 @@ impl Dashboard {
     fn new(stats: &LiveStats) -> Self {
         Self {
             sample: Sample::read(stats),
+            listed: stats.setup.catalog,
+            names: components::Names::new(stats.setup.catalog),
             source: printable(&stats.setup.interface),
             replay: stats.setup.replay.is_some(),
             extended: stats.setup.extended,
@@ -903,7 +908,7 @@ impl Dashboard {
                     share(*count, m.used.1),
                     ratio((*count, m.used.1))
                 );
-                let (style, priority) = priority(name);
+                let (style, priority) = priority(self.listed, name);
                 let line = fitted(left, name_width).add(Style::Plain, right).add(style, format!("  {priority}"));
                 fitted(line, inner)
             })
@@ -1162,7 +1167,7 @@ impl Dashboard {
         // Keep room for X25519+ML-KEM-768 on compact screens whenever the types allow it.
         let type_width = events
             .clone()
-            .map(|event| components::lookup(event.name).0.len())
+            .map(|event| self.names.lookup(event.name).0.len())
             .max()
             .unwrap_or(0)
             .max(width.saturating_sub(30).clamp(10, 12));
@@ -1175,7 +1180,7 @@ impl Dashboard {
             .unwrap_or(0);
         let algorithm = events
             .clone()
-            .map(|event| match components::lookup(event.name).1 {
+            .map(|event| match self.names.lookup(event.name).1 {
                 ("-", pqc) => pqc.len(),
                 (classical, pqc) => classical.len() + 3 + pqc.len(),
             })
@@ -1198,7 +1203,7 @@ impl Dashboard {
                 .time
                 .map(|ts| ts.to_zoned(zone.clone()).strftime("%H:%M:%S").to_string())
                 .unwrap_or_else(|| "--:--:--".into());
-            let (kind, (classical, pqc)) = components::lookup(event.name);
+            let (kind, (classical, pqc)) = self.names.lookup(event.name);
             let prefix = if classical == "-" {
                 String::new()
             } else if classical.len() + pqc.len() + 3 <= name_width {
@@ -1403,7 +1408,7 @@ impl Dashboard {
             line = line
                 .add(chose, format!(" {}", fit(&clip(&key.chosen, CHOICE - 1), CHOICE - 1)));
             if wide > 0 {
-                let (style, text) = priority(&key.chosen);
+                let (style, text) = priority(self.listed, &key.chosen);
                 line = line.add(style, format!(" {}", fit(text, wide - 1)));
             }
             line = line
@@ -2690,6 +2695,35 @@ mod tests {
         assert!(at("--:--:--") < at("pq.example.net:443") && at("pq.example.net:443") < at("Hybrid KEM"), "{line}");
     }
 
+    /// The events, the details and the targets name and rank algorithms by `--catalog`.
+    #[test]
+    fn the_dashboard_uses_the_catalog_of_the_run() {
+        let catalog: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            ssh-kex,example-kem@example.org,ExampleSSH,,Example,kem,Example,experimental,,local\n\
+            tls-group,0xfeff,X25519Example,,Example,hybrid-kem,Example,experimental,,local\n\
+            tls-sigscheme,0xfefe,ExampleSign,,,composite-signature,Example,experimental,,local\n").unwrap()));
+        let mut stats = stats(true);
+        let setup = &mut Arc::get_mut(&mut stats).unwrap().setup;
+        (setup.catalog, setup.tui) = (catalog, true);
+        lock(&stats.counts).tally = LiveTally::new(catalog, false);
+        stats.show(Kind::Ssh, r#"{"ts":1,"kex_alg":"example-kem@example.org","id.resp_h":"192.0.2.1","id.resp_p":22}"#);
+        stats.show(Kind::Ssh, r#"{"ts":2,"kex_alg":"sntrup761x25519-sha512@openssh.com","id.resp_h":"192.0.2.2","id.resp_p":22}"#);
+        stats.show(Kind::Ssl, r#"{"ts":3,"pqsee.group":65279,"curve":"unknown-65279","pqsee.server_signature":65278,"id.resp_h":"192.0.2.3","id.resp_p":443}"#);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        let events: Vec<String> = view.event_lines(4, 60).iter().map(|line| line.render(60, false)).collect();
+        for (name, kind) in [("ExampleSSH", " KEM "), ("X25519 + Example", "Hybrid KEM"), ("ExampleSign", "Composite")] {
+            assert!(events.iter().any(|line| line.trim_end().ends_with(name) && line.contains(kind) && !line.contains('?')), "{name}: {events:#?}");
+        }
+        for (name, label) in [("ExampleSSH", "not NIST"), ("X25519Example", "not NIST"), ("ExampleSign", "not NIST"), ("x25519", "quickly"),
+            ("sntrup761x25519-sha512@openssh.com", ""), ("mldsa65", "")] {
+            assert_eq!(priority(view.listed, name).1, label, "{name}");
+        }
+        view.key(Key::Targets);
+        let lines = screen(&view, 111, 40);
+        assert!(row(&lines, "192.0.2.1").contains("not NIST") && !row(&lines, "192.0.2.2").contains("not NIST"), "{}", lines.join("\n"));
+    }
+
     #[test]
     fn details_and_targets_show_the_transition_priority() {
         let mut stats = stats(false);
@@ -2700,13 +2734,13 @@ mod tests {
         for curve in ["prime256v1", "secp384r1"] {
             stats.show(Kind::X509, &format!(r#"{{"certificate.key_alg":"id-ecPublicKey","certificate.curve":"{curve}","certificate.sig_alg":"ecdsa-with-SHA256"}}"#));
         }
-        assert_eq!(priority("sntrup761x25519-sha512@openssh.com").1, "not NIST");
-        assert_eq!(priority("id-ecPublicKey prime256v1").1, "quickly");
-        assert_eq!(priority("id-ecPublicKey secp384r1").1, "after 2028");
+        assert_eq!(priority(Catalog::builtin(), "sntrup761x25519-sha512@openssh.com").1, "not NIST");
+        assert_eq!(priority(Catalog::builtin(), "id-ecPublicKey prime256v1").1, "quickly");
+        assert_eq!(priority(Catalog::builtin(), "id-ecPublicKey secp384r1").1, "after 2028");
         let mut view = Dashboard::new(&stats);
         view.refresh_sample(&stats);
         // The recorded name of a key keeps the space before its curve, which its priority depends on.
-        let keys: Vec<_> = lock(&stats.counts).names.iter().filter(|((slot, _), _)| *slot == Slot::Measure(Measure::CertKey)).map(|((_, name), _)| priority(name).1).collect();
+        let keys: Vec<_> = lock(&stats.counts).names.iter().filter(|((slot, _), _)| *slot == Slot::Measure(Measure::CertKey)).map(|((_, name), _)| priority(Catalog::builtin(), name).1).collect();
         assert_eq!(keys.len(), 2);
         assert!(keys.contains(&"quickly") && keys.contains(&"after 2028"), "{keys:?}");
         view.key(Key::ToggleDetail);

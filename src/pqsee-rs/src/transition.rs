@@ -312,11 +312,20 @@ pub fn traditional_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<
     listed.then(|| (verdict.priority, primitive(verdict.priority, verdict.label)))
 }
 
-/// The priority of a name that the live view shows, whichever protocol it is from.
-pub fn of_name(name: &str) -> Option<Priority> {
+/// The priority of a name that the live view shows, whichever protocol it is from, by the catalog of
+/// the run. What only the built-in catalog has is unlisted, so it has none.
+pub fn of_name(catalog: &'static Catalog, name: &str) -> Option<Priority> {
     const FIELDS: [&str; 6] = ["curve", "kex_alg", "host_key_alg", "certificate.sig_alg", "dnssec", "ike"];
-    if let Some(id) = FIELDS.iter().find_map(|field| catalogued(field, name)) {
+    let known = |catalog: &'static Catalog| {
+        let named = FIELDS.iter().find_map(|field| identifier_in(catalog, field, name).filter(|id| id.is_post_quantum()));
+        named.or_else(|| catalog.entries().find(|id| id.is_post_quantum() && id.name == name))
+    };
+    if let Some(id) = known(catalog) {
         return Some(endorsed(id));
+    }
+    // A rule for its traditional part can fit the name, as ssh-ed25519* does ssh-ed25519-ml-dsa-65.
+    if known(Catalog::builtin()).is_some() {
+        return None;
     }
     if let Some(curve) = name.strip_prefix("id-ecPublicKey ") {
         return certificate_key(None, "id-ecPublicKey", "", curve, None).map(|v| v.priority);
@@ -332,6 +341,17 @@ mod tests {
 
     fn of(field: &str, value: &str) -> &'static str {
         classify(field, value).map_or("none", |v| v.priority.name())
+    }
+
+    #[test]
+    fn what_the_catalog_of_the_run_lacks_has_no_priority() {
+        let other: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            tls-group,0xfeff,ExampleKEM,,Example,kem,Example,experimental,,local\n").unwrap()));
+        for id in Catalog::builtin().entries().filter(|id| id.is_post_quantum()) {
+            assert!(of_name(Catalog::builtin(), &id.name).is_some_and(Priority::is_post_quantum), "{}", id.name);
+            assert_eq!(of_name(other, &id.name), None, "{}", id.name);
+        }
+        assert_eq!(of_name(other, "ExampleKEM"), Some(Priority::PqcNotNist));
     }
 
     #[test]
@@ -376,7 +396,7 @@ mod tests {
         ] {
             assert_eq!(certificate_key(None, "id-ecPublicKey", "ecdsa", curve, None).unwrap().priority, priority, "{curve}");
         }
-        assert_eq!(of_name("id-ecPublicKey prime192v1"), Some(Priority::Immediate));
+        assert_eq!(of_name(Catalog::builtin(), "id-ecPublicKey prime192v1"), Some(Priority::Immediate));
     }
 
     #[test]

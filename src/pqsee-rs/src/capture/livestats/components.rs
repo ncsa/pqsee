@@ -1,8 +1,7 @@
 //! Short display names for the two parts of a catalog identifier.
-//! Only split entries classified as hybrid or composite in the built-in catalog.
+//! Only split entries classified as hybrid or composite in the catalog of the run.
 use crate::identifiers::{Catalog, Identifier};
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
 type Parts = (&'static str, &'static str);
 
@@ -15,21 +14,24 @@ pub(super) const TYPES: [(&str, &str); 6] = [
     ("stateful-signature", "Stateful sig"),
 ];
 
-pub(super) fn lookup(name: &'static str) -> (&'static str, Parts) {
-    static DISPLAY: LazyLock<HashMap<&str, (&str, Parts)>> = LazyLock::new(|| {
-        Catalog::builtin()
-            .entries()
-            .filter(|id| id.is_post_quantum())
-            .map(|id| {
-                let label = TYPES
-                    .iter()
-                    .find(|(kind, _)| *kind == id.kind)
-                    .map_or("?", |(_, label)| *label);
-                (id.name.as_str(), (label, components(id)))
-            })
-            .collect()
-    });
-    DISPLAY.get(name).copied().unwrap_or(("?", ("?", name)))
+/// The type and the parts of each post-quantum algorithm of a catalog, by its name there.
+pub(super) struct Names(HashMap<&'static str, (&'static str, Parts)>);
+
+impl Names {
+    pub(super) fn new(catalog: &'static Catalog) -> Self {
+        let entries = catalog.entries().filter(|id| id.is_post_quantum());
+        Names(entries.map(|id| {
+            let label = TYPES
+                .iter()
+                .find(|(kind, _)| *kind == id.kind)
+                .map_or("?", |(_, label)| *label);
+            (id.name.as_str(), (label, components(id)))
+        }).collect())
+    }
+
+    pub(super) fn lookup(&self, name: &'static str) -> (&'static str, Parts) {
+        self.0.get(name).copied().unwrap_or(("?", ("?", name)))
+    }
 }
 
 fn components(id: &'static Identifier) -> Parts {
@@ -37,6 +39,10 @@ fn components(id: &'static Identifier) -> Parts {
         id.kind.as_str(),
         "hybrid-kem" | "hybrid-signature" | "composite-signature"
     ) {
+        return ("-", &id.name);
+    }
+    // A custom catalog can leave the family empty.
+    if id.family.is_empty() {
         return ("-", &id.name);
     }
     // Some experimental code points have conflicting assignments.
@@ -106,8 +112,9 @@ mod tests {
 
     #[test]
     fn event_types_match_the_catalog_for_every_identifier() {
+        let names = Names::new(Catalog::builtin());
         for id in Catalog::builtin().entries().filter(|id| id.is_post_quantum()) {
-            let label = lookup(&id.name).0;
+            let label = names.lookup(&id.name).0;
             assert!(label.len() <= 12);
             assert!(TYPES.contains(&(id.kind.as_str(), label)), "{}", id.name);
         }
@@ -115,6 +122,7 @@ mod tests {
 
     #[test]
     fn catalog_components_preserve_pure_names_and_split_known_pairs() {
+        let names = Names::new(Catalog::builtin());
         for (name, parts) in [
             ("X25519MLKEM768", ("X25519", "ML-KEM-768")),
             ("SecP384r1MLKEM1024", ("P-384", "ML-KEM-1024")),
@@ -132,7 +140,7 @@ mod tests {
             ("TLS_ECDHE_BIKE_RSA_WITH_AES_256_GCM_SHA384 (s2n-tls)", ("ECDHE", "BIKE")),
             ("Composite ML-KEM prototype", ("?", "ML-KEM")),
         ] {
-            assert_eq!(lookup(name).1, parts, "{name}");
+            assert_eq!(names.lookup(name).1, parts, "{name}");
         }
     }
 }
