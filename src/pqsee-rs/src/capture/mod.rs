@@ -245,6 +245,8 @@ pub struct Summary {
     /// Captures that ended in a damaged or cut-off packet, with the reason.
     /// Their packets up to that point are kept, as Zeek does.
     pub damaged: Vec<String>,
+    /// Records left out because their packets have no date from the year 1 to 9999.
+    pub undated: u64,
     /// Why a live capture ended before its limit or a stop. The records before that are kept.
     pub live_failure: Option<String>,
 }
@@ -437,11 +439,21 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
         }
         if let Some(first) = pcap::Reader::probe(&path) {
             found.push((first, path));
+            continue;
         }
+        let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        if let Err(error) = std::fs::File::open(&path)
+            && [".pcap", ".cap"].iter().any(|kind| name.contains(kind)) {
+                return Err(io::Error::new(error.kind(), format!("{}: {error}", path.display())));
+            }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    let found = found.into_iter().map(|(_, path)| path).collect();
-    Ok(crate::gz::without_copies(found, |path: &PathBuf| path, |path| without_gz(path)))
+    Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
+}
+
+/// Leaves out a capture that is the compressed copy of another one, or the reverse, with a warning.
+pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
+    crate::gz::without_copies(captures, |path| path, |path| without_gz(path))
 }
 
 /// The name of a file before compression.
@@ -476,11 +488,17 @@ pub fn has_plain_logs(dir: &Path) -> bool {
 /// in the UTC hour of its `ts`, and returns how many records it wrote.
 pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
     use std::io::BufRead;
-    let not_json = || io::Error::new(io::ErrorKind::InvalidData, NOT_JSON_LOGS);
     let mut writer = writer::HourlyWriter::new(output);
     let mut records = 0;
     for (kind, path) in crate::gz::without_copies(plain_logs(dir), |(_, path)| path, |(kind, _)| kind.name()) {
+        let mut number = 0;
         let mut visit = |line: &[u8]| -> io::Result<()> {
+            number += 1;
+            let wrong = |what: &str| {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                io::Error::new(io::ErrorKind::InvalidData, format!("{name}, line {number}: {what}"))
+            };
+            let not_json = || wrong(NOT_JSON_LOGS);
             if line.iter().all(u8::is_ascii_whitespace) {
                 return Ok(());
             }
@@ -491,6 +509,9 @@ pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
                 Some(crate::json::Val::UInt(seconds)) => seconds as f64,
                 _ => return Err(not_json()),
             };
+            if !writer::has_date(time) {
+                return Err(wrong(&format!("the time {time} is after the year 9999 or before the year 1. The field ts is in seconds since 1970.")));
+            }
             writer.write(kind, time, std::str::from_utf8(line).map_err(|_| not_json())?)?;
             records += 1;
             Ok(())
@@ -770,6 +791,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         let ending = if stopped { "Stopped the replay after" } else { "Replayed" };
         livestats::message(&format!("{ending} {packets} {noun} of {replay_name}."));
     }
+    sink.summary.undated = sink.writer.undated();
     sink.summary.files = sink.writer.finish()?;
     let mut summary = sink.summary;
     let counters = decoder.counters;
@@ -881,6 +903,14 @@ mod plain_log_tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("x509.log"), "#separator \\x09\n#fields\tts\tfingerprint\n").unwrap();
         let error = archive_plain_logs(dir.path(), &dir.path().join("archive")).unwrap_err();
-        assert_eq!(error.to_string(), NOT_JSON_LOGS);
+        assert_eq!(error.to_string(), format!("x509.log, line 1: {NOT_JSON_LOGS}"));
+    }
+
+    #[test]
+    fn a_time_in_milliseconds_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("ssl.log"), "{\"ts\":1798675200.0}\n{\"ts\":1798675200000}\n").unwrap();
+        let error = archive_plain_logs(dir.path(), &dir.path().join("archive")).unwrap_err().to_string();
+        assert!(error.starts_with("ssl.log, line 2: the time 1798675200000 "), "{error}");
     }
 }

@@ -20,7 +20,8 @@
 - `domains.csv` and `tls-readiness.csv` find the registered domain with the [Public Suffix List](https://publicsuffix.org/). Before, sites below suffixes such as `co.nz` counted as one domain, which could then pass `--min-count`. `network-prefixes.csv` lists loopback, link-local and other reserved addresses as `Internal` for TLS, as it did for SSH.
 - A connection between two addresses of one network counts once in `asn-adoption.csv` and toward `--min-count`. Before, it counted twice, so 25 such connections passed the default minimum of 50.
 - `asn-adoption.csv` has one row name for each network number, also when the ASN table spells its owner in different ways. The `Other` row no longer takes one of the places of `--top-asns` and `--top-domains`.
-- Where a log has the number of a TLS group, the number decides in all reports. Before, a name with other capitalization counted as PQC in the extended report and not in the community report.
+- Where a log has the number of a TLS group, the number decides in the extended and community reports, in `transition-status.csv` and in the tables of `--enrich`. Before, a name with other capitalization counted as PQC in the extended report and not in the community report. The default summary and `daily-adoption.csv` still go by the logged name, so that they stay comparable with earlier versions. In the same way, the OID decides for a certificate key whose name is not known.
+- The summary says how certificates count: once in 24 hours when PQSee reads packets, and once for each record of a Zeek log.
 - With `--edu-only`, a network has the same name and ecosystem in its TLS and SSH rows, and `ports-services.csv` leaves out SSH as it did TLS.
 - Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
 - The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID.
@@ -44,7 +45,9 @@
 - After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
-- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy. Two different files for one hour are both read, and the hour counts once.
+- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
+- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Damaged lines of an ASN table are left out with a warning.
+- The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
 - `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.

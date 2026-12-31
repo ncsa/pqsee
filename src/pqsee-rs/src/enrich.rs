@@ -33,14 +33,14 @@ use std::sync::LazyLock;
 use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
-use crate::analyze::{certificate_value, group_number, Proto};
+use crate::analyze::{certificate_value, group_number, iso_day, Proto};
 use crate::asn::{PyLookup, PyTable};
 use crate::capture::tls::group_name;
 use crate::identifiers::Catalog;
 use crate::transition;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
 use crate::json::{field_str, parse_row, Val};
-use crate::pyfmt::{decode_ignore, py_float_repr, py_round, py_strip, write_table, Cell};
+use crate::pyfmt::{py_float_repr, py_round, py_strip, write_table, Cell};
 use crate::{gz, net, pool, row};
 
 /// The rules of the Public Suffix List with more than one label, such as `co.uk`, by
@@ -346,8 +346,8 @@ impl Context {
 }
 
 /// An error if a log line is not text. Without its broken bytes, a name could become another one.
-fn check_text(line: usize, bytes: &[u8]) -> io::Result<()> {
-    std::str::from_utf8(bytes).map(|_| ()).map_err(|_| io::Error::other(format!("line {line} is not valid UTF-8")))
+fn check_text(line: usize, bytes: &[u8]) -> io::Result<&str> {
+    std::str::from_utf8(bytes).map_err(|_| io::Error::other(format!("line {line} is not valid UTF-8")))
 }
 
 /// The error for a log line that is not a JSON object.
@@ -527,11 +527,10 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut number = 0;
     gz::for_each_line(path, |raw| {
         number += 1;
-        check_text(number, raw)?;
+        let raw = check_text(number, raw)?;
         // Python reads text with universal newlines, so a bare \r also ends a line.
-        for piece in raw.split(|b| *b == b'\r') {
-            let decoded = decode_ignore(piece);
-            let text = py_strip(&decoded);
+        for piece in raw.split('\r') {
+            let text = py_strip(piece);
             if text.is_empty() || text.starts_with('#') {
                 continue;
             }
@@ -634,23 +633,28 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     Ok(tables)
 }
 
-/// Reads a text file as Python does with `encoding="utf-8", errors="ignore"`
-/// and universal newlines.
-fn read_text_lines(path: &Path) -> io::Result<Vec<String>> {
+/// Reads the lines of an ASN table, with any newline. A name can be in another encoding, but a line
+/// with a broken address, number or country is left out: without the bytes it would say something else.
+fn read_table_lines(path: &Path) -> io::Result<Vec<String>> {
     let mut bytes = Vec::new();
     if path.extension().is_some_and(|e| e == "gz") {
         MultiGzDecoder::new(fs::File::open(path)?).read_to_end(&mut bytes)?;
     } else {
         bytes = fs::read(path)?;
     }
-    let text = decode_ignore(&bytes);
     let mut lines = Vec::new();
-    let mut rest = text.as_ref();
-    while !rest.is_empty() {
-        let end = rest.find(['\r', '\n']).unwrap_or(rest.len());
-        lines.push(rest[..end].to_string());
-        rest = &rest[end..];
-        rest = rest.strip_prefix("\r\n").or_else(|| rest.strip_prefix('\r')).or_else(|| rest.strip_prefix('\n')).unwrap_or(rest);
+    let mut damaged = 0;
+    for line in bytes.split(|b| matches!(b, b'\r' | b'\n')).filter(|line| !line.is_empty()) {
+        // The name is what follows the fourth tab.
+        let name = line.iter().enumerate().filter(|(_, b)| **b == b'\t').nth(3).map_or(line.len(), |(at, _)| at);
+        if std::str::from_utf8(&line[..name]).is_ok() {
+            lines.push(String::from_utf8_lossy(line).into_owned());
+        } else {
+            damaged += 1;
+        }
+    }
+    if damaged > 0 {
+        eprintln!("Warning: left out {damaged} damaged lines of the ASN table {}. Addresses in them count for no network.", path.display());
     }
     Ok(lines)
 }
@@ -683,7 +687,7 @@ fn directory_id(path: &Path) -> Option<PathBuf> {
 
 /// Recursively lists `ssl.*`, `ssh.*` and `x509.*` `.log.gz` files, following
 /// directory symlinks once each.
-fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
+fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
     static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
     let mut files = Vec::new();
     let mut seen = HashSet::new();
@@ -692,7 +696,18 @@ fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
     }
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) => {
+                let message = format!("Could not read the folder {}: {error}", dir.display());
+                // Other folders, such as `lost+found`, need not belong to the archive.
+                if dir == root || dir.file_name().is_some_and(|name| iso_day(&name.to_string_lossy()).is_some()) {
+                    return Err(EnrichError(message));
+                }
+                eprintln!("Warning: {message}");
+                continue;
+            }
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             match fs::metadata(&path) {
@@ -718,7 +733,7 @@ fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
     }
     files.sort();
     // The time in a name has two forms, so a folder can hold an hour two times.
-    gz::without_copies(files, |(path, _)| path, |(path, _)| path.to_string_lossy().replace(':', "_"))
+    Ok(gz::without_copies(files, |(path, _)| path, |(path, _)| path.to_string_lossy().replace(':', "_")))
 }
 
 /// Replaces entities with fewer than `min_count` records by an "Other" bucket, then orders rows
@@ -827,7 +842,7 @@ fn default_asn_tsv() -> Option<PathBuf> {
 
 /// Scans rotated Zeek JSON `.log.gz` archives and writes privacy-preserving enriched CSVs.
 pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result<Stats, EnrichError> {
-    enrich_files(&walk(input), output, options)
+    enrich_files(&walk(input)?, output, options)
 }
 
 /// Like [`enrich_archives`] for a given list of archives, such as the ones
@@ -836,7 +851,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let asn_tsv = options.asn_tsv.clone().or_else(default_asn_tsv);
     let filtered = match &asn_tsv {
         Some(path) if path.exists() => {
-            Some(filter_asn_lines(read_text_lines(path)?, options.us_only))
+            Some(filter_asn_lines(read_table_lines(path)?, options.us_only))
         }
         _ => None,
     };
@@ -1171,7 +1186,7 @@ mod tests {
         for name in ["ssl.10_00_00-11_00_00.log.gz", "ssh.a.log.gz", "x509.a.log.gz", "openssl.a.log.gz", "known_ssh.a.log.gz", "ssl.log"] {
             fs::write(dir.path().join(name), b"").unwrap();
         }
-        let found: Vec<String> = walk(dir.path()).iter().map(|(path, _)| path.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        let found: Vec<String> = walk(dir.path()).unwrap().iter().map(|(path, _)| path.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(found, ["ssh.a.log.gz", "ssl.10_00_00-11_00_00.log.gz", "x509.a.log.gz"]);
     }
 
@@ -1179,7 +1194,7 @@ mod tests {
     fn universal_newlines() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.tsv");
-        fs::write(&path, b"a\r\nb\rc\n\nd\xff").unwrap();
-        assert_eq!(read_text_lines(&path).unwrap(), ["a", "b", "c", "", "d"]);
+        fs::write(&path, b"a\r\nb\rc\n\nd\xff\n1\t2\t3\tU\xffS\tName\n1\t2\t3\tUS\tUniversit\xe9\n").unwrap();
+        assert_eq!(read_table_lines(&path).unwrap(), ["a", "b", "c", "1\t2\t3\tUS\tUniversit\u{fffd}"]);
     }
 }

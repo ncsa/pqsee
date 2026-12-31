@@ -423,6 +423,9 @@ fn warn_damaged(summary: &capture::Summary) {
     for damage in &summary.damaged {
         eprintln!("Warning: stopped reading at a damaged or cut-off packet ({damage}); kept the packets before it.");
     }
+    if summary.undated > 0 {
+        eprintln!("Warning: left out {} records of packets whose time is after the year 9999.", summary.undated);
+    }
     if summary.closed_early > 0 {
         eprintln!(
             "Note: tracked so many connections at once that {} of the least recently active ones ended early; a handshake still going on in them was cut short.",
@@ -779,7 +782,7 @@ fn main() -> ExitCode {
             if summary || captures.is_some() || live.is_some() {
                 // The folders of a Zeek archive follow the clock of the sensor.
                 let clock = if native_dates { " (UTC)" } else { "" };
-                match report::adoption_summary(&published.directory, clock, &published.other_pqc) {
+                match report::adoption_summary(&published.directory, clock, captures.is_some() || live.is_some(), &published.other_pqc) {
                     Ok(text) => print!("{text}"),
                     Err(error) => eprintln!("Could not summarize {}: {error}", published.directory.display()),
                 }
@@ -846,9 +849,9 @@ fn main() -> ExitCode {
                 }
                 None if live => {
                     let replay = capture::Replay { refresh, speed, tui, output: output.display().to_string(), catalog: Catalog::builtin() };
-                    capture::run_replay_with_info(&inputs, &output, &options, &replay, info.as_ref())
+                    capture::run_replay_with_info(&capture::without_copies(inputs), &output, &options, &replay, info.as_ref())
                 }
-                None => capture::run(&inputs, &output, &options),
+                None => capture::run(&capture::without_copies(inputs), &output, &options),
             };
             match result {
                 Ok(summary) => {

@@ -38,7 +38,7 @@ PQC adoption, 2025-01-01 (UTC):
   SSH server host key           1 of 4 sessions             25.0%  ssh-mldsa44 1
   X.509 certificate key         2 of 3 certificates         66.7%  2.16.840.1.101.3.4.3.17 2
   X.509 certificate signature   1 of 4 certificates         25.0%  2.16.840.1.101.3.4.3.17 1
-Counts include only records that name an algorithm; a certificate counts once in 24 hours.
+Counts include only records that name an algorithm; a certificate counts once for each log record.
 ```
 
 - `X25519MLKEM768` is a hybrid key exchange: classical X25519 combined with post-quantum ML-KEM.

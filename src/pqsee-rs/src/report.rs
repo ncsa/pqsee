@@ -264,7 +264,7 @@ fn read_csv(path: &Path) -> io::Result<Vec<Vec<String>>> {
 /// TOTAL rows of daily-adoption.csv and the PQC labels in algorithm-totals.csv.
 /// `clock` names the clock of the dates, such as " (UTC)"; `other` holds the records
 /// that only `--extended` counts, from [`crate::analyze::Published`].
-pub fn adoption_summary(directory: &Path, clock: &str, other: &OtherPqc) -> io::Result<String> {
+pub fn adoption_summary(directory: &Path, clock: &str, packets: bool, other: &OtherPqc) -> io::Result<String> {
     // (protocol, measure) -> (label, protocol log, field, unit)
     const MEASURES: [(&str, &str, &str, &str, &str, &str); 6] = [
         ("TLS", "hybrid_key_exchange", "TLS key exchange", "ssl", "curve", "connections"),
@@ -304,7 +304,9 @@ pub fn adoption_summary(directory: &Path, clock: &str, other: &OtherPqc) -> io::
         text += format!("  {label:<29} {counts:<26} {share}  {}", names.join(", ")).trim_end();
         text.push('\n');
     }
-    text += "Counts include only records that name an algorithm; a certificate counts once in 24 hours.\n";
+    // PQSee logs a certificate of its captures once in 24 hours. Other logs count as they are.
+    let certificates = if packets { "a certificate counts once in 24 hours" } else { "a certificate counts once for each log record" };
+    text += &format!("Counts include only records that name an algorithm; {certificates}.\n");
     text += &other_pqc(other);
     text += &transition_summary(directory)?;
     Ok(text)
@@ -398,7 +400,7 @@ mod summary_tests {
             "h\nssl,curve,x25519,6\nssl,curve,X25519MLKEM768,2\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", true, &OtherPqc::new()).unwrap();
         assert!(text.starts_with("PQC adoption, 2025-01-02 (UTC):\n"), "{text}");
         assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
@@ -409,11 +411,11 @@ mod summary_tests {
             "h\n2025-01-02,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1\nTOTAL,1,SSH,host_key,3\n",
         )
         .unwrap();
-        assert_eq!(adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap(), text, "rows cut short");
+        assert_eq!(adoption_summary(dir.path(), " (UTC)", true, &OtherPqc::new()).unwrap(), text, "rows cut short");
 
         let other = [(("curve", "unknown-12109 = Test"), 3), (("kex_alg", "a"), 1), (("kex_alg", "b"), 5), (("kex_alg", "c"), 1), (("kex_alg", "d"), 1)];
         let other: OtherPqc = other.map(|((field, name), n)| ((field, name.to_string()), n)).into();
-        let text = adoption_summary(dir.path(), " (UTC)", &other).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", true, &other).unwrap();
         assert!(text.contains("TLS key exchanges with other PQC identifiers, not counted above but counted by --extended: 3 (unknown-12109 = Test 3).\n"), "{text}");
         assert!(text.contains("--extended: 8 (b 5, a 1, c 1, +1 more).\n"), "{text}");
         assert!(!text.contains("Transition priority"), "an earlier release wrote no such table: {text}");
@@ -423,7 +425,7 @@ mod summary_tests {
             "h\nssl,curve,x25519,transition-quickly,6,d\nssl,curve,X25519MLKEM768,post-quantum,2,d\nx509,certificate.key_alg,DSA,mitigate-immediately,1,d\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", true, &OtherPqc::new()).unwrap();
         let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
         assert!(at("Mitigate immediately") < at("DSA 1") && at("DSA 1") < at("Transition quickly") && at("Transition quickly") < at("x25519 6"));
         assert!(!text.contains("not counted above but counted by --extended: 1"), "{text}");

@@ -154,20 +154,6 @@ pub fn c_isspace(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r')
 }
 
-/// Decodes UTF-8 the way Python's `errors="ignore"` does: invalid bytes are dropped.
-pub fn decode_ignore(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => std::borrow::Cow::Borrowed(text),
-        Err(_) => {
-            let mut text = String::with_capacity(bytes.len());
-            for chunk in bytes.utf8_chunks() {
-                text.push_str(chunk.valid());
-            }
-            std::borrow::Cow::Owned(text)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +192,5 @@ mod tests {
     #[test]
     fn strip_and_decode() {
         assert_eq!(py_strip("\u{a0} {\"a\":1}\x1c\r"), "{\"a\":1}");
-        assert_eq!(decode_ignore(b"a\xffb\xc3\xa9"), "abé");
     }
 }

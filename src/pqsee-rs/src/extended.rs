@@ -806,7 +806,7 @@ fn scan_line<'a>(
             };
             // PRIVATEOID names its algorithm by OID; everything else by number.
             let private = set(&row.private_algorithm);
-            ids.extend(match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+            ids.extend(match private_oid(number, private) {
                 Some(oid) => resolve.oid(oid),
                 None => resolve.code(Protocol::DnssecAlg, number),
             });
@@ -829,6 +829,12 @@ fn scan_line<'a>(
         }
     }
     Ok(())
+}
+
+/// The OID that names a private DNSSEC algorithm. Only 254, PRIVATEOID, has one: the text of 253,
+/// PRIVATEDNS, is a domain name, which can look like an OID.
+fn private_oid(number: u32, private: Option<&str>) -> Option<&str> {
+    private.filter(|_| number == 254)
 }
 
 /// An algorithm as a protocol writes it, to look it up in the catalog.
@@ -1160,7 +1166,7 @@ impl Report<'_> {
 
     /// The DNSSEC algorithm label: the catalog name, else the IANA mnemonic.
     fn dnssec_label(&self, number: u32, private: Option<&str>) -> String {
-        let entry = match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+        let entry = match private_oid(number, private) {
             Some(oid) => self.catalog.oid(oid),
             None => self.catalog.code(Protocol::DnssecAlg, number),
         };
@@ -1375,7 +1381,7 @@ impl Report<'_> {
     }
 
     fn dnssec_note(&self, measure: Measure, number: u32, private: Option<&str>, seen: &DnsAlgorithm) -> &'static str {
-        let entry = match private.filter(|p| p.as_bytes().first().is_some_and(u8::is_ascii_digit)) {
+        let entry = match private_oid(number, private) {
             Some(oid) => self.catalog.oid(oid),
             None => self.catalog.code(Protocol::DnssecAlg, number),
         };
@@ -1618,6 +1624,16 @@ mod tests {
         let t = tally(catalog, Proto::Ssh, &[line, line]);
         let seen = t.unlisted[&(Measure::SshKexClientOffer, Ident::Name(Protocol::SshKex, "new@example.com".into()))];
         assert_eq!(seen.records, 2);
+    }
+
+    #[test]
+    fn a_private_dns_name_is_not_an_oid() {
+        let catalog = Catalog::builtin();
+        let line = |number| format!(r#"{{"rrtype":"RRSIG","algorithm":{number},"private_algorithm":"2.16.840.1.101.3.4.3.18","signature_bytes":64}}"#);
+        let t = tally(catalog, Proto::Dnssec, &[&line(253), &line(254)]);
+        let coverage = t.coverage[&Measure::DnsSignature];
+        assert_eq!((coverage.records, coverage.pqc), (2, 1));
+        assert!(t.unlisted.contains_key(&(Measure::DnsSignature, Ident::Dns(253, Some("2.16.840.1.101.3.4.3.18".into())))));
     }
 
     #[test]

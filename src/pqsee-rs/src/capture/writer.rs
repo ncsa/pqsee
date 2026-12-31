@@ -25,6 +25,13 @@ pub(crate) struct HourlyWriter {
     open: HashMap<(Kind, i64), (Encoder, u64)>,
     created: HashSet<PathBuf>,
     clock: u64,
+    /// Records without a date that a folder can have.
+    undated: u64,
+}
+
+/// Whether a time in seconds since 1970 is in the years 1 to 9999.
+pub(crate) fn has_date(time: f64) -> bool {
+    (-62_135_596_800.0..253_402_300_800.0).contains(&time)
 }
 
 /// Days since 1970-01-01 to a proleptic Gregorian (year, month, day).
@@ -53,10 +60,14 @@ fn relative_path(kind: Kind, hour: i64) -> PathBuf {
 
 impl HourlyWriter {
     pub fn new(root: &Path) -> Self {
-        HourlyWriter { root: root.to_path_buf(), open: HashMap::new(), created: HashSet::new(), clock: 0 }
+        HourlyWriter { root: root.to_path_buf(), open: HashMap::new(), created: HashSet::new(), clock: 0, undated: 0 }
     }
 
     pub fn write(&mut self, kind: Kind, time: f64, line: &str) -> io::Result<()> {
+        if !has_date(time) {
+            self.undated += 1;
+            return Ok(());
+        }
         let hour = (time / 3600.0).floor() as i64;
         self.clock += 1;
         let clock = self.clock;
@@ -81,6 +92,11 @@ impl HourlyWriter {
         encoder.write_all(b"\n")
     }
 
+    /// How many records had no date.
+    pub fn undated(&self) -> u64 {
+        self.undated
+    }
+
     /// Closes every file; returns how many distinct files the run wrote.
     pub fn finish(mut self) -> io::Result<u64> {
         for (_, (encoder, _)) in self.open.drain() {
@@ -93,6 +109,17 @@ impl HourlyWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dates_have_four_digit_years() {
+        assert!(has_date(0.0) && has_date(253_402_300_799.9) && has_date(-62_135_596_800.0));
+        assert!(!has_date(253_402_300_800.0) && !has_date(-62_135_596_801.0) && !has_date(f64::NAN));
+        assert_eq!((civil(253_402_300_799 / 86400), civil(-62_135_596_800 / 86400)), ((9999, 12, 31), (1, 1, 1)));
+        let dir = tempfile::tempdir().unwrap();
+        let mut writer = HourlyWriter::new(dir.path());
+        writer.write(Kind::Ssl, 9e18, "{}").unwrap();
+        assert_eq!((writer.undated(), writer.finish().unwrap()), (1, 0));
+    }
 
     #[test]
     fn names_follow_zeek_rotation() {

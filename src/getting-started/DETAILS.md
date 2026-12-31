@@ -497,7 +497,7 @@ PQC adoption, 2025-12-11 (UTC):
   SSH server host key           2 of 6 sessions             33.3%  ssh-mldsa-65 1, ssh-mldsa44-ed25519 1
   X.509 certificate key         3 of 5 certificates         60.0%  ML-DSA-65 1, ML-DSA-87 1, SLH-DSA-SHA2-128s 1
   X.509 certificate signature   3 of 4 certificates         75.0%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
-Counts include only records that name an algorithm; a certificate counts once in 24 hours.
+Counts include only records that name an algorithm; a certificate counts once for each log record.
 ```
 
 `pqsee` takes the certificate algorithms from `certificate.key_alg` and `certificate.sig_alg`. [`data/zeek-logs/README.md`](../../data/zeek-logs/README.md) lists the values in the logs. PQSee is tested with Zeek 9.
@@ -520,7 +520,7 @@ PQC adoption, 2025-01-01 (UTC):
   SSH server host key           1 of 4 sessions             25.0%  ssh-mldsa44 1
   X.509 certificate key         2 of 3 certificates         66.7%  2.16.840.1.101.3.4.3.17 2
   X.509 certificate signature   1 of 4 certificates         25.0%  2.16.840.1.101.3.4.3.17 1
-Counts include only records that name an algorithm; a certificate counts once in 24 hours.
+Counts include only records that name an algorithm; a certificate counts once for each log record.
 $ cat sample-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 2.16.840.1.101.3.4.3.17,0,0,0,2,1

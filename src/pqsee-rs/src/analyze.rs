@@ -54,6 +54,8 @@ impl Proto {
 #[derive(Debug)]
 pub enum Failure {
     Archive { day: String, proto: Proto },
+    /// The folder of a day cannot be read.
+    Day { day: String, error: io::ErrorKind },
     General,
 }
 
@@ -67,6 +69,7 @@ impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Failure::Archive { day, proto } => write!(f, "Could not analyze {day} {} archive", proto.name()),
+            Failure::Day { day, error } => write!(f, "Could not read the folder {day}: {error}"),
             Failure::General => f.write_str(
                 "Analysis failed. Check the archive layout, time range and output permissions.",
             ),
@@ -126,7 +129,7 @@ fn valid_date(year: i32, month: u32, day: u32) -> bool {
 }
 
 /// `datetime.date.fromisoformat` for a `YYYY-MM-DD` directory name.
-fn iso_day(name: &str) -> Option<(i32, u32, u32)> {
+pub(crate) fn iso_day(name: &str) -> Option<(i32, u32, u32)> {
     let b = name.as_bytes();
     let digits = |r: std::ops::Range<usize>| b[r.clone()].iter().all(u8::is_ascii_digit).then(|| name[r].parse::<u32>().ok()).flatten();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
@@ -162,10 +165,14 @@ static ARCHIVE: LazyLock<Regex> =
 /// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `dnssec` as in [`discover_logs`].
 pub fn has_archives(root: &Path, dnssec: bool) -> bool {
     let counted = |name: &str| ARCHIVE.is_match(name) && (dnssec || !name.starts_with("dnssec."));
-    let files = |dir: &Path| fs::read_dir(dir).into_iter().flatten().flatten();
-    files(root)
-        .filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some())
-        .any(|day| files(&day.path()).any(|file| counted(&file.file_name().to_string_lossy())))
+    let days = fs::read_dir(root).into_iter().flatten().flatten();
+    days.filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some() && day.path().is_dir()).any(|day| {
+        match fs::read_dir(day.path()) {
+            Ok(files) => files.flatten().any(|file| counted(&file.file_name().to_string_lossy())),
+            // The analysis then says that it cannot read the folder.
+            Err(_) => true,
+        }
+    })
 }
 
 /// Finds hourly ssl, ssh and x509 archives under `root/YYYY-MM-DD/`, sorted by path.
@@ -176,14 +183,29 @@ pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result
 /// As [`discover`]; `dnssec` adds the dnssec archives of `pqsee capture --extended`.
 pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnssec: bool) -> Result<Vec<Archive>, Failure> {
     let mut candidates = Vec::new();
-    for day_dir in fs::read_dir(root)?.flatten() {
+    for day_dir in fs::read_dir(root)? {
+        let day_dir = day_dir?;
         let day_name = day_dir.file_name().to_string_lossy().into_owned();
         let chars: Vec<char> = day_name.chars().collect();
         if chars.len() != 10 || chars[4] != '-' || chars[7] != '-' {
             continue;
         }
-        let Ok(files) = fs::read_dir(day_dir.path()) else { continue };
-        for file in files.flatten() {
+        let unreadable = |error: io::Error| Failure::Day { day: day_name.clone(), error: error.kind() };
+        let files = match fs::read_dir(day_dir.path()) {
+            Ok(files) => files,
+            Err(error) => {
+                // A day outside the range is not read, and a file is not a day.
+                let selected = iso_day(&day_name).is_some_and(|(year, month, day)| {
+                    start.is_none_or(|s| s <= Stamp(year, month, day, 23)) && end.is_none_or(|e| e > Stamp(year, month, day, 0))
+                });
+                if selected && day_dir.path().is_dir() {
+                    return Err(unreadable(error));
+                }
+                continue;
+            }
+        };
+        for file in files {
+            let file = file.map_err(unreadable)?;
             let name = file.file_name().to_string_lossy().into_owned();
             if name.ends_with(".log.gz") {
                 candidates.push((day_name.clone(), name, file.path()));
@@ -344,7 +366,14 @@ pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text
         return Cow::Owned(crate::capture::x509::object_text(oid));
     }
     let pqc = |catalog| transition::identifier_in(catalog, field, oid).is_some_and(|id| id.is_post_quantum());
-    Cow::Borrowed(if pqc(catalog) || pqc(Catalog::builtin()) { oid } else { text })
+    if pqc(catalog) || pqc(Catalog::builtin()) {
+        return Cow::Borrowed(oid);
+    }
+    // A name that the rules do not know, as from another program, gives way to that of the OID.
+    match transition::classify(field, text) {
+        Some(verdict) if verdict.label == UNLISTED => Cow::Owned(crate::capture::x509::object_text(oid)),
+        _ => Cow::Borrowed(text),
+    }
 }
 
 /// The entry of `catalog` for a certificate's algorithm. The OID finds it also in a catalog that
@@ -516,8 +545,9 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     // The TLS groups of the handshakes that did not complete, and of those that did: by name, and
     // by number and name where the log has the number.
     let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[HashMap<(u16, String), u64>; 2]>::default());
-    // Certificates by the text and the OID of the key and the signature algorithm.
-    let (mut keys, mut signatures) = (HashMap::<(String, String), u64>::new(), HashMap::<(String, String), u64>::new());
+    // Certificates by the text and the OID of the key and the signature algorithm; for a key also
+    // with what names it.
+    let (mut keys, mut signatures) = (HashMap::<(String, String), (u64, String)>::new(), HashMap::<(String, String), u64>::new());
 
     gz::for_each_line(&archive.path, |line| {
         if screen.is_match(line) {
@@ -581,17 +611,16 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                 )
                 .map_err(|_| ScanError)?;
                 let text = |value: &Option<Val>| value.as_ref().and_then(Val::as_str).unwrap_or("").to_string();
-                *keys.entry((text(&key_alg), text(&key_oid))).or_default() += 1;
+                let (count, name) = keys.entry((text(&key_alg), text(&key_oid))).or_insert_with_key(|(text, oid)| {
+                    (0, certificate_value("certificate.key_alg", identifiers, text, oid).into_owned())
+                });
+                *count += 1;
                 *signatures.entry((text(&sig_alg), text(&sig_oid))).or_default() += 1;
                 let key = vec![
                     named("certificate.key_alg", public_label(&key_alg, &catalog.cert_key_alg)?, &key_alg),
                     named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
                 ];
-                let key_alg = match (&key_alg, &key_oid) {
-                    (Some(Val::Str(text)), _) if set(text) => key_alg,
-                    (_, Some(Val::Str(oid))) if set(oid) => Some(Val::Str(Cow::Owned(crate::capture::x509::object_text(oid)))),
-                    _ => key_alg,
-                };
+                let key_alg = Some(Val::Str(Cow::Borrowed(name.as_str())));
                 if let Some(verdict) = transition::certificate_key_fields(&[key_alg, key_type, curve, key_length]) {
                     *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
                 }
@@ -633,9 +662,8 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     exchanges.classify("kex_alg", identifiers, &mut n);
     host_keys.classify("host_key_alg", identifiers, &mut n);
     // The curve and the size decide the priority of a key, so the loop above has noted it.
-    for ((text, oid), count) in keys {
+    for ((text, oid), (count, value)) in keys {
         let field = "certificate.key_alg";
-        let value = certificate_value(field, identifiers, &text, &oid);
         n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
         label(&mut n.labels, "certificate_public_key", field, &value, count)?;
     }
@@ -819,6 +847,52 @@ mod tests {
         };
         assert_eq!(names(&custom), expected("MyLabel", "OtherLabel"));
         assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_day_that_cannot_be_read_is_an_error() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        for day in ["2026-12-30", "2026-12-31"] {
+            fs::create_dir(dir.path().join(day)).unwrap();
+            fs::write(dir.path().join(day).join("ssl.10_00_00-11_00_00.log.gz"), "").unwrap();
+        }
+        fs::write(dir.path().join("2026-12-29"), "a file").unwrap();
+        let closed = dir.path().join("2026-12-30");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = fs::read_dir(&closed).is_ok();
+        let found = |start, end| discover(dir.path(), start, end).map(|archives| archives.len()).map_err(|error| error.to_string());
+        let (all, later, before) =
+            (found(None, None), found(Some(Stamp(2026, 12, 31, 0)), None), found(Some(Stamp(2026, 12, 30, 23)), Some(Stamp(2026, 12, 31, 0))));
+        let archived = has_archives(dir.path(), false);
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).unwrap();
+        // The administrator reads everything.
+        if !readable {
+            let message = "Could not read the folder 2026-12-30: permission denied".to_string();
+            assert_eq!((all, later, before), (Err(message.clone()), Ok(1), Err(message)));
+        }
+        assert!(archived);
+    }
+
+    #[test]
+    fn an_oid_names_a_key_whose_text_is_not_known() {
+        let value = |text, oid| certificate_value("certificate.key_alg", Catalog::builtin(), text, oid).into_owned();
+        assert_eq!(value("ml-dsa-65", "2.16.840.1.101.3.4.3.18"), "2.16.840.1.101.3.4.3.18");
+        assert_eq!(value("rsaencryption", "1.2.840.113549.1.1.1"), "rsaEncryption");
+        assert_eq!(value("rsaEncryption", "1.2.840.113549.1.1.1"), "rsaEncryption");
+        assert_eq!((value("", "1.2.840.113549.1.1.1"), value("other", "")), ("rsaEncryption".into(), "other".into()));
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("2026-12-31");
+        fs::create_dir(&day).unwrap();
+        let file = fs::File::create(day.join("x509.10_00_00-11_00_00.log.gz")).unwrap();
+        let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+        io::Write::write_all(&mut gz, br#"{"certificate.key_alg":"ml-dsa-65","pqsee.key_alg_oid":"2.16.840.1.101.3.4.3.18"}"#).unwrap();
+        gz.finish().unwrap();
+        let archives = discover(dir.path(), None, None).unwrap_or_else(|_| panic!());
+        let counts = scan_archive(&archives[0], Catalog::builtin(), false).unwrap();
+        let verdicts: Vec<_> = counts.transition.keys().map(|(field, verdict)| (*field, verdict.label, verdict.priority.name())).collect();
+        assert_eq!(verdicts, [("certificate.key_alg", "ML-DSA-65", "post-quantum")]);
     }
 
     #[test]
