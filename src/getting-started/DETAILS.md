@@ -580,6 +580,8 @@ The files hold dates, algorithm names, and counts. They hold no addresses and no
 
 On December 30, 2026, NIST published [new transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines), and five U.S. agencies [named the algorithms to replace first](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography). This file gives the priority of each algorithm in the records, and the report prints the same priorities after the adoption lines. The other examples on this page leave these lines out.
 
+The recommendations are based on version 0.1.0 of NIST's [status data](https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.json) and on the joint statement of the agencies. That data does not list X25519, X448, secp256k1, Brainpool or SM2 curves, so their priority comes from the joint statement.
+
 ```console
 Transition priority under the U.S. guidance (NIST, NSA, CISA) of 2026-12-30:
   Transition quickly        SSH host key           ssh-ed25519 3
@@ -596,7 +598,7 @@ PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-b
 | `transition` | Meaning |
 |---|---|
 | `mitigate-immediately` | NIST disallows it now, or the agencies name it as most vulnerable: DSA, RSA and Diffie-Hellman under 2,048 bits, curves under 224 bits |
-| `transition-quickly` | Deprecated now and disallowed after 2027, or named by the agencies: P-256, X25519, Ed25519 and the other curves except P-384 and P-521 |
+| `transition-quickly` | Deprecated now and disallowed after 2027, or named by the agencies: P-256, X25519, Ed25519 and the other curves except P-384 and P-521. NIST also deprecates the binary curves of 409 and 571 bits now, but disallows them after 2032 |
 | `deprecated-after-2028` | Acceptable through 2028: P-384, P-521, and RSA and Diffie-Hellman of 2,048 bits or more |
 | `not-determined` | The record does not show the size or the curve that decides, or no rule lists the algorithm |
 | `post-quantum-not-nist` | Post-quantum, without a NIST-standardized component, such as `sntrup761x25519-sha512` |

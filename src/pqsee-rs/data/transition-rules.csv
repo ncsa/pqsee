@@ -1,10 +1,12 @@
 # Transition priority of traditional public-key algorithms, from U.S. guidance of December 30, 2026.
 # NIST = Cryptographic Algorithm Transitions, https://csrc.nist.gov/projects/crypto-transitions/timelines
+#   and its data file crypto-status.json, data version 0.1.0
 # USG = joint statement of ODNI, ONCD, NSA, CISA and NIST,
 #   https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography
-# NIST revises these dates. Check both pages, then change RULES_DATE in src/transition.rs with this file.
+# NIST revises these dates. Run scripts/check-transition-rules.py and check the USG page, then change RULES_DATE in src/transition.rs with this file.
 # priority: mitigate-immediately = disallowed now, or named "most vulnerable" by USG.
-#   transition-quickly = deprecated now and disallowed after 2027 (NIST), or named by USG.
+#   transition-quickly = deprecated now and disallowed after 2027 (NIST), or named by USG. The binary curves of
+#   409 and 571 bits (sect409*, sect571*) are here because NIST deprecates them now; it disallows them after 2032.
 #   deprecated-after-2028 = acceptable through 2028 (NIST).
 #   not-determined = the record does not show the size or the curve that decides.
 # Where the two sources differ, the earlier date applies. Ed448 is one: NIST accepts it through 2028, and USG

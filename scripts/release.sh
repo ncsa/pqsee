@@ -10,7 +10,7 @@
 #   scripts/release.sh verify          check what each channel serves
 #
 # After `prepare`, every step reads the version from Cargo.toml. A step that
-# fails can run again. Needs git, cargo, curl, and gh with a login that may
+# fails can run again. Needs git, cargo, curl, python3, and gh with a login that may
 # write to ncsa/pqsee; `publish` also needs a crates.io token for cargo.
 set -euo pipefail
 
@@ -80,6 +80,7 @@ check() {
     git diff --quiet HEAD -- || die "commit the changed files first"
     tools bump-version --check
     tools catalog-page --check
+    python3 scripts/check-transition-rules.py || die "the transition rules do not match NIST's data, or it could not be read"
     # The two crates share nothing, so test them at the same time.
     local crate pids=() pid failed=0
     for crate in pqsee-tools pqsee-rs; do

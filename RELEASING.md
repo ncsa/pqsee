@@ -12,7 +12,7 @@
 | `scripts/release.sh winget` | Opens or updates the pull request to Microsoft's winget catalog |
 | `scripts/release.sh verify` | Checks what each channel serves |
 
-You need `git`, `cargo`, `curl`, and `gh` with a login that may write to `ncsa/pqsee`. `publish` also needs a crates.io token for `cargo`.
+You need `git`, `cargo`, `curl`, `python3`, and `gh` with a login that may write to `ncsa/pqsee`. `publish` also needs a crates.io token for `cargo`.
 
 ## Prepare
 
@@ -25,6 +25,8 @@ cargo run -q --manifest-path src/pqsee-tools/Cargo.toml -- bump-version X.Y.Z
 The tool updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, the three installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), the Getting Started guide and details, the [router](docs/ROUTERS.md) and [platform](docs/PLATFORMS.md) guides, and the containers and the Helm chart in `deploy`. It adds a section to [RELEASE_NOTES.md](RELEASE_NOTES.md) with the download table and a `TODO` for the changes. It leaves historical examples, submitted CSVs and older release notes alone. If you already edited `Cargo.toml`, run the same command without a version.
 
 Write the changes in place of each `TODO`, review `git diff`, commit, run `check`, then push to `main`. GitHub Actions runs `bump-version --check` on pull requests, on pushes to `main` and before a release build. It fails while a file has another version or a `TODO` is left in the notes of the current version.
+
+`check` also compares the [transition rules](src/pqsee-rs/data/transition-rules.csv) with the status data that NIST publishes, and fails if NIST changed a date, an algorithm or the version of the data. `scripts/check-transition-rules.py` runs that comparison alone. The joint statement of the agencies has no data file, so read [its page](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) for changes.
 
 If parser code changed since the last proof run, run [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md) again before the build.
 
