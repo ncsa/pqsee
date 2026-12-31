@@ -48,6 +48,7 @@ pub enum Kind {
     X509,
     Dnssec,
     Ike,
+    WireGuard,
 }
 
 /// A record that has been counted. The writer takes it by value, so it can be written once.
@@ -67,6 +68,7 @@ pub struct Ledger {
     x509: u64,
     dnssec: u64,
     ike: u64,
+    wireguard: u64,
     undated: u64,
 }
 
@@ -105,7 +107,8 @@ verus! {
     impl Ledger {
         pub closed spec fn count(self, k: Kind) -> int {
             match k { Kind::Ssl => self.ssl as int, Kind::Ssh => self.ssh as int,
-                Kind::X509 => self.x509 as int, Kind::Dnssec => self.dnssec as int, Kind::Ike => self.ike as int }
+                Kind::X509 => self.x509 as int, Kind::Dnssec => self.dnssec as int, Kind::Ike => self.ike as int,
+                Kind::WireGuard => self.wireguard as int }
         }
         pub closed spec fn left_out(self) -> int { self.undated as int }
         /// The counts are those of the history.
@@ -117,7 +120,7 @@ verus! {
     /// No record is lost and none is counted twice.
     pub proof fn all_are_counted(h: History)
         ensures admitted(h, Kind::Ssl) + admitted(h, Kind::Ssh) + admitted(h, Kind::X509) + admitted(h, Kind::Dnssec)
-            + admitted(h, Kind::Ike) + undated(h) == h.len(),
+            + admitted(h, Kind::Ike) + admitted(h, Kind::WireGuard) + undated(h) == h.len(),
             forall|k: Kind| 0 <= #[trigger] admitted(h, k) <= h.len(),
             0 <= undated(h) <= h.len(),
         decreases h.len(),
@@ -126,7 +129,7 @@ verus! {
             all_are_counted(h.drop_last());
             let (k, dated) = h.last();
             assert(h.last() == (k, dated));
-            match k { Kind::Ssl => {}, Kind::Ssh => {}, Kind::X509 => {}, Kind::Dnssec => {}, Kind::Ike => {} }
+            match k { Kind::Ssl => {}, Kind::Ssh => {}, Kind::X509 => {}, Kind::Dnssec => {}, Kind::Ike => {}, Kind::WireGuard => {} }
             assert(undated(h) == undated(h.drop_last()) + if dated { 0int } else { 1 });
         }
     }
@@ -184,7 +187,7 @@ impl Admitted {
 impl Ledger {
     #[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r.counts(Seq::empty())))]
     pub fn new() -> Ledger {
-        Ledger { ssl: 0, ssh: 0, x509: 0, dnssec: 0, ike: 0, undated: 0 }
+        Ledger { ssl: 0, ssh: 0, x509: 0, dnssec: 0, ike: 0, wireguard: 0, undated: 0 }
     }
 
     /// Counts a record. Only one with a date is to be shown and written.
@@ -199,6 +202,7 @@ impl Ledger {
         #[cfg(verus_keep_ghost)]
         proof! {
             all_are_counted(h);
+            assert(self.count(kind) == admitted(h, kind) && admitted(h, kind) <= h.len());
             let after = h.push((kind, time is Some));
             assert(after.drop_last() =~= h && after.last() == (kind, time is Some));
             assert(undated(after) == undated(h) + if time is Some { 0int } else { 1 });
@@ -217,6 +221,7 @@ impl Ledger {
             Kind::X509 => self.x509 += 1,
             Kind::Dnssec => self.dnssec += 1,
             Kind::Ike => self.ike += 1,
+            Kind::WireGuard => self.wireguard += 1,
         }
         Some(Admitted { kind, time })
     }
@@ -230,6 +235,7 @@ impl Ledger {
             Kind::X509 => self.x509,
             Kind::Dnssec => self.dnssec,
             Kind::Ike => self.ike,
+            Kind::WireGuard => self.wireguard,
         }
     }
 
@@ -242,6 +248,6 @@ impl Ledger {
     /// The records of all kinds.
     #[cfg_attr(verus_keep_ghost, verus_verify(external))]
     pub fn total(&self) -> u64 {
-        [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike].map(|kind| self.of(kind)).iter().sum()
+        [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike, Kind::WireGuard].map(|kind| self.of(kind)).iter().sum()
     }
 }

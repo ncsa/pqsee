@@ -135,7 +135,7 @@ body = f'''{cover}
 <p>This command opens the dashboard for five minutes. It needs administrator rights. Open a website while it runs, because PQSee measures connections that start during the capture.</p>
 <div class="cmd"><pre id="cmd-live" tabindex="0">sudo ./pqsee live --duration 300</pre><button type="button" class="copy-btn" data-copy="#cmd-live">Copy</button></div>
 <h3>Packet captures</h3>
-<p>The <code>--extended</code> option adds DNSSEC, the first exchange of IKEv2 VPN tunnels, the offers from clients and QUIC on unusual ports.</p>
+<p>The <code>--extended</code> option adds DNSSEC, the first exchange of IKEv2 VPN tunnels, WireGuard handshakes, the offers from clients and QUIC on unusual ports.</p>
 <div class="cmd"><pre id="cmd-pcap" tabindex="0">./pqsee analyze capture.pcap --extended</pre><button type="button" class="copy-btn" data-copy="#cmd-pcap">Copy</button></div>
 <h3>Zeek logs</h3>
 <p>PQSee reads a folder of <code>ssl.log</code>, <code>ssh.log</code> and <code>x509.log</code> files in JSON format.</p>

@@ -39,6 +39,7 @@ mod connection;
 #[allow(clippy::manual_range_contains)]
 pub mod dated;
 mod ikewire;
+mod wireguard;
 mod negotiation;
 mod dnsside;
 #[allow(clippy::ptr_arg, clippy::question_mark)]
@@ -262,7 +263,7 @@ pub struct Summary {
 
 impl fmt::Display for Summary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [ssl, ssh, x509, dnssec, ike] = [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike].map(|kind| self.records.of(kind));
+        let [ssl, ssh, x509, dnssec, ike, wireguard] = [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike, Kind::WireGuard].map(|kind| self.records.of(kind));
         let udp = if self.udp_datagrams > 0 { format!(", {} UDP", self.udp_datagrams) } else { String::new() };
         let fragments = if self.fragments > 0 {
             format!(", {} IP fragments into {} datagrams", self.fragments, self.reassembled)
@@ -271,11 +272,12 @@ impl fmt::Display for Summary {
         };
         let dnssec = if dnssec > 0 { format!(", {dnssec} dnssec") } else { String::new() };
         let ike = if ike > 0 { format!(", {ike} ike") } else { String::new() };
+        let wireguard = if wireguard > 0 { format!(", {wireguard} wireguard") } else { String::new() };
         let outside = if self.outside > 0 { format!(", {} of them outside --cidr and skipped", self.outside) } else { String::new() };
         write!(
             f,
             "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other){outside}, {} connections; \
-             wrote {ssl} ssl, {ssh} ssh{dnssec}{ike} and {x509} x509 records to {} hourly files",
+             wrote {ssl} ssl, {ssh} ssh{dnssec}{ike}{wireguard} and {x509} x509 records to {} hourly files",
             self.packets,
             self.tcp_segments,
             self.tunneled,
@@ -294,6 +296,7 @@ impl Kind {
             Kind::X509 => "x509",
             Kind::Dnssec => "dnssec",
             Kind::Ike => "ike",
+            Kind::WireGuard => "wireguard",
         }
     }
 }
@@ -482,11 +485,11 @@ fn without_gz(path: &Path) -> PathBuf {
 pub const NOT_JSON_LOGS: &str = "Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).";
 
 /// Zeek's unrotated logs directly inside `dir`: `ssl.log`, `ssh.log` and `x509.log` (and the
-/// `dnssec.log` and `ike.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
+/// `dnssec.log`, `ike.log` and `wireguard.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
 fn plain_logs(dir: &Path, extended: bool) -> Vec<(Kind, PathBuf)> {
     let mut found = Vec::new();
-    for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike] {
-        if matches!(kind, Kind::Dnssec | Kind::Ike) && !extended {
+    for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike, Kind::WireGuard] {
+        if matches!(kind, Kind::Dnssec | Kind::Ike | Kind::WireGuard) && !extended {
             continue;
         }
         for suffix in ["log", "log.gz"] {
@@ -500,7 +503,7 @@ fn plain_logs(dir: &Path, extended: bool) -> Vec<(Kind, PathBuf)> {
 }
 
 /// Whether `dir` holds logs as a running Zeek, or `zeek -r`, writes them, before rotation.
-/// `extended`: a dnssec.log and an ike.log count too, as with `--extended`.
+/// `extended`: a dnssec.log, an ike.log and a wireguard.log count too, as with `--extended`.
 pub fn has_plain_logs(dir: &Path, extended: bool) -> bool {
     !plain_logs(dir, extended).is_empty()
 }
@@ -508,7 +511,7 @@ pub fn has_plain_logs(dir: &Path, extended: bool) -> bool {
 /// The protocols of the logs before rotation that only `--extended` reads, for a message.
 pub fn extended_plain_logs(dir: &Path) -> String {
     let logs = plain_logs(dir, true);
-    let found = [("DNSSEC", Kind::Dnssec), ("IKEv2", Kind::Ike)].into_iter().filter(|(_, kind)| logs.iter().any(|(log, _)| log == kind));
+    let found = [("DNSSEC", Kind::Dnssec), ("IKEv2", Kind::Ike), ("WireGuard", Kind::WireGuard)].into_iter().filter(|(_, kind)| logs.iter().any(|(log, _)| log == kind));
     found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
 }
 
@@ -709,6 +712,7 @@ struct Observer {
     quic: udp::QuicTable,
     dns: dns::DnsUdp,
     ike: ike::IkeTable,
+    wireguard: wireguard::WireGuardTable,
 }
 
 impl Observer {
@@ -720,12 +724,14 @@ impl Observer {
         let mut quic = udp::QuicTable::new(options.zeek, options.features, limit);
         (table.salt, quic.salt) = (salt, salt);
         let dns = dns::DnsUdp { salt, ..Default::default() };
-        Observer { decoder: decode::PacketDecoder::with_memory(true, options.lite), table, quic, dns, ike: ike::IkeTable::new(limit, salt) }
+        let (ike, wireguard) = (ike::IkeTable::new(limit, salt), wireguard::WireGuardTable::new(limit, salt));
+        Observer { decoder: decode::PacketDecoder::with_memory(true, options.lite), table, quic, dns, ike, wireguard }
     }
 
     fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         self.table.advance(ts, sink)?;
         self.ike.advance(ts, sink)?;
+        self.wireguard.advance(ts);
         self.quic.advance(ts, sink)
     }
 }
@@ -968,8 +974,8 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut second = f64::NEG_INFINITY;
     // Bytes of DNS datagrams handed to the DNSSEC parser.
     let mut dns_parsed = 0u64;
-    // The same for IKE.
-    let mut ike_parsed = 0u64;
+    // The same for IKE and WireGuard.
+    let mut vpn_parsed = 0u64;
     // Packets outside the --cidr networks.
     let mut outside = 0u64;
     let only = options.only.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
@@ -1039,7 +1045,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 other.advance(ts, &mut sink)?;
             }
         }
-        let Observer { decoder, table, quic, dns, ike } = &mut observers[chain];
+        let Observer { decoder, table, quic, dns, ike, wireguard } = &mut observers[chain];
         // The counts cover the packets of all observers.
         decoder.counters = counters;
         if let Some(pace) = &mut pace {
@@ -1061,13 +1067,17 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             }
             Some(segment) if segment.udp => {
                 table.advance(ts, &mut sink)?;
-                if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
+                // First, as WireGuard runs on any port, and its type and sizes are not those of the others.
+                if extended && wireguard.datagram(ts, &segment, &mut sink)? {
+                    quic.advance(ts, &mut sink)?;
+                    vpn_parsed += segment.payload.len() as u64;
+                } else if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
                     quic.advance(ts, &mut sink)?;
                     dns_parsed += segment.payload.len() as u64;
                     dns.datagram(ts, &segment, &mut sink)?;
                 } else if extended && ike.datagram(ts, &segment, &mut sink)? {
                     quic.advance(ts, &mut sink)?;
-                    ike_parsed += segment.payload.len() as u64;
+                    vpn_parsed += segment.payload.len() as u64;
                 } else {
                     quic.packet(ts, &segment, &mut sink)?;
                 }
@@ -1113,9 +1123,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     summary.reassembled = counters.reassembled;
     summary.undecoded = counters.undecoded;
     summary.bytes = counters.bytes;
-    summary.parsed_bytes = dns_parsed + ike_parsed;
-    for Observer { table, quic, ike, .. } in &observers {
-        summary.connections += table.connections() + quic.connections() + ike.negotiations();
+    summary.parsed_bytes = dns_parsed + vpn_parsed;
+    for Observer { table, quic, ike, wireguard, .. } in &observers {
+        summary.connections += table.connections() + quic.connections() + ike.negotiations() + wireguard.handshakes();
         summary.parsed_bytes += table.parsed() + quic.parsed();
         let (evicted, cut) = table.shed();
         summary.closed_early += evicted + quic.evicted();

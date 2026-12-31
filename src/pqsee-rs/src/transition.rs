@@ -14,7 +14,7 @@ use crate::json::Val;
 pub const RULES_DATE: &str = "2026-12-30";
 
 /// What PQSee does not read, for the printed summary.
-pub const NOT_CHECKED: &str = "PQSee reads VPN key exchanges only for IKEv2, with --extended. It does not read IKEv1 or WireGuard or detect pairing-based cryptography.";
+pub const NOT_CHECKED: &str = "PQSee reads VPN key exchanges only for IKEv2 and WireGuard, with --extended. It does not read IKEv1 or detect pairing-based cryptography.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {

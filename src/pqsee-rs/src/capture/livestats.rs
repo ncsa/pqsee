@@ -133,6 +133,7 @@ const LAYERS: [(u8, &str, &[Row]); 4] = [
             Row::Algorithm("DNSSEC RRSIG", Measure::DnsSignature, None),
             Row::Algorithm("DNSSEC DNSKEY", Measure::DnsKey, None),
             Row::Algorithm("IKEv2 key exchange", Measure::IkeKex, Some(Measure::IkeKexOffer)),
+            Row::Algorithm("WireGuard KEX", Measure::WireGuardKex, None),
         ],
     ),
     (TRANSPORT, "TRANSPORT", &[Row::Quic, Row::Tcp, Row::Udp]),
@@ -144,13 +145,14 @@ const LAYERS: [(u8, &str, &[Row]); 4] = [
 /// `--extended` the line also has what the peers offer and the fields that
 /// only the extended logs carry.
 const SECTIONS: [(bool, &[Measure]); 4] = [
-    (false, &[Measure::TlsGroup, Measure::SshKex, Measure::IkeKex]),
+    (false, &[Measure::TlsGroup, Measure::SshKex, Measure::IkeKex, Measure::WireGuardKex]),
     (true, &[Measure::TlsGroupOffer, Measure::TlsKeyShare, Measure::SshKexClientOffer, Measure::SshKexServerOffer, Measure::IkeKexOffer]),
     (false, &[Measure::TlsServerSignature, Measure::CertSignature, Measure::CertKey, Measure::SshHostKey, Measure::DnsSignature, Measure::DnsKey]),
     (true, &[Measure::TlsSignatureOffer, Measure::SshHostKeyClientOffer, Measure::SshHostKeyServerOffer]),
 ];
 /// Measures that need the extended logs although their section does not.
-const EXTENDED_ONLY: [Measure; 4] = [Measure::TlsServerSignature, Measure::DnsSignature, Measure::DnsKey, Measure::IkeKex];
+const EXTENDED_ONLY: [Measure; 5] =
+    [Measure::TlsServerSignature, Measure::DnsSignature, Measure::DnsKey, Measure::IkeKex, Measure::WireGuardKex];
 
 /// The width of the client column and of the layer box with its borders.
 const LEFT: usize = 23;
@@ -1001,7 +1003,8 @@ fn link_name(linktype: u32) -> &'static str {
 /// The log field that the names of a measure come from, for [`transition`].
 fn name_field(measure: Measure) -> Option<&'static str> {
     Some(match measure {
-        Measure::TlsGroup => "curve",
+        // The wireguard log writes the names of TLS.
+        Measure::TlsGroup | Measure::WireGuardKex => "curve",
         Measure::TlsServerSignature => "signature_scheme",
         Measure::SshKex => "kex_alg",
         Measure::SshHostKey => "host_key_alg",
@@ -1216,6 +1219,7 @@ impl LiveStats {
             Kind::X509 => Proto::X509,
             Kind::Dnssec => Proto::Dnssec,
             Kind::Ike => Proto::Ike,
+            Kind::WireGuard => Proto::WireGuard,
         };
         let row: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
         let text = |name: &str| row.get(name).and_then(|value| value.as_str()).filter(|text| !text.is_empty()).map(printable);
@@ -1318,6 +1322,7 @@ impl LiveStats {
                 let unlisted = codes.iter().find(|code| !unlisted::classical_code(Protocol::IkeKe, **code));
                 note(Measure::IkeKex, unlisted.or(codes.first()).map(|code| ike_name(*code)));
             }
+            Kind::WireGuard => note(Measure::WireGuardKex, text("key_exchange")),
         }
         for (slot, name, tag) in seen {
             if tag != Tag::Pqc
@@ -1424,10 +1429,10 @@ impl LiveStats {
     }
 
     /// Whether the view has the line: some lines need the extended logs, and
-    /// IKEv2 has a line once there is a negotiation.
+    /// IKEv2 and WireGuard have a line once there is a tunnel.
     fn has(&self, row: Row, counts: &Counts) -> bool {
         match row {
-            Row::Algorithm(_, Measure::IkeKex, _) => counts.tally.coverage(Measure::IkeKex).records > 0,
+            Row::Algorithm(_, measure @ (Measure::IkeKex | Measure::WireGuardKex), _) => counts.tally.coverage(measure).records > 0,
             Row::Algorithm(_, measure, _) => self.setup.extended || !EXTENDED_ONLY.contains(&measure),
             Row::Quic => self.setup.extended,
             _ => true,
@@ -1748,7 +1753,7 @@ impl LiveStats {
             }
         }
         // A session without records says so across the four columns.
-        let empty = "No TLS, QUIC, SSH, X.509, DNSSEC or IKEv2 record named an algorithm";
+        let empty = "No TLS, QUIC, SSH, X.509, DNSSEC, IKEv2 or WireGuard record named an algorithm";
         let inner = |widths: &[usize; 4]| widths.iter().sum::<usize>() + 9;
         if rows.is_empty() {
             widths[3] += empty.len().saturating_sub(inner(&widths));
@@ -2083,6 +2088,17 @@ mod tests {
         names.sort();
         assert_eq!(names, [("ML-KEM-768", "[pqc]"), ("ecp256", "[classical]"), ("private-1080", "[unlisted]"), ("private-1081", "[unlisted]"), ("unassigned-50", "[unlisted]")]);
         assert_eq!(counts.traditional.keys().map(|(_, name)| *name).collect::<Vec<_>>(), ["P-256"]);
+    }
+
+    #[test]
+    fn wireguard_has_a_line_once_there_is_a_tunnel() {
+        let view = stats(true);
+        assert!(!view.text(110).iter().any(|line| line.contains("WireGuard")));
+        view.show(Kind::WireGuard, r#"{"key_exchange":"x25519"}"#);
+        view.show(Kind::WireGuard, r#"{"key_exchange":"X25519MLKEM768","product":"Tailscale"}"#);
+        assert!(view.text(110).iter().any(|line| line.contains("WireGuard KEX ")), "{:#?}", view.text(110));
+        assert!(view.line().contains("WireGuard key exchange 1 of 2"), "{}", view.line());
+        assert_eq!(lock(&view.counts).traditional.keys().map(|(_, name)| *name).collect::<Vec<_>>(), ["X25519"]);
     }
 
     #[test]

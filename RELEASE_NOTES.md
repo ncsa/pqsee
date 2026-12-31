@@ -14,7 +14,15 @@
 - We tested the parser on nine setups of strongSwan 6.1.0, among them hybrids with ML-KEM-768 and ML-KEM-1024, ML-KEM alone, a fallback to a classical key exchange, and a refused tunnel. The log of PQSee matched what strongSwan selected in all nine. The [captures](https://github.com/ncsa/pqsee/blob/v1.1.0/data/ikev2-pcaps/README.md) are in the repository. Equipment of other vendors is not tested yet.
 - Zeek 9 with Corelight's [IPsec package](https://github.com/corelight/zeek-spicy-ipsec) and tshark read the same values as PQSee, in these captures, in 27 public test captures and in 5,723 random negotiations. In two public captures with damaged messages, and in 4,672 random negotiations with cut-off packets, only tshark is the reference. The [comparison](https://github.com/ncsa/pqsee/blob/v1.1.0/src/pqsee-rs/zeek-match/ZEEK-MATCH.md#ikev2) can be repeated.
 - Verus checks how PQSee finds the parts of an IKEv2 message, and that a negotiation gives at most one record.
-- PQSee does not see tunnels that were set up before the capture, or whether the ML-KEM step or a preshared key was used, because that part is encrypted. It does not read IKEv1 or WireGuard. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#ikev2-ipsec-vpns) has the details.
+- PQSee does not see tunnels that were set up before the capture, or whether the ML-KEM step or a preshared key was used, because that part is encrypted. It does not read IKEv1. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#ikev2-ipsec-vpns) has the details.
+
+## WireGuard, Tailscale and NetBird
+
+- With `--extended`, PQSee reads WireGuard handshakes on any UDP port, from captures and live traffic. The new `wireguard` log has the cipher suite and the key exchange of each handshake. The messages do not name them, so PQSee tells them from the type and size of the messages.
+- Tailscale 1.106 and later add ML-KEM-768 to the handshake. PQSee shows these tunnels as `X25519MLKEM768`, and plain WireGuard, NetBird and older Tailscale as `x25519`.
+- The results are in the extended report, in the live view, and in the new file [`extended-wireguard.csv`](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/DETAILS.md#wireguard-tailscale-and-netbird).
+- We tested it on recordings of WireGuard in the Linux kernel, with and without a preshared key, of Tailscale 1.106.6 with itself and with 1.104.7, and of NetBird 0.85.0. The [captures](https://github.com/ncsa/pqsee/blob/v1.1.0/data/wireguard-pcaps/README.md) are in the repository.
+- `x25519` does not prove that a tunnel lacks post-quantum protection: NetBird and Rosenpass put it in a preshared key, which no message shows. PQSee cannot tell NetBird from other products that use ICE, and it does not read tunnels through a relay. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#wireguard-tailscale-and-netbird) has the details.
 
 ## Which algorithms to replace first
 

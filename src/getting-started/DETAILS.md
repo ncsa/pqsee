@@ -262,7 +262,7 @@ The `Algorithms Seen` panel counts the classical algorithms in use by their prio
 | `Size not known` | RSA, Diffie-Hellman or ECDSA in a record that does not show the size or the curve |
 | `Sovereign PQC` | Post-quantum algorithms of national programs and research in Asia, of the 167 identifiers in the [catalog](../../CATALOG.md) |
 
-Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH are both X25519. A hybrid counts as PQC only. A zero does not cover what PQSee cannot read: VPN key exchanges other than IKEv2, IKEv2 without `--extended`, and pairing-based cryptography. A tall terminal also shows the PQC identifiers seen of each type.
+Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH are both X25519. A hybrid counts as PQC only. A zero does not cover what PQSee cannot read: VPN key exchanges other than IKEv2 and WireGuard, these two without `--extended`, and pairing-based cryptography. A tall terminal also shows the PQC identifiers seen of each type.
 
 The sovereign row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, again to list those of each priority, and a third time to list each sovereign PQC algorithm with its origin, type and record count. The next press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
@@ -338,7 +338,7 @@ What PQSee shows that the default logs of Zeek 9.0.2 do not:
 - **Algorithm names.** Zeek writes many draft, vendor and national TLS groups as `unknown-N`, and leaves a certificate signature blank when its OpenSSL does not know the algorithm. The logs of PQSee keep the number, or the OID with `--extended`, and its reports name the algorithm from the catalog.
 - **SSH.** The host key fingerprint and the login outcome for key exchanges that Zeek does not know, such as FrodoKEM.
 - **Certificates.** The key type and length of ML-KEM keys, and certificates that OpenSSL rejects.
-- **With `--extended`.** The algorithms that TLS and SSH clients offer, the signature that a TLS 1.2 server makes, certificates with a second (alternative) key, DNSSEC algorithms, the key exchange of IPsec VPNs (IKEv2), and the algorithms of a TLS connection whose SYN-ACK is missing from the capture. For TLS client offers, Zeek has the optional policy `ssl-log-ext`.
+- **With `--extended`.** The algorithms that TLS and SSH clients offer, the signature that a TLS 1.2 server makes, certificates with a second (alternative) key, DNSSEC algorithms, the key exchange of IPsec VPNs (IKEv2) and of WireGuard, also as Tailscale and NetBird use it, and the algorithms of a TLS connection whose SYN-ACK is missing from the capture. For TLS client offers, Zeek has the optional policy `ssl-log-ext`.
 
 TLS after STARTTLS, for example in SMTP, is the other way around: Zeek logs it, and PQSee does so only with `--extended`.
 
@@ -500,6 +500,46 @@ In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares
 
 The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says `yes`, `no` or `unknown`: whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. `no` means that at least one side does not support it. It is `unknown` when the capture does not show enough to tell, for example when it lacks one side of the exchange. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
 
+### WireGuard, Tailscale and NetBird
+
+WireGuard does not negotiate algorithms. Its version fixes them, and no message names them. With `--extended`, `pqsee` tells the cipher suite from the type and the size of the two handshake messages, on any UDP port:
+
+| Handshake | Initiation and response | Cipher suite in the `wireguard` log | Key exchange |
+|---|---|---|---|
+| WireGuard, NetBird, Tailscale before 1.106 | 148 and 92 bytes | `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` | `x25519` |
+| Tailscale 1.106 and later, on both sides | 1,348 and 1,196 bytes | `Noise_IKhfs+psk2_25519+MLKEM768_ChaChaPoly_BLAKE2s` | `X25519MLKEM768` |
+
+Both encrypt with ChaCha20-Poly1305 and hash with BLAKE2s. The larger messages carry an ML-KEM-768 key and ciphertext, as in [Tailscale's version of WireGuard](https://github.com/tailscale/wireguard-go). WireGuard sends no identifier for the key exchange, so `pqsee` writes the name that the same combination has in TLS. The columns `status` and `value` of the extended tables are then those of the TLS group; Tailscale's handshake itself is not a standard.
+
+Two Tailscale 1.106.6 clients made the capture below, one of five in [`data/wireguard-pcaps`](../../data/wireguard-pcaps/README.md).
+
+```console
+$ pqsee analyze --extended data/wireguard-pcaps/tailscale-hybrid.pcap wireguard-results
+Published aggregate CSVs in wireguard-results. Hourly archives analyzed: 1.
+No TLS, SSH or X.509 records were found, so this summary has nothing to count.
+
+Extended PQC report, 2026-12-31 (identifier catalog: 1334 entries):
+Key exchange in use:
+  WireGuard key exchange               2 of 2 handshakes            100.0%  X25519MLKEM768 2
+By origin (post-quantum records; a record counts once in each measure):
+  NIST             in use 2            offered 0
+By endorsement (post-quantum records; a record counts once in each measure):
+  CRYPTREC         in use 2            offered 0
+  KCMVP            in use 2            offered 0
+  NIST             in use 2            offered 0
+WireGuard key exchanges (a preshared key, which can add post-quantum protection, is not visible):
+  X25519MLKEM768                       2 handshakes, Tailscale
+None in this traffic: DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC delegation (DS).
+In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
+```
+
+The file `extended-wireguard.csv` has one row for each combination of product, peer discovery, cipher suite and key exchange, with its [transition priority](#transition-statuscsv).
+
+- `product` is `Tailscale` when its larger messages, its mark for a repeated handshake or its discovery messages show it. It is empty otherwise.
+- `peer_discovery` is `disco` for Tailscale's discovery messages and `ICE` for the STUN messages that NetBird sends between two peers. Other products use ICE too, so `ICE` alone does not prove NetBird.
+
+**`x25519` does not prove that a tunnel lacks post-quantum protection.** WireGuard can mix in a preshared key, and no message shows whether it does. NetBird puts the result of its [ML-KEM or Rosenpass exchange](https://docs.netbird.io/client/post-quantum-cryptography) there. These tunnels count as `x25519`, and [Limits](../../docs/LIMITS.md#wireguard-tailscale-and-netbird) lists what else a monitor cannot see.
+
 ## 5. Zeek-style logs from a capture
 
 `pqsee capture` writes the logs and skips the counts. It writes hourly archives with the file names of Zeek's log rotation, so a tool that reads a Zeek archive can read them.
@@ -623,7 +663,7 @@ Transition priority under the U.S. guidance (NIST, NSA, CISA) of 2026-12-30:
                             certificate key        RSA, size not logged 1
                             certificate signature  sha256WithRSAEncryption 1
   PQC, not a NIST standard  SSH key exchange       sntrup761x25519-sha512@openssh.com 1
-PQSee reads the key exchange of IPsec VPNs (IKEv2) only with `--extended`. It does not read WireGuard or detect pairing-based cryptography.
+PQSee reads VPN key exchanges only for IKEv2 and WireGuard, with --extended. It does not read IKEv1 or detect pairing-based cryptography.
 ```
 
 | `transition` | Meaning |
@@ -637,7 +677,7 @@ PQSee reads the key exchange of IPsec VPNs (IKEv2) only with `--extended`. It do
 
 The priority does not change the PQC counts. A certificate key is listed by its curve or size, so P-256 and P-384 certificates are separate. The signature on a certificate is made with the issuer's key, whose curve and size the record does not show. The rules and their sources are in [`transition-rules.csv`](../pqsee-rs/data/transition-rules.csv), and the column `rules_date` gives their date, because NIST revises its dates. In the live view, press `d` for the priority of each algorithm in a row, or `t` for the priority of what each server chose, on a terminal at least 95 columns wide.
 
-This table does not cover VPN key exchanges. With `--extended`, `extended-ike.csv` has the priority of each IKEv2 key exchange, also of groups 22, 23 and 24. PQSee does not read WireGuard or detect pairing-based cryptography.
+This table does not cover VPN key exchanges. With `--extended`, `extended-ike.csv` has the priority of each IKEv2 key exchange, also of groups 22, 23 and 24, and `extended-wireguard.csv` that of each WireGuard key exchange. PQSee does not read IKEv1 or detect pairing-based cryptography.
 
 ### Tables by network, domain and port
 
@@ -696,7 +736,7 @@ PQSee finds Zeek logs by their names. It skips files with other names without a 
 | Input | Required names |
 |---|---|
 | Hourly archive | `YYYY-MM-DD/ssl.HH:00:00-HH:00:00.log.gz`, and the same with `ssh` and `x509` |
-| Hourly archive, with `--extended` | also `dnssec` and `ike`, which `pqsee capture --extended` writes |
+| Hourly archive, with `--extended` | also `dnssec`, `ike` and `wireguard`, which `pqsee capture --extended` writes |
 | Logs before rotation, all in one folder | `ssl.log`, `ssh.log`, `x509.log`, each also as `.log.gz` |
 | `pqsee enrich` | `ssl.*.log.gz`, `ssh.*.log.gz`, `x509.*.log.gz`, also in subfolders |
 
@@ -809,7 +849,7 @@ tshark -n --only-protocols null,eth,ethertype,ip,ipv6,tcp,tls,ssh,x509af,x509ce,
 |---|---|
 | `Output already exists. Choose a new directory.` | The output folder exists. Choose a new name or remove the folder. |
 | `Could not read the capture: … not a pcap or pcapng file` | The file is not a packet capture, or a tool other than gzip compressed it. |
-| `Found no SSH, TLS, X.509, DNSSEC or IKEv2 records in 1 capture` | The capture has no traffic that `pqsee` analyzes. `pqsee` counts DNSSEC records with `--extended` only. |
+| `Found no SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard records in 1 capture` | The capture has no traffic that `pqsee` analyzes. `pqsee` counts DNSSEC records with `--extended` only. |
 | `Warning: stopped reading at a damaged or cut-off packet` | The capture ends inside a packet, for example because someone copied the file during the capture. `pqsee` keeps the packets before that point. |
 | `Live capture failed: no permission to capture on eth0` | The account cannot read packets. Run `pqsee` as root or grant the capability, as in step 2. |
 | `Could not read the Zeek logs: Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).` | The folder holds Zeek's tab-separated logs, or JSON logs with ISO 8601 timestamps. Add `LogAscii::use_json=T` to the Zeek command, or `redef LogAscii::use_json = T;` to the site configuration. |

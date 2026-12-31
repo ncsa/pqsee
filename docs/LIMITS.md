@@ -257,8 +257,8 @@ but its `packets` and `bytes` still count everything the interface carried.
 
 ## Protocols that PQSee does not read
 
-PQSee reads TLS, QUIC, SSH and, with `--extended`, DNSSEC and IKEv2. It does not
-read WireGuard, OpenVPN or IKEv1, and it does not detect pairing-based
+PQSee reads TLS, QUIC, SSH and, with `--extended`, DNSSEC, IKEv2 and WireGuard.
+It does not read OpenVPN or IKEv1, and it does not detect pairing-based
 cryptography.
 
 ## IKEv2 (IPsec VPNs)
@@ -292,11 +292,45 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
 - Community reports do not include IKEv2, because the intake service does not
   accept it yet.
 
+## WireGuard, Tailscale and NetBird
+
+With `--extended`, PQSee reads the two messages of a WireGuard handshake on any
+UDP port. The messages name no algorithm, so PQSee tells the cipher suite from
+their type and size. That sets these limits:
+
+- A preshared key is not visible. NetBird's ML-KEM exchange, Rosenpass and other
+  products put a post-quantum secret there, so a tunnel with `x25519` can still
+  be protected. PQSee counts it as classical, because the handshake is.
+- NetBird uses WireGuard without changes. The log shows only that the peers
+  found each other with ICE, which other products use too. NetBird's own ML-KEM
+  exchange runs inside encrypted connections and is not read.
+- Tailscale's name is in the log only if the capture has its larger messages, its
+  mark for a repeated handshake, or its discovery messages from the five minutes
+  before the handshake. Without them, a classical tunnel of Tailscale looks like
+  any other.
+- Both messages have to be in the capture, whole, within 30 seconds of each other
+  and between the same addresses and ports. With one direction, as on some mirror
+  ports, or with packets cut off by a small snapshot length, there is no record.
+- Traffic through a relay is not read. Tailscale's DERP servers and NetBird's
+  relay carry WireGuard inside another connection, mostly TLS or QUIC. Tailscale's
+  peer relays put it in Geneve packets of their own kind. The first handshake of
+  a tunnel often goes this way before the peers have a direct path.
+- A tunnel in use makes a new handshake about every two minutes, and each one is
+  a record. The counts are of handshakes, so a long tunnel weighs more than a
+  short one. A tunnel that is older than the capture appears at its next
+  handshake.
+- The public keys of the peers are encrypted or not logged, so the log does not
+  tell which peer is behind an address.
+- Another change of WireGuard with other message sizes, among them a future
+  version 2, gives no record. Version 2 has no published specification yet.
+- Community reports do not include WireGuard, because the intake service does not
+  accept it yet.
+
 ## Not done
 
 - Spreading packet analysis across cores.
 - A setting for the ring size.
 - A kernel filter that skips connections already classified.
 - Putting stripped VLAN tags back into the capture.
-- Parsers for WireGuard, also as Tailscale and NetBird use it (planned for the next version), and for IKEv1 and IKE over TCP.
+- Parsers for IKEv1, IKE over TCP, WireGuard version 2, and WireGuard inside Tailscale's peer relays.
 - An open question: which records count in the percentage of a client offer. The rows `client_*` of the extended report count a record as soon as its list is in the log, also when the list is empty or holds only random GREASE values. Such a record is in `records_with_value`, although it names no algorithm, so the PQC share can be slightly too low. Leaving these records out would change the share against earlier versions.

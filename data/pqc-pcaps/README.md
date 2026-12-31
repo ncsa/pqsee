@@ -94,7 +94,8 @@ Compare what your tool reports with `expected.csv`. A stock Zeek names the stand
 ## Not in the dataset
 
 - IKEv2, which has its own captures in [`data/ikev2-pcaps`](../ikev2-pcaps/README.md).
-- Protocols that PQSee does not parse yet: WireGuard, DTLS, TLCP, and HPKE in Encrypted Client Hello.
+- WireGuard, Tailscale and NetBird, in [`data/wireguard-pcaps`](../wireguard-pcaps/README.md).
+- Protocols that PQSee does not parse yet: DTLS, TLCP, and HPKE in Encrypted Client Hello.
 - Catalog entries with no capture: 960 of 1,334. Most were added to the catalog after this dataset was made, such as the code points of old OQS releases.
 - Algorithms with no identifier at all (HuFu, LAC, Hypericum, Shipovnik and others). `profiles/02-tls-sovereign.pcap` has one certificate with a made-up OID below Russia's arc and Hypericum's sizes, to show detection by size.
 

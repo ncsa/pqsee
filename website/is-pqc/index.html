@@ -114,6 +114,7 @@
       <tr><td>X.509 certificates</td><td>Public key and signature algorithm</td><td><code>ML-DSA-65</code></td></tr>
       <tr><td>DNSSEC</td><td>Signature and key algorithm numbers, with <code>--extended</code></td><td><code>18</code> (ML-DSA-44)</td></tr>
       <tr><td>IKEv2</td><td>Key exchange methods of a VPN tunnel, with <code>--extended</code></td><td><code>36</code> (ML-KEM-768)</td></tr>
+      <tr><td>WireGuard</td><td>Size of the handshake messages, with <code>--extended</code></td><td>1,348 bytes (Tailscale with ML-KEM-768)</td></tr>
     </tbody>
   </table>
 </div>
@@ -178,7 +179,7 @@
 <p>This command opens the dashboard for five minutes. It needs administrator rights. Open a website while it runs, because PQSee measures connections that start during the capture.</p>
 <div class="cmd"><pre id="cmd-live" tabindex="0">sudo ./pqsee live --duration 300</pre><button type="button" class="copy-btn" data-copy="#cmd-live">Copy</button></div>
 <h3>Packet captures</h3>
-<p>The <code>--extended</code> option adds DNSSEC, the first exchange of IKEv2 VPN tunnels, the offers from clients and QUIC on unusual ports.</p>
+<p>The <code>--extended</code> option adds DNSSEC, the first exchange of IKEv2 VPN tunnels, WireGuard handshakes, the offers from clients and QUIC on unusual ports.</p>
 <div class="cmd"><pre id="cmd-pcap" tabindex="0">./pqsee analyze capture.pcap --extended</pre><button type="button" class="copy-btn" data-copy="#cmd-pcap">Copy</button></div>
 <h3>Zeek logs</h3>
 <p>PQSee reads a folder of <code>ssl.log</code>, <code>ssh.log</code> and <code>x509.log</code> files in JSON format.</p>
@@ -213,7 +214,8 @@
 <h2 id="limits">Measurement limits</h2>
 <p>PQSee measures the traffic that passes the machine where it runs, for as long as it runs. Results from one location do not describe a whole organization.</p>
 <p>TLS 1.3 encrypts certificates, so PQSee sees them mainly in TLS 1.2 traffic. A connection with post-quantum key exchange can still use a classical certificate. A client that offers a post-quantum algorithm may also end up with a classical one, so PQSee reports offers and choices separately.</p>
-<p>For virtual private networks (VPNs), PQSee reads the first exchange of IKEv2 with <code>--extended</code>. It finds the old IKE groups that the December 2026 guidance lists, and tunnels that agree on ML-KEM. It cannot see whether a later, encrypted step succeeded, and it misses tunnels set up before the capture. It does not read IKEv1 or WireGuard, and it does not detect pairing-based cryptography. Check VPN gateways separately.</p>
+<p>For virtual private networks (VPNs), PQSee reads the first exchange of IKEv2 with <code>--extended</code>. It finds the old IKE groups that the December 2026 guidance lists, and tunnels that agree on ML-KEM. It cannot see whether a later, encrypted step succeeded, and it misses tunnels set up before the capture. It does not read IKEv1, and it does not detect pairing-based cryptography. Check VPN gateways separately.</p>
+<p>PQSee also reads the handshakes of WireGuard with <code>--extended</code>, and tells Tailscale’s ML-KEM-768 handshake from the classical one by its size. NetBird and some other products add post-quantum protection in a preshared key, which no monitor can see, so a tunnel listed as X25519 can still have it. Traffic through a Tailscale or NetBird relay does not appear.</p>
 <p>Volunteers submit the community reports. The reports cannot establish a global adoption rate.</p>
 
 <p>The <a href="../#technical">PQSee page</a> covers the catalog, the verification of the parsers, published adoption rates and the effect of certificate size on delay.</p>
@@ -239,7 +241,7 @@
       <dl class="aside-facts">
         <dt>Release</dt><dd>1.1.0, December 2026</dd>
         <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
-        <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509, DNSSEC and IKEv2</dd>
+        <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509, DNSSEC, IKEv2 and WireGuard</dd>
         <dt>Catalog</dt><dd>1,299 post-quantum identifiers, <a href="../#sovereign">167 of them sovereign</a></dd>
         <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenBSD, NetBSD, OpenWrt and Ubiquiti routers</dd>
         <dt>Proofs</dt><dd>149 Verus obligations on shipped code; 181 ReFlex obligations on a port</dd>

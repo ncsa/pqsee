@@ -158,7 +158,7 @@ enum Command {
         /// Print the PQC adoption summary for Zeek archives too (always printed for captures)
         #[arg(long)]
         summary: bool,
-        /// Go beyond Zeek: client offers, STARTTLS, DNSSEC, IKEv2, signatures in use, and the
+        /// Go beyond Zeek: client offers, STARTTLS, DNSSEC, IKEv2, WireGuard, signatures in use, and the
         /// NIST, IETF, China, Japan, Korea and OQS identifier catalog
         #[arg(long)]
         extended: bool,
@@ -219,7 +219,7 @@ enum Command {
         /// Local network for ssh.log's direction, in addition to private address space (repeatable)
         #[arg(long = "local-net", value_parser = Network::parse)]
         local_nets: Vec<Network>,
-        /// Go beyond Zeek: add pqsee.* fields, dnssec.log and ike.log, and parse STARTTLS and partial connections
+        /// Go beyond Zeek: add pqsee.* fields, dnssec.log, ike.log and wireguard.log, and parse STARTTLS and partial connections
         #[arg(long)]
         extended: bool,
         /// Add the fields of Zeek's policy/protocols/ssl/ssl-log-ext.zeek to ssl.log
@@ -551,7 +551,7 @@ fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>)
     if parsed.records.total() > 0 {
         return Ok(());
     }
-    eprintln!("Found no SSH, TLS, X.509, DNSSEC or IKEv2 records {place} ({parsed}).");
+    eprintln!("Found no SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard records {place} ({parsed}).");
     if let Some(text) = footer {
         eprintln!("{text}");
     }
@@ -564,7 +564,7 @@ fn regroup_plain_logs(input: &Path, extended: bool) -> Result<Archives, ExitCode
     let scratch = scratch_directory("pqsee-logs", "logs")?;
     match capture::archive_plain_logs(input, scratch.path(), extended) {
         Ok(0) => {
-            let kinds = if extended { "SSH, TLS, X.509, DNSSEC or IKEv2" } else { "SSH, TLS or X.509" };
+            let kinds = if extended { "SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard" } else { "SSH, TLS or X.509" };
             eprintln!("The Zeek logs hold no {kinds} records.");
             Err(ExitCode::FAILURE)
         }

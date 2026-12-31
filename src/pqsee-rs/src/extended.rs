@@ -12,6 +12,7 @@
 //! * X.509: key and signature OIDs, also of alternative and delta keys.
 //! * DNSSEC: DNSKEY, DS and RRSIG algorithm numbers (the `dnssec` log).
 //! * IKEv2: the key exchange methods of a VPN tunnel (the `ike` log).
+//! * WireGuard: the key exchange of a handshake (the `wireguard` log).
 //!
 //! An algorithm counts as *in use* only where a peer selected or sent it;
 //! what a client merely offers is reported separately. So group 4590
@@ -28,7 +29,8 @@
 //! have no registered identifier still show up.
 //!
 //! Output: `extended-adoption.csv`, `extended-algorithms.csv`,
-//! `extended-origins.csv`, `extended-dnssec.csv`, `extended-ike.csv`, `extended-unlisted.csv`,
+//! `extended-origins.csv`, `extended-dnssec.csv`, `extended-ike.csv`,
+//! `extended-wireguard.csv`, `extended-unlisted.csv`,
 //! and a printed summary.
 //! They hold dates, catalog entries and counts, and in the last two also the
 //! names, code points and OIDs that peers sent, with control characters left out.
@@ -103,6 +105,7 @@ pub enum Measure {
     SshKexServerOffer,
     IkeKex,
     IkeKexOffer,
+    WireGuardKex,
     TlsCipher,
     TlsCipherOffer,
 }
@@ -119,7 +122,7 @@ struct Spec {
 }
 
 impl Measure {
-    pub const ALL: [Measure; 31] = [
+    pub const ALL: [Measure; 32] = [
         Measure::TlsServerSignature,
         Measure::TlsClientSignature,
         Measure::TlsOcspSignature,
@@ -149,6 +152,7 @@ impl Measure {
         Measure::SshKexServerOffer,
         Measure::IkeKex,
         Measure::IkeKexOffer,
+        Measure::WireGuardKex,
         Measure::TlsCipher,
         Measure::TlsCipherOffer,
     ];
@@ -158,7 +162,7 @@ impl Measure {
         self.spec().label
     }
 
-    /// The protocol of the measure: TLS, SSH, X.509, DNSSEC or IKEv2.
+    /// The protocol of the measure: TLS, SSH, X.509, DNSSEC, IKEv2 or WireGuard.
     pub fn protocol(self) -> &'static str {
         self.spec().protocol
     }
@@ -208,6 +212,7 @@ impl Measure {
             Measure::SshKexServerOffer => spec("SSH", "server_kex_algorithms", "SSH server key exchange offers", "sessions", Offered, KeyExchange, true),
             Measure::IkeKex => spec("IKEv2", "key_exchange", "IKEv2 key exchange", "negotiations", InUse, KeyExchange, true),
             Measure::IkeKexOffer => spec("IKEv2", "initiator_key_exchanges", "IKEv2 initiator key exchanges", "negotiations", Offered, KeyExchange, true),
+            Measure::WireGuardKex => spec("WireGuard", "key_exchange", "WireGuard key exchange", "handshakes", InUse, KeyExchange, true),
             Measure::TlsCipher => spec("TLS", "cipher_suite", "TLS cipher suite", "handshakes", InUse, Cipher, false),
             Measure::TlsCipherOffer => spec("TLS", "client_cipher_suites", "TLS client cipher suites", "handshakes", Offered, Cipher, false),
         }
@@ -306,6 +311,10 @@ const MAX_UNLISTED: usize = 20_000;
 /// both sides support a post-quantum preshared key.
 type IkeKey = (u32, Vec<u32>, Option<bool>);
 
+/// What a WireGuard handshake shows: the product if known, how the peers find each other, the
+/// cipher suite and the key exchange.
+type WireGuardKey = [String; 4];
+
 /// A DNSSEC algorithm key: (measure, algorithm number, private-algorithm name).
 type DnssecKey = (Measure, u32, Option<String>);
 
@@ -325,6 +334,8 @@ pub struct Tally<'a> {
     dnssec: HashMap<DnssecKey, DnsAlgorithm>,
     /// The key exchanges of IKEv2 → negotiations.
     ike: HashMap<IkeKey, u64>,
+    /// WireGuard → handshakes.
+    wireguard: HashMap<WireGuardKey, u64>,
     /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
     track: bool,
     recent: Vec<(Measure, usize)>,
@@ -361,6 +372,9 @@ impl<'a> Tally<'a> {
         }
         for (key, n) in other.ike {
             *self.ike.entry(key).or_default() += n;
+        }
+        for (key, n) in other.wireguard {
+            *self.wireguard.entry(key).or_default() += n;
         }
     }
 
@@ -636,6 +650,18 @@ struct IkeRow {
     responder_ppk: Option<bool>,
 }
 
+#[derive(Deserialize)]
+struct WireGuardRow {
+    #[serde(default, deserialize_with = "lenient")]
+    cipher_suite: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    key_exchange: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    product: Option<String>,
+    #[serde(default, deserialize_with = "lenient")]
+    peer_discovery: Option<String>,
+}
+
 /// A value Zeek writes for "not set".
 fn set(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|t| !t.is_empty() && *t != "-")
@@ -894,6 +920,29 @@ fn scan_line<'a>(
                     _ => None,
                 };
                 *tally.ike.entry((method, row.additional_key_exchanges.unwrap_or_default(), ppk)).or_default() += 1;
+            }
+        }
+        Proto::WireGuard => {
+            std::str::from_utf8(line).map_err(|_| Bad)?;
+            let row: WireGuardRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs = true;
+            // WireGuard sends no identifier. The log has the names of the same key exchanges in TLS.
+            let method = set(&row.key_exchange);
+            match method.map(|name| (name, resolve.name(Protocol::TlsGroup, name))) {
+                Some((_, Some(id))) => ids.push(id),
+                Some((name, None)) if name != "x25519" => {
+                    tally.note(Ident::Name(Protocol::TlsGroup, name.to_string()), Measure::WireGuardKex, [0, 0]);
+                }
+                _ => {}
+            }
+            tally.count(catalog, Measure::WireGuardKex, method.is_some(), ids);
+            if let Some(method) = method {
+                let text = |field: &Option<String>| set(field).unwrap_or("").to_string();
+                let key = [text(&row.product), text(&row.peer_discovery), text(&row.cipher_suite), method.to_string()];
+                // A log of another program can have any text here.
+                if tally.wireguard.len() < MAX_UNLISTED || tally.wireguard.contains_key(&key) {
+                    *tally.wireguard.entry(key).or_default() += 1;
+                }
             }
         }
     }
@@ -1408,7 +1457,30 @@ impl Report<'_> {
                 let ppk = ppk.map_or("unknown", |both| if both { "yes" } else { "no" });
                 row![self.ike_label(*method), names.join(";"), n, ppk, self.ike_transition(*method, more)]
             }),
+        )?;
+
+        write_table(
+            &directory.join("extended-wireguard.csv"),
+            &["product", "peer_discovery", "cipher_suite", "key_exchange", "handshakes", "transition"],
+            self.wireguard().into_iter().map(|([product, discovery, suite, method], n)| {
+                row![shown(product), shown(discovery), shown(suite), shown(method), n, self.wireguard_transition(method)]
+            }),
         )
+    }
+
+    /// The handshakes of WireGuard, most frequent first.
+    fn wireguard(&self) -> Vec<(&WireGuardKey, u64)> {
+        let mut rows: Vec<(&WireGuardKey, u64)> = self.total.wireguard.iter().map(|(key, n)| (key, *n)).collect();
+        rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        rows
+    }
+
+    /// The transition priority of a WireGuard key exchange, by the catalog of the report.
+    fn wireguard_transition(&self, method: &str) -> &'static str {
+        match self.catalog.name(Protocol::TlsGroup, method) {
+            Some(id) if id.is_post_quantum() => endorsed(id).name(),
+            _ => classify("curve", method).map_or("", |v| if v.priority.is_post_quantum() { Priority::Undetermined } else { v.priority }.name()),
+        }
     }
 
     /// The key exchanges of IKEv2, most frequent first.
@@ -1636,6 +1708,22 @@ impl Report<'_> {
             }
         }
 
+        let wireguard = self.wireguard();
+        if !wireguard.is_empty() {
+            text += "WireGuard key exchanges (a preshared key, which can add post-quantum protection, is not visible):\n";
+            for ([product, discovery, _, method], n) in wireguard.iter().take(8) {
+                let by = match (product.as_str(), discovery.as_str()) {
+                    ("", "ICE") => ", peers found with ICE (NetBird and other products)".to_string(),
+                    ("", _) => String::new(),
+                    (product, _) => format!(", {}", shown(product)),
+                };
+                text += &format!("  {:<36} {}{by}\n", shown(method), count(*n, "handshake", "handshakes"));
+            }
+            if wireguard.len() > 8 {
+                text += &format!("  +{} more in extended-wireguard.csv\n", wireguard.len() - 8);
+            }
+        }
+
         // Identifiers nothing names: where unregistered national and test algorithms show.
         let unlisted = self.unlisted();
         let suspects: Vec<_> = unlisted.iter().filter(|row| (!row.3.is_empty() && row.3 != RSA_SIZED) || !row.4.is_empty()).collect();
@@ -1787,6 +1875,29 @@ mod tests {
         assert_eq!(own.ike_transition(36, &[]), "not-determined");
         let text = report.summary();
         assert!(text.contains("ecp384 + ML-KEM-768                  1 negotiation, both sides support a post-quantum preshared key"), "{text}");
+    }
+
+    #[test]
+    fn wireguard_counts_by_the_catalog_of_the_run() {
+        let lines = [
+            r#"{"cipher_suite":"Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s","key_exchange":"x25519","peer_discovery":"ICE"}"#,
+            r#"{"cipher_suite":"Noise_IKhfs+psk2_25519+MLKEM768_ChaChaPoly_BLAKE2s","key_exchange":"X25519MLKEM768","product":"Tailscale","peer_discovery":"disco"}"#,
+            r#"{"key_exchange":"x25519"}"#,
+            r#"{"other":1}"#,
+        ];
+        let report = |catalog| Report { catalog, total: tally(catalog, Proto::WireGuard, &lines), days: BTreeMap::new() };
+        let built_in = report(Catalog::builtin());
+        let seen = built_in.total.coverage[&Measure::WireGuardKex];
+        assert_eq!((seen.records, seen.with_value, seen.pqc), (4, 3, 1));
+        assert!(built_in.total.unlisted.is_empty());
+        let text = built_in.summary();
+        assert!(text.contains("x25519                               1 handshake, peers found with ICE (NetBird and other products)\n"), "{text}");
+        // This catalog lacks the hybrid, so it is unlisted and not called classical.
+        let own = Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            ikev2-ke,0x438,ML-KEM of a vendor,,ML-KEM,kem,NIST,experimental,,https://example.org\n").unwrap();
+        let own = report(&own);
+        assert_eq!((own.total.coverage[&Measure::WireGuardKex].pqc, own.total.unlisted.len()), (0, 1));
+        assert_eq!((own.wireguard_transition("X25519MLKEM768"), own.wireguard_transition("x25519")), ("not-determined", "transition-quickly"));
     }
 
     #[test]

@@ -48,10 +48,10 @@
 % 2: parser
 \node[ibox] (decode) at (6.05,5.05) {\textbf{Decode packets}\\link layers, tunnels,\\IP fragments};
 \node[ibox] (stream) at (9.3,5.05) {\textbf{Rebuild streams}\\TCP and QUIC, with\\verified memory limits};
-\node[ibox] (parse) at (12.55,5.05) {\textbf{Read handshakes}\\TLS, QUIC, SSH, X.509,\\DNSSEC, IKEv2};
+\node[ibox] (parse) at (12.55,5.05) {\textbf{Read handshakes}\\TLS, QUIC, SSH, X.509,\\DNSSEC, IKEv2, WireGuard};
 
 % 3: analysis
-\node[ibox] (logs) at (6.05,1.25) {\textbf{Hourly logs}\\\texttt{ssl}, \texttt{ssh}, \texttt{x509},\\\texttt{dnssec}, \texttt{ike}};
+\node[ibox] (logs) at (6.05,1.25) {\textbf{Hourly logs}\\\texttt{ssl}, \texttt{ssh}, \texttt{x509},\\\texttt{dnssec}, \texttt{ike}, \texttt{wireguard}};
 \node[ibox] (count) at (9.3,1.25) {\textbf{Count algorithms}\\offered, negotiated,\\and signed};
 \node[ibox] (catalog) at (12.55,1.25) {\textbf{PQC catalog}\\1,299 identifiers\\in 45 families};
 

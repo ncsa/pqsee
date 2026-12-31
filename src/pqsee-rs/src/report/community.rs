@@ -442,8 +442,8 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
             row("traffic", field, &value.to_string());
         }
     }
-    // IKEv2 is left out, here and in the traffic counts: the intake service rejects a report with
-    // a field that it does not know, so the service has to accept IKEv2 first.
+    // IKEv2 and WireGuard are left out, here and in the traffic counts: the intake service rejects a report with
+    // a field that it does not know, so the service has to accept them first.
     let protocol = |p: &str| matches!(p, "TLS" | "SSH" | "X.509" | "DNSSEC" | "QUIC");
     let measure = regex::Regex::new(r"^[a-z][a-z0-9_]{0,59}$").unwrap();
     let role = |r: &str| matches!(r, "in_use" | "offered");

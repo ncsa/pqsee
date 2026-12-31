@@ -38,6 +38,8 @@ pub enum Proto {
     Dnssec,
     /// The `ike` log, likewise.
     Ike,
+    /// The `wireguard` log, likewise.
+    WireGuard,
 }
 
 impl Proto {
@@ -48,6 +50,7 @@ impl Proto {
             Proto::X509 => "x509",
             Proto::Dnssec => "dnssec",
             Proto::Ike => "ike",
+            Proto::WireGuard => "wireguard",
         }
     }
 }
@@ -163,17 +166,17 @@ pub fn parse_boundary(text: &str) -> Result<Stamp, String> {
 }
 
 static ARCHIVE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec|ike)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec|ike|wireguard)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
 
 /// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `extended` as in [`discover_logs`].
 pub fn has_archives(root: &Path, extended: bool) -> bool {
-    let kinds = ["ssl.", "ssh.", "x509.", "dnssec.", "ike."];
+    let kinds = ["ssl.", "ssh.", "x509.", "dnssec.", "ike.", "wireguard."];
     has_archives_of(root, if extended { &kinds } else { &kinds[..3] })
 }
 
 /// The protocols of the hourly archives that only `--extended` reads, for a message.
 pub fn extended_archives(root: &Path) -> String {
-    let found = [("DNSSEC", "dnssec."), ("IKEv2", "ike.")].into_iter().filter(|(_, kind)| has_archives_of(root, &[kind]));
+    let found = [("DNSSEC", "dnssec."), ("IKEv2", "ike."), ("WireGuard", "wireguard.")].into_iter().filter(|(_, kind)| has_archives_of(root, &[kind]));
     found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
 }
 
@@ -195,7 +198,7 @@ pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result
     discover_logs(root, start, end, false)
 }
 
-/// As [`discover`]; `extended` adds the dnssec and ike archives of `pqsee capture --extended`.
+/// As [`discover`]; `extended` adds the dnssec, ike and wireguard archives of `pqsee capture --extended`.
 pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, extended: bool) -> Result<Vec<Archive>, Failure> {
     let mut candidates = Vec::new();
     for day_dir in fs::read_dir(root)? {
@@ -236,7 +239,7 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, exte
     let mut archives = Vec::new();
     for (day_name, name, path) in candidates {
         let Some(c) = ARCHIVE.captures(&name) else { continue };
-        if matches!(&c[1], "dnssec" | "ike") && !extended {
+        if matches!(&c[1], "dnssec" | "ike" | "wireguard") && !extended {
             continue;
         }
         let (year, month, day) = iso_day(&day_name).ok_or(Failure::General)?;
@@ -255,6 +258,7 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, exte
             "ssh" => Proto::Ssh,
             "dnssec" => Proto::Dnssec,
             "ike" => Proto::Ike,
+            "wireguard" => Proto::WireGuard,
             _ => Proto::X509,
         };
         let (size, mtime_ns) = file_state(&path)?;
@@ -539,7 +543,7 @@ pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, Su
         }
         Proto::Ssh => &["kex_alg", "host_key_alg"],
         Proto::X509 => &["certificate.key_alg", "certificate.sig_alg"],
-        Proto::Dnssec | Proto::Ike => return Some(Vec::new()),
+        Proto::Dnssec | Proto::Ike | Proto::WireGuard => return Some(Vec::new()),
     };
     let values = parse_row(line, &[fields[0], fields[1]]).ok()?;
     let mut verdicts = Vec::with_capacity(2);
@@ -622,7 +626,7 @@ fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names:
                 }
                 *hist.entry(vec![kex, host_key]).or_default() += 1;
             }
-            Proto::Dnssec | Proto::Ike => {}
+            Proto::Dnssec | Proto::Ike | Proto::WireGuard => {}
             Proto::X509 => {
                 let [key_alg, sig_alg, key_type, curve, key_length, key_oid, sig_oid] = parse_row(
                     line,
@@ -791,7 +795,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
     let (more, archives): (Vec<Archive>, Vec<Archive>) =
         discover_logs(&options.input, options.start, options.end, options.extended.is_some())?
             .into_iter()
-            .partition(|a| matches!(a.proto, Proto::Dnssec | Proto::Ike));
+            .partition(|a| matches!(a.proto, Proto::Dnssec | Proto::Ike | Proto::WireGuard));
     fs::create_dir_all(&parent)?;
     let scratch = tempfile::Builder::new().prefix("tmp").tempdir_in(&parent)?;
 
