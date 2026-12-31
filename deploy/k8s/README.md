@@ -80,7 +80,7 @@ still sends its report.
 | `MAX_CONNECTIONS` | `50000` | Connections tracked at once, TCP and QUIC each (`--max-connections`); raise the memory limit with it |
 | `START_DELAY_SECONDS` | `600` | Each node waits a random time up to this before its first capture, so that a cluster does not upload all at once; `0`, the default without a report, starts right away |
 | `DRY_RUN` | `false` | Run `pqsee live` instead, which sends nothing. `daemonset-local.yaml` sets it to `true` in the pod, which overrides the `ConfigMap` |
-| `RUN_ONCE` | `false` | Exit after one cycle |
+| `RUN_ONCE` | `false` | Exit after one cycle, with the exit status of `pqsee` |
 
 `MAX_CONNECTIONS` and `START_DELAY_SECONDS` need agent image 0.3.13 or
 later; the 0.3.12 image ignores them.

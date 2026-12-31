@@ -123,6 +123,27 @@ live_options() {
     esac
 }
 
+# `live` runs `pqsee analyze --live`, which has all the options. Two of `pqsee live`
+# have another form there: --plain (no --tui) and --output DIR (the last argument).
+# Sets view, given (the other options) and results (the output folder, if any).
+analyze_options() {
+    view=tui given=() results=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --plain) view=printed ;;
+            -o | --output)
+                [[ $# -gt 1 ]] || usage
+                results=("$2")
+                shift
+                ;;
+            --output=*) results=("${1#--output=}") ;;
+            -o?*) results=("${1#-o}") ;;
+            *) given+=("$1") ;;
+        esac
+        shift
+    done
+}
+
 main() {
     local mode=${1-install}
     [[ $# -gt 0 ]] && shift
@@ -145,26 +166,27 @@ main() {
             ;;
         sample)
             download pqsee-sample.zip
-            unzip -qo "$stage/pqsee-sample.zip"
+            unzip -q "$stage/pqsee-sample.zip" -d "$stage"
+            # Never write into a folder that is already there.
+            local logs=sample
+            if [[ -e sample || -L sample ]]; then
+                logs=$stage/sample
+                echo "Kept your folder named sample; reading a temporary copy of the sample logs."
+            else
+                mv "$stage/sample" sample
+            fi
             default_options "--summary" ${1+"$@"}
-            ./pqsee analyze sample ${options[@]+"${options[@]}"} ${1+"$@"}
+            ./pqsee analyze "$logs" ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         analyze)
             default_options "--summary" "$@"
             ./pqsee analyze "$@" ${options[@]+"${options[@]}"}
             ;;
         live)
-            # `pqsee live` takes --plain and --output; the other options are those of `pqsee analyze`.
-            case " $* " in
-                *" --plain "* | *" -o"* | *" --output"*)
-                    live_options "" "$@"
-                    capture printed live ${options[@]+"${options[@]}"} "$@"
-                    ;;
-                *)
-                    live_options "--live --extended --system-info" ${1+"$@"}
-                    capture tui analyze ${options[@]+"${options[@]}"} ${1+"$@"}
-                    ;;
-            esac
+            analyze_options ${1+"$@"}
+            set -- ${given[@]+"${given[@]}"}
+            live_options "--live --extended --system-info" ${1+"$@"}
+            capture "$view" analyze ${options[@]+"${options[@]}"} ${1+"$@"} ${results[@]+"${results[@]}"}
             ;;
         community)
             capture printed contribute ${1+"$@"}

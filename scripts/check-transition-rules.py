@@ -19,11 +19,11 @@ import urllib.request
 URL = "https://csrc.nist.gov/csrc/media/Projects/crypto-transitions/data/crypto-status.json"
 RULES = pathlib.Path(__file__).resolve().parent.parent / "src/pqsee-rs/data/transition-rules.csv"
 
-# The timelines that the priorities and their descriptions in DETAILS.md stand for.
-NOW = (("disallowed", None),)
-AFTER_2027 = (("deprecated", None), ("disallowed", "2028-01-01"))
-AFTER_2032 = (("deprecated", None), ("disallowed", "2033-01-01"))
-FROM_2029 = (("acceptable", None), ("deprecated", "2029-01-01"), ("disallowed", "2033-01-01"))
+# The timelines that the priorities and their descriptions in DETAILS.md stand for: status, first and last day.
+NOW = (("disallowed", None, None),)
+AFTER_2027 = (("deprecated", None, "2027-12-31"), ("disallowed", "2028-01-01", None))
+AFTER_2032 = (("deprecated", None, "2032-12-31"), ("disallowed", "2033-01-01", None))
+FROM_2029 = (("acceptable", None, "2028-12-31"), ("deprecated", "2029-01-01", "2032-12-31"), ("disallowed", "2033-01-01", None))
 PRIORITY = {
     NOW: "mitigate-immediately",
     AFTER_2027: "transition-quickly",
@@ -41,14 +41,21 @@ QUANTUM_VULNERABLE = {
 POST_QUANTUM = {"ml-kem", "ml-dsa", "slh-dsa", "lms", "hss", "xmss", "xmss-mt"}
 PUBLIC_KEY = {"key-agreement", "key-transport", "kem", "digital-signature"}
 NEW_USES = {"ke-initiate", "key-establish", "sign"}
+# The uses that a post-quantum record must list, by function.
+POST_QUANTUM_USES = {"kem": {"key-establish"}, "digital-signature": {"sign", "verify"}}
 
 # Logged names for each field, with the record of NIST and the parameters that they stand for.
 SMALL_DH = ("ffdh", {"p_bits": 1024, "domain_parameters": "safe-prime"})
-LARGE_DH = ("ffdh", {"p_bits": 2048, "domain_parameters": "safe-prime"})
+def large_dh(bits):
+    return ("ffdh", {"p_bits": bits, "domain_parameters": "safe-prime"})
+
+
+# The size of p of the SSH groups that SHA-512 is used with (RFC 8268).
+SSH_GROUPS = {14: 2048, 15: 3072, 16: 4096, 17: 6144, 18: 8192}
 P256, P384, P521 = ({"curve": f"P-{size}"} for size in (256, 384, 521))
 ED25519, ED448 = {"curve": "edwards25519"}, {"curve": "edwards448"}
 NAMES = [
-    ("curve", "ffdhe2048", *LARGE_DH),
+    *(("curve", f"ffdhe{bits}", *large_dh(bits)) for bits in (2048, 3072, 4096, 6144, 8192)),
     ("kex_alg", "ecdh-sha2-nistp256", "ecdh", P256),
     ("kex_alg", "ecdh-sha2-nistp384", "ecdh", P384),
     ("kex_alg", "ecdh-sha2-nistp521", "ecdh", P521),
@@ -57,8 +64,8 @@ NAMES = [
     ("kex_alg", "gss-nistp521-sha512-x", "ecdh", P521),
     ("kex_alg", "diffie-hellman-group1-sha1", *SMALL_DH),
     ("kex_alg", "gss-group1-sha1-x", *SMALL_DH),
-    *(("kex_alg", f"diffie-hellman-group{n}-sha512", *LARGE_DH) for n in range(14, 19)),
-    *(("kex_alg", f"gss-group{n}-sha512-x", *LARGE_DH) for n in range(14, 19)),
+    *(("kex_alg", f"diffie-hellman-group{n}-sha512", *large_dh(bits)) for n, bits in SSH_GROUPS.items()),
+    *(("kex_alg", f"gss-group{n}-sha512-x", *large_dh(bits)) for n, bits in SSH_GROUPS.items()),
     ("kex_alg", "rsa1024-sha1", "rsa-oaep", {"modulus_bits": 1024}),
     ("kex_alg", "rsa2048-sha256", "rsa-oaep", {"modulus_bits": 2048}),
     ("host_key_alg", "ssh-dss", "dsa", {}),
@@ -109,20 +116,36 @@ def fits(wanted, given):
     return True
 
 
+def steps_of(status):
+    return tuple((step["status"], step.get("from"), step.get("until")) for step in status["timeline"])
+
+
+def new_use(record):
+    return [status for status in record["status"] if NEW_USES & set(status["uses"])]
+
+
 def timeline(record, given):
-    """What NIST says about new use of a record with these parameters."""
-    found = {
-        tuple((step["status"], step.get("from")) for step in status["timeline"])
-        for status in record["status"]
-        if NEW_USES & set(status["uses"]) and fits(status.get("parameters", {}), given)
-    }
+    """What NIST says about new use of a record with these parameters: one timeline, if the data is complete."""
+    return tuple(sorted({steps_of(s) for s in new_use(record) if fits(s.get("parameters", {}), given)}, key=str))
+
+
+def sizes(record, name):
+    """A key size in each range that the data tells apart, and the sizes in common use."""
+    found = {1024, 2048, 3072, 4096, 6144, 7680, 8192, 15360}
+    for status in record["status"]:
+        limits = status.get("parameters", {}).get(name, {})
+        for limit in limits.values() if isinstance(limits, dict) else limits:
+            found |= {limit - 1, limit}
+    return sorted(found)
+
+
+def words(found):
+    """The timelines that `timeline` found, for a message."""
     if len(found) != 1:
-        raise ValueError(f"{record['id']} {given}: {len(found)} timelines")
-    return found.pop()
-
-
-def words(steps):
-    return ", ".join(status + (f" from {start}" if start else "") for status, start in steps)
+        return f"{len(found)} timelines, expected one"
+    return ", ".join(
+        status + (f" from {start}" if start else "") + (f" until {end}" if end else "") for status, start, end in found[0]
+    )
 
 
 def compare(data):
@@ -141,11 +164,14 @@ def compare(data):
             if alias.startswith(("secp", "sect")):
                 names.append(("curve", alias, "ecdh", {"curve": curve["value"]}))
     for field, name, record, given in names:
+        if record not in records:
+            problems.append(f"{field} {name}: NIST has no record {record}")
+            continue
         steps = timeline(records[record], given)
-        priority = PRIORITY.get(steps)
+        priority = PRIORITY.get(steps[0]) if len(steps) == 1 else None
         row = next((i for i, rule in enumerate(rules) if rule[0] == field and fnmatch.fnmatchcase(name, rule[1])), None)
         used.add(row)
-        if priority is None or (steps == AFTER_2032) != (given.get("curve") in LATE_CURVES):
+        if priority is None or (steps[0] == AFTER_2032) != (given.get("curve") in LATE_CURVES):
             problems.append(f"{field} {name}: NIST has new dates: {words(steps)}")
             continue
         if row is None:
@@ -164,14 +190,28 @@ def compare(data):
     for gone in sorted((QUANTUM_VULNERABLE | POST_QUANTUM) - public_key):
         problems.append(f"{gone}: NIST no longer lists it")
     for name in sorted(POST_QUANTUM & public_key):
-        for status in records[name]["status"]:
-            if [step["status"] for step in status["timeline"]] != ["acceptable"]:
-                problems.append(f"{name}: no longer acceptable for {', '.join(status['uses'])}")
-    # RSA signatures and RSA key agreement have no name that shows a size, but the text gives their dates.
-    for name in ("rsassa-pkcs1-v1_5", "rsassa-pss", "rsa-kas"):
-        for bits, wanted in ((1024, NOW), (2048, FROM_2029)):
-            steps = timeline(records[name], {"modulus_bits": bits})
-            if steps != wanted:
+        record, listed = records[name], set()
+        for status in record["status"]:
+            listed |= set(status["uses"])
+            if steps_of(status) != (("acceptable", None, None),) or status.get("parameters"):
+                problems.append(f"{name}: no longer acceptable without conditions for {', '.join(status['uses'])}")
+        for use in sorted(POST_QUANTUM_USES[record["function"]] - listed):
+            problems.append(f"{name}: NIST gives no status for {use}")
+    for name in sorted(QUANTUM_VULNERABLE & public_key):
+        entries = new_use(records[name])
+        if not entries:
+            problems.append(f"{name}: NIST gives no status for new use")
+        for status in entries:
+            if steps_of(status) not in PRIORITY:
+                problems.append(f"{name} {status.get('parameters', '')}: NIST has new dates: {words([steps_of(status)])}")
+    # The text gives one date for all sizes from 2,048 bits, also where a name does not show the size.
+    for name in ("rsassa-pkcs1-v1_5", "rsassa-pss", "rsa-kas", "rsa-oaep", "ffdh"):
+        if name not in records:
+            continue
+        size = "p_bits" if name == "ffdh" else "modulus_bits"
+        for bits in sizes(records[name], size):
+            steps = timeline(records[name], {size: bits, "domain_parameters": "safe-prime"})
+            if steps != (NOW if bits < 2048 else FROM_2029,):
                 problems.append(f"{name} of {bits} bits: NIST has new dates: {words(steps)}")
     return len(names), problems
 

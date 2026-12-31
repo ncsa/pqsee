@@ -795,6 +795,8 @@ fn scan_line<'a>(
             algorithm(Measure::CertDeltaSignature, set(&row.delta_sig_oid), None, [0, 0]);
         }
         Proto::Dnssec => {
+            // The other logs are checked before this scan. Serde does not look into the fields that it skips.
+            std::str::from_utf8(line).map_err(|_| Bad)?;
             let row: DnssecRow = serde_json::from_slice(line).map_err(|_| Bad)?;
             tally.pqsee_logs = true;
             let (Some(rrtype), Some(number)) = (set(&row.rrtype), row.algorithm) else { return Ok(()) };
@@ -1588,6 +1590,16 @@ mod tests {
         encoder.finish().unwrap();
         let archives = crate::analyze::discover_logs(dir.path(), None, None, true).unwrap_or_else(|_| panic!("archive"));
         scan_archive(&archives[0], catalog).unwrap_or_else(|_| panic!("scan"))
+    }
+
+    #[test]
+    fn a_dnssec_line_with_broken_text_is_an_error() {
+        let catalog = Catalog::builtin();
+        let scan = |line: &[u8]| {
+            scan_line(&mut Tally::default(), &mut Resolver::new(catalog), &mut Vec::new(), catalog, Proto::Dnssec, line).is_ok()
+        };
+        assert!(scan(b"{\"rrtype\":\"RRSIG\",\"algorithm\":18,\"other\":\"x\"}"));
+        assert!(!scan(b"{\"rrtype\":\"RRSIG\",\"algorithm\":18,\"other\":\"\xff\"}"));
     }
 
     #[test]

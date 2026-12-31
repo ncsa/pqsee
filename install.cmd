@@ -22,12 +22,32 @@ for %%m in (install sample analyze live community) do if /i "%mode%"=="%%m" set 
 if not defined known goto usage
 if /i "%mode%"=="analyze" if "%~2"=="" goto usage
 
-rem Collect the arguments after MODE, keeping their quotes.
+rem Collect the arguments after MODE, keeping their quotes. The mode live runs
+rem pqsee analyze --live, which has all the options. Two of pqsee live have
+rem another form there: --plain (no --tui) and --output DIR (the last argument).
 set "args="
+set "plain="
+set "results="
 :collect
 shift
 if "%~1"=="" goto collected
+if /i not "%mode%"=="live" goto keep
+if "%~1"=="--plain" set "plain=1"
+if "%~1"=="--plain" goto collect
+if "%~1"=="-o" goto results
+if "%~1"=="--output" goto results
+set "arg=%~1"
+if "%arg:~0,9%"=="--output=" set results= "%arg:~9%"
+if "%arg:~0,9%"=="--output=" goto collect
+if "%arg:~0,2%"=="-o" set results= "%arg:~2%"
+if "%arg:~0,2%"=="-o" goto collect
+:keep
 set args=%args% %1
+goto collect
+:results
+shift
+if "%~1"=="" goto usage
+set results= "%~1"
 goto collect
 :collected
 
@@ -57,10 +77,14 @@ goto done
 
 :sample
 call :download pqsee-sample.zip || goto fail
-tar.exe -xf "%stage%\pqsee-sample.zip" || goto fail
+tar.exe -xf "%stage%\pqsee-sample.zip" -C "%stage%" || goto fail
+rem Never write into a folder that is already there.
+set "logs=sample"
+if exist sample set "logs=%stage%\sample"
+if "%logs%"=="sample" (move "%stage%\sample" sample >nul || goto fail) else echo Kept your folder named sample; reading a temporary copy of the sample logs.
 set "options="
 call :default --summary
-.\pqsee.exe analyze sample%options%%args%
+.\pqsee.exe analyze "%logs%"%options%%args%
 goto finish
 
 :analyze
@@ -81,17 +105,11 @@ rem The default options, minus any the caller passes: pqsee rejects a
 rem repeated option. The caller's interface replaces -i auto, and
 rem --packets replaces the 300-second limit.
 set "options="
-rem pqsee live takes --plain and --output; the other options are those of pqsee analyze.
-echo(%args% | findstr.exe /c:" --plain" /c:" -o" /c:" --output" >nul && goto view
-for %%f in (--live --extended --system-info --tui) do call :default %%f
+for %%f in (--live --extended --system-info) do call :default %%f
+if not defined plain call :default --tui
 echo(%args% | findstr.exe /c:" -i" /c:" --interface" >nul || set "options=%options% -i auto"
 echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 300"
-.\pqsee.exe analyze%options%%args%
-goto finish
-
-:view
-echo(%args% | findstr.exe /i /c:"--duration" >nul || set "options= --duration 300"
-.\pqsee.exe live%options%%args%
+.\pqsee.exe analyze%options%%args%%results%
 goto finish
 
 rem A community report: pqsee contribute measures for 300 seconds on the

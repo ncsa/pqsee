@@ -401,7 +401,14 @@ fn capture_inputs(input: &Path, extended: bool) -> std::io::Result<Option<Vec<Pa
     if !plain_logs && capture::has_plain_logs(input, true) {
         eprintln!("Warning: {} holds a DNSSEC log, which PQSee analyzes only with --extended.", input.display());
     }
-    let captures = capture::find_captures(input)?;
+    let captures = match capture::find_captures(input) {
+        // The archives are read in any case.
+        Err(error) if archived => {
+            eprintln!("Warning: could not look for packet captures next to the hourly Zeek archives, which are read ({error}).");
+            Vec::new()
+        }
+        captures => captures?,
+    };
     let kinds = [
         (archived, "hourly Zeek archives in day folders"),
         (!captures.is_empty(), "packet captures"),

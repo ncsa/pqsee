@@ -422,7 +422,8 @@ pub(crate) struct Ctx<'a> {
 
 /// The captures directly inside `dir`, in the order of their first packet,
 /// so rotated tcpdump files (`-G` or `-C`) are read in sequence whatever
-/// their names. Files that are not pcap or pcapng are skipped.
+/// their names. Files that are not pcap or pcapng are skipped, with a warning for
+/// a capture that ends within its header and for other files named as captures.
 pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(dir)? {
@@ -431,15 +432,23 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
         if hidden || !path.is_file() {
             continue;
         }
-        if let Some(first) = pcap::Reader::probe(&path) {
-            found.push((first, path));
-            continue;
-        }
+        let (problem, damaged) = match pcap::Reader::probe(&path) {
+            pcap::Probe::Capture(first) => {
+                found.push((first, path));
+                continue;
+            }
+            pcap::Probe::Damaged(problem) => (problem, true),
+            pcap::Probe::Other(problem) => (problem, false),
+        };
         let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
         if let Err(error) = std::fs::File::open(&path)
             && [".pcap", ".cap"].iter().any(|kind| name.contains(kind)) {
                 return Err(io::Error::new(error.kind(), format!("{}: {error}", path.display())));
             }
+        let plain_name = name.strip_suffix(".gz").unwrap_or(&name);
+        if damaged || [".pcap", ".pcapng", ".cap"].iter().any(|kind| plain_name.ends_with(kind)) {
+            eprintln!("Warning: left out {}, which cannot be read as a capture ({problem}).", path.display());
+        }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
@@ -552,8 +561,8 @@ impl Input<'_> {
     fn first(&self) -> i64 {
         match self {
             Input::File(path) if path.is_file() => match pcap::Reader::probe(path) {
-                Some(time) => DatedTime::of(time).map_or(i64::MAX, |time| time.micros()),
-                None => i64::MIN,
+                pcap::Probe::Capture(time) => DatedTime::of(time).map_or(i64::MAX, |time| time.micros()),
+                pcap::Probe::Damaged(_) | pcap::Probe::Other(_) => i64::MIN,
             },
             _ => i64::MIN,
         }
@@ -1044,7 +1053,7 @@ mod plain_log_tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mixed.pcapng");
         std::fs::write(&path, capture(&[Some(300_000_000_000), None, Some(1_700_000_000), None, Some(1_700_000_001)])).unwrap();
-        assert_eq!(pcap::Reader::probe(&path), Some(1_700_000_000.0));
+        assert!(matches!(pcap::Reader::probe(&path), pcap::Probe::Capture(1_700_000_000.0)));
         let (times, summary, _) = merged(std::slice::from_ref(&path));
         assert_eq!((times, summary.undated, summary.untimed), (vec![1_700_000_000, 1_700_000_001], 1, 2));
         let features = Features::default();
@@ -1055,6 +1064,28 @@ mod plain_log_tests {
         let zero = dir.path().join("zero.pcapng");
         std::fs::write(&zero, capture(&[Some(0)])).unwrap();
         assert_eq!(merged(&[zero]).0, [0]);
+    }
+
+    #[test]
+    fn a_capture_with_a_cut_off_header_is_not_taken_for_another_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("file");
+        let mut pcap = vec![0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0];
+        pcap.resize(24, 0);
+        let whole = capture(&[Some(5)]);
+        let probe = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).unwrap();
+            pcap::Reader::probe(&path)
+        };
+        for cut in [&pcap[..4], &pcap[..23], &whole[..4], &whole[..12], &whole[..20]] {
+            assert!(matches!(probe(cut), pcap::Probe::Damaged(_)), "{} bytes", cut.len());
+        }
+        for other in [&b""[..], b"{\"", b"{\"ts\":1}"] {
+            assert!(matches!(probe(other), pcap::Probe::Other(_)));
+        }
+        assert!(matches!(probe(&pcap), pcap::Probe::Capture(f64::INFINITY)));
+        assert!(matches!(probe(&whole), pcap::Probe::Capture(5.0)));
+        assert_eq!(find_captures(dir.path()).unwrap(), [path]);
     }
 
     #[test]

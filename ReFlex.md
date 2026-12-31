@@ -53,7 +53,7 @@ limit. The guarantee on delivered bytes is weaker than for 0.3.5. It says that
 every byte was observed at its own offset, no longer that each chunk comes from
 a single segment, because a chunk can now join two copies.
 
-For PQSee 1.0.0, two components cover what happens around the streams. The flow
+For PQSee 1.0.0, [two components][flow] cover what happens around the streams. The flow
 component takes all packets between one pair of ports, in any order and with any
 flags, and gives each connection its own number in the proof. The DNS component
 takes the bytes of both sides, split in any way. It needs one fact from the flow component:
@@ -133,11 +133,13 @@ from the PQSee repository root.
 ```
 
 See [ReFlex PR #38](https://github.com/reflex-prover/reflex/pull/38) (0.3.5),
-[ReFlex PR #51](https://github.com/reflex-prover/reflex/pull/51) (0.3.13) and
+[ReFlex PR #51](https://github.com/reflex-prover/reflex/pull/51) (0.3.13),
+the [branch for 1.0.0][flow], whose comparisons need `PQSEE_SOURCE` set to a PQSee 1.0.0 folder, and
 the [reproduction instructions][reproduce] for the separate stream proofs,
 comparison tests and negative controls.
 
 [port13]: https://github.com/pmcao/reflex/tree/228f35ead5d128d1d5aeaa3db3191c82e9c905c3/src/ports/pqsee
+[flow]: https://github.com/pmcao/reflex/blob/2fe74b454f5b01841c2afcbe1235299e7bbeaaa3/docs/ghost-log/pqsee/flow.md
 [theorem]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/src/ports/pqsee/exec_bridge.rs#L244
 [report]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/docs/ghost-log/pqsee/verification-summary.md
 [fix]: https://github.com/ncsa/pqsee/commit/ec14612609627f61c620c52703b5f79db0a1e700

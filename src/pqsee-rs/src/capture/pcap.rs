@@ -97,6 +97,17 @@ fn read_exact_or_eof(input: &mut dyn BufRead, buf: &mut [u8]) -> io::Result<bool
 const MAX_BLOCK: usize = 0x0400_0000;
 const PCAPNG_SHB: u32 = 0x0A0D_0D0A;
 
+/// What `Reader::probe` finds in a file.
+#[derive(Debug)]
+pub enum Probe {
+    /// A capture, with the time of its first packet that has a date, or `INFINITY` without such a packet.
+    Capture(f64),
+    /// It starts as a capture, but its header is damaged or cut off.
+    Damaged(io::Error),
+    /// Not a capture, or a file that cannot be read.
+    Other(io::Error),
+}
+
 impl Reader {
     /// Opens a capture file, or standard input for the path `-`.
     pub fn open(path: &Path) -> io::Result<Self> {
@@ -106,7 +117,13 @@ impl Reader {
     }
 
     /// Reads a capture from any byte stream, for example a live interface.
-    pub fn from_read(mut source: Box<dyn Read>) -> io::Result<Self> {
+    pub fn from_read(source: Box<dyn Read>) -> io::Result<Self> {
+        let (input, magic) = Reader::start(source)?;
+        Reader::header(input, magic)
+    }
+
+    /// Unpacks gzip and reads the first four bytes, which tell the format.
+    fn start(mut source: Box<dyn Read>) -> io::Result<(Box<dyn BufRead>, [u8; 4])> {
         // A pipe can deliver the first byte alone.
         let mut head = Vec::with_capacity(2);
         source.by_ref().take(2).read_to_end(&mut head)?;
@@ -121,14 +138,23 @@ impl Reader {
         if !read_exact_or_eof(input.as_mut(), &mut magic)? {
             return Err(invalid("empty capture file"));
         }
-        let format = match magic {
+        Ok((input, magic))
+    }
+
+    /// The byte order and the use of nanoseconds that the first bytes of a pcap file stand for.
+    fn pcap_magic(magic: [u8; 4]) -> Option<(bool, bool)> {
+        match magic {
             [0xd4, 0xc3, 0xb2, 0xa1] => Some((false, false)),
             [0xa1, 0xb2, 0xc3, 0xd4] => Some((true, false)),
             [0x4d, 0x3c, 0xb2, 0xa1] => Some((false, true)),
             [0xa1, 0xb2, 0x3c, 0x4d] => Some((true, true)),
             _ => None,
-        };
-        let format = match format {
+        }
+    }
+
+    /// Reads the rest of the file header.
+    fn header(mut input: Box<dyn BufRead>, magic: [u8; 4]) -> io::Result<Self> {
+        let format = match Reader::pcap_magic(magic) {
             Some((big_endian, nanos)) => {
                 let mut header = [0u8; 20];
                 if !read_exact_or_eof(input.as_mut(), &mut header)? {
@@ -148,16 +174,25 @@ impl Reader {
         Ok(Reader { input, format, buffer: Vec::with_capacity(65536) })
     }
 
-    /// The time of the first packet with a date, `INFINITY` for a capture without
-    /// such a packet, or `None` if the file is not a capture.
-    pub fn probe(path: &Path) -> Option<f64> {
-        let mut reader = Reader::open(path).ok()?;
+    /// Whether a file is a capture, and when its packets start.
+    pub fn probe(path: &Path) -> Probe {
+        let start = File::open(path).and_then(|file| Reader::start(Box::new(file)));
+        let (input, magic) = match start {
+            Ok(start) => start,
+            Err(error) => return Probe::Other(error),
+        };
+        let known = Reader::pcap_magic(magic).is_some() || u32::from_le_bytes(magic) == PCAPNG_SHB;
+        let mut reader = match Reader::header(input, magic) {
+            Ok(reader) => reader,
+            Err(error) if known => return Probe::Damaged(error),
+            Err(error) => return Probe::Other(error),
+        };
         while let Ok(Some(frame)) = reader.next_frame() {
             if let Some(ts) = frame.ts.filter(|ts| DatedTime::of(*ts).is_some()) {
-                return Some(ts);
+                return Probe::Capture(ts);
             }
         }
-        Some(f64::INFINITY)
+        Probe::Capture(f64::INFINITY)
     }
 
     /// Reads the rest of a section header block whose type field was already consumed.
