@@ -713,6 +713,8 @@ PQSee follows the current standards: [RFC 9846](https://www.rfc-editor.org/rfc/r
 
 Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confirm the level 1 sizes of these two algorithms in the PQSee [size table](../pqsee-rs/data/pqc-sizes.csv). The Hackathon's list of object identifiers is the source of the catalog's ISO identifiers for Classic McEliece.
 
+Zeek 9 has no parser for IKEv2. For that, PQSee matched two others, the IPsec package of Corelight for Zeek and tshark, in 39 captures with 5,724 negotiations. Most of these are random ones made for the test. The [test](../pqsee-rs/zeek-match/ZEEK-MATCH.md#ikev2) lists them.
+
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
 PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,292 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.

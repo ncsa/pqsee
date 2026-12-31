@@ -16,22 +16,22 @@
 //!
 //! A refusal (an error notification or a cookie) has no Security Association payload, so it
 //! gives no record. The initiator then asks again under the same SPI.
+//!
+//! The layout of the messages is in `ikewire.rs`, and the decision when a record is written in
+//! `negotiation.rs`. Both are verified with Verus.
 
 use std::io;
 
 use super::bounded::Bounded;
 use super::decode::{micros, Segment};
+use super::ikewire;
 use super::json::JsonLine;
+use super::negotiation::{Event, Progress};
 use super::tcp::{key, uid, Key};
 use super::{ConnInfo, Kind, Sink};
 
 /// How long a request waits for its response. RFC 7296 leaves it to the sender when it gives up.
 const TIMEOUT: f64 = 60.0;
-const HEADER: usize = 28;
-const VERSION_2: u8 = 0x20;
-const IKE_SA_INIT: u8 = 34;
-const FLAG_INITIATOR: u8 = 0x08;
-const FLAG_RESPONSE: u8 = 0x20;
 const PAYLOAD_SA: u8 = 33;
 const PAYLOAD_KE: u8 = 34;
 const PAYLOAD_NOTIFY: u8 = 41;
@@ -48,8 +48,7 @@ const INTERMEDIATE_EXCHANGE_SUPPORTED: u16 = 16438;
 const USE_PPK_INT: u16 = 16445;
 /// How long a response waits for its request, which a capture can have after it.
 const REORDERED: f64 = 1.0;
-/// More payloads and methods than a sensible message has.
-const MAX_PAYLOADS: usize = 64;
+/// More methods than a sensible message has.
 const MAX_METHODS: usize = 64;
 
 fn be16(b: &[u8], at: usize) -> Option<u16> {
@@ -78,40 +77,20 @@ struct Message {
     complete: bool,
 }
 
-/// The IKE message in a UDP payload. On port 4500, four zero bytes tell IKE from the packets of
-/// the tunnel (RFC 3948). Port 500 has no such marker, and an SPI there can start with zeros.
+/// The IKE message in a UDP payload.
 fn unmarked<'a>(seg: &Segment<'a>) -> Option<&'a [u8]> {
-    let on = |port| seg.sport == port || seg.dport == port;
-    if on(4500) {
-        seg.payload.strip_prefix(&[0, 0, 0, 0])
-    } else {
-        on(500).then_some(seg.payload)
-    }
+    ikewire::message_start(seg.payload, seg.sport, seg.dport).map(|start| &seg.payload[start..])
 }
 
 /// `None` for anything else than IKE_SA_INIT.
 fn parse(data: &[u8]) -> Option<Message> {
-    let header = data.get(..HEADER)?;
-    let spi = u64::from_be_bytes(header[..8].try_into().ok()?);
-    let length = u32::from_be_bytes(header[24..28].try_into().ok()?) as usize;
-    let response = header[19] & FLAG_RESPONSE != 0;
-    // The major version decides; the sender may set a higher minor one. The first message has the number 0,
-    // and the side that asks for the first exchange is the initiator of the SA.
-    let first = header[17] & 0xF0 == VERSION_2 && header[18] == IKE_SA_INIT && header[20..24] == [0; 4];
-    if !first || spi == 0 || length < HEADER || response == (header[19] & FLAG_INITIATOR != 0) {
-        return None;
-    }
-    let mut message = Message { response, spi, ..Message::default() };
-    // A capture can cut packets off; what came before counts.
-    let data = &data[..data.len().min(length)];
-    let (mut kind, mut at) = (header[16], HEADER);
-    for _ in 0..MAX_PAYLOADS {
-        if kind == 0 {
-            break;
-        }
-        let Some(size) = be16(data, at + 2).map(usize::from).filter(|size| *size >= 4) else { break };
-        let Some(body) = data.get(at + 4..at + size) else { break };
-        match kind {
+    let header = ikewire::header(data)?;
+    let spi = u64::from_be_bytes(data[..8].try_into().ok()?);
+    let (payloads, complete) = ikewire::payloads(data, header.kind, header.end);
+    let mut message = Message { response: header.response, spi, complete, ..Message::default() };
+    for payload in payloads {
+        let body = &data[payload.start..payload.end];
+        match payload.kind {
             PAYLOAD_SA => association(&mut message, body),
             PAYLOAD_KE if body.len() > 4 => message.share = be16(body, 0).map(|method| (method, body.len() - 4)),
             PAYLOAD_NOTIFY => match be16(body, 2) {
@@ -121,10 +100,7 @@ fn parse(data: &[u8]) -> Option<Message> {
             },
             _ => {}
         }
-        kind = data[at];
-        at += size;
     }
-    message.complete = kind == 0;
     Some(message)
 }
 
@@ -136,18 +112,15 @@ fn add(list: &mut Vec<u16>, method: u16) {
 }
 
 /// The proposals of a Security Association payload (RFC 7296, 3.3).
-fn association(message: &mut Message, mut body: &[u8]) {
-    while let Some(size) = be16(body, 2).map(usize::from).filter(|size| *size >= 8) {
-        let Some(proposal) = body.get(..size) else { break };
-        body = &body[size..];
+fn association(message: &mut Message, body: &[u8]) {
+    for (start, end) in ikewire::blocks(body, 0, body.len()) {
+        let proposal = &body[start..end];
         if proposal[5] != PROTOCOL_IKE {
             continue;
         }
         message.proposals += 1;
-        let mut transforms = proposal.get(8 + usize::from(proposal[6])..).unwrap_or(&[]);
-        while let Some(size) = be16(transforms, 2).map(usize::from).filter(|size| *size >= 8) {
-            let Some(transform) = transforms.get(..size) else { break };
-            transforms = &transforms[size..];
+        for (start, end) in ikewire::blocks(proposal, 8 + usize::from(proposal[6]), proposal.len()) {
+            let transform = &proposal[start..end];
             let id = u16::from_be_bytes([transform[6], transform[7]]);
             match transform[4] {
                 ENCRYPTION => {
@@ -176,8 +149,7 @@ struct Request {
     message: Option<Message>,
     /// A response, with its time, whose request has not come yet.
     answer: Option<(f64, Message)>,
-    /// The negotiation is in the log.
-    logged: bool,
+    progress: Progress,
 }
 
 pub(crate) struct IkeTable {
@@ -198,8 +170,8 @@ impl IkeTable {
     pub fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         self.now = self.now.max(ts);
         while let Some(mut request) = self.requests.expire(micros(self.now)) {
-            if request.answer.is_some() {
-                request.log(sink)?;
+            if request.progress.waits() {
+                request.on(Event::End, None, sink)?;
                 // Either message can still be sent again.
                 self.requests.insert(request.id, request, micros(self.now + TIMEOUT));
             }
@@ -210,7 +182,7 @@ impl IkeTable {
     /// Logs the responses that still wait, at the end of the capture.
     pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
         for mut request in self.requests.drain() {
-            request.log(sink)?;
+            request.on(Event::End, None, sink)?;
         }
         Ok(())
     }
@@ -230,24 +202,25 @@ impl IkeTable {
             };
             let info = ConnInfo { uid: uid(self.salt + self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
-            let request = Request { id, info, message: None, answer: None, logged: false };
+            let request = Request { id, info, message: None, answer: None, progress: Progress::Open };
             if let Some(mut oldest) = self.requests.insert(id, Box::new(request), due) {
-                oldest.log(sink)?;
+                oldest.on(Event::End, None, sink)?;
             }
         }
         let request = self.requests.get_mut(&id).expect("request");
-        let waiting = request.answer.is_some();
-        if !message.response {
+        let waiting = request.progress.waits();
+        if message.response {
+            // The answer to a request accepts one proposal; without one it is a refusal.
+            let accepts = message.proposals == 1 && message.methods.len() == 1;
+            let fits = request.matches(&message);
+            request.on(Event::Response { accepts, fits }, Some((ts, message)), sink)?;
+        } else {
             // After a refusal, the initiator asks again with another key or with a cookie.
             request.message = Some(message);
-        } else if message.proposals == 1 && message.methods.len() == 1 && !request.logged && !waiting {
-            // The answer to a request accepts one proposal; without one it is a refusal.
-            request.answer = Some((ts, message));
+            let fits = request.answer.as_ref().is_some_and(|(_, answer)| request.matches(answer));
+            request.on(Event::Request { fits }, None, sink)?;
         }
-        if request.answered() {
-            request.log(sink)?;
-        }
-        let waits = request.answer.is_some();
+        let waits = request.progress.waits();
         if !waits {
             self.requests.settle(&id, 0, due);
         } else if !waiting {
@@ -268,15 +241,21 @@ impl Request {
         self.message.as_ref().is_some_and(|asked| asked.share.is_none_or(|(method, _)| Some(&method) == answer.methods.first()))
     }
 
-    /// Whether both sides of the negotiation are here.
-    fn answered(&self) -> bool {
-        self.answer.as_ref().is_some_and(|(_, answer)| self.matches(answer))
+    /// Moves on, and does what follows from it.
+    fn on(&mut self, event: Event, response: Option<(f64, Message)>, sink: &mut Sink) -> io::Result<()> {
+        let action = self.progress.step(event);
+        if action.keep {
+            self.answer = response;
+        }
+        if action.write {
+            self.log(sink)?;
+        }
+        Ok(())
     }
 
     /// Writes the record of the response, if one waits. Its fields are only what the capture shows.
     fn log(&mut self, sink: &mut Sink) -> io::Result<()> {
         let Some((ts, message)) = self.answer.take() else { return Ok(()) };
-        self.logged = true;
         let mut line = JsonLine::new();
         self.info.header(&mut line, ts);
         line.int("version", 2);
@@ -369,7 +348,13 @@ pub(crate) fn method_name(code: u32) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::ikewire::HEADER;
     use super::*;
+
+    const VERSION_2: u8 = 0x20;
+    const IKE_SA_INIT: u8 = 34;
+    const FLAG_INITIATOR: u8 = 0x08;
+    const FLAG_RESPONSE: u8 = 0x20;
 
     fn payload(next: u8, body: &[u8]) -> Vec<u8> {
         [&[next, 0][..], &(4 + body.len() as u16).to_be_bytes(), body].concat()

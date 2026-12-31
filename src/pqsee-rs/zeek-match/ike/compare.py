@@ -1,0 +1,176 @@
+"""Compares PQSee's `ike` records with what Zeek and tshark read from the same captures.
+
+usage: compare.py PQSEE ZEEK_PACKAGE HLTO CAPTURE...
+
+Zeek 9 has no parser for IKE. ZEEK_PACKAGE is a copy of https://github.com/corelight/zeek-spicy-ipsec,
+and HLTO its analyzer, compiled with
+
+    spicyz -o ipsec.hlto analyzer/analyzer.spicy analyzer/zeek_analyzer.spicy analyzer/analyzer.evt
+
+Both references give messages. This script pairs them into negotiations by itself, in the order of the
+capture. It reads no code of PQSee. The exit status is 1 if a record differs from tshark, or from Zeek
+where Zeek read the messages that tshark read.
+"""
+import glob, gzip, json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SA_INIT, PPK, INTERMEDIATE = 34, {16435, 16445}, 16438
+
+
+def run(*command, **options):
+    return subprocess.run(command, capture_output=True, text=True, errors='replace', **options)
+
+
+def message(ts, src, sport, dst, dport, spi, response, proposals, share, notifies):
+    """`proposals`: for each one its protocol and its (type, number, key bits)."""
+    ike = [transforms for protocol, transforms in proposals if protocol == 1]
+    every = [t for transforms in ike for t in transforms]
+    first = lambda kind: next((t for t in every if t[0] == kind), None)
+    unique = lambda kinds: list(dict.fromkeys(t[1] for t in every if t[0] in kinds))
+    return dict(ts=round(ts, 5), src=src, sport=sport, dst=dst, dport=dport, spi=spi, response=response, proposals=len(ike),
+                methods=unique({4}), more=[n for n in unique(range(6, 13)) if n], cipher=first(1), prf=first(2), integrity=first(3),
+                share=share, ppk=bool(PPK & set(notifies)), intermediate=INTERMEDIATE in notifies)
+
+
+def zeek(capture, package, hlto):
+    with tempfile.TemporaryDirectory() as work:
+        out = run('zeek', '-C', '-r', capture, hlto, os.path.join(package, 'analyzer/__load__.zeek'), os.path.join(HERE, 'ike.zeek'), cwd=work).stdout
+    found = []
+    for line in out.splitlines():
+        if not line.startswith('{'):
+            continue
+        row = json.loads(line)
+        if row['initiator'] == row['response']:
+            continue
+        proposals, transforms, bits = [], [], None
+        for step in row['transforms']:
+            words = step.split()
+            if words[0] == 'attribute':
+                bits = int(words[2], 16) if words[1] == '14' and len(words) > 2 else bits
+            elif words[0] == 'transform':
+                transforms.append((int(words[1]), int(words[2]), bits))
+                bits = None
+            else:
+                proposals.append((row['proposals'][len(proposals)], transforms))
+                transforms = []
+        share = tuple(map(int, row['share'].split())) or None
+        found.append(message(row['ts'], row['src'], row['sport'], row['dst'], row['dport'], row['spi'], row['response'], proposals, share, row['notifies']))
+    return found
+
+
+def tshark(capture):
+    out = run('tshark', '-r', capture, '-Y', 'udp', '-T', 'json').stdout
+    found = []
+    for packet in json.loads(out, object_pairs_hook=list) if out.strip() else []:
+        layers = dict(dict(dict(packet)['_source'])['layers'])
+        # The protocol is `ike` since Wireshark 5, and `isakmp` before.
+        name = next((n for n in ('ike', 'isakmp') if n in layers), None)
+        if not name or not isinstance(layers[name], list):
+            continue
+        plain = lambda tree: [(k.removeprefix(name + '.'), v) for k, v in tree]
+        fields = plain(layers[name])
+        head = dict(fields)
+        flags = dict(plain(head.get('flags_tree', [])))
+        if head.get('version') != '0x20' or int(head.get('exchangetype', 0)) != SA_INIT or int(head['messageid'], 16) or flags['flag_i'] == flags['flag_r']:
+            continue
+        proposals, share, notifies = [], None, []
+        for key, tree in fields:
+            if key != 'typepayload_tree' or not isinstance(tree, list):
+                continue
+            body = plain(tree)
+            values = dict(body)
+            if 'key_exchange.method' in values:
+                share = int(values['key_exchange.method']), len(values.get('key_exchange.data', '').split(':'))
+            if 'notify.msgtype' in values:
+                notifies.append(int(values['notify.msgtype']))
+            for inner, proposal in body:
+                if inner != 'typepayload_tree' or not isinstance(proposal, list) or 'prop.protoid' not in dict(plain(proposal)):
+                    continue
+                transforms = []
+                for part, transform in plain(proposal):
+                    if part == 'typepayload_tree':
+                        t = dict(plain(transform))
+                        number = next((int(v) for k, v in t.items() if k.startswith('tf.id.')), None)
+                        bits = dict(plain(t.get('ike2.attr', []))).get('ike2.attr.key_length')
+                        transforms.append((int(t['tf.type']), number, bits and int(bits)))
+                proposals.append((int(dict(plain(proposal))['prop.protoid']), transforms))
+        ip, udp = dict(layers.get('ip') or layers['ipv6']), dict(layers['udp'])
+        kind = 'ip' if 'ip' in layers else 'ipv6'
+        found.append(message(float(dict(layers['frame'])['frame.time_epoch']) if '-' not in dict(layers['frame'])['frame.time_epoch'] else when(dict(layers['frame'])['frame.time_epoch']),
+                             ip[kind + '.src'], int(udp['udp.srcport']), ip[kind + '.dst'], int(udp['udp.dstport']),
+                             head['ispi'].replace(':', ''), flags['flag_r'] in ('1', True), proposals, share, notifies))
+    return found
+
+
+def when(text):
+    """`frame.time_epoch` is a date in UTC in the JSON of some versions."""
+    import datetime
+    whole, _, rest = text.rstrip('Z').partition('.')
+    return datetime.datetime.fromisoformat(whole + '+00:00').timestamp() + float('0.' + (rest or '0'))
+
+
+def negotiations(messages):
+    asked, done, rows = {}, set(), []
+    for m in messages:
+        ends = frozenset([(m['src'], m['sport']), (m['dst'], m['dport'])]), m['spi']
+        if not m['response']:
+            asked[ends] = m
+            continue
+        if ends in done or m['proposals'] != 1 or len(m['methods']) != 1:
+            continue
+        done.add(ends)
+        row = {'ts': m['ts'], 'orig': (m['dst'], m['dport']), 'resp': (m['src'], m['sport']), 'key_exchange': m['methods'][0], 'additional': m['more'],
+               'encryption': m['cipher'] and m['cipher'][1], 'bits': m['cipher'] and m['cipher'][2], 'prf': m['prf'] and m['prf'][1],
+               'integrity': m['integrity'] and m['integrity'][1], 'resp_bytes': m['share'] and m['share'][1], 'resp_ppk': m['ppk'], 'resp_intermediate': m['intermediate']}
+        q = asked.get(ends)
+        if q:
+            row |= {'offers': q['methods'], 'more_offers': q['more'], 'orig_bytes': q['share'] and q['share'][1], 'orig_ppk': q['ppk'], 'orig_intermediate': q['intermediate']}
+        rows.append(row)
+    return rows
+
+
+NAMES = {'key_exchange': 'key_exchange', 'additional': 'additional_key_exchanges', 'encryption': 'encryption', 'bits': 'encryption_key_bits', 'prf': 'prf',
+         'integrity': 'integrity', 'resp_bytes': 'responder_key_bytes', 'resp_ppk': 'responder_ppk', 'resp_intermediate': 'responder_intermediate',
+         'offers': 'initiator_key_exchanges', 'more_offers': 'initiator_additional_key_exchanges', 'orig_bytes': 'initiator_key_bytes',
+         'orig_ppk': 'initiator_ppk', 'orig_intermediate': 'initiator_intermediate'}
+
+
+def pqsee(program, capture):
+    with tempfile.TemporaryDirectory() as work:
+        run(program, 'capture', '--extended', '-o', work + '/logs', capture)
+        rows = []
+        for path in glob.glob(work + '/logs/*/ike.*.gz'):
+            for line in gzip.open(path, 'rt'):
+                r = json.loads(line)
+                row = {'ts': round(r['ts'], 5), 'orig': (r['id.orig_h'], r['id.orig_p']), 'resp': (r['id.resp_h'], r['id.resp_p'])}
+                row |= {short: r.get(name) for short, name in NAMES.items()}
+                rows.append(row)
+    return rows
+
+
+def same(ours, theirs):
+    clean = lambda rows: sorted((sorted((k, repr(v)) for k, v in row.items() if v is not None) for row in rows))
+    return clean(ours) == clean(theirs)
+
+
+def main():
+    program, package, hlto, captures = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), sys.argv[4:]
+    failed = total = 0
+    for capture in map(os.path.abspath, captures):
+        by_tshark, by_zeek = tshark(capture), zeek(capture, package, hlto)
+        ours, reference = pqsee(program, capture), negotiations(by_tshark)
+        verdicts = {'tshark': same(ours, reference)}
+        # The analyzer gives no event for a message that it cannot read to the end.
+        verdicts['zeek'] = same(ours, negotiations(by_zeek)) if len(by_zeek) == len(by_tshark) else None
+        total += len(ours)
+        bad = False in verdicts.values()
+        failed += bad
+        words = {True: 'same', False: 'DIFFERS', None: f'read {len(by_zeek)} of {len(by_tshark)} messages'}
+        print('FAIL' if bad else 'PASS', os.path.basename(capture), len(ours), 'records;', '; '.join(f'{k}: {words[v]}' for k, v in verdicts.items()))
+        if bad:
+            print('  pqsee ', ours, '\n  tshark', reference, '\n  zeek  ', negotiations(by_zeek))
+    print(f'{len(captures)} captures, {total} records, {failed} failed')
+    return failed > 0
+
+
+sys.exit(main())

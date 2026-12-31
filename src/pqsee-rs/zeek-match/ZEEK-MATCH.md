@@ -204,3 +204,48 @@ so CI logs stay readable.
   incomplete handshakes — watch for that in full-tier QUIC categories.
 - The harness compares PQSee's *capture* personality. `analyze` reports
   and the community export are PQSee-only surfaces with their own tests.
+
+## IKEv2
+
+Zeek 9 has no parser for IKE, so `--zeek 9` writes no `ike` log and the test above does
+not cover it. The folder `ike` has a separate test of the `ike` log that `--extended`
+writes. It has two references:
+
+- Zeek 9 with the package [zeek-spicy-ipsec](https://github.com/corelight/zeek-spicy-ipsec)
+  from Corelight, a parser written in Spicy. `ike.zeek` prints what it reads in each message.
+- tshark, with its own IKE dissector.
+
+Both give messages. `compare.py` pairs them into negotiations by itself, without code from
+PQSee, and compares the time, the addresses and ports, the key exchanges, the cipher and its
+key length, the PRF, the integrity algorithm, the sizes of both keys, and the support for
+preshared keys and for additional key exchanges.
+
+```sh
+git clone https://github.com/corelight/zeek-spicy-ipsec
+cd zeek-spicy-ipsec/analyzer
+spicyz -o ../ipsec.hlto analyzer.spicy zeek_analyzer.spicy analyzer.evt
+cd ../..
+python3 ike/generate.py random.pcap 2000 1
+python3 ike/compare.py "$(command -v pqsee)" zeek-spicy-ipsec zeek-spicy-ipsec/ipsec.hlto ../../../data/ikev2-pcaps/*.pcap random.pcap
+```
+
+As of 2026-12-31, with Zeek 9.0.2, revision `b659153` of the package and tshark 5.0.1, the
+records were the same in all of these:
+
+| Captures | Records |
+|---|---:|
+| 9 of strongSwan 6.1.0, in `data/ikev2-pcaps` | 8 |
+| 27 public ones, from the tests of Wireshark, tcpdump and the package | 11 |
+| 3 random ones, 6,000 negotiations with refusals, repeated and missing messages, NAT and IPv6 | 5,705 |
+
+Of the public captures, 16 give no record: they have IKEv1, IKE over TCP, only a part of
+an exchange, or damaged messages. In two captures with damaged messages, the package gives
+no event for messages that it cannot read to the end (5 of 6, and 1 of 1). There, only
+tshark is the reference. The public captures are not in the repository.
+
+To check that the comparison can fail, we broke the parser in four ways: transform type 12
+left out, another number for USE_PPK_INT, another attribute for the key length, and four
+bytes more in the size of the key. It reported each one, with both references.
+
+The random captures have the messages in order. How PQSee handles another order is proved
+and tested separately, see [ReFlex.md](../../../ReFlex.md).

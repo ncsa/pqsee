@@ -12,6 +12,8 @@
 - The results are in the extended report, in the live view, and in the new file [`extended-ike.csv`](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/DETAILS.md#ipsec-vpns), which gives the transition priority of each key exchange.
 - The [catalog](https://github.com/ncsa/pqsee/blob/v1.1.0/CATALOG.md) has three new PQC entries, for ML-KEM-512, ML-KEM-768 and ML-KEM-1024 in IKEv2.
 - We tested the parser on nine setups of strongSwan 6.1.0, among them hybrids with ML-KEM-768 and ML-KEM-1024, ML-KEM alone, a fallback to a classical key exchange, and a refused tunnel. The log of PQSee matched what strongSwan selected in all nine. The [captures](https://github.com/ncsa/pqsee/blob/v1.1.0/data/ikev2-pcaps/README.md) are in the repository. Equipment of other vendors is not tested yet.
+- Zeek 9 with Corelight's [IPsec package](https://github.com/corelight/zeek-spicy-ipsec) and tshark read the same values as PQSee, in these captures, in 27 public test captures and in 5,705 random negotiations. In two public captures with damaged messages, only tshark reads them all. The [comparison](https://github.com/ncsa/pqsee/blob/v1.1.0/src/pqsee-rs/zeek-match/ZEEK-MATCH.md#ikev2) can be repeated.
+- Verus checks how PQSee finds the parts of an IKEv2 message, and that a negotiation gives at most one record.
 - PQSee does not see tunnels that were set up before the capture, or whether the ML-KEM step or a preshared key was used, because that part is encrypted. It does not read IKEv1 or WireGuard. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#ikev2-ipsec-vpns) has the details.
 
 ## Which algorithms to replace first
@@ -64,8 +66,8 @@
 - The Kubernetes agent reads `TRUE` and `1` as `true`, and stops when `DRY_RUN` or `RUN_ONCE` has an unknown or empty value. Before, any value of `DRY_RUN` other than `true` sent reports. With `RUN_ONCE=true`, it exits with the status of `pqsee`; before, it always exited with 0.
 - `--min-count` takes a positive number. Before, 0 or a negative number kept each network and domain in the tables of `--enrich` without a message.
 - PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
-- The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. Verus now checks 127 obligations in 17 modules.
-- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.1.0/ReFlex.md) now also covers packet sequences for reused ports and DNS over TCP, with 137 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
+- The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. With the two modules for IKEv2, Verus now checks 149 obligations in 19 modules.
+- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.1.0/ReFlex.md) now also covers packet sequences for reused ports, DNS over TCP and IKEv2 negotiations, with 165 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
 - The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.

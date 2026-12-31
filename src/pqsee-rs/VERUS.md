@@ -1,7 +1,7 @@
 # Verus-verified parsers
 
-Seventeen modules in `src/capture/` carry Verus specifications. Twelve are
-parsers, two keep [state within limits](#state-within-limits), and three take
+Nineteen modules in `src/capture/` carry Verus specifications. Thirteen are
+parsers, two keep [state within limits](#state-within-limits), and four take
 [decisions about connections and records](#decisions-about-connections-and-records). Each parser is a pure
 function over a byte slice, extracted from the production parser it now
 serves, so the code Cargo compiles and the code Verus checks are the same
@@ -25,6 +25,7 @@ and compiles the verified body as written.
 | `expandlabel.rs` | HKDF-Expand-Label info, RFC 9846 §7.1 | the `uint16 ‖ uint8 ‖ prefix ‖ label ‖ 0x00` encoding | `quic.rs` |
 | `quicpn.rs` | QUIC packet numbers, RFC 9000 §17.3, RFC 9001 §5.3, §5.4 | length nibble, header-protection unmasking, nonce XOR | `quic.rs` |
 | `quicsalt.rs` | QUIC Initial salts, RFC 9001 §5.2, RFC 9369 §3.3 | version to salt and label generation | `quic.rs` |
+| `ikewire.rs` | IKEv2 messages, RFC 7296 §3.1, §3.2, §3.3, RFC 3948 §2.2 | which datagrams start a negotiation, by port, marker and header; the chain of payloads and whether it is complete; the proposals of a Security Association and the transforms of a proposal | `ike.rs`, which reads what the numbers mean |
 
 ### State within limits
 
@@ -46,9 +47,13 @@ include a fixed estimate of its overhead, not the memory the allocator uses.
 |---|---|---|
 | `dated.rs` | A `DatedTime` always lies in the years 1 to 9999, and its hour is the right one. The count of each log grows by one for each admitted record. A record without a date is counted as left out. The writer and the live view accept only an admitted record. | `mod.rs`, `writer.rs`, `livestats.rs` |
 | `dnsside.rs` | For DNS over TCP without a captured SYN: the parser gets a side from its first captured byte without a gap, or nothing. The decision depends on the bytes, not on how packets split them. A skipped side stays skipped. A step on one side leaves the other unchanged. At most seven bytes wait. | `tcp.rs` |
+| `negotiation.rs` | For an IKEv2 negotiation, whatever the order of its messages: at most one record; one if a response accepted, at the latest when the wait ends, and none otherwise; the record has the first response that accepted; a response that waits is not replaced. | `ike.rs` |
 | `connection.rs` | When a SYN opens a new connection on the same ports: always after the end of the old one, and never for a repeated SYN. It joins an existing connection only if its side is new and nobody has sent data. The first packet of a side fixes its first sequence number and whether it is read from the start. | `tcp.rs` |
 
-These proofs cover one step. That `tcp.rs` calls the steps in the right order
+The proofs of `negotiation.rs` cover all events of one entry in the table of `ike.rs`. PQSee
+forgets an entry a minute after its last message, and a repeated response then counts again.
+
+The others cover one step. That `tcp.rs` calls the steps in the right order
 and that a new connection starts with new parsers is outside them.
 
 NIST publications enter through the protocols they adopt. NIST SP 800-52r2
@@ -257,11 +262,11 @@ or run one module by hand:
 verus --crate-type lib src/capture/tlsbody.rs
 ```
 
-The script checks all seventeen modules. At the time of writing the total is
-127 verified proof obligations (functions, lemmas, loops and constants) with 0 errors: `handshake` 5, `record` 2, `varint` 1,
+The script checks all nineteen modules. At the time of writing the total is
+149 verified proof obligations (functions, lemmas, loops and constants) with 0 errors: `handshake` 5, `record` 2, `varint` 1,
 `sshpacket` 2, `dnsheader` 6, `der` 4, `tlsbody` 4, `kexinit` 4,
 `expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7, `bounded` 19, `fragments` 24,
-`dated` 23, `dnsside` 5, `connection` 10.
+`dated` 23, `dnsside` 5, `connection` 10, `ikewire` 12, `negotiation` 10.
 
 Modules with a verified loop start with
 `#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]`: Verus checks

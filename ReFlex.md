@@ -20,6 +20,8 @@ piece before dispatching the message.
 | QUIC CRYPTO reassembly | Earlier bytes win overlaps. Forwards only the first handshake message, in order. Rejects oversized messages across writes. | ReFlex port of `CryptoSink::write` and `deliver` |
 | Connections on the same ports | Opens and ends each connection once. A parser gets bytes of its own connection only, at their own place, and none after the end. | ReFlex port of `Table::packet`, with `connection` as it ships |
 | DNS over TCP without a SYN | The parser gets a side from its first captured byte without a gap, or nothing. How packets split the bytes makes no difference. | ReFlex port of `deliver_dns`, with `dnsside` as it ships |
+| IPsec VPNs (IKEv2) | Finds the payloads, proposals and transforms of a message, and tells a complete message from a cut-off one. | Verus on `ikewire` |
+| IKEv2 negotiations | Writes at most one record, with the first response that accepted and a request that was observed. Loses no accepted negotiation. | ReFlex port of `Request` in `ike.rs`, with `negotiation` as it ships, and Verus on `negotiation` |
 | Records without a date | Each written record has a time in the years 1 to 9999, and the counts equal the admitted records. | Verus on `dated` |
 | TLS records and handshakes | Decodes types and lengths, finds complete messages, and locates fields in Hello messages, extensions and certificate entries. | Verus on `record`, `handshake`, `tlsbody` |
 | QUIC encodings | Decodes variable-length integers and checks packet-number unmasking, nonce construction, version-specific salts and HKDF label encoding. | Verus on `varint`, `quicpn`, `quicsalt`, `expandlabel` |
@@ -35,7 +37,7 @@ piece before dispatching the message.
 compiles. It proves that returned ranges match the input bytes, that the
 decoders handle truncated inputs as specified, and that indexing stays in
 bounds. The [parser guide](src/pqsee-rs/VERUS.md) lists the protocol
-references and production callers for all 17 modules.
+references and production callers for all 19 modules.
 
 **Stream processing.** ReFlex records inputs, state changes and outputs in
 a proof-only history. Its [top theorem][theorem] shows that the history
@@ -60,6 +62,9 @@ takes the bytes of both sides, split in any way. It needs one fact from the flow
 whether a side is read from its start never changes after its first packet.
 Both use the files that PQSee ships, `connection.rs` and `dnsside.rs`.
 
+A third component takes the messages of one IKEv2 negotiation, repeated, missing or in
+another order, and proves what its record holds. It uses `negotiation.rs` as PQSee ships it.
+
 The correction addressed a [two-fragment failure][finding]. After rejecting
 a handshake of 16,641 bytes, one byte over the limit, the original QUIC
 sink could forward a later body fragment without a TLS record header.
@@ -72,23 +77,26 @@ The corrected sink checks the stored length on every delivery.
 | Verus on PQSee's 12 parser modules | 46 obligations verified, 0 errors |
 | Verus on the connection limits and fragment reassembly | 43 obligations verified, 0 errors |
 | Verus on the decisions about dates, connections and DNS streams, 1.1.0 | 38 obligations verified, 0 errors |
+| Verus on the IKEv2 modules, 1.1.0 | 22 obligations verified, 0 errors |
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
 | The same on the 0.3.15 source | 84 proof obligations verified, 0 errors |
-| ReFlex with the flow and DNS components, 1.1.0, for 64-bit and for 32-bit processors | 137 proof obligations verified, 0 errors, both times |
+| ReFlex with the flow, DNS and IKE components, 1.1.0, for 64-bit and for 32-bit processors | 165 proof obligations verified, 0 errors, both times |
 | Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13, 0.3.15, 1.1.0) input sequences matched |
 | Flow and DNS components compared with PQSee's own `tcp.rs` | All 4,541 flows with 123,763 packets matched |
-| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 31 (1.1.0) |
+| IKE component compared with PQSee's own `ike.rs` | All 200,000 negotiations with 1,000,665 messages matched |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 38 (1.1.0) |
 | Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 | Deliberately broken variants of `dated`, `dnsside` and `connection` | Verus rejected all 19 |
+| Deliberately broken variants of `ikewire` and `negotiation` | Verus rejected all 21 |
 
 The stream proofs assume [bounded, serialized calls][host] for one TCP
 direction, both sides of one TLS interpreter, one QUIC direction between
-Retries, both sides of one DNS stream, or the packets of one pair of ports. They hold for 64-bit and
+Retries, both sides of one DNS stream, the packets of one pair of ports, or the messages of one IKEv2 negotiation. They hold for 64-bit and
 32-bit processors, such as ARMv7 and MIPS routers. Earlier versions of this page
 said so for 0.3.15, but that check had left the 64-bit assumption in place. The
 proof for 32 bits needed two more steps, and no change to PQSee. The comparison with the Rust code ran on 64-bit Linux only; on 32-bit
-x86 and on FreeBSD we ran PQSee's own tests. Each component is checked separately. In the flow component,
+x86 and on FreeBSD we ran PQSee's own tests. Each component is checked separately. In the flow and IKE components,
 timers and the choice of parsers are inputs that can take any value. The proofs leave packet
 capture, cryptographic primitives, certificate validity, algorithm
 classification and the accuracy of adoption reports outside their scope.
