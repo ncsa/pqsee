@@ -112,7 +112,7 @@
         <li>Large quantum computers are expected to break much of the public-key cryptography that protects internet traffic. Post-quantum replacements are already in browsers and in tools for remote login.</li>
         <li>In December 2026, U.S. agencies warned that <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">new mathematical findings also put some of today’s cryptography at risk</a>. They <a href="#priority">listed the algorithms to replace first</a>.</li>
         <li>PQSee is a free tool that reads the opening messages of each connection and <a href="#capture">counts the connections that use the new cryptography</a>. It does not decrypt traffic.</li>
-        <li>Countries are choosing different replacements. PQSee is <a href="#sovereign-tools">the only tool of eleven that we compared</a> that recognizes <a href="#sovereign">national algorithms from China, South Korea and Japan</a>.</li>
+        <li>Countries are choosing different replacements. PQSee is <a href="#sovereign-tools">the only tool of twelve that we compared</a> that recognizes <a href="#sovereign">national algorithms from China, South Korea and Japan</a>.</li>
         <li>Results stay on your computer unless you run <a href="#privacy">a separate command that shares a report</a>.</li>
         <li>Organizations that are planning the move can read the <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">news article from the National Center for Supercomputing Applications (NCSA)</a>. They can also use the <a href="https://iti.illinois.edu/research/quantum-research">Quantum Risk Research</a> forum and resources from the Information Trust Institute at Illinois.</li>
       </ul>
@@ -137,7 +137,7 @@
 
       <h2 id="sovereign">Sovereign algorithms that may replace them</h2>
       <p>The U.S. guidance lists the methods to retire. Their replacements can differ by country. U.S. agencies use the NIST standards, such as ML-KEM. South Korea <a href="https://www.kpqc.or.kr/competition_02.html">selected four algorithms of its own</a> in January 2025. China <a href="https://www.niccs.org.cn/niccs/Notice/pc/content/content_1937428197396713472.html">opened a call for new designs</a> in February 2025 and is <a href="https://www.niccs.org.cn/niccs/Notice/pc/content/content_2100875480644800512.html">reviewing the first candidates</a>. We call these national choices sovereign algorithms.</p>
-      <p>A network with partners abroad may see several of these at once. PQSee looks for the classical methods and for their national replacements in the same traffic. Its catalog marks 124 of 975 identifiers as sovereign, from programs and research in China, South Korea and Japan.</p>
+      <p>A network with partners abroad may see several of these at once. PQSee looks for the classical methods and for their national replacements in the same traffic. Its catalog marks 124 of 975 entries as sovereign, from programs and research in China, South Korea and Japan. Most entries are one identifier. Some cover several identifiers, and three of those overlap with single entries.</p>
 <!-- sovereign map: made by tools/make-map.py from v0.3.18 -->
 <figure class="chart map" id="sovereign-map">
   <h3>National post-quantum algorithms in the PQSee catalog</h3>
@@ -158,25 +158,26 @@
 </figure>
 <!-- end sovereign map -->
 <!-- sovereign pairs: made by tools/make-sovereign.py from v0.3.18 -->
-<p>Of the 124 identifiers, 59 join a post-quantum algorithm with a classical one. In at least 23 of them, the classical half is a method to transition quickly.</p>
+<p>The sovereign entries include 66 identifiers that join a post-quantum algorithm with a classical one. In 32 of them, the classical half is a method to transition quickly.</p>
 <div class="compare-wrap">
   <table class="compare-tbl stack sov-pairs">
     <thead><tr><th>Classical half</th><th>U.S. priority</th><th>Joined with</th><th>Identifiers</th></tr></thead>
     <tbody>
-      <tr><td><span class="nb">SM2</span><small>China’s national curve. The U.S. wording covers it without naming it</small></td><td>Transition quickly</td><td>China: <span class='nb'>Aigis-enc</span>, <span class='nb'>Aigis-sig</span>, <span class='nb'>ML-DSA</span>, <span class='nb'>ML-KEM</span></td><td class="num">9</td></tr>
-      <tr><td><span class="nb">P-256</span></td><td>Transition quickly</td><td>South Korea: <span class='nb'>AIMer</span>, <span class='nb'>HAETAE</span>; Japan: <span class='nb'>QR-UOV</span></td><td class="num">14</td></tr>
-      <tr><td><span class="nb">P-384</span></td><td>Deprecated after 2028</td><td>China: <span class='nb'>SCloud+</span>; South Korea: <span class='nb'>AIMer</span>, <span class='nb'>HAETAE</span>; Japan: <span class='nb'>QR-UOV</span></td><td class="num">16</td></tr>
+      <tr><td><span class="nb">SM2</span><small>China’s national curve. The U.S. wording covers it without naming it</small></td><td>Transition quickly</td><td>China: <span class='nb'>Aigis-enc</span>, <span class='nb'>Aigis-sig</span>, <span class='nb'>ML-DSA</span>, <span class='nb'>ML-KEM</span></td><td class="num">15</td></tr>
+      <tr><td><span class="nb">P-256</span></td><td>Transition quickly</td><td>South Korea: <span class='nb'>AIMer</span>, <span class='nb'>HAETAE</span>, <span class='nb'>SMAUG-T</span>; Japan: <span class='nb'>QR-UOV</span></td><td class="num">15</td></tr>
+      <tr><td><span class="nb">X25519</span></td><td>Transition quickly</td><td>South Korea: <span class='nb'>SMAUG-T</span></td><td class="num">1</td></tr>
+      <tr><td><span class="nb">X448</span></td><td>Transition quickly</td><td>South Korea: <span class='nb'>SMAUG-T</span></td><td class="num">1</td></tr>
+      <tr><td><span class="nb">P-384</span></td><td>Deprecated after 2028</td><td>China: <span class='nb'>SCloud+</span>; South Korea: <span class='nb'>AIMer</span>, <span class='nb'>HAETAE</span>, <span class='nb'>SMAUG-T</span>; Japan: <span class='nb'>QR-UOV</span></td><td class="num">17</td></tr>
       <tr><td><span class="nb">P-521</span></td><td>Deprecated after 2028</td><td>China: <span class='nb'>SCloud+</span>; South Korea: <span class='nb'>AIMer</span>, <span class='nb'>HAETAE</span>, <span class='nb'>SMAUG-T</span>; Japan: <span class='nb'>QR-UOV</span></td><td class="num">17</td></tr>
     </tbody>
   </table>
 </div>
-<p>Counts come from PQSee 0.3.18. The other 3 hybrid identifiers do not name a single curve.</p>
 <!-- end sovereign pairs -->
       <p>If the classical half of such a pair is broken, its protection depends on the other half alone. An operator who knows both names can judge that risk. PQSee 0.3.18 reports the sovereign algorithm. The next release adds the U.S. priority of the classical methods it finds.</p>
 
       <h3 id="sovereign-tools">Coverage in other network tools</h3>
-      <p>On December 30, 2026, we searched the public source code of ten other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, ssh-audit, pqcscan and pqc-scanner2. Zeek, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the ten. Of the eleven tools, PQSee is the only tool that recognizes sovereign algorithms from all three countries.</p>
-      <p>These algorithms are still experimental or in draft, so a match needs a second check. The Chinese candidates include Aigis-Enc+ and Aigis-Sig+; the catalog has the earlier Aigis designs. The technical part has <a href="#sovereign-list">all 124 identifiers and their sources</a>.</p>
+      <p>On December 30, 2026, we searched the public source code of eleven other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, nDPI, ssh-audit, pqcscan and pqc-scanner2. Zeek, nDPI, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the eleven. Of the twelve tools, PQSee is the only tool that recognizes sovereign algorithms from all three countries. We did not check commercial products.</p>
+      <p>These algorithms are still experimental or in draft, so a match needs a second check. The Chinese candidates include Aigis-Enc+ and Aigis-Sig+; the catalog has the earlier Aigis designs. The technical part has <a href="#sovereign-list">all 124 entries and their sources</a>.</p>
 
       <h2 id="why">How a connection chooses its cryptography</h2>
       <figure class="side right">
@@ -368,7 +369,7 @@
 <p>Each entry in the <a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">public catalog</a> links to its source.</p>
 
 <h2 id="sovereign-list">Sovereign identifiers in the catalog</h2>
-<p>The table lists the 124 identifiers behind <a href="#sovereign">the section on sovereign algorithms</a>. Some are domestic designs. Others pair a NIST standard with a national algorithm.</p>
+<p>The table lists the 124 catalog entries behind <a href="#sovereign">the section on sovereign algorithms</a>. Some are domestic designs. Others pair a NIST standard with a national algorithm.</p>
 <!-- sovereign tables: made by tools/make-sovereign.py from v0.3.18 -->
 <div class="compare-wrap">
   <table class="compare-tbl sov">
