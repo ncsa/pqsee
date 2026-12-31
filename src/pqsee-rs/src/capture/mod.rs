@@ -400,7 +400,7 @@ impl Sink {
         self.local.iter().any(|n| n.contains(address))
     }
 
-    /// X.509 deduplication: log each (certificate, role) once per day.
+    /// X.509 deduplication: log each (certificate, role) once in 24 hours, as Zeek does.
     pub fn first_sighting(&mut self, fingerprint: &str, host_cert: bool, client_cert: bool, now: f64) -> bool {
         self.known_certs.first_sighting((fingerprint.to_string(), host_cert, client_cert), now)
     }

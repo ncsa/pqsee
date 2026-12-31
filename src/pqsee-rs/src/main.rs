@@ -386,7 +386,8 @@ fn usage_error(message: &str) -> ! {
 }
 
 /// The captures `input` names: a capture file, `-`, or a directory holding
-/// captures and no YYYY-MM-DD Zeek archive days. `None` means Zeek archives.
+/// captures and no hourly Zeek archives. `None` means Zeek logs. The kinds of
+/// input in one directory can hold the same traffic, so only one kind is read.
 fn capture_inputs(input: &Path) -> std::io::Result<Option<Vec<PathBuf>>> {
     if input.as_os_str() == "-" || input.is_file() {
         return Ok(Some(vec![input.to_path_buf()]));
@@ -394,17 +395,20 @@ fn capture_inputs(input: &Path) -> std::io::Result<Option<Vec<PathBuf>>> {
     if !input.is_dir() {
         return Ok(None);
     }
-    let archive_day = |name: &str| {
-        name.len() == 10 && name.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
-    };
-    for entry in std::fs::read_dir(input)? {
-        let entry = entry?;
-        if entry.path().is_dir() && archive_day(&entry.file_name().to_string_lossy()) {
-            return Ok(None);
+    let archived = analyze::has_archives(input);
+    let captures = capture::find_captures(input)?;
+    let kinds = [
+        (archived, "hourly Zeek archives in day folders"),
+        (!captures.is_empty(), "packet captures"),
+        (capture::has_plain_logs(input), "Zeek logs before rotation, such as ssl.log"),
+    ];
+    let mut found = kinds.iter().filter(|(present, _)| *present).map(|(_, kind)| *kind);
+    if let Some(used) = found.next() {
+        for ignored in found {
+            eprintln!("Warning: {} holds {used} and also {ignored}. Only the first are read; to analyze the others, move them to their own folder.", input.display());
         }
     }
-    let captures = capture::find_captures(input)?;
-    Ok((!captures.is_empty()).then_some(captures))
+    Ok((!archived && !captures.is_empty()).then_some(captures))
 }
 
 fn plural(n: usize, noun: &str) -> String {
@@ -682,7 +686,8 @@ fn main() -> ExitCode {
             // Opened before the location lookup: without the right to capture
             // there is no report, and so nothing to look up.
             let mut community_host = None;
-            let native_dates = live.is_some() || captures.is_some() || (input.is_dir() && capture::has_plain_logs(&input));
+            let plain_logs = input.is_dir() && capture::has_plain_logs(&input) && !analyze::has_archives(&input);
+            let native_dates = live.is_some() || captures.is_some() || plain_logs;
             if contribute && let Some(config) = &live {
                 if let Err(error) = config.open() {
                     eprintln!("Live capture failed: {error}");
@@ -706,7 +711,7 @@ fn main() -> ExitCode {
                     catalog: view_catalog,
                 });
                 parse_captures(captures, &options, replay.as_ref(), info.as_ref())
-            } else if input.is_dir() && capture::has_plain_logs(&input) {
+            } else if plain_logs {
                 regroup_plain_logs(&input)
             } else if input.is_dir() {
                 Ok(Archives { directory: input, _scratch: None, traffic: None, seconds: 0, footer: None, failed: false })

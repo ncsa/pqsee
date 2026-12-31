@@ -42,10 +42,18 @@ use crate::json::{field_str, parse_row, Val};
 use crate::pyfmt::{decode_ignore, py_float_repr, py_round, py_strip, write_table, Cell};
 use crate::{gz, net, pool, row};
 
-const MULTI_SUFFIXES: [&str; 19] = [
-    "co.uk", "ac.uk", "gov.uk", "org.uk", "edu.au", "gov.au", "com.au", "ac.jp", "co.jp", "go.jp", "edu.cn", "com.cn",
-    "gov.cn", "co.kr", "ac.kr", "com.br", "edu.br", "ac.in", "gov.in",
-];
+/// The rules of the Public Suffix List with more than one label, such as `co.uk`, by
+/// top-level domain. Only those of registries: the names that a hosting service gives
+/// its customers, as below `github.io`, stay one domain.
+static SUFFIXES: LazyLock<HashMap<&str, HashSet<&str>>> = LazyLock::new(|| {
+    let mut suffixes: HashMap<&str, HashSet<&str>> = HashMap::new();
+    for rule in include_str!("../data/domain-suffixes.txt").lines().filter(|line| !line.starts_with("//")) {
+        if let Some((_, top)) = rule.rsplit_once('.') {
+            suffixes.entry(top).or_default().insert(rule);
+        }
+    }
+    suffixes
+});
 
 const CDN_DOMAINS: [&str; 13] = [
     "cloudflare.com", "cloudflare.net", "cloudflare-dns.com", "workers.dev", "akamai.net", "akamaized.net",
@@ -97,17 +105,28 @@ fn ecosystem(domain: &str) -> &'static str {
     }
 }
 
+/// The public suffix and the label before it; a name that is itself a suffix stays as it is.
 fn registered_domain(parts: &[&str]) -> Option<String> {
     let n = parts.len();
     if n < 2 {
         return None;
     }
-    let last2 = format!("{}.{}", parts[n - 2], parts[n - 1]);
-    if MULTI_SUFFIXES.contains(&last2.as_str()) && n >= 3 {
-        Some(format!("{}.{last2}", parts[n - 3]))
-    } else {
-        Some(last2)
+    let mut suffix = 1;
+    if let Some(rules) = SUFFIXES.get(parts[n - 1]) {
+        // The longest rule applies, unless an exception (`!`) names the domain. No rule has over four labels.
+        for labels in 2..=n.min(4) {
+            let name = parts[n - labels..].join(".");
+            if rules.contains(format!("!{name}").as_str()) {
+                suffix = labels - 1;
+                break;
+            }
+            let any = format!("*.{}", parts[n - labels + 1..].join("."));
+            if rules.contains(name.as_str()) || rules.contains(any.as_str()) {
+                suffix = labels;
+            }
+        }
     }
+    Some(parts[n - (suffix + 1).min(n)..].join("."))
 }
 
 /// `enrich.extract_etld1`: registered domain (eTLD+1) and ecosystem label.
@@ -309,7 +328,7 @@ const ROLES: [&str; 2] = ["client", "server"];
 fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let edu = ctx.edu_only;
     let (mut curves, mut domains) = (Interner::default(), Interner::default());
-    let mut prefixes: HashMap<(usize, u32, u32), u64> = HashMap::new();
+    let mut prefixes: HashMap<(usize, u32, bool, u32), u64> = HashMap::new();
     let mut domain_counts: HashMap<(u32, u32), u64> = HashMap::new();
     let mut asns: HashMap<(usize, u32), u64> = HashMap::new();
     let mut ports: HashMap<(i32, u32), u64> = HashMap::new();
@@ -347,7 +366,7 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         for (role, address) in [&orig_h, &resp_h].into_iter().enumerate() {
             if let Some(ip) = field_str(address).and_then(net::inet_pton4) {
                 if !edu {
-                    *prefixes.entry((role, ip >> 16, curve)).or_default() += 1;
+                    *prefixes.entry((role, ip >> 16, net::is_internal_v4(ip.into()), curve)).or_default() += 1;
                 }
                 if let Some(range) = ctx.cpp_asn.lookup(ip) {
                     *asns.entry((range, curve)).or_default() += 1;
@@ -360,9 +379,9 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let posture: Vec<&str> = curves.names.iter().map(|c| classify_posture("curve", c)).collect();
     let curve = |id: u32| s(&curves.names[id as usize]);
     let mut tables = Tables::default();
-    for ((role, high, c), n) in prefixes {
+    for ((role, high, internal, c), n) in prefixes {
         let prefix = net::prefix16(high << 16);
-        let scope = if net::has_internal_prefix(&prefix) { "Internal" } else { "External" };
+        let scope = if internal { "Internal" } else { "External" };
         let key = vec![s("TLS"), s(ROLES[role]), s(prefix), s(scope), curve(c), s(posture[c as usize])];
         *tables.prefixes.entry(key).or_default() += n;
     }
@@ -415,10 +434,7 @@ impl NetPrefix {
 /// `ip_to_prefix`: the coarse prefix and whether it counts as internal.
 fn py_prefix(ip: IpAddr) -> (NetPrefix, bool) {
     match ip {
-        IpAddr::V4(v4) => {
-            let internal = net::py_is_private_v4(v4) || net::has_internal_prefix(&v4.to_string());
-            (NetPrefix::V4(u32::from(v4) >> 16), internal)
-        }
+        IpAddr::V4(v4) => (NetPrefix::V4(u32::from(v4) >> 16), net::is_internal_v4(v4)),
         IpAddr::V6(v6) => (NetPrefix::V6((u128::from(v6) >> 96) as u32), net::py_is_private_v6(v6)),
     }
 }
@@ -907,6 +923,23 @@ mod tests {
         assert_eq!(py_extract_etld1("localhost"), ("(other)".into(), "Other"));
         assert_eq!(py_extract_etld1("-"), (MISSING.into(), "Unknown"));
         assert_eq!(py_extract_etld1(" a. b .com "), (" b .com".into(), "Other"));
+    }
+
+    #[test]
+    fn public_suffixes() {
+        for (host, domain) in [
+            ("www.one.co.nz", "one.co.nz"),
+            ("co.nz", "co.nz"),
+            ("x.site.kyoto.jp", "site.kyoto.jp"),
+            ("x.site.uji.kyoto.jp", "site.uji.kyoto.jp"),
+            ("x.one.any.ck", "one.any.ck"),
+            ("x.www.ck", "www.ck"),
+            ("x.school.k12.il.us", "school.k12.il.us"),
+            ("user.github.io", "github.io"),
+            ("a.b.example.nosuchtld", "example.nosuchtld"),
+        ] {
+            assert_eq!(cpp_extract_etld1(host).as_deref(), Some(domain), "{host}");
+        }
     }
 
     #[test]

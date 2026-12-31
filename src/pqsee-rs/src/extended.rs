@@ -157,6 +157,11 @@ impl Measure {
         self.spec().protocol
     }
 
+    /// Whether Zeek logs it only with its policy/protocols/ssl/ssl-log-ext.
+    fn needs_policy(self) -> bool {
+        matches!(self, Measure::TlsSignatureOffer | Measure::TlsGroupOffer | Measure::TlsKeyShare | Measure::TlsCipherOffer)
+    }
+
     fn spec(self) -> Spec {
         use Class::{Cipher, KeyExchange, Signature};
         use Role::{InUse, Offered};
@@ -1387,7 +1392,7 @@ impl Report<'_> {
             ("Key exchange in use", Class::KeyExchange, Role::InUse),
             ("Key exchange offered", Class::KeyExchange, Role::Offered),
         ];
-        let mut missing: Vec<(&'static str, bool)> = Vec::new();
+        let mut missing: Vec<Measure> = Vec::new();
         for (title, class, role) in sections {
             let mut lines = String::new();
             for measure in Measure::ALL {
@@ -1398,7 +1403,7 @@ impl Report<'_> {
                 let c = self.coverage(measure);
                 if c.with_value == 0 {
                     if c.records > 0 || spec.protocol == "DNSSEC" {
-                        missing.push((spec.label, spec.pqsee_only));
+                        missing.push(measure);
                     }
                     continue;
                 }
@@ -1520,15 +1525,18 @@ impl Report<'_> {
             );
         }
         if !missing.is_empty() {
-            let zeek: Vec<&str> = missing.iter().filter(|(_, pqsee_only)| !pqsee_only).map(|(label, _)| *label).collect();
-            let ours: Vec<&str> = missing.iter().filter(|(_, pqsee_only)| *pqsee_only).map(|(label, _)| *label).collect();
-            if !zeek.is_empty() {
-                text += &format!("Not in these logs (Zeek needs policy/protocols/ssl/ssl-log-ext): {}.\n", zeek.join(", "));
-            }
-            if !ours.is_empty() && self.total.pqsee_logs {
-                text += &format!("None in this traffic: {}.\n", ours.join(", "));
-            } else if !ours.is_empty() {
-                text += &format!("Not in these logs (only `pqsee capture --extended` records them): {}.\n", ours.join(", "));
+            let labels = |of: &dyn Fn(Measure) -> bool| -> Vec<&str> {
+                missing.iter().filter(|m| of(**m)).map(|m| m.spec().label).collect()
+            };
+            let unlogged = |m: Measure| !self.total.pqsee_logs && (m.needs_policy() || m.spec().pqsee_only);
+            let notes = [
+                ("Not in these logs (Zeek needs policy/protocols/ssl/ssl-log-ext)", labels(&|m| unlogged(m) && m.needs_policy())),
+                ("Not in these logs (only `pqsee capture --extended` records them)", labels(&|m| unlogged(m) && !m.needs_policy())),
+                // The line above explains certificates without a signature algorithm.
+                ("None in this traffic", labels(&|m| !unlogged(m) && m != Measure::CertSignature)),
+            ];
+            for (note, labels) in notes.iter().filter(|(_, labels)| !labels.is_empty()) {
+                text += &format!("{note}: {}.\n", labels.join(", "));
             }
         }
         text += "In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.\n";
@@ -1771,6 +1779,21 @@ mod tests {
         assert!(live.client_offers().1 > 0, "the record has offers");
         let (counts, seen) = live.pqc_sovereign();
         assert_eq!((counts.used, seen.len(), seen[0].name, seen[0].records), (1, 1, "curveSM2MLKEM768", 1));
+    }
+
+    #[test]
+    fn a_missing_field_gets_the_advice_that_helps() {
+        let failed = r#"{"kex_alg":"Algorithm negotiation failed","host_key_alg":"Algorithm negotiation failed"}"#;
+        let catalog = Catalog::builtin();
+        let mut total = tally(catalog, Proto::Ssl, &[r#"{"curve":"x25519"}"#]);
+        total.merge(tally(catalog, Proto::Ssh, &[failed]));
+        total.merge(tally(catalog, Proto::X509, &[r#"{"certificate.key_alg":"rsaEncryption"}"#]));
+        let text = Report { catalog, days: BTreeMap::new(), total }.summary();
+        let line = |start: &str| text.lines().find(|line| line.starts_with(start)).unwrap_or_default().to_string();
+        let policy = line("Not in these logs (Zeek needs policy/protocols/ssl/ssl-log-ext)");
+        assert!(policy.contains("TLS client groups") && !policy.contains("SSH") && !policy.contains("X.509"), "{text}");
+        let none = line("None in this traffic");
+        assert!(none.contains("SSH negotiated host key, SSH key exchange") && !none.contains("certificate signature"), "{text}");
     }
 
     #[test]

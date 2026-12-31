@@ -129,6 +129,7 @@ publish() {
 }
 
 recipes() {
+    local tested
     published || die "$tag is not published"
     pushed
     gh release download "$tag" -R "$repo" --pattern SHA256SUMS --pattern pqsee-rpm-repodata.tar.gz --dir "$work"
@@ -140,6 +141,15 @@ recipes() {
     git add -f Formula/pqsee.rb packaging/aur packaging/winget docs/rpm/repodata
     if git diff --cached --quiet; then
         echo "The recipes already install $version"
+        # The newest test of these recipes, which can have failed.
+        tested=$(gh run list -R "$repo" --workflow package-recipes.yml -L 20 --json headSha --jq '.[].headSha' |
+            while read -r sha; do
+                if git diff --quiet HEAD "$sha" -- Formula packaging/aur packaging/winget .github/workflows/package-recipes.yml 2>/dev/null; then
+                    echo "$sha"
+                    break
+                fi
+            done)
+        wait_for package-recipes.yml "${tested:-$(git rev-parse HEAD)}"
     else
         git commit -q -m "Homebrew, DNF, Arch and winget: install PQSee $version"
         git push -q origin HEAD:main

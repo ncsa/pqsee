@@ -55,6 +55,8 @@ const DPD_BUFFER_SIZE: usize = 1024;
 const DPD_MAX_PACKETS: usize = 100;
 const INACTIVITY_TIMEOUT: f64 = 300.0;
 const CLOSE_DELAY: f64 = 5.0;
+/// How far apart the SYNs of both sides can be when they open one connection together.
+const SIMULTANEOUS_OPEN: f64 = 1.0;
 /// Out-of-order bytes held per direction before the stream counts as lost,
 /// with SEGMENT_OVERHEAD for each segment.
 const MAX_PENDING: usize = 4 << 20;
@@ -314,6 +316,25 @@ impl Conn {
         !self.orig.seen && self.resp.established && self.resp.size == 0
     }
 
+    /// Whether `syn`, a SYN without an ACK, starts a new connection between the
+    /// same ports, which the server can open as well as the client.
+    fn replaced_by(&self, syn: &Segment, now: f64) -> bool {
+        if self.closing.is_some() {
+            return true;
+        }
+        let from_orig = (syn.src, syn.sport) == (self.info.orig_h, self.info.orig_p);
+        let side = if from_orig { &self.orig } else { &self.resp };
+        if side.seen {
+            // Another sequence number: the capture missed the end of this one.
+            !side.starts_at(syn.seq)
+        } else if from_orig {
+            !self.awaits_syn()
+        } else {
+            // Nobody answered the client's SYN. A SYN that crosses it on the way opens the same connection.
+            self.orig.from_syn && self.orig.size == 0 && now - self.last > SIMULTANEOUS_OPEN
+        }
+    }
+
     fn deadline(&self) -> f64 {
         let idle = self.last + INACTIVITY_TIMEOUT;
         self.closing.map_or(idle, |c| c.min(idle))
@@ -406,14 +427,8 @@ impl Table {
         let now = self.now;
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         let pure_syn = seg.flags & SYN != 0 && seg.flags & ACK == 0;
-        // A new SYN on a closing connection starts a new connection. So does one
-        // with another sequence number: the capture missed the end.
-        if pure_syn
-            && self.conns.get(&k).is_some_and(|c| {
-                (c.info.orig_h, c.info.orig_p) == (seg.src, seg.sport)
-                    && (c.closing.is_some() || !(c.orig.starts_at(seg.seq) || c.awaits_syn()))
-            })
-        {
+        // A new SYN can start a new connection on the same ports, in either direction.
+        if pure_syn && self.conns.get(&k).is_some_and(|c| c.replaced_by(seg, now)) {
             let conn = self.conns.remove(&k).expect("connection");
             remove(conn, now, sink)?;
         }
@@ -776,6 +791,30 @@ pub(crate) mod tests {
         table.packet(60.0, &segment(1000, 9000, SYN, b""), &mut sink).unwrap();
         table.packet(60.1, &segment(1000, 9001, ACK, b"defg"), &mut sink).unwrap();
         assert_eq!((table.connections(), table.conns.len(), table.parsed()), (2, 1, 7));
+    }
+
+    #[test]
+    fn the_server_can_open_the_next_connection() {
+        // The SYN of port 443 to port 1000, after `packets` from both sides.
+        let opened = |packets: &[(f64, bool, u8)], ts: f64| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::V9, Features::default(), 10, false);
+            for &(ts, client, flags) in packets {
+                let packet = if client { segment(1000, 7, flags, b"") } else { reply(1000, 70, flags, b"") };
+                table.packet(ts, &packet, &mut sink).unwrap();
+            }
+            table.packet(ts, &reply(1000, 9000, SYN, b""), &mut sink).unwrap();
+            table.connections()
+        };
+        let (syn, syn_ack) = ((1.0, true, SYN), (1.1, false, SYN | ACK));
+        assert_eq!(opened(&[syn, syn_ack, (1.2, true, FIN | ACK), (1.3, false, FIN | ACK)], 2.0), 2);
+        assert_eq!(opened(&[syn, (1.1, false, RST | ACK)], 2.0), 2);
+        // The capture missed the end, or the answer.
+        assert_eq!(opened(&[syn, syn_ack], 60.0), 2);
+        assert_eq!(opened(&[syn], 3.0), 2);
+        // Both sides open the same connection.
+        assert_eq!(opened(&[syn], 1.1), 1);
     }
 
     #[test]

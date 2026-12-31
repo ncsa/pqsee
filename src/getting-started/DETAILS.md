@@ -116,7 +116,7 @@ PQC adoption, 2026-12-11 (UTC):
   SSH server host key           1 of 7 sessions             14.3%  ssh-mldsa44-ed25519@openssh.com 1
   X.509 certificate key         3 of 7 certificates         42.9%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
   X.509 certificate signature   6 of 7 certificates         85.7%  ML-DSA-87 4, SLH-DSA-SHA2-128s 2
-Counts include only records that name an algorithm; certificates count once per day.
+Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 $ cat capture-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 ML-DSA-87,0,0,0,2,4
@@ -195,7 +195,7 @@ Published aggregate CSVs in live-results. Hourly archives analyzed: 1.
 PQC adoption, 2026-12-22 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
     completed handshakes only   1 of 2 connections          50.0%
-Counts include only records that name an algorithm; certificates count once per day.
+Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 
 PQSee live session summary: lo0 · 00:00:10 · 134 packets · 52.3 kB · 12 TCP and 0 QUIC connections
 ┌──────────────────┬─────────┬───────┬─────────────────────────┐
@@ -344,7 +344,7 @@ PQC adoption, 2025-12-11 (UTC):
     completed handshakes only   2 of 9 connections          22.2%
   X.509 certificate key         0 of 10 certificates         0.0%
   X.509 certificate signature   2 of 3 certificates         66.7%  ML-DSA-65 2
-Counts include only records that name an algorithm; certificates count once per day.
+Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 
 Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
@@ -486,7 +486,7 @@ PQC adoption, 2025-12-11 (UTC):
   SSH server host key           2 of 6 sessions             33.3%  ssh-mldsa-65 1, ssh-mldsa44-ed25519 1
   X.509 certificate key         3 of 5 certificates         60.0%  ML-DSA-65 1, ML-DSA-87 1, SLH-DSA-SHA2-128s 1
   X.509 certificate signature   3 of 4 certificates         75.0%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
-Counts include only records that name an algorithm; certificates count once per day.
+Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 $ pqsee analyze data/zeek-logs/zeek-8.0.6 zeek-8-results
 Published aggregate CSVs in zeek-8-results. Hourly archives analyzed: 3.
 $ diff -r zeek-8-results zeek-9-results
@@ -519,7 +519,7 @@ PQC adoption, 2025-01-01 (UTC):
   SSH server host key           1 of 4 sessions             25.0%  ssh-mldsa44 1
   X.509 certificate key         2 of 3 certificates         66.7%  2.16.840.1.101.3.4.3.17 2
   X.509 certificate signature   1 of 4 certificates         25.0%  2.16.840.1.101.3.4.3.17 1
-Counts include only records that name an algorithm; certificates count once per day.
+Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 $ cat sample-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 2.16.840.1.101.3.4.3.17,0,0,0,2,1
@@ -616,10 +616,10 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 | File | Records by |
 |---|---|
 | `network-prefixes.csv` | /16 network prefix of the clients and servers |
-| `domains.csv` | registered domain, such as `example.org` |
+| `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/); names below a hosting service, such as `github.io`, count as one domain |
 | `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; without one, TLS is left out and SSH names only a few large networks |
 | `ports-services.csv` | port and service |
-| `ssh-versions.csv` | SSH software version |
+| `ssh-versions.csv` | SSH software version; `pqc_pct` is the share of all sessions, also those that agreed on no algorithm |
 | `tls-readiness.csv` | session resumption, by domain; the certificate size column always says `(unknown)`, because Zeek logs do not give it |
 
 The first four tables end with a `transition` column, the priority of the algorithm in that row.
@@ -646,6 +646,8 @@ For Zeek logs before rotation, pass the folder that holds `ssl.log`, `ssh.log`, 
 ```sh
 pqsee analyze /path/to/zeek-logs logs-results --summary
 ```
+
+A folder can hold more than one kind of input. `pqsee` then reads only one, so that no connection counts twice: the hourly archives first, then packet captures, then logs before rotation. It prints a warning about the others.
 
 For a Zeek archive, pass the folder that holds one subfolder per day, with the name `YYYY-MM-DD`. In an archive, `pqsee` reads the hourly files with names such as `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz`, and `x509.00:00:00-01:00:00.log.gz`. It skips every other file without a warning, so check the file names first. Start with one day: `--start` is inclusive and `--end` is exclusive. The option `--jobs` sets the count of hourly files that `pqsee` reads at once.
 

@@ -33,6 +33,7 @@ use super::decode::Counters;
 use super::tui;
 use super::Kind;
 use crate::analyze::{Proto, SummaryVerdict};
+use crate::catalog::FAILED;
 use crate::extended::{dnssec_name, LiveTally, Measure, Named};
 use crate::identifiers::Catalog;
 use crate::transition::{self, Priority};
@@ -1221,13 +1222,15 @@ impl LiveStats {
                 }
             }
         }
+        // A failed SSH negotiation chose no algorithm.
+        let agreed = |key: &str| text(key).filter(|name| name != FAILED);
         // The key exchange with this server, for the upgrade targets.
         let exchange = match kind {
             Kind::Ssl => text("curve").map(|chosen| {
                 let quic = text("pqsee.transport").as_deref() == Some("quic");
                 (if quic { "QUIC" } else { "TLS" }, chosen, Measure::TlsGroup)
             }),
-            Kind::Ssh => text("kex_alg").map(|chosen| ("SSH", chosen, Measure::SshKex)),
+            Kind::Ssh => agreed("kex_alg").map(|chosen| ("SSH", chosen, Measure::SshKex)),
             _ => None,
         };
         if self.setup.tui
@@ -1260,8 +1263,8 @@ impl LiveStats {
                 note(Measure::TlsServerSignature, number("pqsee.server_signature").map(signature_scheme));
             }
             Kind::Ssh => {
-                note(Measure::SshKex, text("kex_alg"));
-                note(Measure::SshHostKey, text("host_key_alg"));
+                note(Measure::SshKex, agreed("kex_alg"));
+                note(Measure::SshHostKey, agreed("host_key_alg"));
             }
             Kind::X509 => {
                 note(Measure::CertSignature, text("certificate.sig_alg").or_else(|| text("pqsee.sig_alg_oid")));
@@ -1945,6 +1948,13 @@ mod tests {
             let start = format!("{date}T10:11:12[America/Chicago]").parse().unwrap();
             assert_eq!(local_time(&start), format!("{date} 10:11:12 {zone}"));
         }
+    }
+
+    #[test]
+    fn a_failed_negotiation_is_no_algorithm() {
+        let stats = stats(true);
+        stats.record(Kind::Ssh, &format!(r#"{{"kex_alg":"{FAILED}","host_key_alg":"{FAILED}"}}"#));
+        assert!(!stats.text(110).join("\n").contains(FAILED));
     }
 
     #[test]

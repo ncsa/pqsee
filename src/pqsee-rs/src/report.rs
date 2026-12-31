@@ -304,7 +304,7 @@ pub fn adoption_summary(directory: &Path, clock: &str, other: &OtherPqc) -> io::
         text += format!("  {label:<29} {counts:<26} {share}  {}", names.join(", ")).trim_end();
         text.push('\n');
     }
-    text += "Counts include only records that name an algorithm; certificates count once per day.\n";
+    text += "Counts include only records that name an algorithm; a certificate counts once in 24 hours.\n";
     text += &other_pqc(other);
     text += &transition_summary(directory)?;
     Ok(text)

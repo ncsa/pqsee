@@ -152,6 +152,17 @@ pub fn parse_boundary(text: &str) -> Result<Stamp, String> {
     Err("Use YYYY-MM-DD or YYYY-MM-DDTHH in archive time".into())
 }
 
+static ARCHIVE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
+
+/// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive.
+pub fn has_archives(root: &Path) -> bool {
+    let files = |dir: &Path| fs::read_dir(dir).into_iter().flatten().flatten();
+    files(root)
+        .filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some())
+        .any(|day| files(&day.path()).any(|file| ARCHIVE.is_match(&file.file_name().to_string_lossy())))
+}
+
 /// Finds hourly ssl, ssh and x509 archives under `root/YYYY-MM-DD/`, sorted by path.
 pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result<Vec<Archive>, Failure> {
     discover_logs(root, start, end, false)
@@ -159,8 +170,6 @@ pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result
 
 /// As [`discover`]; `dnssec` adds the dnssec archives of `pqsee capture --extended`.
 pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnssec: bool) -> Result<Vec<Archive>, Failure> {
-    static ARCHIVE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
     let mut candidates = Vec::new();
     for day_dir in fs::read_dir(root)?.flatten() {
         let day_name = day_dir.file_name().to_string_lossy().into_owned();
@@ -751,6 +760,17 @@ mod tests {
         assert!(parse_boundary("2025-02-30").is_err());
         assert!(parse_boundary("2025-01-02T24").is_err());
         assert!(parse_boundary("0000-01-02").is_err());
+    }
+
+    #[test]
+    fn a_folder_of_days_holds_archives_only_with_hourly_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let day = dir.path().join("2026-12-31");
+        fs::create_dir(&day).unwrap();
+        fs::write(day.join("capture.pcap"), "").unwrap();
+        assert!(!has_archives(dir.path()));
+        fs::write(day.join("ssl.10_00_00-11_00_00.log.gz"), "").unwrap();
+        assert!(has_archives(dir.path()));
     }
 
     #[test]
