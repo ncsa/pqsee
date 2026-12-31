@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241 150" width="241pt" height="150pt" role="img" aria-labelledby="t d">
+<title id="t">Peak memory by open connections</title><desc id="d">One line per tool. The table in the text has the values.</desc>
+<style>text{font-family:Helvetica,Arial,"Liberation Sans",sans-serif;font-size:7.5px;fill:#191919}.s{fill:#666666;font-size:7px}.b{font-weight:bold}</style>
+<rect width="241" height="150" fill="#ffffff"/>
+<line x1="32.0" y1="122.0" x2="184.0" y2="122.0" stroke="#e2e2e2" stroke-width="0.5"/>
+<text x="29.0" y="124.5" text-anchor="end" class="s">10</text>
+<line x1="32.0" y1="86.7" x2="184.0" y2="86.7" stroke="#e2e2e2" stroke-width="0.5"/>
+<text x="29.0" y="89.2" text-anchor="end" class="s">100</text>
+<line x1="32.0" y1="51.3" x2="184.0" y2="51.3" stroke="#e2e2e2" stroke-width="0.5"/>
+<text x="29.0" y="53.8" text-anchor="end" class="s">1,000</text>
+<line x1="32.0" y1="16.0" x2="184.0" y2="16.0" stroke="#e2e2e2" stroke-width="0.5"/>
+<text x="29.0" y="18.5" text-anchor="end" class="s">10,000</text>
+<text x="4.0" y="8.0" text-anchor="start" class="s">Peak memory, MB</text>
+<text x="32.0" y="131.0" text-anchor="middle" class="s">1K</text>
+<text x="57.3" y="131.0" text-anchor="middle" class="s">2K</text>
+<text x="82.7" y="131.0" text-anchor="middle" class="s">4K</text>
+<text x="108.0" y="131.0" text-anchor="middle" class="s">8K</text>
+<text x="133.3" y="131.0" text-anchor="middle" class="s">16K</text>
+<text x="158.7" y="131.0" text-anchor="middle" class="s">32K</text>
+<text x="184.0" y="131.0" text-anchor="middle" class="s">64K</text>
+<text x="108.0" y="142.0" text-anchor="middle" class="s">Connections open at once</text>
+<polyline points="32.0,80.1 57.3,76.4 82.7,70.9 90.8,68.8 97.5,66.9 108.0,63.7 133.3,56.0 158.7,46.5 184.0,38.4" fill="none" stroke="#00b894" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M32.0 76.5l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M57.3 72.8l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M82.7 67.3l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M90.8 65.2l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M97.5 63.3l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M108.0 60.1l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M133.3 52.4l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M158.7 42.9l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<path d="M184.0 34.8l3.6 6.2h-7.2z" fill="#00b894" stroke="#ffffff" stroke-width="1"/>
+<polyline points="32.0,85.3 57.3,81.6 82.7,75.9 90.8,73.9 97.5,71.9 108.0,68.6 133.3,60.0 158.7,50.5 184.0,42.3" fill="none" stroke="#f47230" stroke-width="1.5" stroke-linejoin="round"/>
+<rect x="29.3" y="82.6" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="54.6" y="78.9" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="80.0" y="73.2" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="88.1" y="71.2" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="94.8" y="69.2" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="105.3" y="65.9" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="130.6" y="57.3" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="156.0" y="47.8" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<rect x="181.3" y="39.6" width="5.4" height="5.4" fill="#f47230" stroke="#ffffff" stroke-width="1"/>
+<polyline points="32.0,106.4 57.3,97.7 82.7,88.1 90.8,85.0 97.5,82.4 108.0,78.1 133.3,67.7 158.7,57.2 184.0,46.7" fill="none" stroke="#257de0" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="32.0" cy="106.4" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="57.3" cy="97.7" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="82.7" cy="88.1" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="90.8" cy="85.0" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="97.5" cy="82.4" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="108.0" cy="78.1" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="133.3" cy="67.7" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="158.7" cy="57.2" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<circle cx="184.0" cy="46.7" r="3" fill="#257de0" stroke="#ffffff" stroke-width="1"/>
+<polyline points="32.0,106.3 57.3,97.7 82.7,88.2 90.8,85.0 97.5,123.1 108.0,121.3 133.3,121.3 158.7,121.2 184.0,121.2" fill="none" stroke="#257de0" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="3 2"/>
+<circle cx="32.0" cy="106.3" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="57.3" cy="97.7" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="82.7" cy="88.2" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="90.8" cy="85.0" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="97.5" cy="123.1" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="108.0" cy="121.3" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="133.3" cy="121.3" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="158.7" cy="121.2" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<circle cx="184.0" cy="121.2" r="2.5" fill="#ffffff" stroke="#257de0" stroke-width="1.4"/>
+<text x="190.0" y="36.5" text-anchor="start">tshark</text>
+<text x="190.0" y="45.0" text-anchor="start">Zeek</text>
+<text x="190.0" y="53.5" text-anchor="start">PQSee</text>
+<text x="190.0" y="123.7" text-anchor="start">PQSee --lite</text>
+</svg>

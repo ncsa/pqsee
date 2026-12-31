@@ -159,7 +159,10 @@ In an OpenWrt virtual machine with 128 MB of memory, `pqsee live --lite` used
 about 5.5 MB on light traffic; without the option the kernel stopped PQSee for
 lack of memory. The price is speed: without the ring, PQSee
 drops packets at a much lower rate, as [the loopback test](#measured-on-loopback)
-shows for `recvfrom`. The [router guide](ROUTERS.md) has the installation.
+shows for `recvfrom`. With packets of more than 5,000 connections between two
+packets of a handshake, PQSee also misses that handshake; the
+[comparison](../src/getting-started/DETAILS.md#memory-and-the-connection-limit) has a
+test. The [router guide](ROUTERS.md) has the installation.
 
 ## SPAN and mirror ports
 

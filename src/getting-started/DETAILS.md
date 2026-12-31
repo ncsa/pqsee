@@ -719,6 +719,72 @@ These checks compare what PQSee reads with what the message says. They do not ve
 
 PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,292 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
 
+## 11. Speed, memory and coverage next to Zeek and tshark
+
+We compared PQSee 1.1.0 with Zeek 9.0.2 and tshark 5.0.1 on December 31, 2026, on one laptop with an Apple M4 Pro and macOS. Each tool read the same capture files from memory. The files repeat the TLS and SSH connections of [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md) with new addresses and start times.
+
+"Same protocols" limits a tool to TLS, SSH and X.509, as PQSee is. PQSee wrote the logs of Zeek 9 (`--zeek 9`). It found as many TLS and SSH handshakes as Zeek with the same protocols.
+
+### Packets per second
+
+<img src="plots/speed.svg" width="560" alt="Bar chart of packets read per second. PQSee reads 1.36 million with handshakes only and 2.39 million with bulk data. Zeek with the same protocols reads 0.30 and 0.61 million, tshark 0.17 and 0.19 million.">
+
+The bars show the median of five runs, and the black lines show the slowest and the fastest run.
+
+| Tool | Handshakes only: time | Peak memory | With bulk data: time | Peak memory |
+|---|---|---|---|---|
+| PQSee | 0.41 s | 63 MB | 0.23 s | 63 MB |
+| Zeek, same protocols | 1.89 s | 146 MB | 0.90 s | 149 MB |
+| Zeek, defaults | 2.32 s | 187 MB | 1.10 s | 190 MB |
+| tshark, same protocols | 3.37 s | 773 MB | 2.82 s | 1,078 MB |
+| tshark, defaults | 3.64 s | 795 MB | 2.97 s | 1,051 MB |
+
+The first capture has 565,000 packets of 20,600 short connections. The second has 544,964 packets of 6,180 connections, and we assumed the sizes of its bulk data. The times include the start of each tool, about 0.2 seconds for Zeek. With their defaults, Zeek and tshark also read other protocols, and Zeek writes more logs.
+
+### Memory and the connection limit
+
+<img src="plots/memory.svg" width="560" alt="Line chart of peak memory from 1,000 to 64,000 open connections. At 64,000, PQSee uses 1,352 MB, Zeek 1,807 MB and tshark 2,320 MB. PQSee with --lite stays near 10 MB above 5,000 connections.">
+
+In this test all connections are in the middle of their handshake at the same time, which is the worst case for memory. Each point is the median of three runs. With 64,000 such connections, PQSee took 1,352 MB, Zeek 1,807 MB and tshark 2,320 MB.
+
+<img src="plots/limit.svg" width="560" alt="Line chart of the share of TLS handshakes found. PQSee, Zeek and tshark find all from 1,000 to 64,000 open connections. PQSee with --lite finds all up to 5,000 and none from 6,000.">
+
+PQSee, Zeek and tshark found the same handshakes at each step. PQSee tracks up to 1,000,000 connections, and this test did not reach that limit.
+
+With `--lite`, PQSee tracks 5,000 connections. Up to that number it found all handshakes and used as much memory as without the option. From 6,000 on it found none, because each new packet pushed out a connection whose handshake was not complete. On a real link, a handshake is lost this way only when packets of 5,000 other connections arrive between two of its own. On a busy link, raise the limit with `--max-connections`.
+
+### PQC algorithms named
+
+<img src="plots/algorithms.svg" width="560" alt="Stacked bars of 354 PQC algorithms in use. PQSee with --extended names 354. Zeek names 156, shows 137 as a number and leaves out 61. tshark names 101 and shows 253 as a number.">
+
+The [test captures](../../data/pqc-pcaps/README.md) use 354 PQC algorithms as a key exchange, host key, certificate key or certificate signature. An algorithm counts once for each of these uses.
+
+| Use | Algorithms | PQSee `--extended` | Zeek | tshark |
+|---|---|---|---|---|
+| TLS key exchange | 60 | 60 | 10 | 18 |
+| SSH key exchange | 30 | 30 | 30 | 30 |
+| SSH host key | 51 | 51 | 51 | 51 |
+| Certificate key | 121 | 121 | 34 | 1 |
+| Certificate signature | 92 | 92 | 31 | 1 |
+
+This comparison favors PQSee, because we made the captures from its catalog. Most of the algorithms are experimental and rare in real traffic. All three tools name X25519MLKEM768, the hybrid group of current browsers, and SSH sends its algorithms by name.
+
+### What the comparison does not show
+
+- The captures come from one machine and hold few different certificates. They have no QUIC, IPv6, lost packets or packets out of order.
+- Reading a file does not show how much live traffic a tool can follow without loss. For that, see [PQSee limits on busy links](../../docs/LIMITS.md).
+- Other programs ran on the laptop. We have not repeated the test on a server.
+
+The limited versions of the two tools ran with these commands:
+
+```sh
+zeek -b -C base/protocols/ssl base/protocols/ssh base/files/x509 LogAscii::use_json=T -r FILE
+tshark -n --only-protocols eth,ethertype,ip,ipv6,tcp,tls,ssh,x509af,x509ce,x509if,x509sat,pkix1explicit,pkix1implicit \
+  -Y 'tls.handshake.type in {2,11,12} || ssh.message_code==20' -T fields -e tls.handshake.extensions_key_share_group -r FILE
+```
+
+tshark also printed the versions, ciphers, addresses, times and certificate algorithms.
+
 ## Error messages
 
 | Message | Cause and fix |

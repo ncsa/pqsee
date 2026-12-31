@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 241 82" width="241pt" height="82pt" role="img" aria-labelledby="t d">
+<title id="t">PQC algorithms that each tool names</title><desc id="d">PQSee --extended: 354 named, 0 as a number, 0 not logged; Zeek: 156 named, 137 as a number, 61 not logged; tshark: 101 named, 253 as a number, 0 not logged</desc>
+<style>text{font-family:Helvetica,Arial,"Liberation Sans",sans-serif;font-size:7.5px;fill:#191919}.s{fill:#666666;font-size:7px}.b{font-weight:bold}</style>
+<rect width="241" height="82" fill="#ffffff"/>
+<rect x="40" y="4" width="6" height="6" rx="1" fill="#1b64be"/>
+<text x="48.5" y="9.7" text-anchor="start" class="s">Named</text>
+<rect x="75.0" y="4" width="6" height="6" rx="1" fill="#9dc8f7"/>
+<text x="83.5" y="9.7" text-anchor="start" class="s">Only a number or OID</text>
+<rect x="164.0" y="4" width="6" height="6" rx="1" fill="#e2e2e2"/>
+<text x="172.5" y="9.7" text-anchor="start" class="s">Not in the log</text>
+<text x="66.0" y="25.6" text-anchor="end">PQSee --extended</text>
+<rect x="70.0" y="17" width="166.0" height="12" rx="1.5" fill="#1b64be"/>
+<text x="74.0" y="25.6" style="fill:#ffffff">354</text>
+<text x="66.0" y="41.6" text-anchor="end">Zeek</text>
+<rect x="70.0" y="33" width="72.6" height="12" rx="1.5" fill="#1b64be"/>
+<text x="74.0" y="41.6" style="fill:#ffffff">156</text>
+<rect x="143.6" y="33" width="63.6" height="12" rx="1.5" fill="#9dc8f7"/>
+<text x="147.6" y="41.6" style="fill:#191919">137</text>
+<rect x="208.2" y="33" width="27.8" height="12" rx="1.5" fill="#e2e2e2"/>
+<text x="212.2" y="41.6" style="fill:#191919">61</text>
+<text x="66.0" y="57.6" text-anchor="end">tshark</text>
+<rect x="70.0" y="49" width="46.6" height="12" rx="1.5" fill="#1b64be"/>
+<text x="74.0" y="57.6" style="fill:#ffffff">101</text>
+<rect x="117.6" y="49" width="118.4" height="12" rx="1.5" fill="#9dc8f7"/>
+<text x="121.6" y="57.6" style="fill:#191919">253</text>
+<text x="153.5" y="76.0" text-anchor="middle" class="s">PQC algorithms in use in the test captures (354)</text>
+</svg>
