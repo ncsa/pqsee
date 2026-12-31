@@ -73,6 +73,7 @@
 - PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS, SSH or DNSSEC connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
 - A folder that holds hourly archives next to packet captures or to logs before rotation gives a warning, and PQSee reads the archives. Before, one `ssh.log` could hide a whole archive.
 - The live view no longer lists a failed SSH negotiation as a classical algorithm, and the extended report names Zeek's `ssl-log-ext` policy only for the fields that need it.
+- PQSee no longer crashes when the program that reads its output ends first, as in `pqsee analyze ... | head`.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.
 - The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 

@@ -126,7 +126,8 @@ pub struct Verdict {
     pub label: &'static str,
 }
 
-fn endorsed(id: &Identifier) -> Priority {
+/// The priority of a post-quantum entry.
+pub fn endorsed(id: &Identifier) -> Priority {
     if id.endorsed_by.iter().any(|program| program == "NIST") { Priority::Pqc } else { Priority::PqcNotNist }
 }
 

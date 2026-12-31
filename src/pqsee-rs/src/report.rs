@@ -280,7 +280,7 @@ pub fn adoption_summary(directory: &Path, clock: &str, packets: bool, other: &Ot
     let algorithms = read_csv(&directory.join("algorithm-totals.csv"))?;
     let days: Vec<&str> = daily.iter().map(|r| r[0].as_str()).filter(|d| *d != "TOTAL").collect();
     let (Some(first), Some(last)) = (days.iter().min(), days.iter().max()) else {
-        return Ok("No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.\n".into());
+        return Ok("No TLS, SSH or X.509 records were found, so this summary has nothing to count.\n".into());
     };
     let span = if first == last { (*first).to_string() } else { format!("{first} to {last}") };
     let mut text = format!("PQC adoption, {span}{clock}:\n");

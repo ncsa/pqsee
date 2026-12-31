@@ -72,3 +72,31 @@ fn rotated_files_are_one_capture() {
         assert_eq!(records(&files, ZeekVersion::Native), whole, "{size} packets per file");
     }
 }
+
+/// Two sensors can see the same short exchange a moment apart. Each counts it, whatever the offset.
+#[test]
+fn two_sensors_count_the_same_tunnel_twice() {
+    let bytes = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/ikev2-pcaps/ppk.pcap")).unwrap();
+    let (header, mut rest) = bytes.split_at(24);
+    let mut packets = Vec::new();
+    while rest.len() >= 16 {
+        let (packet, next) = rest.split_at(16 + u32::from_le_bytes(rest[8..12].try_into().unwrap()) as usize);
+        packets.push(packet.to_vec());
+        rest = next;
+    }
+    for micros in [0, 1, 1000] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut late = header.to_vec();
+        for packet in &packets {
+            let number = |at: usize| u32::from_le_bytes(packet[at..at + 4].try_into().unwrap());
+            let time = number(4) + micros;
+            late.extend((number(0) + time / 1_000_000).to_le_bytes());
+            late.extend((time % 1_000_000).to_le_bytes());
+            late.extend(&packet[8..]);
+        }
+        let paths = ["campus.pcap", "border.pcap"].map(|name| dir.path().join(name));
+        std::fs::write(&paths[0], &bytes).unwrap();
+        std::fs::write(&paths[1], late).unwrap();
+        assert_eq!(records(&paths, ZeekVersion::Native).len(), 2, "{micros} microseconds apart");
+    }
+}

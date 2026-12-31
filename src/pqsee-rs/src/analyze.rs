@@ -167,7 +167,18 @@ static ARCHIVE: LazyLock<Regex> =
 
 /// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `extended` as in [`discover_logs`].
 pub fn has_archives(root: &Path, extended: bool) -> bool {
-    let counted = |name: &str| ARCHIVE.is_match(name) && (extended || !["dnssec.", "ike."].iter().any(|kind| name.starts_with(kind)));
+    let kinds = ["ssl.", "ssh.", "x509.", "dnssec.", "ike."];
+    has_archives_of(root, if extended { &kinds } else { &kinds[..3] })
+}
+
+/// The protocols of the hourly archives that only `--extended` reads, for a message.
+pub fn extended_archives(root: &Path) -> String {
+    let found = [("DNSSEC", "dnssec."), ("IKEv2", "ike.")].into_iter().filter(|(_, kind)| has_archives_of(root, &[kind]));
+    found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
+}
+
+fn has_archives_of(root: &Path, kinds: &[&str]) -> bool {
+    let counted = |name: &str| ARCHIVE.is_match(name) && kinds.iter().any(|kind| name.starts_with(kind));
     let days = fs::read_dir(root).into_iter().flatten().flatten();
     days.filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some() && day.path().is_dir()).any(|day| {
         match fs::read_dir(day.path()) {

@@ -46,6 +46,8 @@ const KEY_LENGTH: u16 = 0x800E;
 const USE_PPK: u16 = 16435;
 const INTERMEDIATE_EXCHANGE_SUPPORTED: u16 = 16438;
 const USE_PPK_INT: u16 = 16445;
+/// How long a response waits for its request, which a capture can have after it.
+const REORDERED: f64 = 1.0;
 /// More payloads and methods than a sensible message has.
 const MAX_PAYLOADS: usize = 64;
 const MAX_METHODS: usize = 64;
@@ -72,6 +74,8 @@ struct Message {
     share: Option<(u16, usize)>,
     ppk: bool,
     intermediate: bool,
+    /// The capture has all of the message, so what it lacks was not sent.
+    complete: bool,
 }
 
 /// The IKE message in a UDP payload. On port 4500, four zero bytes tell IKE from the packets of
@@ -120,6 +124,7 @@ fn parse(data: &[u8]) -> Option<Message> {
         kind = data[at];
         at += size;
     }
+    message.complete = kind == 0;
     Some(message)
 }
 
@@ -166,8 +171,11 @@ fn association(message: &mut Message, mut body: &[u8]) {
 
 /// A request, until its response has come and some time after, as either can be sent again.
 struct Request {
+    id: (Key, u64),
     info: ConnInfo,
     message: Option<Message>,
+    /// A response, with its time, whose request has not come yet.
+    answer: Option<(f64, Message)>,
     /// The negotiation is in the log.
     logged: bool,
 }
@@ -186,14 +194,30 @@ impl IkeTable {
         IkeTable { requests: Bounded::new(max_requests, 0), created: 0, salt, now: f64::NEG_INFINITY }
     }
 
-    pub fn advance(&mut self, ts: f64) {
+    /// Moves the clock. A response that waited long enough is logged without its request.
+    pub fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         self.now = self.now.max(ts);
-        while self.requests.expire(micros(self.now)).is_some() {}
+        while let Some(mut request) = self.requests.expire(micros(self.now)) {
+            if request.answer.is_some() {
+                request.log(sink)?;
+                // Either message can still be sent again.
+                self.requests.insert(request.id, request, micros(self.now + TIMEOUT));
+            }
+        }
+        Ok(())
+    }
+
+    /// Logs the responses that still wait, at the end of the capture.
+    pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
+        for mut request in self.requests.drain() {
+            request.log(sink)?;
+        }
+        Ok(())
     }
 
     /// Reads a datagram. False if it is not the start of an IKEv2 negotiation.
     pub fn datagram(&mut self, ts: f64, seg: &Segment, sink: &mut Sink) -> io::Result<bool> {
-        self.advance(ts);
+        self.advance(ts, sink)?;
         let Some(message) = unmarked(seg).and_then(parse) else { return Ok(false) };
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         let id = (k, message.spi);
@@ -206,22 +230,55 @@ impl IkeTable {
             };
             let info = ConnInfo { uid: uid(self.salt + self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
-            self.requests.insert(id, Box::new(Request { info, message: None, logged: false }), due);
+            let request = Request { id, info, message: None, answer: None, logged: false };
+            if let Some(mut oldest) = self.requests.insert(id, Box::new(request), due) {
+                oldest.log(sink)?;
+            }
         }
-        self.requests.settle(&id, 0, due);
         let request = self.requests.get_mut(&id).expect("request");
+        let waiting = request.answer.is_some();
         if !message.response {
             // After a refusal, the initiator asks again with another key or with a cookie.
             request.message = Some(message);
-            return Ok(true);
+        } else if message.proposals == 1 && message.methods.len() == 1 && !request.logged && !waiting {
+            // The answer to a request accepts one proposal; without one it is a refusal.
+            request.answer = Some((ts, message));
         }
-        // The answer to a request accepts one proposal; without one it is a refusal.
-        if message.proposals != 1 || message.methods.len() != 1 || request.logged {
-            return Ok(true);
+        if request.answered() {
+            request.log(sink)?;
         }
-        request.logged = true;
+        let waits = request.answer.is_some();
+        if !waits {
+            self.requests.settle(&id, 0, due);
+        } else if !waiting {
+            self.requests.settle(&id, 0, micros(self.now + REORDERED));
+        }
+        Ok(true)
+    }
+
+    /// Negotiations seen, also those without an answer.
+    pub fn negotiations(&self) -> u64 {
+        self.created
+    }
+}
+
+impl Request {
+    /// Whether the request asked with the key that the response takes. An earlier one, which was refused, did not.
+    fn matches(&self, answer: &Message) -> bool {
+        self.message.as_ref().is_some_and(|asked| asked.share.is_none_or(|(method, _)| Some(&method) == answer.methods.first()))
+    }
+
+    /// Whether both sides of the negotiation are here.
+    fn answered(&self) -> bool {
+        self.answer.as_ref().is_some_and(|(_, answer)| self.matches(answer))
+    }
+
+    /// Writes the record of the response, if one waits. Its fields are only what the capture shows.
+    fn log(&mut self, sink: &mut Sink) -> io::Result<()> {
+        let Some((ts, message)) = self.answer.take() else { return Ok(()) };
+        self.logged = true;
         let mut line = JsonLine::new();
-        request.info.header(&mut line, ts);
+        self.info.header(&mut line, ts);
         line.int("version", 2);
         let named = |line: &mut JsonLine, field: &str, codes: &[u16]| {
             line.counts(field, &codes.iter().map(|code| u64::from(*code)).collect::<Vec<_>>());
@@ -245,24 +302,24 @@ impl IkeTable {
         if let Some((_, bytes)) = message.share {
             line.int("responder_key_bytes", bytes as i128);
         }
-        line.bool("responder_ppk", message.ppk);
-        line.bool("responder_intermediate", message.intermediate);
-        if let Some(asked) = &request.message {
+        // A message that the capture cut off can have had more.
+        let supports = |line: &mut JsonLine, side: &str, message: &Message| {
+            for (name, value) in [("ppk", message.ppk), ("intermediate", message.intermediate)] {
+                if value || message.complete {
+                    line.bool(&format!("{side}_{name}"), value);
+                }
+            }
+        };
+        supports(&mut line, "responder", &message);
+        if let Some(asked) = &self.message {
             named(&mut line, "initiator_key_exchanges", &asked.methods);
             named(&mut line, "initiator_additional_key_exchanges", &asked.additional);
-            if let Some((_, bytes)) = asked.share {
+            if let Some((_, bytes)) = asked.share.filter(|_| self.matches(&message)) {
                 line.int("initiator_key_bytes", bytes as i128);
             }
-            line.bool("initiator_ppk", asked.ppk);
-            line.bool("initiator_intermediate", asked.intermediate);
+            supports(&mut line, "initiator", asked);
         }
-        sink.write(Kind::Ike, ts, &line)?;
-        Ok(true)
-    }
-
-    /// Negotiations seen, also those without an answer.
-    pub fn negotiations(&self) -> u64 {
-        self.created
+        sink.write(Kind::Ike, ts, &line)
     }
 }
 
@@ -421,6 +478,7 @@ mod tests {
             let seg = Segment { src, dst, sport: *port, dport: *port, seq: 0, flags: 0, payload, tunnel_depth: 0, udp: true };
             assert!(table.datagram(*ts, &seg, &mut sink).unwrap());
         }
+        table.finish(&mut sink).unwrap();
         sink.writer.finish().unwrap();
         let mut text = String::new();
         for file in std::fs::read_dir(dir.path()).unwrap().flat_map(|day| std::fs::read_dir(day.unwrap().path()).unwrap()) {
@@ -441,6 +499,31 @@ mod tests {
         assert_eq!(row["initiator_additional_key_exchanges_names"], serde_json::json!(["mlkem768", "mlkem1024"]));
         // Both sides have to support a preshared key.
         assert_eq!((&row["initiator_ppk"], &row["responder_ppk"]), (&true.into(), &false.into()));
+    }
+
+    /// Two sensors or processors can put the packets in another order.
+    #[test]
+    fn a_request_after_its_response_counts() {
+        let (ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20), (6, 36)], &[USE_PPK]));
+        let again = accepted(&[(1, 20), (2, 7), (4, 20), (6, 36)], &[USE_PPK]);
+        let found = records(&[(false, 500, 1.001, &yes), (true, 500, 1.0, &ask), (false, 500, 1.002, &again), (true, 500, 1.1, &ask)]);
+        assert_eq!((found.len(), &found[0]["ts"]), (1, &1.001.into()));
+        assert_eq!((&found[0]["initiator_ppk"], &found[0]["initiator_key_bytes"]), (&true.into(), &96.into()));
+        // The request that was refused is not the one that was accepted.
+        let first = message(false, &[proposal(true, 1, &[(1, 20), (2, 7), (4, 19), (4, 20)])], (19, 64), &[]);
+        let found = records(&[(true, 500, 1.0, &first), (false, 500, 1.3, &yes), (true, 500, 1.2, &ask)]);
+        assert_eq!((found.len(), &found[0]["initiator_key_bytes"], &found[0]["initiator_ppk"]), (1, &96.into(), &true.into()));
+        // After a second the record is written without it, and only once.
+        let found = records(&[(false, 500, 1.0, &yes), (true, 500, 2.5, &ask), (false, 500, 2.6, &yes)]);
+        assert_eq!((found.len(), found[0].get("initiator_ppk")), (1, None));
+    }
+
+    /// What a cut-off message lacks may have been sent.
+    #[test]
+    fn a_cut_off_message_gives_no_negative() {
+        let (ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20)], &[INTERMEDIATE_EXCHANGE_SUPPORTED, USE_PPK]));
+        let found = records(&[(true, 500, 1.0, &ask), (false, 500, 1.1, &yes[..yes.len() - 8])]);
+        assert_eq!((found[0].get("responder_ppk"), &found[0]["responder_intermediate"]), (None, &true.into()));
     }
 
     #[test]

@@ -399,7 +399,7 @@ The `By origin` lines count the post-quantum records by the program that defined
 
 The `Unlisted identifiers` lines report code points that no catalog entry covers. For each one, `pqsee` reports the sizes of its keys and signatures and the known algorithms with the same sizes. A size match is evidence only, because two algorithms can share a size.
 
-The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC and IPsec VPNs. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog, with its [limitations and assumptions](../../CATALOG.md#limitations-and-assumptions).
+The folder `sovereign-results` holds the six CSV files of step 1 and six more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC and IPsec VPNs. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog, with its [limitations and assumptions](../../CATALOG.md#limitations-and-assumptions).
 
 ## 4. PQC in DNSSEC and IPsec VPNs
 
@@ -411,7 +411,7 @@ The folder [`data/pqc-pcaps/dnssec`](../../data/pqc-pcaps/README.md#simulated-dn
 $ pqsee analyze --extended data/pqc-pcaps/dnssec/zone-rollover-ecdsa-to-mldsa44.pcap rollover-results
 Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections; wrote 0 ssl, 0 ssh, 13 dnssec and 0 x509 records to 1 hourly files
 Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
-No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+No TLS, SSH or X.509 records were found, so this summary has nothing to count.
 
 Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
@@ -440,7 +440,7 @@ Test deployments sign with algorithms that have no number yet. The next capture 
 $ pqsee analyze --extended data/pqc-pcaps/dnssec/zone-testbed-code-points.pcap testbed-results
 Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connections; wrote 0 ssl, 0 ssh, 28 dnssec and 0 x509 records to 1 hourly files
 Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
-No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+No TLS, SSH or X.509 records were found, so this summary has nothing to count.
 
 Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
 Signatures in use:
@@ -479,7 +479,7 @@ A hybrid tunnel first does a classical key exchange and then an additional one (
 $ pqsee analyze --extended data/ikev2-pcaps/hybrid-768.pcap vpn-results
 Parsed 1 capture: 7 packets (0 TCP, 7 UDP, 0 tunneled, 0 other), 1 connections; wrote 0 ssl, 0 ssh, 1 ike and 0 x509 records to 1 hourly files
 Published aggregate CSVs in vpn-results. Hourly archives analyzed: 1.
-No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+No TLS, SSH or X.509 records were found, so this summary has nothing to count.
 
 Extended PQC report, 2026-12-31 (identifier catalog: 1334 entries):
 Key exchange in use:
@@ -498,7 +498,7 @@ None in this traffic: DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC dele
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
 
-The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
+The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says `yes`, `no` or `unknown`: whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. It is `unknown` when the capture lacks one side of the exchange. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
 
 ## 5. Zeek-style logs from a capture
 
@@ -668,7 +668,7 @@ PQSee keeps every result on your computer. Only `pqsee contribute` (short: `pqse
 
 Each run needs a new output folder. Without an output folder on the command line, `pqsee` writes to `pqsee-results`, or to a numbered folder if `pqsee-results` exists.
 
-For a packet capture, pass a `.pcap` or `.pcapng` file, a folder of capture files, or `-` for standard input. `pqsee` reads several files together, in the order of their packet times. Files that follow each other, as `tcpdump` writes them with `-C` or `-G`, count as one capture, so a connection can go on in the next file. Files of the same time, for example from two sensors, keep separate connections; a connection that both sensors saw counts twice. If each file holds one direction of the traffic, join them first with `mergecap`. Packets without a time are left out with a warning. `pqsee` reads Ethernet, VLAN, MPLS, PPPoE, Linux cooked, and raw IP captures. It unwraps GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, and IP-in-IP tunnels. For a live interface, use `-i` as in step 2.
+For a packet capture, pass a `.pcap` or `.pcapng` file, a folder of capture files, or `-` for standard input. `pqsee` reads several files together, in the order of their packet times. Files that follow each other, as `tcpdump` writes them with `-C` or `-G`, count as one capture, so a connection can go on in the next file. Files of the same time, for example from two sensors, keep separate connections; a connection that both sensors saw counts twice. A file follows another one if it starts after its end, or up to 10 milliseconds before, within the last tenth of its time. Read captures of two sensors in separate runs if one starts only when the other ends. If each file holds one direction of the traffic, join them first with `mergecap`. Packets without a time are left out with a warning. `pqsee` reads Ethernet, VLAN, MPLS, PPPoE, Linux cooked, and raw IP captures. It unwraps GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, and IP-in-IP tunnels. For a live interface, use `-i` as in step 2.
 
 ```sh
 pqsee analyze /path/to/traffic.pcap my-capture-results
@@ -715,7 +715,7 @@ Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confir
 
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
-PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,289 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
+PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,292 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
 
 ## Error messages
 

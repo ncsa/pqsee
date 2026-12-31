@@ -271,6 +271,10 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
 - For a post-quantum preshared key (RFC 8784 and RFC 9867), the log shows
   whether both sides support it. Whether they used one is encrypted, so these
   tunnels do not count as PQC.
+- When the capture has only the answer of an exchange, or cut-off packets, the
+  log leaves out what it did not see. `extended-ike.csv` then says `unknown` for
+  the preshared key. An answer waits up to one second for a request that comes
+  after it in the capture.
 - Certificates, signatures and the settings of the IPsec tunnel itself (the
   child SAs) are encrypted.
 - Key exchange numbers 1024 and above are private: each vendor gives them its

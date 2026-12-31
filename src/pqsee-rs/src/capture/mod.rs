@@ -494,6 +494,13 @@ pub fn has_plain_logs(dir: &Path, extended: bool) -> bool {
     !plain_logs(dir, extended).is_empty()
 }
 
+/// The protocols of the logs before rotation that only `--extended` reads, for a message.
+pub fn extended_plain_logs(dir: &Path) -> String {
+    let logs = plain_logs(dir, true);
+    let found = [("DNSSEC", Kind::Dnssec), ("IKEv2", Kind::Ike)].into_iter().filter(|(_, kind)| logs.iter().any(|(log, _)| log == kind));
+    found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
+}
+
 /// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
 /// in the UTC hour of its `ts`, and returns how many records it wrote.
 pub fn archive_plain_logs(dir: &Path, output: &Path, extended: bool) -> io::Result<u64> {
@@ -673,6 +680,13 @@ fn replay_name(inputs: &[Input]) -> String {
 /// microseconds: a system with several processors can write packets slightly out of order.
 const ROTATION: i64 = 10_000;
 
+/// Whether a capture that starts at `next` can follow one with these first and last packets. Two sensors
+/// that see the same short exchange also overlap by less than [`ROTATION`], but by most of the capture.
+fn follows(first: i64, last: i64, next: i64) -> bool {
+    let overlap = last.saturating_sub(next);
+    first < next && overlap <= ROTATION.min(last.saturating_sub(first) / 10)
+}
+
 /// One place of observation: a capture, or rotated files that follow each other. Two captures of the
 /// same time can come from different networks with the same addresses, so each has its own connections.
 struct Chain {
@@ -707,6 +721,7 @@ impl Observer {
 
     fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
         self.table.advance(ts, sink)?;
+        self.ike.advance(ts, sink)?;
         self.quic.advance(ts, sink)
     }
 }
@@ -773,7 +788,7 @@ impl<'a> Merge<'a> {
             let (a, b) = (chain.path.as_os_str().as_encoded_bytes(), path.as_os_str().as_encoded_bytes());
             a.iter().zip(b).take_while(|(a, b)| a == b).count()
         };
-        let ended = self.chains.iter().enumerate().filter(|(_, chain)| !chain.open && chain.first < first && chain.last.saturating_sub(ROTATION) <= first);
+        let ended = self.chains.iter().enumerate().filter(|(_, chain)| !chain.open && follows(chain.first, chain.last, first));
         let found = ended.max_by_key(|(_, chain)| (alike(chain), chain.last)).map(|(at, _)| at);
         let chain = Chain { path, first, last: first, open: true };
         match found {
@@ -972,6 +987,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 live.clock(pace.capture_seconds);
             }
         }
+        ike.advance(ts, &mut sink)?;
         match decoder.decode(ts, packet.linktype, packet.data) {
             // Outside --cidr: no reassembly and no parsing, only the clocks of the tables move.
             Some(segment) if !Network::wanted(&options.only, segment.src, segment.dst) => {
@@ -1011,6 +1027,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     for observer in &mut observers {
         observer.table.finish(&mut sink)?;
         observer.quic.finish(&mut sink)?;
+        observer.ike.finish(&mut sink)?;
     }
     if let Some(text) = live::ending() {
         livestats::message(&text);

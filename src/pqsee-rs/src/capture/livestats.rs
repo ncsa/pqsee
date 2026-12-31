@@ -1294,14 +1294,13 @@ impl LiveStats {
                     note(measure, Some(dnssec_name(algorithm as u32)));
                 }
             }
-            // The methods run together, so a post-quantum one makes the tunnel post-quantum, and one
-            // without a name can be post-quantum.
+            // The methods run together, so a post-quantum one, which the tally finds, makes the tunnel
+            // post-quantum. One without a name can be post-quantum, too.
             Kind::Ike => {
                 let more = row.get("additional_key_exchanges").and_then(|list| list.as_array());
                 let codes: Vec<u32> = number("key_exchange").into_iter().chain(more.into_iter().flatten().filter_map(|code| code.as_u64())).map(|code| code as u32).collect();
-                let post_quantum = codes.iter().find(|code| transition::classify("ike", &ike_name(**code)).is_some_and(|v| v.priority.is_post_quantum()));
                 let unlisted = codes.iter().find(|code| super::ike::is_unlisted(**code));
-                note(Measure::IkeKex, post_quantum.or(unlisted).or(codes.first()).map(|code| ike_name(*code)));
+                note(Measure::IkeKex, unlisted.or(codes.first()).map(|code| ike_name(*code)));
             }
         }
         for (slot, name, tag) in seen {

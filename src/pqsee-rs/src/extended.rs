@@ -44,6 +44,7 @@ use crate::analyze::{Archive, Failure, Proto, SummaryVerdict};
 use crate::identifiers::{Catalog, Protocol};
 use crate::capture::x509::openssl_knows;
 use crate::pyfmt::write_table;
+use crate::transition::{classify, endorsed, Priority};
 use crate::unlisted::{self, Sized, Sizes};
 use crate::{gz, pool, row};
 
@@ -303,7 +304,7 @@ const MAX_UNLISTED: usize = 20_000;
 
 /// What an IKEv2 negotiation settled: the key exchange method, the additional ones, and whether
 /// both sides support a post-quantum preshared key.
-type IkeKey = (u32, Vec<u32>, bool);
+type IkeKey = (u32, Vec<u32>, Option<bool>);
 
 /// A DNSSEC algorithm key: (measure, algorithm number, private-algorithm name).
 type DnssecKey = (Measure, u32, Option<String>);
@@ -881,7 +882,12 @@ fn scan_line<'a>(
             let offer = row.initiator_key_exchanges.as_deref();
             methods(Measure::IkeKexOffer, offer.unwrap_or_default(), &row.initiator_additional_key_exchanges, offer.is_some());
             if let Some(method) = row.key_exchange {
-                let ppk = row.initiator_ppk == Some(true) && row.responder_ppk == Some(true);
+                // One side without support is enough for a no; a yes needs both sides.
+                let ppk = match (row.initiator_ppk, row.responder_ppk) {
+                    (Some(true), Some(true)) => Some(true),
+                    (Some(false), _) | (_, Some(false)) => Some(false),
+                    _ => None,
+                };
                 *tally.ike.entry((method, row.additional_key_exchanges.unwrap_or_default(), ppk)).or_default() += 1;
             }
         }
@@ -1387,8 +1393,9 @@ impl Report<'_> {
             &directory.join("extended-ike.csv"),
             &["key_exchange", "additional_key_exchanges", "negotiations", "both_support_ppk", "transition"],
             self.ike().into_iter().map(|((method, more, ppk), n)| {
-                let more: Vec<String> = more.iter().map(|code| self.ike_label(*code)).collect();
-                row![self.ike_label(*method), more.join(";"), n, if *ppk { "yes" } else { "no" }, self.ike_transition(*method, &more)]
+                let names: Vec<String> = more.iter().map(|code| self.ike_label(*code)).collect();
+                let ppk = ppk.map_or("unknown", |both| if both { "yes" } else { "no" });
+                row![self.ike_label(*method), names.join(";"), n, ppk, self.ike_transition(*method, more)]
             }),
         )
     }
@@ -1406,9 +1413,13 @@ impl Report<'_> {
     }
 
     /// The transition priority of a tunnel: a post-quantum method makes it post-quantum.
-    fn ike_transition(&self, method: u32, more: &[String]) -> &'static str {
-        let first = self.ike_label(method);
-        let all = || std::iter::once(&first).chain(more).filter_map(|name| crate::transition::classify("ike", name)).map(|v| v.priority);
+    /// The catalog of the report decides what is post-quantum, as in its counts.
+    fn ike_transition(&self, method: u32, more: &[u32]) -> &'static str {
+        let priority = |code: u32| match self.catalog.code(Protocol::IkeKe, code) {
+            Some(id) if id.is_post_quantum() => Some(endorsed(id)),
+            _ => classify("ike", &ike_name(code)).map(|v| if v.priority.is_post_quantum() { Priority::Undetermined } else { v.priority }),
+        };
+        let all = || std::iter::once(&method).chain(more).filter_map(|code| priority(*code));
         all().filter(|priority| priority.is_post_quantum()).max().or_else(|| all().next()).map_or("", |priority| priority.name())
     }
 
@@ -1596,7 +1607,7 @@ impl Report<'_> {
             text += "IKEv2 key exchanges of VPN tunnels (the additional ones run encrypted):\n";
             for ((method, more, ppk), n) in ike.iter().take(8) {
                 let names: Vec<String> = std::iter::once(method).chain(more).map(|code| self.ike_label(*code)).collect();
-                let note = if *ppk { ", both sides support a post-quantum preshared key" } else { "" };
+                let note = if *ppk == Some(true) { ", both sides support a post-quantum preshared key" } else { "" };
                 text += &format!("  {:<36} {}{note}\n", names.join(" + "), count(*n, "negotiation", "negotiations"));
             }
             if ike.len() > 8 {
@@ -1719,14 +1730,21 @@ mod tests {
         assert_eq!(t.unlisted.keys().collect::<Vec<_>>(), [&(Measure::IkeKex, Ident::Code(Protocol::IkeKe, 1080))]);
         let report = Report { catalog, total: t, days: BTreeMap::new() };
         let rows: Vec<(String, &str)> = report.ike().iter().map(|((method, more, _), _)| {
-            let more: Vec<String> = more.iter().map(|code| report.ike_label(*code)).collect();
-            (format!("{} {}", report.ike_label(*method), more.join(";")), report.ike_transition(*method, &more))
+            let names: Vec<String> = more.iter().map(|code| report.ike_label(*code)).collect();
+            (format!("{} {}", report.ike_label(*method), names.join(";")), report.ike_transition(*method, more))
         }).collect();
         assert_eq!(rows, [
             ("modp2048 ".to_string(), "deprecated-after-2028"),
             ("ecp384 ML-KEM-768".to_string(), "post-quantum"),
             ("modp2048s256 private-1080".to_string(), "mitigate-immediately"),
         ]);
+        assert_eq!(report.ike().iter().map(|((_, _, ppk), _)| *ppk).collect::<Vec<_>>(), [Some(false), Some(true), None]);
+        // Another catalog decides for the priority as it does for the counts.
+        let own = Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            ikev2-ke,0x438,ML-KEM of a vendor,,ML-KEM,kem,NIST,experimental,,https://example.org\n").unwrap();
+        let own = Report { catalog: &own, total: Tally::default(), days: BTreeMap::new() };
+        assert_eq!([&[1080][..], &[36], &[]].map(|more| own.ike_transition(20, more)), ["post-quantum-not-nist", "deprecated-after-2028", "deprecated-after-2028"]);
+        assert_eq!(own.ike_transition(36, &[]), "not-determined");
         let text = report.summary();
         assert!(text.contains("ecp384 + ML-KEM-768                  1 negotiation, both sides support a post-quantum preshared key"), "{text}");
     }

@@ -1,3 +1,5 @@
+#[macro_use]
+mod output;
 mod community;
 
 use std::path::{Path, PathBuf};
@@ -403,11 +405,11 @@ fn capture_inputs(input: &Path, extended: bool) -> std::io::Result<Option<Vec<Pa
     }
     let archived = analyze::has_archives(input, extended);
     if !archived && analyze::has_archives(input, true) {
-        eprintln!("Warning: {} holds hourly DNSSEC or IKEv2 logs, which PQSee analyzes only with --extended.", input.display());
+        eprintln!("Warning: {} holds hourly {} logs, which PQSee analyzes only with --extended.", input.display(), analyze::extended_archives(input));
     }
     let plain_logs = capture::has_plain_logs(input, extended);
     if !plain_logs && capture::has_plain_logs(input, true) {
-        eprintln!("Warning: {} holds a DNSSEC or IKEv2 log, which PQSee analyzes only with --extended.", input.display());
+        eprintln!("Warning: {} holds {} logs, which PQSee analyzes only with --extended.", input.display(), capture::extended_plain_logs(input));
     }
     let captures = match capture::find_captures(input) {
         // The archives are read in any case.
