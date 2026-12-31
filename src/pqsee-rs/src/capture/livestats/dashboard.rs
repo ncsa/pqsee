@@ -1711,17 +1711,17 @@ mod tests {
         // The row that INTERNET gave up shows one more event.
         for (line, (event, catalog)) in lines[17..22].iter().zip([
             // The newest event comes first.
-            ("Signature    MLDSA44", "All KEMs       2 of 396"),
-            ("Signature    ML-DSA-65", "All sigs.      2 of 857"),
-            ("Signature    MLDSA44", "Total         4 of 1253"),
+            ("Signature    MLDSA44", "All KEMs       2 of 405"),
+            ("Signature    ML-DSA-65", "All sigs.      2 of 891"),
+            ("Signature    MLDSA44", "Total         4 of 1296"),
             ("Signature    ML-DSA-65", "───────────────────────"),
-            ("Hybrid KEM   X25519 + ML-KEM-768", "Sovereign PQC  0 of 124"),
+            ("Hybrid KEM   X25519 + ML-KEM-768", "Sovereign PQC  0 of 167"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"), "{}", lines[23]);
-        assert!(lines[23].ends_with("4/1253 Unique PQC Seen"), "{}", lines[23]);
+        assert!(lines[23].ends_with("4/1296 Unique PQC Seen"), "{}", lines[23]);
         let divider = lines[16].chars().position(|c| c == '┳');
         for line in &lines[17..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
@@ -1735,7 +1735,7 @@ mod tests {
         let expanded = screen(&view, 80, 24);
         assert!(expanded[1].starts_with("┣━ LAYER") && expanded[2].contains("APPLICATION"));
         assert!(expanded[16..].iter().any(|line| line.contains("Stateful sig   0 of   9")));
-        assert!(row(&expanded, "Sovereign PQC").contains("0 of 124"));
+        assert!(row(&expanded, "Sovereign PQC").contains("0 of 167"));
         view.key(Key::ToggleChart);
         assert_eq!(screen(&view, 80, 24), lines);
         assert_eq!(view.history.len(), 1);
@@ -1861,7 +1861,7 @@ mod tests {
         let first = lines.iter().position(|l| l.contains("23:07:05")).unwrap();
         assert!(lines[first].starts_with("┃ 23:07:05 Signature    ML-DSA-65"), "{}", lines[first]);
         assert!(lines[first + 1].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first + 1]);
-        assert!(lines[first].ends_with("┃ All KEMs       1 of 396 ┃"), "{}", lines[first]);
+        assert!(lines[first].ends_with("┃ All KEMs       1 of 405 ┃"), "{}", lines[first]);
     }
 
     #[test]
@@ -2209,17 +2209,17 @@ mod tests {
     fn catalog_counts_identifiers_seen_of_each_type() {
         let mut view = Dashboard::new(&stats(true));
         assert_eq!(view.sample.catalog.len(), 6);
-        assert_eq!(view.sample.catalog_size, 1253);
+        assert_eq!(view.sample.catalog_size, 1296);
         view.key(Key::ToggleChart);
         let lines = screen(&view, 80, 24);
         for (name, total) in [
-            ("KEM", 161),
-            ("Hybrid KEM", 235),
-            ("Signature", 448),
-            ("Hybrid sig.", 309),
-            ("Composite", 91),
+            ("KEM", 166),
+            ("Hybrid KEM", 239),
+            ("Signature", 479),
+            ("Hybrid sig.", 308),
+            ("Composite", 95),
             ("Stateful sig", 9),
-            ("Sovereign PQC", 124),
+            ("Sovereign PQC", 167),
         ] {
             let catalog = format!("┃ {name:<13}  0 of {total:>3} ┃");
             assert!(lines.iter().any(|line| line.ends_with(&catalog)), "{catalog}\n{}", lines.join("\n"));
@@ -2247,11 +2247,11 @@ mod tests {
         stats.record(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
         view.refresh_sample(&stats);
         let (counts, seen) = &view.sample.sovereign;
-        assert_eq!((counts.used, counts.total), (1, 124));
+        assert_eq!((counts.used, counts.total), (1, 167));
         assert_eq!((seen[0].name, seen[0].origin, seen[0].records), ("curveSM2MLKEM768", "China", 1));
         assert_eq!(orange(&view), Some(true));
         let lines = screen(&view, 80, 24);
-        assert!(row(&lines, "Sovereign PQC").ends_with("Sovereign PQC  1 of 124 ┃"));
+        assert!(row(&lines, "Sovereign PQC").ends_with("Sovereign PQC  1 of 167 ┃"));
         // The status line carries the marker at every width, in bold orange.
         assert!(lines[0].contains(" · SOVEREIGN PQC 1 "), "{}", lines[0]);
         assert!(view.status_rule(79, &UTF8).render(79, true).contains("\x1b[1;38;5;208mSOVEREIGN PQC 1"));
@@ -2266,7 +2266,7 @@ mod tests {
         view.key(Key::ToggleDetail);
         assert!(view.detail && view.sovereign);
         let lines = screen(&view, 80, 24);
-        let title = row(&lines, "SOVEREIGN PQC 1 of 124");
+        let title = row(&lines, "SOVEREIGN PQC 1 of 167");
         assert!(title.starts_with("┃      SOVEREIGN"), "{title}");
         assert!(row(&lines, "curveSM2MLKEM768  China").contains("China · Hybrid KEM · 1 record"));
         view.key(Key::ToggleDetail);
@@ -2311,14 +2311,14 @@ mod tests {
         let mut view = Dashboard::new(&stats);
         view.chart = false;
         let lines = screen(&view, 80, 24);
-        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 235 ┃"));
-        assert!(row(&lines, "┃ Signature ").ends_with("1 of 448 ┃"));
-        assert!(lines[23].ends_with("2/1253 Unique PQC Seen"));
+        assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 239 ┃"));
+        assert!(row(&lines, "┃ Signature ").ends_with("1 of 479 ┃"));
+        assert!(lines[23].ends_with("2/1296 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && frozen[23].contains("p resume"));
-        assert!(frozen[23].ends_with("2/1253 Unique PQC Seen"));
+        assert!(frozen[23].ends_with("2/1296 Unique PQC Seen"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
 

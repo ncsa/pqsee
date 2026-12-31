@@ -12,9 +12,9 @@
 
 ## A larger catalog
 
-- The [catalog](https://github.com/ncsa/pqsee/blob/v0.4.0/CATALOG.md) names 1,253 PQC identifiers, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
+- The [catalog](https://github.com/ncsa/pqsee/blob/v0.4.0/CATALOG.md) has 1,296 PQC entries, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
 - New labels mark 369 identifiers as old, 31 as pending at IANA, and 72 as unsure because different projects gave them to different algorithms.
-- 124 identifiers belong to national programs and research in China, South Korea and Japan. The catalog page shows them on a world map.
+- National programs and research in China, South Korea and Japan account for 167 entries. Each is now one identifier: earlier versions had 124 entries, some of which covered several identifiers or repeated others. So PQSee now tells the P-256, X25519, P-384 and X448 hybrids of SMAUG-T apart. The catalog page shows the countries on a world map.
 
 ## Fixes
 

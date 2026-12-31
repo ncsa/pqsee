@@ -853,8 +853,10 @@ fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
          Of these, {} identifiers of {} families ({}) are classical \
          algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` \
          matches what it reads from packets and logs against this catalog. The catalog is the file \
-         [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the \
-         document that assigns it.\n\n",
+         [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with a link in each row to the \
+         document that assigns the identifier. The counts are catalog rows. Most rows are one identifier; some cover a range of codes or \
+         an arc of object identifiers, and some of these also contain identifiers that have their own row. Each row of a sovereign \
+         algorithm is one identifier.\n\n",
         catalog.all.len(),
         families.len(),
         classical.len(),
@@ -1384,11 +1386,21 @@ mod tests {
     }
 
     #[test]
+    fn each_sovereign_row_is_one_identifier() {
+        for row in csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv")) {
+            let value = get(&row, "value");
+            let single = !value.contains('*') && !(value.starts_with("0x") && value.contains('-'));
+            let sovereign = ["China", "Japan", "Korea", "Russia"].contains(&get(&row, "origin")) && get(&row, "kind") != "classical";
+            assert!(single || !sovereign, "{value} covers several identifiers");
+        }
+    }
+
+    #[test]
     fn mixed_ranges_are_labeled_mixed() {
         let rows = csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv"));
         let find = |proto: &str, val: &str| rows.iter().find(|r| get(r, "protocol") == proto && get(r, "value") == val).unwrap();
-        assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE1B-0xFE20")), "mixed");
-        assert_eq!(sig_type(&rows, find("x509-oid", "1.3.9999.15.*")), "mixed");
+        assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE15-0xFE1A")), "mixed");
+        assert_eq!(sig_type(&rows, find("x509-oid", "1.3.9999.8.*")), "mixed");
         assert_eq!(kem_type(&rows, find("tls-group", "0xFE00-0xFE0F")), "mixed");
         assert_eq!(kem_type(&rows, find("tls-group", "0xFE23-0xFE2F")), "mixed");
         assert_eq!(sig_type(&rows, find("tls-sigscheme", "0xFE1B")), "pure");

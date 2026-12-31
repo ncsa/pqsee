@@ -17,12 +17,12 @@ tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,key exchange in use,key_exchang
 tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,TLS groups offered,client_groups,0x11EB,0x11EB,SecP256r1MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,TLS key shares sent,client_key_shares,0x11EB,0x11EB,SecP256r1MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0x0911,0x0911,slhdsa_sha2_128s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
+tls13-key-exchange/0x11EB-secp256r1mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83,snova1k (OQS),SNOVA,signature,OQS,experimental,1,1
 tls13-key-exchange/0x11EC-x25519mlkem768.pcap,key exchange in use,key_exchange,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11EC-x25519mlkem768.pcap,TLS groups offered,client_groups,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11EC-x25519mlkem768.pcap,TLS key shares sent,client_key_shares,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11EC-x25519mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0x0912,0x0912,slhdsa_sha2_128f,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x11EC-x25519mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
+tls13-key-exchange/0x11EC-x25519mlkem768.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10,p256_sdith3l1gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x11ED-secp384r1mlkem1024.pcap,key exchange in use,key_exchange,0x11ED,0x11ED,SecP384r1MLKEM1024,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11ED-secp384r1mlkem1024.pcap,TLS groups offered,client_groups,0x11ED,0x11ED,SecP384r1MLKEM1024,ML-KEM,hybrid-kem,NIST,standard,1,1
 tls13-key-exchange/0x11ED-secp384r1mlkem1024.pcap,TLS key shares sent,client_key_shares,0x11ED,0x11ED,SecP384r1MLKEM1024,ML-KEM,hybrid-kem,NIST,standard,1,1
@@ -32,7 +32,7 @@ tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,key exchange in use,key_exchang
 tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,TLS groups offered,client_groups,0x11E9,0x11E9,SecP256r1MLKEM512,ML-KEM,hybrid-kem,NIST,draft,1,1
 tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,TLS key shares sent,client_key_shares,0x11E9,0x11E9,SecP256r1MLKEM512,ML-KEM,hybrid-kem,NIST,draft,1,1
 tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,TLS signature schemes offered,client_signature_algorithms,0x0914,0x0914,slhdsa_sha2_192f,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls13-key-exchange/0x11E9-secp256r1mlkem512.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF7A,p521_mqom2cat5gf16shortr3 (OQS 0.12),MQOM,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x11EA-mlkem512x25519.pcap,key exchange in use,key_exchange,0x11EA,0x11EA,MLKEM512X25519,ML-KEM,hybrid-kem,NIST,draft,1,1
 tls13-key-exchange/0x11EA-mlkem512x25519.pcap,TLS groups offered,client_groups,0x11EA,0x11EA,MLKEM512X25519,ML-KEM,hybrid-kem,NIST,draft,1,1
 tls13-key-exchange/0x11EA-mlkem512x25519.pcap,TLS key shares sent,client_key_shares,0x11EA,0x11EA,MLKEM512X25519,ML-KEM,hybrid-kem,NIST,draft,1,1
@@ -57,17 +57,17 @@ tls13-key-exchange/0x647A-x-wing.pcap,key exchange in use,key_exchange,0x647A,0x
 tls13-key-exchange/0x647A-x-wing.pcap,TLS groups offered,client_groups,0x647A,0x647A,X-Wing,ML-KEM,hybrid-kem,IETF,draft,1,1
 tls13-key-exchange/0x647A-x-wing.pcap,TLS key shares sent,client_key_shares,0x647A,0x647A,X-Wing,ML-KEM,hybrid-kem,IETF,draft,1,1
 tls13-key-exchange/0x647A-x-wing.pcap,TLS signature schemes offered,client_signature_algorithms,0x0919,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x647A-x-wing.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0x647A-x-wing.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF09,p521_mldsa87 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,key exchange in use,key_exchange,0x6399,0x6399,X25519Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,TLS groups offered,client_groups,0x6399,0x6399,X25519Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,TLS key shares sent,client_key_shares,0x6399,0x6399,X25519Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0x091A,0x091A,slhdsa_shake_192f,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls13-key-exchange/0x6399-x25519kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00,ov_ip_pkc (OQS),UOV,signature,OQS,experimental,1,1
 tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,key exchange in use,key_exchange,0x639A,0x639A,SecP256r1Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,TLS groups offered,client_groups,0x639A,0x639A,SecP256r1Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,TLS key shares sent,client_key_shares,0x639A,0x639A,SecP256r1Kyber768Draft00,Kyber,hybrid-kem,NIST,obsolete,1,1
 tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0x091B,0x091B,slhdsa_shake_256s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls13-key-exchange/0x639A-secp256r1kyber768draft00.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15,sqisignp3243 (OQS),SQIsign,signature,OQS,experimental,1,1
 tls13-key-exchange/0x4138-cecpq2.pcap,key exchange in use,key_exchange,0x4138,0x4138,CECPQ2,NTRU-HRSS,hybrid-kem,Google,obsolete,1,1
 tls13-key-exchange/0x4138-cecpq2.pcap,TLS groups offered,client_groups,0x4138,0x4138,CECPQ2,NTRU-HRSS,hybrid-kem,Google,obsolete,1,1
 tls13-key-exchange/0x4138-cecpq2.pcap,TLS key shares sent,client_key_shares,0x4138,0x4138,CECPQ2,NTRU-HRSS,hybrid-kem,Google,obsolete,1,1
@@ -76,106 +76,106 @@ tls13-key-exchange/0x4138-cecpq2.pcap,TLS signature schemes offered,client_signa
 tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,key exchange in use,key_exchange,0xFE30,0xFE30,X25519Kyber512Draft00 (Cloudflare) / p521_frodo1344aes (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,TLS groups offered,client_groups,0xFE30,0xFE30,X25519Kyber512Draft00 (Cloudflare) / p521_frodo1344aes (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,TLS key shares sent,client_key_shares,0xFE30,0xFE30,X25519Kyber512Draft00 (Cloudflare) / p521_frodo1344aes (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
-tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06,p256_mldsa44 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE30-x25519kyber512draft00-cloudflare-p521-frodo1.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE50,0xFE50,haetae3 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,key exchange in use,key_exchange,0xFE31,0xFE31,X25519Kyber768Draft00Old (Cloudflare) / frodo1344shake (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,TLS groups offered,client_groups,0xFE31,0xFE31,X25519Kyber768Draft00Old (Cloudflare) / frodo1344shake (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,TLS key shares sent,client_key_shares,0xFE31,0xFE31,X25519Kyber768Draft00Old (Cloudflare) / frodo1344shake (OQS),Kyber,hybrid-kem,Cloudflare,experimental,1,1
-tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF09,p521_mldsa87 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE31-x25519kyber768draft00old-cloudflare-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE34,0xFE34,aimer192s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,key exchange in use,key_exchange,0xFE32,0xFE32,P256Kyber768Draft00 (Cloudflare) / p521_frodo1344shake (OQS) / CECPQ2b (BoringSSL 2019),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,TLS groups offered,client_groups,0xFE32,0xFE32,P256Kyber768Draft00 (Cloudflare) / p521_frodo1344shake (OQS) / CECPQ2b (BoringSSL 2019),Kyber,hybrid-kem,Cloudflare,experimental,1,1
 tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,TLS key shares sent,client_key_shares,0xFE32,0xFE32,P256Kyber768Draft00 (Cloudflare) / p521_frodo1344shake (OQS) / CECPQ2b (BoringSSL 2019),Kyber,hybrid-kem,Cloudflare,experimental,1,1
-tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7,falcon512 (OQS),FN-DSA,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE32-p256kyber768draft00-cloudflare-p521-frodo134.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE59,0xFE59,p384_aimer192f (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,key exchange in use,key_exchange,0x2F4C,0x2F4C,p384_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,TLS groups offered,client_groups,0x2F4C,0x2F4C,p384_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0x2F4C,0x2F4C,p384_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFEE0,p521_falconpadded1024 (OQS),FN-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x2F4C-p384-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0x0912,0x0912,slhdsa_sha2_128f,SLH-DSA,signature,NIST,draft,1,1
 tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,key exchange in use,key_exchange,0x2FB7,0x2FB7,x448_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,TLS groups offered,client_groups,0x2FB7,0x2FB7,x448_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0x2FB7,0x2FB7,x448_mlkem768 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B,mayo1 (OQS),MAYO,signature,OQS,experimental,1,1
 tls13-key-exchange/0x2FB7-x448-mlkem768-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0x0919,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,1,1
 tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,key exchange in use,key_exchange,0x2F4D,0x2F4D,p521_mlkem1024 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS groups offered,client_groups,0x2F4D,0x2F4D,p521_mlkem1024 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0x2F4D,0x2F4D,p521_mlkem1024 (OQS 0.12),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
-tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF82,p521_mayo5 (OQS),MAYO,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F4D-p521-mlkem1024-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFEE0,p521_falconpadded1024 (OQS),FN-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,key exchange in use,key_exchange,0xFE3B,0xFE3B,p384_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS groups offered,client_groups,0xFE3B,0xFE3B,p384_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS key shares sent,client_key_shares,0xFE3B,0xFE3B,p384_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83,snova1k (OQS),SNOVA,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE3B-p384-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04,faest128f (OQS),FAEST,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,key exchange in use,key_exchange,0xFE3C,0xFE3C,x448_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS groups offered,client_groups,0xFE3C,0xFE3C,x448_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS key shares sent,client_key_shares,0xFE3C,0xFE3C,x448_mlkem768 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF94,p521_snova5s (OQS),SNOVA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE3C-x448-mlkem768-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
 tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,key exchange in use,key_exchange,0xFE3D,0xFE3D,p521_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,TLS groups offered,client_groups,0xFE3D,0xFE3D,p521_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,TLS key shares sent,client_key_shares,0xFE3D,0xFE3D,p521_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00,ov_ip_pkc (OQS),UOV,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE3D-p521-mlkem1024-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFB1,0xFFB1,mqom3cat5gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE20,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE20,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE20,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE20,0xFE20,bp256_mlkem512 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE20,0xFE20,bp256_mlkem512 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE20,0xFE20,bp256_mlkem512 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE03,p256_ov_ip_pkc_skc (OQS),UOV,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE20-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4F,0xFE4F,p256_haetae2 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE22,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE22,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE22,0xFE20-0xFE22,Brainpool ML-KEM hybrids (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE22,0xFE22,bp512_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE22,0xFE22,bp512_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE22,0xFE22,bp512_mlkem1024 (OQS),ML-KEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04,faest128f (OQS),FAEST,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE22-brainpool-ml-kem-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE37,0xFE37,aimer256s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE00,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE00,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE00,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE00,0xFE00,efrodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE00,0xFE00,efrodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE00,0xFE00,efrodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE09,p521_faest256f (OQS),FAEST,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE00-efrodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE5B,0xFE5B,p521_aimer256f (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE0F,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE0F,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE0F,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE0F,0xFE0F,p521_efrodo1344shake (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE0F,0xFE0F,p521_efrodo1344shake (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE0F,0xFE0F,p521_efrodo1344shake (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE0A,0xFE0A,sdith3l1gf2fast (OQS),SDitH,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE0F-efrodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0914,0x0914,slhdsa_sha2_192f,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE10,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE10,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE10,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE10,0xFE10,bikel1 (OQS),BIKE,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE10,0xFE10,bikel1 (OQS),BIKE,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE10,0xFE10,bikel1 (OQS),BIKE,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10,p256_sdith3l1gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE10-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x091B,0x091B,slhdsa_shake_256s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE17,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE17,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE17,0xFE10-0xFE17,BIKE and hybrids (OQS),BIKE,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE23,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE23,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE23,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE17,0xFE17,p521_bikel5 (OQS),BIKE,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE17,0xFE17,p521_bikel5 (OQS),BIKE,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE17,0xFE17,p521_bikel5 (OQS),BIKE,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE14,p521_sdith3l5gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE17-bike-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF82,p521_mayo5 (OQS),MAYO,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE23,0xFE23,frodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE23,0xFE23,frodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE23,0xFE23,frodo640aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15,sqisignp3243 (OQS),SQIsign,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE23-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE0A,0xFE0A,sdith3l1gf2fast (OQS),SDitH,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE2F,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE2F,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE2F,0xFE23-0xFE2F,FrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE2F,0xFE2F,frodo1344aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE2F,0xFE2F,frodo1344aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE2F,0xFE2F,frodo1344aes (OQS),FrodoKEM,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE1A,p521_sqisignp66417 (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE2F-frodokem-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF53,0xFF53,crossrsdp128balanced (OQS),CROSS,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,key exchange in use,key_exchange,0xFE34,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS groups offered,client_groups,0xFE34,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0xFE34,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
-tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,key exchange in use,key_exchange,0xFE3A,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS groups offered,client_groups,0xFE3A,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0xFE3A,0xFE34-0xFE3A,HQC and hybrids (OQS 0.12),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,key exchange in use,key_exchange,0xFE34,0xFE34,p256_hqc1 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS groups offered,client_groups,0xFE34,0xFE34,p256_hqc1 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0xFE34,0xFE34,p256_hqc1 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls13-key-exchange/0xFE34-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32,mayo1 (OQS 0.12),MAYO,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,key exchange in use,key_exchange,0xFE3A,0xFE3A,p521_hqc5 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS groups offered,client_groups,0xFE3A,0xFE3A,p521_hqc5 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS key shares sent,client_key_shares,0xFE3A,0xFE3A,p521_hqc5 (OQS 0.12),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE20,p521_qruov5q31l10shake (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
 tls13-key-exchange/0xFE3A-hqc-and-hybrids-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE55,0xFE55,p521_haetae5 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE3E,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE3E,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE3E,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE3E,0xFE3E,hqc1 (OQS),HQC,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE3E,0xFE3E,hqc1 (OQS),HQC,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE3E,0xFE3E,hqc1 (OQS),HQC,kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF53,0xFF53,crossrsdp128balanced (OQS),CROSS,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE3E-hqc-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE33,0xFE33,p256_aimer128s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE45,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE45,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
-tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE45,0xFE3E-0xFE45,HQC and hybrids (OQS),HQC,kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,key exchange in use,key_exchange,0xFE45,0xFE45,p521_hqc5 (OQS),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS groups offered,client_groups,0xFE45,0xFE45,p521_hqc5 (OQS),HQC,hybrid-kem,OQS,experimental,1,1
+tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS key shares sent,client_key_shares,0xFE45,0xFE45,p521_hqc5 (OQS),HQC,hybrid-kem,OQS,experimental,1,1
 tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF99,0xFF99,mqom3cat1gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
 tls13-key-exchange/0xFE45-hqc-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0905,0x0905,mldsa65,ML-DSA,signature,NIST,draft,1,1
 tls13-key-exchange/0x0203-frodokem-oqs-0-6.pcap,key exchange in use,key_exchange,0x0203,0x0203-0x0205,FrodoKEM (OQS <= 0.6),FrodoKEM,kem,OQS,obsolete,1,1
@@ -187,62 +187,62 @@ tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,key exchange in use,key_exchange
 tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,TLS groups offered,client_groups,0x0205,0x0203-0x0205,FrodoKEM (OQS <= 0.6),FrodoKEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x0205,0x0203-0x0205,FrodoKEM (OQS <= 0.6),FrodoKEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFA5,0xFFA5,mqom3cat3gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
-tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0x0205-frodokem-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06,p256_mldsa44 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,key exchange in use,key_exchange,0x023A,0x023A,kyber512 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,TLS groups offered,client_groups,0x023A,0x023A,kyber512 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x023A,0x023A,kyber512 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFA6,0xFFA6,p384_mqom3cat3gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
-tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
-tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,key exchange in use,key_exchange,0x023C,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS groups offered,client_groups,0x023C,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x023C,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023A-kyber512-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF94,p521_snova5s (OQS),SNOVA,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,key exchange in use,key_exchange,0x023C,0x023C,kyber768 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS groups offered,client_groups,0x023C,0x023C,kyber768 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x023C,0x023C,kyber768 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFB1,0xFFB1,mqom3cat5gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
-tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,key exchange in use,key_exchange,0x023D,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS groups offered,client_groups,0x023D,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x023D,0x023C-0x023D,kyber768/kyber1024 (OQS <= 0.6),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023C-kyber768-kyber1024-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE14,p521_sdith3l5gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,key exchange in use,key_exchange,0x023D,0x023D,kyber1024 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS groups offered,client_groups,0x023D,0x023D,kyber1024 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
+tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x023D,0x023D,kyber1024 (OQS NIST round 3),Kyber,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFB2,0xFFB2,p521_mqom3cat5gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x023D-kyber768-kyber1024-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF9A,0xFF9A,p256_mqom3cat1gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,key exchange in use,key_exchange,0x0247,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,TLS groups offered,client_groups,0x0247,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x0247,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32,mayo1 (OQS 0.12),MAYO,signature,OQS,experimental,1,1
 tls13-key-exchange/0x0247-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4D,0xFE4D,haetae2 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,key exchange in use,key_exchange,0x0249,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,TLS groups offered,client_groups,0x0249,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
 tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x0249,0x0247-0x0249,ML-KEM ipd (OQS <= 0.6),ML-KEM,kem,OQS,obsolete,1,1
-tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF7A,p521_mqom2cat5gf16shortr3 (OQS 0.12),MQOM,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x0249-ml-kem-ipd-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE56,0xFE56,aimer128f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
-tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F39,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F39,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F39,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F39,0x2F39,x25519_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F39,0x2F39,x25519_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F39,0x2F39,x25519_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4D,0xFE4D,haetae2 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls13-key-exchange/0x2F39-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE36,0xFE36,p384_aimer192s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3A,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3A,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3A,0x2F39-0x2F3A,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3A,0x2F3A,p256_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3A,0x2F3A,p256_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3A,0x2F3A,p256_kyber512 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE50,0xFE50,haetae3 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls13-key-exchange/0x2F3A-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0x0911,0x0911,slhdsa_sha2_128s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3C,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3C,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3C,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3C,0x2F3C,p384_kyber768 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3C,0x2F3C,p384_kyber768 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3C,0x2F3C,p384_kyber768 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE53,0xFE53,haetae5 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls13-key-exchange/0x2F3C-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0x0918,0x0918,slhdsa_shake_128f,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3D,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3D,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
-tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3D,0x2F3C-0x2F3D,Kyber hybrids (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F3D,0x2F3D,p521_kyber1024 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F3D,0x2F3D,p521_kyber1024 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
+tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F3D,0x2F3D,p521_kyber1024 (OQS NIST round 3),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4F,0xFE4F,p256_haetae2 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F3D-kyber-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7,falcon512 (OQS),FN-DSA,signature,OQS,experimental,1,1
 tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F90,0x2F90,x448_kyber768 (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F90,0x2F90,x448_kyber768 (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F90,0x2F90,x448_kyber768 (OQS <= 0.6),Kyber,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE52,0xFE52,p384_haetae3 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F90-x25519-kyber768-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE03,p256_ov_ip_pkc_skc (OQS),UOV,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F47,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F47,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F47,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE55,0xFE55,p521_haetae5 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls13-key-exchange/0x2F47-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE1A,p521_sqisignp66417 (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
 tls13-key-exchange/0x2F49-ml-kem-ipd-hybrids-oqs-0-6.pcap,key exchange in use,key_exchange,0x2F49,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F49-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS groups offered,client_groups,0x2F49,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
 tls13-key-exchange/0x2F49-ml-kem-ipd-hybrids-oqs-0-6.pcap,TLS key shares sent,client_key_shares,0x2F49,0x2F47-0x2F49,ML-KEM ipd hybrids (OQS <= 0.6),ML-KEM,hybrid-kem,OQS,obsolete,1,1
@@ -263,31 +263,31 @@ tls13-key-exchange/0x0029-curvesm2.pcap,TLS groups offered,client_groups,0x0029,
 tls13-key-exchange/0x0029-curvesm2.pcap,TLS key shares sent,client_key_shares,0x0029,0x0029,curveSM2,SM2,classical,China,standard,1,1
 tls13-key-exchange/0x0029-curvesm2.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE58,0xFE58,aimer192f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls13-key-exchange/0x0029-curvesm2.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE39,0xFE39,p521_aimer256s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE46,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE46,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE46,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE46,0xFE46,p256_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE46,0xFE46,p256_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE46,0xFE46,p256_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE37,0xFE37,aimer256s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls13-key-exchange/0xFE46-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0x0913,0x0913,slhdsa_sha2_192s,SLH-DSA,signature,NIST,draft,1,1
-tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE47,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE47,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE47,0xFE46-0xFE47,smaug_t1 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE47,0xFE47,x25519_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE47,0xFE47,x25519_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE47,0xFE47,x25519_smaug_t1 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE5A,0xFE5A,aimer256f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls13-key-exchange/0xFE47-smaug-t1-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0x091A,0x091A,slhdsa_shake_192f,SLH-DSA,signature,NIST,draft,1,1
 tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE48,0xFE48,smaug_t3 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE48,0xFE48,smaug_t3 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE48,0xFE48,smaug_t3 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE33,0xFE33,p256_aimer128s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE49,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE49,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE49,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE48-smaug-t3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B,mayo1 (OQS),MAYO,signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE49,0xFE49,p384_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE49,0xFE49,p384_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE49,0xFE49,p384_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE57,0xFE57,p256_aimer128f (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
-tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE4A,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE4A,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
-tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE4A,0xFE49-0xFE4A,smaug_t3 hybrids (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE49-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE09,p521_faest256f (OQS),FAEST,hybrid-signature,OQS,experimental,1,1
+tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE4A,0xFE4A,x448_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE4A,0xFE4A,x448_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
+tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE4A,0xFE4A,x448_smaug_t3 (KpqC oqs-provider fork),SMAUG-T,hybrid-kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE36,0xFE36,p384_aimer192s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
-tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls13-key-exchange/0xFE4A-smaug-t3-hybrids-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE20,p521_qruov5q31l10shake (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
 tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap,key exchange in use,key_exchange,0xFE4B,0xFE4B,smaug_t5 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap,TLS groups offered,client_groups,0xFE4B,0xFE4B,smaug_t5 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
 tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap,TLS key shares sent,client_key_shares,0xFE4B,0xFE4B,smaug_t5 (KpqC oqs-provider fork),SMAUG-T,kem,Korea,experimental,1,1
@@ -333,22 +333,22 @@ tls12-server-signature/0x0912-slhdsa-sha2-128f.pcap,certificate key,certificate_
 tls12-server-signature/0x0912-slhdsa-sha2-128f.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.37,2.16.840.1.101.3.4.3.37,SLH-DSA-SHA2-192s-WITH-SHA512,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,TLS 1.2 server signature,server_signature,0x0913,0x0913,slhdsa_sha2_192s,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0x0913,0x0913,slhdsa_sha2_192s,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06,p256_mldsa44 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.42,2.16.840.1.101.3.4.3.42,SLH-DSA-SHAKE-128f-WITH-SHAKE128,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0x0913-slhdsa-sha2-192s.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.42,2.16.840.1.101.3.4.3.42,SLH-DSA-SHAKE-128f-WITH-SHAKE128,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,TLS 1.2 server signature,server_signature,0x0914,0x0914,slhdsa_sha2_192f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,TLS signature schemes offered,client_signature_algorithms,0x0914,0x0914,slhdsa_sha2_192f,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFEE0,p521_falconpadded1024 (OQS),FN-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.37,1.3.6.1.5.5.7.6.37,id-MLDSA44-RSA2048-PSS-SHA256,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0914-slhdsa-sha2-192f.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.37,1.3.6.1.5.5.7.6.37,id-MLDSA44-RSA2048-PSS-SHA256,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,TLS 1.2 server signature,server_signature,0x0915,0x0915,slhdsa_sha2_256s,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,TLS signature schemes offered,client_signature_algorithms,0x0915,0x0915,slhdsa_sha2_256s,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
+tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83,snova1k (OQS),SNOVA,signature,OQS,experimental,1,1
 tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.42,1.3.6.1.5.5.7.6.42,id-MLDSA65-RSA3072-PKCS15-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0915-slhdsa-sha2-256s.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.42,1.3.6.1.5.5.7.6.42,id-MLDSA65-RSA3072-PKCS15-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,TLS 1.2 server signature,server_signature,0x0916,0x0916,slhdsa_sha2_256f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0x0916,0x0916,slhdsa_sha2_256f,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE03,p256_ov_ip_pkc_skc (OQS),UOV,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.47,1.3.6.1.5.5.7.6.47,id-MLDSA65-ECDSA-brainpoolP256r1-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0916-slhdsa-sha2-256f.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.47,1.3.6.1.5.5.7.6.47,id-MLDSA65-ECDSA-brainpoolP256r1-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0917-slhdsa-shake-128s.pcap,TLS 1.2 server signature,server_signature,0x0917,0x0917,slhdsa_shake_128s,SLH-DSA,signature,NIST,draft,1,1
@@ -358,12 +358,12 @@ tls12-server-signature/0x0917-slhdsa-shake-128s.pcap,certificate key,certificate
 tls12-server-signature/0x0917-slhdsa-shake-128s.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.52,1.3.6.1.5.5.7.6.52,id-MLDSA87-RSA3072-PSS-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,TLS 1.2 server signature,server_signature,0x0918,0x0918,slhdsa_shake_128f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,TLS signature schemes offered,client_signature_algorithms,0x0918,0x0918,slhdsa_shake_128f,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15,sqisignp3243 (OQS),SQIsign,signature,OQS,experimental,1,1
 tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.34,1.3.6.1.5.5.7.6.34,XMSS,XMSS,stateful-signature,NIST,standard,1,1
 tls12-server-signature/0x0918-slhdsa-shake-128f.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.34,1.3.6.1.5.5.7.6.34,XMSS,XMSS,stateful-signature,NIST,standard,1,1
 tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,TLS 1.2 server signature,server_signature,0x0919,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0x0919,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE20,p521_qruov5q31l10shake (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
 tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,certificate key,certificate_public_key,1.3.9999.7.1,1.3.9999.7.*,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0x0919-slhdsa-shake-192s.pcap,certificate signature,certificate_signature,1.3.9999.7.1,1.3.9999.7.*,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0x091A-slhdsa-shake-192f.pcap,TLS 1.2 server signature,server_signature,0x091A,0x091A,slhdsa_shake_192f,SLH-DSA,signature,NIST,draft,1,1
@@ -378,107 +378,107 @@ tls12-server-signature/0x091B-slhdsa-shake-256s.pcap,certificate key,certificate
 tls12-server-signature/0x091B-slhdsa-shake-256s.pcap,certificate signature,certificate_signature,1.3.9999.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
 tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,TLS 1.2 server signature,server_signature,0x091C,0x091C,slhdsa_shake_256f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0x091C,0x091C,slhdsa_shake_256f,SLH-DSA,signature,NIST,draft,1,1
-tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
-tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
-tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
-tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF06,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
-tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF7A,p521_mqom2cat5gf16shortr3 (OQS 0.12),MQOM,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0x091C-slhdsa-shake-256f.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF06,0xFF06,p256_mldsa44 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF06,0xFF06,p256_mldsa44 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE53,0xFE53,haetae5 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,certificate key,certificate_public_key,1.3.9999.100.1,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF06-ml-dsa-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.100.1,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
-tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF09,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
-tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF09,0xFF09,p521_mldsa87 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF09,p521_mldsa87 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE55,0xFE55,p521_haetae5 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,certificate key,certificate_public_key,1.3.9999.100.6,1.3.9999.100.6,aimer192f (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF09-ml-dsa-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.100.6,1.3.9999.100.6,aimer192f (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
-tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFED7,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
-tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFED7,0xFED7,falcon512 (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7,falcon512 (OQS),FN-DSA,signature,OQS,experimental,1,1
 tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE34,0xFE34,aimer192s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,certificate key,certificate_public_key,1.2.156.10197.1.306.1,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
 tls12-server-signature/0xFED7-falcon-and-hybrids-oqs.pcap,certificate signature,certificate_signature,1.2.156.10197.1.306.1,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
-tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFEE0,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
-tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFEE0,0xFEE0,p521_falconpadded1024 (OQS),FN-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFEE0,0xFEE0,p521_falconpadded1024 (OQS),FN-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE5A,0xFE5A,aimer256f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,certificate key,certificate_public_key,1.2.156.10197.1.510.1,1.2.156.10197.1.510.1,Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork),Aigis-sig,composite-signature,China,experimental,1,1
 tls12-server-signature/0xFEE0-falcon-and-hybrids-oqs.pcap,certificate signature,certificate_signature,1.2.156.10197.1.510.1,1.2.156.10197.1.510.1,Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork),Aigis-sig,composite-signature,China,experimental,1,1
-tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF7B,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF7B,0xFF7B,mayo1 (OQS),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B,mayo1 (OQS),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE36,0xFE36,p384_aimer192s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.20,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF7B-mayo-and-hybrids-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.20,2.16.840.1.101.3.4.3.20,SLH-DSA-SHA2-128s,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF82,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF82,0xFF82,p521_mayo5 (OQS),MAYO,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF82,p521_mayo5 (OQS),MAYO,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE5B,0xFE5B,p521_aimer256f (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.25,2.16.840.1.101.3.4.3.25,SLH-DSA-SHA2-256f,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF82-mayo-and-hybrids-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.25,2.16.840.1.101.3.4.3.25,SLH-DSA-SHA2-256f,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF83,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF83,0xFF83,snova1k (OQS),SNOVA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF83,0xFF83,snova1k (OQS),SNOVA,signature,OQS,experimental,1,1
 tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0906,0x0906,mldsa87,ML-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.30,2.16.840.1.101.3.4.3.30,SLH-DSA-SHAKE-256s,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF83-snova-and-hybrids-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.30,2.16.840.1.101.3.4.3.30,SLH-DSA-SHAKE-256s,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF94,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF94,0xFF94,p521_snova5s (OQS),SNOVA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF94,p521_snova5s (OQS),SNOVA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0913,0x0913,slhdsa_sha2_192s,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.35,2.16.840.1.101.3.4.3.35,SLH-DSA-SHA2-128s-WITH-SHA256,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF94-snova-and-hybrids-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.35,2.16.840.1.101.3.4.3.35,SLH-DSA-SHA2-128s-WITH-SHA256,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFE00-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE00,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE00-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE00-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE00,0xFE00,ov_ip_pkc (OQS),UOV,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE00-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00,ov_ip_pkc (OQS),UOV,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE00-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0916,0x0916,slhdsa_sha2_256f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFE00-uov-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.40,2.16.840.1.101.3.4.3.40,SLH-DSA-SHA2-256f-WITH-SHA512,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFE00-uov-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.40,2.16.840.1.101.3.4.3.40,SLH-DSA-SHA2-256f-WITH-SHA512,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFE03-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE03,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE03-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE03-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE03,0xFE03,p256_ov_ip_pkc_skc (OQS),UOV,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE03-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE03,0xFE03,p256_ov_ip_pkc_skc (OQS),UOV,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE03-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x0919,0x0919,slhdsa_shake_192s,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFE03-uov-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.45,2.16.840.1.101.3.4.3.45,SLH-DSA-SHAKE-256s-WITH-SHAKE256,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFE03-uov-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.45,2.16.840.1.101.3.4.3.45,SLH-DSA-SHAKE-256s-WITH-SHAKE256,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFE04-faest-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE04,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE04-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE04-faest-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE04,0xFE04,faest128f (OQS),FAEST,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE04-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04,faest128f (OQS),FAEST,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE04-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0x091C,0x091C,slhdsa_shake_256f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFE04-faest-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.40,1.3.6.1.5.5.7.6.40,id-MLDSA44-ECDSA-P256-SHA256,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE04-faest-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.40,1.3.6.1.5.5.7.6.40,id-MLDSA44-ECDSA-P256-SHA256,ML-DSA,composite-signature,IETF,standard,1,1
-tls12-server-signature/0xFE09-faest-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE09,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE09-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE09-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7-0xFEE0,Falcon and hybrids (OQS),FN-DSA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE09-faest-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE09,0xFE09,p521_faest256f (OQS),FAEST,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE09-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE09,p521_faest256f (OQS),FAEST,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE09-faest-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFED7,0xFED7,falcon512 (OQS),FN-DSA,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE09-faest-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.45,1.3.6.1.5.5.7.6.45,id-MLDSA65-ECDSA-P256-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE09-faest-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.45,1.3.6.1.5.5.7.6.45,id-MLDSA65-ECDSA-P256-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE0A-sdith-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE0A,0xFE0A,sdith3l1gf2fast (OQS),SDitH,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE0A-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE0A,0xFE0A,sdith3l1gf2fast (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE0A-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE0A-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF82,0xFF82,p521_mayo5 (OQS),MAYO,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE0A-sdith-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.50,1.3.6.1.5.5.7.6.50,id-MLDSA87-ECDSA-brainpoolP384r1-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE0A-sdith-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.50,1.3.6.1.5.5.7.6.50,id-MLDSA87-ECDSA-brainpoolP384r1-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
-tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE10,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00-0xFE03,UOV (OQS),UOV,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE10,0xFE10,p256_sdith3l1gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10,p256_sdith3l1gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE10-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE00,0xFE00,ov_ip_pkc (OQS),UOV,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE10-sdith-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.114027.80.8.1.1,2.16.840.1.114027.80.8.1.*,Composite ML-DSA prototype,ML-DSA,composite-signature,IETF,obsolete,1,1
 tls12-server-signature/0xFE10-sdith-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.114027.80.8.1.1,2.16.840.1.114027.80.8.1.*,Composite ML-DSA prototype,ML-DSA,composite-signature,IETF,obsolete,1,1
-tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE14,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE14,0xFE14,p521_sdith3l5gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE14,p521_sdith3l5gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE14-sdith-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE09,0xFE09,p521_faest256f (OQS),FAEST,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE14-sdith-oqs.pcap,certificate key,certificate_public_key,1.2.840.113549.1.9.16.3.17.1,1.2.840.113549.1.9.16.3.17.1,LMS (GmSSL),LMS,stateful-signature,NIST,experimental,1,1
 tls12-server-signature/0xFE14-sdith-oqs.pcap,certificate signature,certificate_signature,1.2.840.113549.1.9.16.3.17.1,1.2.840.113549.1.9.16.3.17.1,LMS (GmSSL),LMS,stateful-signature,NIST,experimental,1,1
-tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE15,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE15,0xFE15,sqisignp3243 (OQS),SQIsign,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE15,0xFE15,sqisignp3243 (OQS),SQIsign,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE15-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE14,0xFE14,p521_sdith3l5gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE15-sqisign-oqs.pcap,certificate key,certificate_public_key,1.3.9999.11.1,1.3.9999.11.*,MQOM and hybrids (OQS),MQOM,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE15-sqisign-oqs.pcap,certificate signature,certificate_signature,1.3.9999.11.1,1.3.9999.11.*,MQOM and hybrids (OQS),MQOM,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE1A,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
-tls12-server-signature/0xFE1A-sqisign-oqs.pcap,certificate key,certificate_public_key,1.3.9999.15.1,1.3.9999.15.*,QR-UOV hybrids (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
-tls12-server-signature/0xFE1A-sqisign-oqs.pcap,certificate signature,certificate_signature,1.3.9999.15.1,1.3.9999.15.*,QR-UOV hybrids (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
-tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
-tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE1A,0xFE1A,p521_sqisignp66417 (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE1A,p521_sqisignp66417 (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE1A-sqisign-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0xFE1A-sqisign-oqs.pcap,certificate key,certificate_public_key,1.3.9999.15.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE1A-sqisign-oqs.pcap,certificate signature,certificate_signature,1.3.9999.15.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
 tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF99,0xFF99,mqom3cat1gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.16.1,1.3.6.1.4.1.22554.2.16.*,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE1B-qr-uov-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.16.1,1.3.6.1.4.1.22554.2.16.*,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
-tls12-server-signature/0xFE20-qr-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE20,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
-tls12-server-signature/0xFE20-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
+tls12-server-signature/0xFE20-qr-uov-oqs.pcap,TLS 1.2 server signature,server_signature,0xFE20,0xFE20,p521_qruov5q31l10shake (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
+tls12-server-signature/0xFE20-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE20,0xFE20,p521_qruov5q31l10shake (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
 tls12-server-signature/0xFE20-qr-uov-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFA6,0xFFA6,p384_mqom3cat3gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
-tls12-server-signature/0xFE20-qr-uov-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
-tls12-server-signature/0xFE20-qr-uov-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
+tls12-server-signature/0xFE20-qr-uov-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
+tls12-server-signature/0xFE20-qr-uov-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF53-cross-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF53,0xFF53,crossrsdp128balanced (OQS),CROSS,signature,OQS,experimental,1,1
 tls12-server-signature/0xFF53-cross-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF53,0xFF53,crossrsdp128balanced (OQS),CROSS,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF53-cross-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF53-cross-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32,mayo1 (OQS 0.12),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFF53-cross-oqs.pcap,certificate key,certificate_public_key,1.3.9999.100.4,1.3.9999.100.4,aimer128f (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF53-cross-oqs.pcap,certificate signature,certificate_signature,1.3.9999.100.4,1.3.9999.100.4,aimer128f (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFF99-mqom-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF99,0xFF99,mqom3cat1gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
@@ -489,8 +489,8 @@ tls12-server-signature/0xFF99-mqom-oqs.pcap,certificate signature,certificate_si
 tls12-server-signature/0xFF9A-mqom-oqs.pcap,TLS 1.2 server signature,server_signature,0xFF9A,0xFF9A,p256_mqom3cat1gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF9A-mqom-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF9A,0xFF9A,p256_mqom3cat1gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF9A-mqom-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE52,0xFE52,p384_haetae3 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls12-server-signature/0xFF9A-mqom-oqs.pcap,certificate key,certificate_public_key,1.2.156.10197.1.508.1,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
-tls12-server-signature/0xFF9A-mqom-oqs.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+tls12-server-signature/0xFF9A-mqom-oqs.pcap,certificate key,certificate_public_key,1.2.156.10197.1.508.1,1.2.156.10197.1.508.1,ML-DSA-44 + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+tls12-server-signature/0xFF9A-mqom-oqs.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.1,ML-DSA-44 + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
 tls12-server-signature/0xFFA5-mqom-oqs.pcap,TLS 1.2 server signature,server_signature,0xFFA5,0xFFA5,mqom3cat3gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
 tls12-server-signature/0xFFA5-mqom-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFA5,0xFFA5,mqom3cat3gf16fastct (OQS),MQOM,signature,OQS,experimental,1,1
 tls12-server-signature/0xFFA5-mqom-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE56,0xFE56,aimer128f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
@@ -511,13 +511,13 @@ tls12-server-signature/0xFFB2-mqom-oqs.pcap,TLS signature schemes offered,client
 tls12-server-signature/0xFFB2-mqom-oqs.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE39,0xFE39,p521_aimer256s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFFB2-mqom-oqs.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.33,2.16.840.1.101.3.4.3.33,HASH-ML-DSA-65-WITH-SHA512,ML-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFFB2-mqom-oqs.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.33,2.16.840.1.101.3.4.3.33,HASH-ML-DSA-65-WITH-SHA512,ML-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS 1.2 server signature,server_signature,0xFF32,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS 1.2 server signature,server_signature,0xFF32,0xFF32,mayo1 (OQS 0.12),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF32,0xFF32,mayo1 (OQS 0.12),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0x0905,0x0905,mldsa65,ML-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.38,2.16.840.1.101.3.4.3.38,SLH-DSA-SHA2-192f-WITH-SHA512,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF32-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.38,2.16.840.1.101.3.4.3.38,SLH-DSA-SHA2-192f-WITH-SHA512,SLH-DSA,signature,NIST,standard,1,1
-tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS 1.2 server signature,server_signature,0xFF7A,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
-tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF32-0xFF7A,MAYO/SNOVA/UOV/CROSS/MQOM (OQS 0.12),NIST on-ramp,signature,OQS,experimental,1,1
+tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS 1.2 server signature,server_signature,0xFF7A,0xFF7A,p521_mqom2cat5gf16shortr3 (OQS 0.12),MQOM,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7A,0xFF7A,p521_mqom2cat5gf16shortr3 (OQS 0.12),MQOM,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,TLS signature schemes offered,client_signature_algorithms,0x0912,0x0912,slhdsa_sha2_128f,SLH-DSA,signature,NIST,draft,1,1
 tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,certificate key,certificate_public_key,2.16.840.1.101.3.4.3.43,2.16.840.1.101.3.4.3.43,SLH-DSA-SHAKE-192s-WITH-SHAKE256,SLH-DSA,signature,NIST,standard,1,1
 tls12-server-signature/0xFF7A-mayo-snova-uov-cross-mqom-oqs-0-12.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.43,2.16.840.1.101.3.4.3.43,SLH-DSA-SHAKE-192s-WITH-SHAKE256,SLH-DSA,signature,NIST,standard,1,1
@@ -538,32 +538,32 @@ tls12-server-signature/0xFE53-haetae5-kpqc-oqs-provider-fork.pcap,certificate ke
 tls12-server-signature/0xFE53-haetae5-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.48,1.3.6.1.5.5.7.6.48,id-MLDSA65-Ed25519-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE4F,0xFE4F,p256_haetae2 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4F,0xFE4F,p256_haetae2 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF06-0xFF09,ML-DSA hybrids (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
+tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF09,0xFF09,p521_mldsa87 (OQS),ML-DSA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.53,1.3.6.1.5.5.7.6.53,id-MLDSA87-RSA4096-PSS-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE4F-p256-haetae2-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.53,1.3.6.1.5.5.7.6.53,id-MLDSA87-RSA4096-PSS-SHA512,ML-DSA,composite-signature,IETF,standard,1,1
 tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE52,0xFE52,p384_haetae3 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE52,0xFE52,p384_haetae3 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B-0xFF82,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF7B,0xFF7B,mayo1 (OQS),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.35,1.3.6.1.5.5.7.6.35,XMSS^MT,XMSS,stateful-signature,NIST,standard,1,1
 tls12-server-signature/0xFE52-p384-haetae3-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.6.1.5.5.7.6.35,1.3.6.1.5.5.7.6.35,XMSS^MT,XMSS,stateful-signature,NIST,standard,1,1
 tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE55,0xFE55,p521_haetae5 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE55,0xFE55,p521_haetae5 (KpqC oqs-provider fork),HAETAE,hybrid-signature,Korea,experimental,1,1
-tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF83-0xFF94,SNOVA and hybrids (OQS),SNOVA,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFF94,0xFF94,p521_snova5s (OQS),SNOVA,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.9999.8.1,1.3.9999.8.*,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE55-p521-haetae5-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.9999.8.1,1.3.9999.8.*,MAYO and hybrids (OQS),MAYO,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE31,0xFE31,aimer128s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE31,0xFE31,aimer128s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
-tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04-0xFE09,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE04,0xFE04,faest128f (OQS),FAEST,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.9999.13.1,1.3.9999.13.*,SDitH hybrids (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE31-aimer128s-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.9999.13.1,1.3.9999.13.*,SDitH hybrids (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE56,0xFE56,aimer128f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE56,0xFE56,aimer128f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
-tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10-0xFE14,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE10,0xFE10,p256_sdith3l1gf2fast (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.14.1,1.3.6.1.4.1.22554.2.14.*,UOV (OQS),UOV,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE56-aimer128f-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.14.1,1.3.6.1.4.1.22554.2.14.*,UOV (OQS),UOV,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE34,0xFE34,aimer192s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE34,0xFE34,aimer192s (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
-tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE15-0xFE1A,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
+tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1A,0xFE1A,p521_sqisignp66417 (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
 tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.62245.2.1.1,1.3.6.1.4.1.62245.2.1.*,CROSS (OQS),CROSS,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE34-aimer192s-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.62245.2.1.1,1.3.6.1.4.1.62245.2.1.*,CROSS (OQS),CROSS,signature,OQS,experimental,1,1
 tls12-server-signature/0xFE58-aimer192f-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE58,0xFE58,aimer192f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
@@ -579,8 +579,8 @@ tls12-server-signature/0xFE37-aimer256s-kpqc-oqs-provider-fork.pcap,certificate 
 tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE5A,0xFE5A,aimer256f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE5A,0xFE5A,aimer256f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,1,1
 tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFFB2,0xFFB2,p521_mqom3cat5gf16fastct (OQS),MQOM,hybrid-signature,OQS,experimental,1,1
-tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.505.1,1.2.156.10197.1.505.*,ML-DSA with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
-tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.505.1,1.2.156.10197.1.505.*,ML-DSA with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
+tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.505.1,1.2.156.10197.1.505.1,ML-DSA-44 with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
+tls12-server-signature/0xFE5A-aimer256f-kpqc-oqs-provider-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.505.1,1.2.156.10197.1.505.1,ML-DSA-44 with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
 tls12-server-signature/0xFE33-p256-aimer128s-kpqc-oqs-provider-fork.pcap,TLS 1.2 server signature,server_signature,0xFE33,0xFE33,p256_aimer128s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFE33-p256-aimer128s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE33,0xFE33,p256_aimer128s (KpqC oqs-provider fork),AIMer,hybrid-signature,Korea,experimental,1,1
 tls12-server-signature/0xFE33-p256-aimer128s-kpqc-oqs-provider-fork.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4D,0xFE4D,haetae2 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
@@ -735,9 +735,9 @@ x509-certificate/1.3.6.1.5.5.7.6.56-id-mlkem768-rsa3072-sha3-256.pcap,certificat
 x509-certificate/1.3.6.1.5.5.7.6.57-id-mlkem768-rsa4096-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.57,1.3.6.1.5.5.7.6.57,id-MLKEM768-RSA4096-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
 x509-certificate/1.3.6.1.5.5.7.6.57-id-mlkem768-rsa4096-sha3-256.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.12.1,1.3.6.1.4.1.22554.2.12.*,FAEST (OQS),FAEST,signature,OQS,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.58-id-mlkem768-x25519-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.58,1.3.6.1.5.5.7.6.58,id-MLKEM768-X25519-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
-x509-certificate/1.3.6.1.5.5.7.6.58-id-mlkem768-x25519-sha3-256.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
+x509-certificate/1.3.6.1.5.5.7.6.58-id-mlkem768-x25519-sha3-256.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.59-id-mlkem768-ecdh-p256-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.59,1.3.6.1.5.5.7.6.59,id-MLKEM768-ECDH-P256-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
-x509-certificate/1.3.6.1.5.5.7.6.59-id-mlkem768-ecdh-p256-sha3-256.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
+x509-certificate/1.3.6.1.5.5.7.6.59-id-mlkem768-ecdh-p256-sha3-256.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.60-id-mlkem768-ecdh-p384-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.60,1.3.6.1.5.5.7.6.60,id-MLKEM768-ECDH-P384-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
 x509-certificate/1.3.6.1.5.5.7.6.60-id-mlkem768-ecdh-p384-sha3-256.pcap,certificate signature,certificate_signature,1.3.9999.100.2,1.3.9999.100.2,haetae3 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.61-id-mlkem768-ecdh-brainpoolp256r1-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.61,1.3.6.1.5.5.7.6.61,id-MLKEM768-ECDH-brainpoolP256r1-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
@@ -747,7 +747,7 @@ x509-certificate/1.3.6.1.5.5.7.6.62-id-mlkem1024-rsa3072-sha3-256.pcap,certifica
 x509-certificate/1.3.6.1.5.5.7.6.63-id-mlkem1024-ecdh-p384-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.63,1.3.6.1.5.5.7.6.63,id-MLKEM1024-ECDH-P384-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
 x509-certificate/1.3.6.1.5.5.7.6.63-id-mlkem1024-ecdh-p384-sha3-256.pcap,certificate signature,certificate_signature,1.2.156.10197.1.306.1,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.64-id-mlkem1024-ecdh-brainpoolp384r1-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.64,1.3.6.1.5.5.7.6.64,id-MLKEM1024-ECDH-brainpoolP384r1-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
-x509-certificate/1.3.6.1.5.5.7.6.64-id-mlkem1024-ecdh-brainpoolp384r1-sha3-256.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.3.6.1.5.5.7.6.64-id-mlkem1024-ecdh-brainpoolp384r1-sha3-256.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.1,ML-DSA-44 + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.65-id-mlkem1024-x448-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.65,1.3.6.1.5.5.7.6.65,id-MLKEM1024-X448-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
 x509-certificate/1.3.6.1.5.5.7.6.65-id-mlkem1024-x448-sha3-256.pcap,certificate signature,certificate_signature,1.2.156.10197.1.512.1,1.2.156.10197.1.512.1,Aigis-sig1 + SM2 key (tlcp-pqc fork),Aigis-sig,composite-signature,China,experimental,1,1
 x509-certificate/1.3.6.1.5.5.7.6.66-id-mlkem1024-ecdh-p521-sha3-256.pcap,certificate key,certificate_public_key,1.3.6.1.5.5.7.6.66,1.3.6.1.5.5.7.6.66,id-MLKEM1024-ECDH-P521-SHA3-256,ML-KEM,hybrid-kem,IETF,draft,1,1
@@ -788,8 +788,8 @@ x509-certificate/1.3.9999.13.1-sdith-hybrids-oqs.pcap,certificate key,certificat
 x509-certificate/1.3.9999.13.1-sdith-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.13.1,1.3.9999.13.*,SDitH hybrids (OQS),SDitH,hybrid-signature,OQS,experimental,1,1
 x509-certificate/1.3.9999.14.1-sqisign-hybrids-oqs.pcap,certificate key,certificate_public_key,1.3.9999.14.1,1.3.9999.14.*,SQIsign hybrids (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
 x509-certificate/1.3.9999.14.1-sqisign-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.14.1,1.3.9999.14.*,SQIsign hybrids (OQS),SQIsign,hybrid-signature,OQS,experimental,1,1
-x509-certificate/1.3.9999.15.1-qr-uov-hybrids-oqs.pcap,certificate key,certificate_public_key,1.3.9999.15.1,1.3.9999.15.*,QR-UOV hybrids (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
-x509-certificate/1.3.9999.15.1-qr-uov-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.15.1,1.3.9999.15.*,QR-UOV hybrids (OQS),QR-UOV,hybrid-signature,Japan,experimental,1,1
+x509-certificate/1.3.9999.15.1-qr-uov-hybrids-oqs.pcap,certificate key,certificate_public_key,1.3.9999.15.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
+x509-certificate/1.3.9999.15.1-qr-uov-hybrids-oqs.pcap,certificate signature,certificate_signature,1.3.9999.15.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
 x509-certificate/1.3.9999.6.1-sphincs-oqs-legacy.pcap,certificate key,certificate_public_key,1.3.9999.6.1,1.3.9999.6.*,SPHINCS+ (OQS legacy),SPHINCS+,signature,OQS,obsolete,1,1
 x509-certificate/1.3.9999.6.1-sphincs-oqs-legacy.pcap,certificate signature,certificate_signature,1.3.9999.6.1,1.3.9999.6.*,SPHINCS+ (OQS legacy),SPHINCS+,signature,OQS,obsolete,1,1
 x509-certificate/1.3.9999.1-other-oqs-experimental.pcap,certificate key,certificate_public_key,1.3.9999.1,1.3.9999.*,Other OQS experimental,OQS,signature,OQS,experimental,1,1
@@ -802,8 +802,8 @@ x509-certificate/1.3.6.1.4.1.22554.2.16.1-sdith-oqs.pcap,certificate key,certifi
 x509-certificate/1.3.6.1.4.1.22554.2.16.1-sdith-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.16.1,1.3.6.1.4.1.22554.2.16.*,SDitH (OQS),SDitH,signature,OQS,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.2.19.1-sqisign-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.19.1,1.3.6.1.4.1.22554.2.19.*,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.2.19.1-sqisign-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.19.1,1.3.6.1.4.1.22554.2.19.*,SQIsign (OQS),SQIsign,signature,OQS,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.17.1-qr-uov-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.17.1-qr-uov-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.17.1-qr-uov-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.17.1-qr-uov-oqs.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.5.12.1-composite-frodokem-prototype.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.12.1,1.3.6.1.4.1.22554.5.12.*,Composite FrodoKEM test OIDs (Bouncy Castle),FrodoKEM,hybrid-kem,Bouncy Castle,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.5.12.1-composite-frodokem-prototype.pcap,certificate signature,certificate_signature,1.3.9999.100.9,1.3.9999.100.9,aimer256s (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
 x509-certificate/1.3.6.1.4.1.62245.2.1.1-cross-oqs.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.62245.2.1.1,1.3.6.1.4.1.62245.2.1.*,CROSS (OQS),CROSS,signature,OQS,experimental,1,1
@@ -816,13 +816,13 @@ x509-certificate/1.2.156.10197.1.501-sm2-with-sm3.pcap,certificate key,certifica
 x509-certificate/1.2.156.10197.1.501-sm2-with-sm3.pcap,certificate signature,certificate_signature,1.2.156.10197.1.501,1.2.156.10197.1.501,SM2-with-SM3,SM2,classical,China,standard,1,1
 x509-certificate/1.2.156.10197.1.504-sm3withrsaencryption.pcap,certificate key,certificate_public_key,1.2.156.10197.1.504,1.2.156.10197.1.504,sm3WithRSAEncryption,SM3,classical,China,standard,1,1
 x509-certificate/1.2.156.10197.1.504-sm3withrsaencryption.pcap,certificate signature,certificate_signature,1.2.156.10197.1.504,1.2.156.10197.1.504,sm3WithRSAEncryption,SM3,classical,China,standard,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.18.1-haetae-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.18.1-haetae-bouncy-castle.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.20.1-aimer-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.*,AIMer (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.2.20.1-aimer-bouncy-castle.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.*,AIMer (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
-x509-certificate/1.3.6.1.4.1.22554.5.10.1-ntru-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.10.1,1.3.6.1.4.1.22554.5.10.*,NTRU+ (Bouncy Castle),NTRU+,kem,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.18.1-haetae-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.18.1-haetae-bouncy-castle.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.20.1-aimer-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.1,aimer128f (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.2.20.1-aimer-bouncy-castle.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.1,aimer128f (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.5.10.1-ntru-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.10.1,1.3.6.1.4.1.22554.5.10.1,ntruplus768 (Bouncy Castle),NTRU+,kem,Korea,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.5.10.1-ntru-bouncy-castle.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.32,2.16.840.1.101.3.4.3.32,HASH-ML-DSA-44-WITH-SHA512,ML-DSA,signature,NIST,standard,1,1
-x509-certificate/1.3.6.1.4.1.22554.5.11.1-smaug-t-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.11.1,1.3.6.1.4.1.22554.5.11.*,SMAUG-T (Bouncy Castle),SMAUG-T,kem,Korea,experimental,1,1
+x509-certificate/1.3.6.1.4.1.22554.5.11.1-smaug-t-bouncy-castle.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.11.1,1.3.6.1.4.1.22554.5.11.1,smaug_t1 (Bouncy Castle),SMAUG-T,kem,Korea,experimental,1,1
 x509-certificate/1.3.6.1.4.1.22554.5.11.1-smaug-t-bouncy-castle.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.35,2.16.840.1.101.3.4.3.35,SLH-DSA-SHA2-128s-WITH-SHA256,SLH-DSA,signature,NIST,standard,1,1
 x509-certificate/1.3.9999.100.1-haetae2-oqs-provider-with-kpqc.pcap,certificate key,certificate_public_key,1.3.9999.100.1,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
 x509-certificate/1.3.9999.100.1-haetae2-oqs-provider-with-kpqc.pcap,certificate signature,certificate_signature,1.3.9999.100.1,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
@@ -848,12 +848,12 @@ x509-certificate/1.2.156.10197.1.304.1-ml-dsa-44-tlcp-pqc-fork.pcap,certificate 
 x509-certificate/1.2.156.10197.1.304.1-ml-dsa-44-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.304.1,1.2.156.10197.1.304.1,ML-DSA-44 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.306.1-aigis-sig1-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.306.1,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.306.1-aigis-sig1-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.306.1,1.2.156.10197.1.306.1,Aigis-sig1 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.505.1-ml-dsa-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.505.1,1.2.156.10197.1.505.*,ML-DSA with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.505.1-ml-dsa-with-sm3-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.505.1,1.2.156.10197.1.505.*,ML-DSA with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.506.1-ml-dsa-sm2-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.506.1,1.2.156.10197.1.506.*,ML-DSA + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.506.1-ml-dsa-sm2-with-sm3-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.506.1,1.2.156.10197.1.506.*,ML-DSA + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.508.1-ml-dsa-sm2-key-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.508.1,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
-x509-certificate/1.2.156.10197.1.508.1-ml-dsa-sm2-key-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.*,ML-DSA + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.505.1-ml-dsa-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.505.1,1.2.156.10197.1.505.1,ML-DSA-44 with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.505.1-ml-dsa-with-sm3-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.505.1,1.2.156.10197.1.505.1,ML-DSA-44 with SM3 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.506.1-ml-dsa-sm2-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.506.1,1.2.156.10197.1.506.1,ML-DSA-44 + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.506.1-ml-dsa-sm2-with-sm3-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.506.1,1.2.156.10197.1.506.1,ML-DSA-44 + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.508.1-ml-dsa-sm2-key-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.508.1,1.2.156.10197.1.508.1,ML-DSA-44 + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.508.1-ml-dsa-sm2-key-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.508.1,1.2.156.10197.1.508.1,ML-DSA-44 + SM2 key (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.509.1-aigis-sig1-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.509.1,1.2.156.10197.1.509.1,Aigis-sig1 with SM3 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.509.1-aigis-sig1-with-sm3-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.509.1,1.2.156.10197.1.509.1,Aigis-sig1 with SM3 (tlcp-pqc fork),Aigis-sig,signature,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.510.1-aigis-sig1-sm2-with-sm3-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.510.1,1.2.156.10197.1.510.1,Aigis-sig1 + SM2 with SM3 (tlcp-pqc fork),Aigis-sig,composite-signature,China,experimental,1,1
@@ -864,12 +864,12 @@ x509-certificate/1.2.156.10197.1.303.1-ml-kem-512-tlcp-pqc-fork.pcap,certificate
 x509-certificate/1.2.156.10197.1.303.1-ml-kem-512-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.3.9999.100.1,1.3.9999.100.1,haetae2 (oqs-provider-with-kpqc),HAETAE,signature,Korea,experimental,1,1
 x509-certificate/1.2.156.10197.1.305.1-aigis-enc1-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.305.1,1.2.156.10197.1.305.1,Aigis-enc1 (tlcp-pqc fork),Aigis-enc,kem,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.305.1-aigis-enc1-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.3.9999.100.4,1.3.9999.100.4,aimer128f (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
-x509-certificate/1.2.156.10197.1.507.1-ml-kem-sm2-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.507.1,1.2.156.10197.1.507.*,ML-KEM + SM2 (tlcp-pqc fork),ML-KEM,hybrid-kem,China,experimental,1,1
+x509-certificate/1.2.156.10197.1.507.1-ml-kem-sm2-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.507.1,1.2.156.10197.1.507.1,ML-KEM-512 + SM2 (tlcp-pqc fork),ML-KEM,hybrid-kem,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.507.1-ml-kem-sm2-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.3.9999.100.7,1.3.9999.100.7,aimer192s (oqs-provider-with-kpqc),AIMer,signature,Korea,experimental,1,1
 x509-certificate/1.2.156.10197.1.511.1-aigis-enc1-sm2-tlcp-pqc-fork.pcap,certificate key,certificate_public_key,1.2.156.10197.1.511.1,1.2.156.10197.1.511.1,Aigis-enc1 + SM2 (tlcp-pqc fork),Aigis-enc,hybrid-kem,China,experimental,1,1
 x509-certificate/1.2.156.10197.1.511.1-aigis-enc1-sm2-tlcp-pqc-fork.pcap,certificate signature,certificate_signature,1.2.156.10197.1.304.1,1.2.156.10197.1.304.1,ML-DSA-44 (tlcp-pqc fork),ML-DSA,signature,China,experimental,1,1
 x509-certificate/1.0.18033.2.2.7.1-frodokem-iso-arc.pcap,certificate key,certificate_public_key,1.0.18033.2.2.7.1,1.0.18033.2.2.7.*,FrodoKEM (ISO/IEC 18033-2 Amd 2 arc; IETF draft),FrodoKEM,kem,IETF,draft,1,1
-x509-certificate/1.0.18033.2.2.7.1-frodokem-iso-arc.pcap,certificate signature,certificate_signature,1.2.156.10197.1.506.1,1.2.156.10197.1.506.*,ML-DSA + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
+x509-certificate/1.0.18033.2.2.7.1-frodokem-iso-arc.pcap,certificate signature,certificate_signature,1.2.156.10197.1.506.1,1.2.156.10197.1.506.1,ML-DSA-44 + SM2 with SM3 (tlcp-pqc fork),ML-DSA,composite-signature,China,experimental,1,1
 x509-certificate/1.2.643.7.1.1.1.1-gost2012-256.pcap,certificate key,certificate_public_key,1.2.643.7.1.1.1.1,1.2.643.7.1.1.1.1,gost2012_256,GOST,classical,Russia,standard,1,1
 x509-certificate/1.2.643.7.1.1.1.1-gost2012-256.pcap,certificate signature,certificate_signature,1.2.643.7.1.1.1.1,1.2.643.7.1.1.1.1,gost2012_256,GOST,classical,Russia,standard,1,1
 x509-certificate/1.2.643.7.1.1.1.2-gost2012-512.pcap,certificate key,certificate_public_key,1.2.643.7.1.1.1.2,1.2.643.7.1.1.1.2,gost2012_512,GOST,classical,Russia,standard,1,1
@@ -1651,20 +1651,20 @@ profiles/02-tls-sovereign.pcap,TLS key shares sent,client_key_shares,0xFE48,0xFE
 profiles/02-tls-sovereign.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE4D,0xFE4D,haetae2 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,2,2
 profiles/02-tls-sovereign.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE56,0xFE56,aimer128f (KpqC oqs-provider fork),AIMer,signature,Korea,experimental,2,2
 profiles/02-tls-sovereign.pcap,TLS 1.2 server signature,server_signature,0xFE4D,0xFE4D,haetae2 (KpqC oqs-provider fork),HAETAE,signature,Korea,experimental,1,1
-profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,2,2
-profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.*,HAETAE (Bouncy Castle),HAETAE,signature,Korea,experimental,2,2
-profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.10.1,1.3.6.1.4.1.22554.5.10.*,NTRU+ (Bouncy Castle),NTRU+,kem,Korea,experimental,1,1
-profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.*,AIMer (Bouncy Castle),AIMer,signature,Korea,experimental,2,2
-profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.*,AIMer (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
+profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,2,2
+profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.18.1,1.3.6.1.4.1.22554.2.18.1,haetae2 (Bouncy Castle),HAETAE,signature,Korea,experimental,2,2
+profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.10.1,1.3.6.1.4.1.22554.5.10.1,ntruplus768 (Bouncy Castle),NTRU+,kem,Korea,experimental,1,1
+profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.1,aimer128f (Bouncy Castle),AIMer,signature,Korea,experimental,2,2
+profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.20.1,1.3.6.1.4.1.22554.2.20.1,aimer128f (Bouncy Castle),AIMer,signature,Korea,experimental,1,1
 profiles/02-tls-sovereign.pcap,key exchange in use,key_exchange,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 profiles/02-tls-sovereign.pcap,TLS groups offered,client_groups,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
 profiles/02-tls-sovereign.pcap,TLS key shares sent,client_key_shares,0x11EC,0x11EC,X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,1
-profiles/02-tls-sovereign.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B-0xFE20,QR-UOV (OQS),QR-UOV,signature,Japan,experimental,1,1
-profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
-profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.*,QR-UOV (Bouncy Castle),QR-UOV,signature,Japan,experimental,1,1
-profiles/02-tls-sovereign.pcap,key exchange in use,key_exchange,0xFE02,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-profiles/02-tls-sovereign.pcap,TLS groups offered,client_groups,0xFE02,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
-profiles/02-tls-sovereign.pcap,TLS key shares sent,client_key_shares,0xFE02,0xFE00-0xFE0F,eFrodoKEM and hybrids (OQS),FrodoKEM,kem,OQS,experimental,1,1
+profiles/02-tls-sovereign.pcap,TLS signature schemes offered,client_signature_algorithms,0xFE1B,0xFE1B,qruov1q31l10shake (OQS),QR-UOV,signature,Japan,experimental,1,1
+profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
+profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,1.3.6.1.4.1.22554.2.17.1,1.3.6.1.4.1.22554.2.17.1,qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87),QR-UOV,signature,Japan,experimental,1,1
+profiles/02-tls-sovereign.pcap,key exchange in use,key_exchange,0xFE02,0xFE02,x25519_efrodo640aes (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
+profiles/02-tls-sovereign.pcap,TLS groups offered,client_groups,0xFE02,0xFE02,x25519_efrodo640aes (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
+profiles/02-tls-sovereign.pcap,TLS key shares sent,client_key_shares,0xFE02,0xFE02,x25519_efrodo640aes (OQS),FrodoKEM,hybrid-kem,OQS,experimental,1,1
 profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.0.18033.2.2.7.1,1.0.18033.2.2.7.*,FrodoKEM (ISO/IEC 18033-2 Amd 2 arc; IETF draft),FrodoKEM,kem,IETF,draft,1,1
 profiles/02-tls-sovereign.pcap,certificate signature,certificate_signature,2.16.840.1.101.3.4.3.18,2.16.840.1.101.3.4.3.18,ML-DSA-65,ML-DSA,signature,NIST,standard,2,2
 profiles/02-tls-sovereign.pcap,certificate key,certificate_public_key,1.3.6.1.4.1.22554.5.1.1,1.3.6.1.4.1.22554.5.1.*,Classic McEliece (Bouncy Castle),Classic McEliece,kem,Bouncy Castle,experimental,1,1

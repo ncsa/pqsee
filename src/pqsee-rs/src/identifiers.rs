@@ -323,6 +323,7 @@ mod tests {
         let catalog = Catalog::builtin();
         assert_eq!(catalog.code(Protocol::TlsGroup, 0x11EC).unwrap().name, "X25519MLKEM768");
         assert_eq!(catalog.code(Protocol::TlsGroup, 0x11EE).unwrap().origin, "China");
+        assert_eq!(catalog.code(Protocol::TlsGroup, 0xFE47).unwrap().name, "x25519_smaug_t1 (KpqC oqs-provider fork)");
         assert_eq!(catalog.code(Protocol::TlsGroup, 0x001D), None);
         assert_eq!(catalog.code(Protocol::TlsSigscheme, 0xFF53).unwrap().family, "CROSS");
         assert_eq!(catalog.code(Protocol::TlsCipher, 0xFF0C).unwrap().family, "Kyber");
@@ -339,7 +340,8 @@ mod tests {
     fn oid_lookups_prefer_exact_then_longest_arc() {
         let catalog = Catalog::builtin();
         assert_eq!(catalog.oid("2.16.840.1.101.3.4.3.18").unwrap().name, "ML-DSA-65");
-        assert_eq!(catalog.oid("1.3.9999.15.3").unwrap().origin, "Japan");
+        assert_eq!(catalog.oid("1.3.9999.15.3.4").unwrap().origin, "Japan");
+        assert_eq!(catalog.oid("1.3.9999.3.999").unwrap().name, "Falcon and hybrids (OQS)");
         assert_eq!(catalog.oid("1.3.9999.99.1").unwrap().name, "Other OQS experimental");
         assert_eq!(catalog.oid("1.3.99990.1"), None);
         assert_eq!(catalog.oid("1.2.840.113549.1.1.11"), None);
