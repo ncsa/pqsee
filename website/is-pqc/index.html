@@ -103,7 +103,7 @@
 <p>The check above asks this web server about one connection. <a href="https://github.com/ncsa/pqsee">PQSee</a>, a free tool from the University of Illinois, reads handshakes from network traffic. One computer that runs it can measure connections to many servers, without access to those servers.</p>
 
 <h2 id="handshake">Post-quantum key exchange in the handshake</h2>
-<p>Chrome and OpenSSH use hybrid key exchange. The two sides run a classical method, such as X25519, together with a post-quantum one, such as ML-KEM <a class="cite-ref" href="../#ref-3">[3]</a>. An attacker must break both to recover the session key.</p>
+<p>Chrome and OpenSSH use hybrid key exchange. The two sides run a classical method, such as X25519, together with a post-quantum one, such as ML-KEM <a class="cite-ref" href="../#ref-3">[3]</a>. An attacker must break both to recover the session key. The SSH hybrid <code>sntrup761x25519-sha512</code> also counts as post-quantum in PQSee, but sntrup761 is not a NIST standard.</p>
 <p>The handshake carries the name of the method unencrypted, so an observer can identify it without a key. PQSee reads the fields below.</p>
 <div class="compare-wrap">
   <table class="compare-tbl">
@@ -220,23 +220,31 @@
   </div>
 
   <aside>
-    <h2>Resources</h2>
-    <a href="https://github.com/ncsa/pqsee">Code on GitHub</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">Algorithm catalog</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/docs/pdf/pqsee-tutorial.pdf">Tutorial slides (PDF)</a>
-    <a href="https://iti.illinois.edu/research/quantum-research">Quantum risk research at ITI</a>
-    <a href="../#bibtex">Cite this work</a>
-    <h2>Technical facts</h2>
-    <dl class="aside-facts">
-      <dt>Current release</dt><dd>0.3.18, December 2026</dd>
-      <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
-      <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509 and DNSSEC</dd>
-      <dt>Catalog</dt><dd>975 post-quantum identifiers, <a href="../#sovereign">124 of them sovereign</a></dd>
-      <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenWrt and Ubiquiti routers</dd>
-      <dt>Proofs</dt><dd>89 Verus obligations on shipped code; 84 ReFlex obligations on a port</dd>
-      <dt>Funding</dt><dd>NSF Grant No. 2430244</dd>
-    </dl>
+    <nav class="side-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ul>
+        <li><a href="#conn">Your connection</a></li>
+        <li><a href="#handshake">Post-quantum key exchange in the handshake</a></li>
+        <li><a href="#pipeline">Traffic processing pipeline</a></li>
+        <li><a href="#counting">Rules for counting connections</a></li>
+        <li><a href="#try">Running PQSee on sample data</a></li>
+        <li><a href="#own">Measuring your own network</a></li>
+        <li><a href="#capture">Adoption measures in a test recording</a></li>
+        <li><a href="#limits">Measurement limits</a></li>
+      </ul>
+    </nav>
+    <div class="side-facts">
+      <h2>Quick facts</h2>
+      <dl class="aside-facts">
+        <dt>Release</dt><dd>0.3.18, December 2026</dd>
+        <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
+        <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509 and DNSSEC</dd>
+        <dt>Catalog</dt><dd>975 post-quantum identifiers, <a href="../#sovereign">124 of them sovereign</a></dd>
+        <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenWrt and Ubiquiti routers</dd>
+        <dt>Proofs</dt><dd>89 Verus obligations on shipped code; 84 ReFlex obligations on a port</dd>
+        <dt>Funding</dt><dd>NSF Grant No. 2430244</dd>
+      </dl>
+    </div>
   </aside>
   </div>
   </main>
@@ -276,6 +284,11 @@
       <h3>Resources</h3>
       <ul>
         <li><a href="https://github.com/ncsa/pqsee">PQSee on GitHub</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">Algorithm catalog</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/docs/pdf/pqsee-tutorial.pdf">Tutorial slides (PDF)</a></li>
+        <li><a href="https://iti.illinois.edu/research/quantum-research">Quantum risk research at ITI</a></li>
+        <li><a href="https://postquantum.web.illinois.edu/#bibtex">Cite this work</a></li>
         <li><a href="https://pqsee.com/">pqsee.com</a></li>
         <li><a href="https://fabric-testbed.net/">FABRIC testbed</a></li>
         <li><a href="https://zeek.org/">Zeek</a></li>

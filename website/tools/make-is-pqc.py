@@ -158,6 +158,12 @@ body = f'''{cover}
 '''
 
 page = head + header + '\n\n' + body + foot
+# The table of contents of the right column lists the headings of this page.
+names = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
+rows = ''.join(f'        <li><a href="#{i}">{text}</a></li>\n' for i, text in names if i != 'technical')
+page, n = re.subn(r'(<nav class="side-toc".*?<h2>On this page</h2>\s*<ul>\n).*?( *</ul>\s*</nav>)',
+                  lambda m: f'{m[1]}        <li><a href="#conn">Your connection</a></li>\n{rows}{m[2]}', page, count=1, flags=re.S)
+assert n == 1
 ids = set(re.findall(r'\bid="([^"]+)"', page))
 page = re.sub(r'href="#([^"]+)"', lambda m: m[0] if m[1] in ids else f'href="../#{m[1]}"', page)
 missing = set(re.findall(r'href="\.\./#([^"]+)"', page)) - set(re.findall(r'\bid="([^"]+)"', HOME))

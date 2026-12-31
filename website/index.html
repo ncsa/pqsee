@@ -32,8 +32,9 @@
       <div class="topnav-right">
         <div class="topnav-menu" id="topnavMenu">
           <a class="topnav-link" href="is-pqc/">Your Connection</a>
-          <a class="topnav-link" href="#how">How It Works</a>
+          <a class="topnav-link" href="#priority">What to Replace</a>
           <a class="topnav-link" href="#run">Run PQSee</a>
+          <a class="topnav-link" href="#how">How It Works</a>
           <a class="topnav-link" href="#results">Measurements</a>
           <a class="topnav-link" href="#about">About</a>
           <a class="topnav-link try-link" href="demo/">Try PQSee in your browser</a>
@@ -117,6 +118,22 @@
     </section>
 
     <div class="story-copy">
+      <h2 id="priority">Classical algorithms to replace first</h2>
+      <p>On December 2, 2026, the National Security Agency <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">urged operators of national security systems</a> to speed up their move to post-quantum methods. On December 30, NSA and four other federal agencies <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">named the algorithms to replace first</a>. The list includes <span class="nb">P-256</span> and Ed25519, two common elliptic-curve methods. The agencies cited recent mathematical findings, so the concern no longer depends on a future quantum computer alone.</p>
+
+      <p>The table combines that statement <a class="cite-ref" href="#ref-8">[8]</a> with the <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">transition timelines</a> <a class="cite-ref" href="#ref-7">[7]</a> that the National Institute of Standards and Technology (NIST) published the same day.</p>
+<div class="compare-wrap">
+  <table class="compare-tbl stack">
+    <thead><tr><th>Priority</th><th>Algorithms</th><th>Status under the guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Mitigate immediately</td><td>DSA; old Diffie-Hellman groups, such as IKE groups 22 to 24; pairing-based cryptography</td><td>Named as the most vulnerable. NIST disallows new DSA signatures and new keys from these groups.</td></tr>
+      <tr><td>Transition quickly</td><td><span class="nb">P-256</span>, X25519, Ed25519 and other prime-field curves except <span class="nb">P-384</span> and <span class="nb">P-521</span></td><td>NIST deprecates <span class="nb">P-256</span> and Ed25519 now and disallows them after 2027. Its table does not list X25519, which the wording of the joint statement covers.</td></tr>
+      <tr><td>Deprecated after 2028</td><td><span class="nb">P-384</span>, <span class="nb">P-521</span>, and RSA and Diffie-Hellman of 2,048 bits or more</td><td>Acceptable until the end of 2028. NIST plans to disallow quantum-vulnerable algorithms after 2032.</td></tr>
+    </tbody>
+  </table>
+</div>
+      <p>NIST <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">remains confident in its post-quantum standards</a>. A hybrid such as <code>X25519MLKEM768</code>, which pairs a classical method with the NIST standard ML-KEM, can stay in use. PQSee counts it as post-quantum.</p>
+
       <h2 id="why">How a connection chooses its cryptography</h2>
       <figure class="side right">
         <img src="assets/cao-talk.webp" width="1024" height="683" alt="Phuong Cao speaking at a lectern marked Illinois.">
@@ -128,9 +145,14 @@
 
       <p>OpenSSH, a common tool for logging in to remote machines, has offered a post-quantum exchange by default since 2022. A connection uses the new method only when both ends support it. When a new browser reaches an old server, the two fall back to the old method.</p>
 
-      <p>On December 2, 2026, the National Security Agency <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">urged operators of national security systems</a> to speed up their move to post-quantum methods. On December 30, NSA and four other federal agencies <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">named the algorithms to replace first</a>. The list includes P-256 and Ed25519, two common elliptic-curve methods. The agencies cited recent mathematical findings, so the concern no longer depends on a future quantum computer alone.</p>
+      <h2 id="see">Connections that still need an upgrade</h2>
+      <p>PQSee counts how many connections on a network use post-quantum cryptography. It also lists the algorithms that one side offered and the other did not choose. Network operators can use that list to find the machines that need an upgrade.</p>
+      <p>The next release will also mark each algorithm with its <a href="#priority">replacement priority</a>, in the reports and in the live view. It will separate certificates by curve, because <span class="nb">P-256</span> and <span class="nb">P-384</span> have different deadlines. Version 0.3.18 shows no priority. The marks do not change the post-quantum counts.</p>
 
-      <p>The National Institute of Standards and Technology (NIST) <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">remains confident in its post-quantum standards</a>. Connections that pair a classical method with the NIST standard ML-KEM still count as post-quantum in PQSee.</p>
+      <figure class="demo" id="dashboard">
+  <a href="assets/live-demo.svg"><img src="assets/live-demo.svg" width="1032" height="768" alt="Animated recording of the PQSee dashboard in a terminal, counting TLS, SSH, DNSSEC and QUIC handshakes."></a>
+  <figcaption>The PQSee dashboard during a 30-second demonstration, recorded with version 0.3.13. We chose the mix of algorithms and ran the test traffic inside one computer. You can <a href="demo/">run a similar demonstration in your browser</a>.</figcaption>
+</figure>
 
       <h2 id="differs">Adoption differs between networks</h2>
       <p>Cloudflare reported in September 2026 that <a href="https://blog.cloudflare.com/post-quantum-visibility/">about 70% of the browser traffic</a> reaching its network used post-quantum key exchange. About 15% of the servers that it connects to supported it. Published figures like these do not show the share on any other network. An operator needs a local measurement.</p>
@@ -140,14 +162,6 @@
         <blockquote><p>“You can’t plan a migration if you don’t know what you’re migrating from. Many organizations have never measured what cryptography is actually running on their networks.”</p></blockquote>
         <figcaption><b>Anita Nikolich</b>, Director of Research and Technology Innovation, School of Information Sciences, University of Illinois Urbana-Champaign. <i>From <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">NCSA news</a>, December 15, 2026.</i></figcaption>
       </figure>
-
-      <h2 id="see">Connections that still need an upgrade</h2>
-      <p>PQSee counts how many connections on a network use post-quantum cryptography. It also lists the algorithms that one side offered and the other did not choose. Network operators can use that list to find the machines that need an upgrade.</p>
-
-      <figure class="demo" id="dashboard">
-  <a href="assets/live-demo.svg"><img src="assets/live-demo.svg" width="1032" height="768" alt="Animated recording of the PQSee dashboard in a terminal, counting TLS, SSH, DNSSEC and QUIC handshakes."></a>
-  <figcaption>The PQSee dashboard during a 30-second demonstration, recorded with version 0.3.13. We chose the mix of algorithms and ran the test traffic inside one computer. You can <a href="demo/">run a similar demonstration in your browser</a>.</figcaption>
-</figure>
 
       <section class="story-close" aria-labelledby="takeaway">
         <h2 id="takeaway">Tracking the migration on one network</h2>
@@ -193,16 +207,61 @@
   <article aria-labelledby="technical">
 
 <nav class="toc" aria-label="Technical detail">
-  <div><a href="#how">How PQSee works</a><ul><li><a href="#handshake">Handshake fields</a></li><li><a href="#pipeline">Processing pipeline</a></li><li><a href="#catalog">Algorithm catalog</a></li><li><a href="#sovereign">Sovereign algorithms</a></li><li><a href="#priority">Algorithms to replace first</a></li><li><a href="#verification">Verification</a></li></ul></div>
   <div><a href="#run">Run PQSee</a><ul><li><a href="#try">Sample data</a></li><li><a href="#privacy">Data storage and reports</a></li></ul></div>
-  <div><a href="#results">Measurements</a><ul><li><a href="#capture">Test recording</a></li><li><a href="#limits">Limits</a></li><li><a href="#adoption">Published adoption</a></li><li><a href="#latency">Certificate size and delay</a></li></ul></div>
+  <div><a href="#how">How PQSee works</a><ul><li><a href="#handshake">Handshake fields</a></li><li><a href="#pipeline">Processing pipeline</a></li><li><a href="#catalog">Algorithm catalog</a></li><li><a href="#sovereign">Sovereign algorithms</a></li><li><a href="#verification">Verification</a></li></ul></div>
+  <div><a href="#results">Measurements</a><ul><li><a href="#capture">Test recording</a></li><li><a href="#adoption">Published adoption</a></li><li><a href="#latency">Certificate size and delay</a></li><li><a href="#limits">Limits</a></li></ul></div>
   <div><a href="#research">Related research</a><ul><li><a href="#community">Zeek and ZGrab</a></li><li><a href="#science">Supercomputing security</a></li></ul></div>
 </nav>
+
+<div class="group" id="run"><h2>Run PQSee</h2><p>Commands, and what stays on your computer.</p></div>
+
+<h2 id="try">Running PQSee on sample data</h2>
+<p>Run this command in an empty folder. It downloads PQSee and analyzes a small set of sample data, without administrator rights.</p>
+
+<div class="seg" role="group" aria-label="Choose your system">
+  <button type="button" data-os="unix" aria-pressed="true">macOS, Linux, WSL 2</button>
+  <button type="button" data-os="win" aria-pressed="false">Windows</button>
+  <button type="button" data-os="brew" aria-pressed="false">Homebrew</button>
+</div>
+<div class="cmd"><pre id="cmd" tabindex="0">curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh &amp;&amp; bash install.sh sample</pre><button type="button" class="copy-btn" data-copy="#cmd">Copy</button></div>
+<p>To measure your own traffic, follow the <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>. Measure only networks that you have permission to monitor.</p>
+
+<!-- Hidden on request. Remove "hidden" to show it again. -->
+<figure id="live-sim" class="viewer" hidden>
+        <div class="band">
+          <div class="seg" role="group" aria-label="Choose a connection">
+            <button type="button" data-case="both" aria-pressed="true">New browser, new server</button>
+            <button type="button" data-case="server" aria-pressed="false">New browser, old server</button>
+            <button type="button" data-case="client" aria-pressed="false">Old client, new server</button>
+          </div>
+          <div class="shake" id="shake">
+            <div class="lane"><h3>Client offers</h3><span class="who" data-f="cname">Chrome 159</span><div class="keys" data-f="ckeys"></div></div>
+            <div class="lane"><h3>Server picks</h3><span class="who" data-f="sname">OpenSSL 4.1.1</span><div class="keys" data-f="skeys"></div></div>
+            <div class="lane verdict"><h3>PQSee counts</h3><span class="who" data-f="verdict">Post-quantum key exchange</span><p data-f="why"></p></div>
+          </div>
+          <div class="legend"><span><i style="background:var(--s1)"></i>Post-quantum hybrid key</span><span><i style="background:#8a94a3"></i>Classical key</span></div>
+        </div>
+        <figcaption>Keys that each side sent in three connections. Bar length shows size in bytes. The connections come from <a href="https://github.com/ncsa/pqsee/tree/main/data/pqc-pcaps/real">a recording that ships with PQSee</a>.</figcaption>
+      </figure>
+
+<h2 id="privacy">Data storage and community reports</h2>
+<p>PQSee writes its results to a local folder. Only one command uploads data: <code>pqsee contribute</code> measures traffic for five minutes and sends a community report.</p>
+<div class="compare-wrap">
+  <table class="compare-tbl">
+    <thead><tr><th>A community report contains</th><th>It leaves out</th></tr></thead>
+    <tbody>
+      <tr><td>Algorithm counts</td><td>IP addresses</td></tr>
+      <tr><td>Approximate city, country and network number</td><td>Host names</td></tr>
+      <tr><td>Operating system, kernel, processor and link speed</td><td>Packets</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>To find the approximate location, the command contacts <a href="https://ipinfo.io/">IPinfo</a>, which sees your public IP address. The <a href="https://github.com/ncsa/pqsee/blob/main/community-pqc-adoption/README.md">community guide</a> lists each field.</p>
 
 <div class="group" id="how"><h2>How PQSee works</h2><p>From the bytes of a handshake to a count.</p></div>
 
 <h2 id="handshake">Post-quantum key exchange in the handshake</h2>
-<p>Chrome and OpenSSH use hybrid key exchange. The two sides run a classical method, such as X25519, together with a post-quantum one, such as ML-KEM <a class="cite-ref" href="#ref-3">[3]</a>. An attacker must break both to recover the session key.</p>
+<p>Chrome and OpenSSH use hybrid key exchange. The two sides run a classical method, such as X25519, together with a post-quantum one, such as ML-KEM <a class="cite-ref" href="#ref-3">[3]</a>. An attacker must break both to recover the session key. The SSH hybrid <code>sntrup761x25519-sha512</code> also counts as post-quantum in PQSee, but sntrup761 is not a NIST standard.</p>
 <p>The handshake carries the name of the method unencrypted, so an observer can identify it without a key. PQSee reads the fields below.</p>
 <div class="compare-wrap">
   <table class="compare-tbl">
@@ -441,71 +500,11 @@
 </details>
 <!-- end sovereign tables -->
 
-<h2 id="priority">Classical algorithms to replace first</h2>
-<p>Classical algorithms no longer share one deadline. The table combines the <a href="https://csrc.nist.gov/projects/crypto-transitions/timelines">NIST transition timelines</a> <a class="cite-ref" href="#ref-7">[7]</a> with the joint statement of five federal agencies <a class="cite-ref" href="#ref-8">[8]</a>, both dated December 30, 2026.</p>
-<div class="compare-wrap">
-  <table class="compare-tbl stack">
-    <thead><tr><th>Priority</th><th>Algorithms</th><th>Status under the guidance</th></tr></thead>
-    <tbody>
-      <tr><td>Mitigate immediately</td><td>DSA; old Diffie-Hellman groups, such as IKE groups 22 to 24; pairing-based cryptography</td><td>Named as the most vulnerable. NIST disallows new DSA signatures and new keys from these groups.</td></tr>
-      <tr><td>Transition quickly</td><td>P-256, X25519, Ed25519 and other prime-field curves except P-384 and P-521</td><td>NIST deprecates P-256 and Ed25519 now and disallows them after 2027. Its table does not list X25519, which the wording of the joint statement covers.</td></tr>
-      <tr><td>Deprecated after 2028</td><td>P-384, P-521, and RSA and Diffie-Hellman of 2,048 bits or more</td><td>Acceptable until the end of 2028. NIST plans to disallow quantum-vulnerable algorithms after 2032.</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>A hybrid such as <code>X25519MLKEM768</code> can stay in use. NIST lets a disallowed algorithm remain one part of a hybrid when another part is approved, such as ML-KEM. The SSH hybrid <code>sntrup761x25519-sha512</code> counts as post-quantum in PQSee, but sntrup761 is not a NIST standard.</p>
-<p>The next release of PQSee will show this priority for each algorithm in its reports and live view. It will also separate certificates by curve, because P-256 and P-384 have different deadlines. Version 0.3.18 counts post-quantum and classical algorithms without a priority. The new labels do not change the post-quantum counts.</p>
-
 <h2 id="verification">Verification of the traffic parsers</h2>
 <p>PQSee parses traffic from untrusted sources, so we check its most exposed code with mathematical proofs and tests. The verifier <a href="https://github.com/verus-lang/verus">Verus</a> checks 89 proof obligations in 14 modules of the shipped code. They cover how PQSee decodes lengths and fields, and how much data it holds in memory.</p>
 <p>A second set of 84 obligations, checked with <a href="https://github.com/ncsa/pqsee/blob/main/ReFlex.md">ReFlex</a>, covers how PQSee reassembles TCP, TLS and QUIC streams. These proofs apply to a separate port of the code. Tests support the match between the port and the shipped code, but no proof covers that match.</p>
 <p>We also compared PQSee with Zeek 9.0.2 on 391 test captures. The logs matched apart from a list of known differences.</p>
 <p>The proofs exposed a bug in an early version. After PQSee rejected a QUIC handshake one byte over the size limit, it could still pass along a later piece of that handshake. PQSee now checks the stored length each time. We publish <a href="https://github.com/ncsa/pqsee/blob/main/ReFlex.md#not-proved">a list of what is not proved</a>.</p>
-
-<div class="group" id="run"><h2>Run PQSee</h2><p>Commands, and what stays on your computer.</p></div>
-
-<h2 id="try">Running PQSee on sample data</h2>
-<p>Run this command in an empty folder. It downloads PQSee and analyzes a small set of sample data, without administrator rights.</p>
-
-<div class="seg" role="group" aria-label="Choose your system">
-  <button type="button" data-os="unix" aria-pressed="true">macOS, Linux, WSL 2</button>
-  <button type="button" data-os="win" aria-pressed="false">Windows</button>
-  <button type="button" data-os="brew" aria-pressed="false">Homebrew</button>
-</div>
-<div class="cmd"><pre id="cmd" tabindex="0">curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.sh &amp;&amp; bash install.sh sample</pre><button type="button" class="copy-btn" data-copy="#cmd">Copy</button></div>
-<p>To measure your own traffic, follow the <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>. Measure only networks that you have permission to monitor.</p>
-
-<!-- Hidden on request. Remove "hidden" to show it again. -->
-<figure id="live-sim" class="viewer" hidden>
-        <div class="band">
-          <div class="seg" role="group" aria-label="Choose a connection">
-            <button type="button" data-case="both" aria-pressed="true">New browser, new server</button>
-            <button type="button" data-case="server" aria-pressed="false">New browser, old server</button>
-            <button type="button" data-case="client" aria-pressed="false">Old client, new server</button>
-          </div>
-          <div class="shake" id="shake">
-            <div class="lane"><h3>Client offers</h3><span class="who" data-f="cname">Chrome 159</span><div class="keys" data-f="ckeys"></div></div>
-            <div class="lane"><h3>Server picks</h3><span class="who" data-f="sname">OpenSSL 4.1.1</span><div class="keys" data-f="skeys"></div></div>
-            <div class="lane verdict"><h3>PQSee counts</h3><span class="who" data-f="verdict">Post-quantum key exchange</span><p data-f="why"></p></div>
-          </div>
-          <div class="legend"><span><i style="background:var(--s1)"></i>Post-quantum hybrid key</span><span><i style="background:#8a94a3"></i>Classical key</span></div>
-        </div>
-        <figcaption>Keys that each side sent in three connections. Bar length shows size in bytes. The connections come from <a href="https://github.com/ncsa/pqsee/tree/main/data/pqc-pcaps/real">a recording that ships with PQSee</a>.</figcaption>
-      </figure>
-
-<h2 id="privacy">Data storage and community reports</h2>
-<p>PQSee writes its results to a local folder. Only one command uploads data: <code>pqsee contribute</code> measures traffic for five minutes and sends a community report.</p>
-<div class="compare-wrap">
-  <table class="compare-tbl">
-    <thead><tr><th>A community report contains</th><th>It leaves out</th></tr></thead>
-    <tbody>
-      <tr><td>Algorithm counts</td><td>IP addresses</td></tr>
-      <tr><td>Approximate city, country and network number</td><td>Host names</td></tr>
-      <tr><td>Operating system, kernel, processor and link speed</td><td>Packets</td></tr>
-    </tbody>
-  </table>
-</div>
-<p>To find the approximate location, the command contacts <a href="https://ipinfo.io/">IPinfo</a>, which sees your public IP address. The <a href="https://github.com/ncsa/pqsee/blob/main/community-pqc-adoption/README.md">community guide</a> lists each field.</p>
 
 <div class="group" id="results"><h2>Measurements</h2><p>What the numbers show, and what they leave out.</p></div>
 
@@ -533,12 +532,6 @@
 
 <p>Clients offered a post-quantum group in 68.8% (55/80) of TLS handshakes. Of the connections that agreed on a group, 30.0% (21/70) used a post-quantum one. Most of the difference comes from servers that did not support the new groups.</p>
 <p>PQSee reports key exchange and signatures separately because they protect against different attacks. Key exchange keeps recorded traffic secret from a future attacker. Signatures prove the identity of the server at the time of the connection.</p>
-
-<h2 id="limits">Measurement limits</h2>
-<p>PQSee measures the traffic that passes the machine where it runs, for as long as it runs. Results from one location do not describe a whole organization.</p>
-<p>TLS 1.3 encrypts certificates, so PQSee sees them mainly in TLS 1.2 traffic. A connection with post-quantum key exchange can still use a classical certificate. A client that offers a post-quantum algorithm may also end up with a classical one, so PQSee reports offers and choices separately.</p>
-<p>PQSee does not read the key exchanges of virtual private networks (VPNs) that use IKE/IPsec or WireGuard. It cannot find the old IKE groups that the December 2026 guidance lists, and it does not detect pairing-based cryptography. Check VPN gateways separately.</p>
-<p>Volunteers submit the community reports. The reports cannot establish a global adoption rate.</p>
 
 <h2 id="adoption">Published adoption measurements</h2>
 <p>The table lists published measurements from NCSA and Cloudflare. Each one counts something different, so the values cannot be compared as a trend.</p>
@@ -614,6 +607,12 @@
 </figure>
 
 <p>Session resumption avoids the delay, because a returning visitor skips the certificates. In one day of NCSA traffic in April 2026, 80.3% of connections to content delivery networks resumed an earlier session, compared with 35.4% for other servers. A proposed format, Merkle Tree Certificates, shortens the chain. The study estimates that it leaves room for chains two to three times larger.</p>
+
+<h2 id="limits">Measurement limits</h2>
+<p>PQSee measures the traffic that passes the machine where it runs, for as long as it runs. Results from one location do not describe a whole organization.</p>
+<p>TLS 1.3 encrypts certificates, so PQSee sees them mainly in TLS 1.2 traffic. A connection with post-quantum key exchange can still use a classical certificate. A client that offers a post-quantum algorithm may also end up with a classical one, so PQSee reports offers and choices separately.</p>
+<p>PQSee does not read the key exchanges of virtual private networks (VPNs) that use IKE/IPsec or WireGuard. It cannot find the old IKE groups that the December 2026 guidance lists, and it does not detect pairing-based cryptography. Check VPN gateways separately.</p>
+<p>Volunteers submit the community reports. The reports cannot establish a global adoption rate.</p>
 
 <div class="group" id="research"><h2>Related research</h2><p>Work with other projects and on supercomputers.</p></div>
 
@@ -704,30 +703,50 @@
   </main>
 
   <aside>
-    <h2>Resources</h2>
-    <a href="https://github.com/ncsa/pqsee">Code on GitHub</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">Algorithm catalog</a>
-    <a href="https://github.com/ncsa/pqsee/blob/main/docs/pdf/pqsee-tutorial.pdf">Tutorial slides (PDF)</a>
-    <a href="https://iti.illinois.edu/research/quantum-research">Quantum risk research at ITI</a>
-    <a href="#bibtex">Cite this work</a>
-    <h2>Technical facts</h2>
-    <dl class="aside-facts">
-      <dt>Current release</dt><dd>0.3.18, December 2026</dd>
-      <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
-      <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509 and DNSSEC</dd>
-      <dt>Catalog</dt><dd>975 post-quantum identifiers, <a href="#sovereign">124 of them sovereign</a></dd>
-      <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenWrt and Ubiquiti routers</dd>
-      <dt>Proofs</dt><dd>89 Verus obligations on shipped code; 84 ReFlex obligations on a port</dd>
-      <dt>Funding</dt><dd>NSF Grant No. 2430244</dd>
-    </dl>
+    <nav class="side-toc" aria-label="On this page">
+      <h2>On this page</h2>
+      <ul>
+        <li><a href="#overview">Key points</a></li>
+        <li><a href="#priority">Algorithms to replace first</a></li>
+        <li><a href="#why">How a connection chooses</a></li>
+        <li><a href="#see">Connections to upgrade</a></li>
+        <li><a href="#differs">Differences between networks</a></li>
+        <li><a href="#takeaway">Tracking the migration</a></li>
+        <li><a href="#student">Origin of the project</a></li>
+      </ul>
+      <h3>Technical detail</h3>
+      <ul>
+        <li><a href="#run">Run PQSee</a>
+          <ul><li><a href="#try">Sample data</a></li><li><a href="#privacy">Data storage and reports</a></li></ul></li>
+        <li><a href="#how">How PQSee works</a>
+          <ul><li><a href="#handshake">Handshake fields</a></li><li><a href="#pipeline">Processing pipeline</a></li><li><a href="#catalog">Algorithm catalog</a></li><li><a href="#sovereign">Sovereign algorithms</a></li><li><a href="#verification">Verification</a></li></ul></li>
+        <li><a href="#results">Measurements</a>
+          <ul><li><a href="#capture">Test recording</a></li><li><a href="#adoption">Published adoption</a></li><li><a href="#latency">Certificate size and delay</a></li><li><a href="#limits">Limits</a></li></ul></li>
+        <li><a href="#research">Related research</a>
+          <ul><li><a href="#community">Zeek and ZGrab</a></li><li><a href="#science">Supercomputing security</a></li></ul></li>
+        <li><a href="#about">Publications and team</a></li>
+        <li><a href="#references">References</a></li>
+      </ul>
+    </nav>
+    <div class="side-facts">
+      <h2>Quick facts</h2>
+      <dl class="aside-facts">
+        <dt>Release</dt><dd>0.3.18, December 2026</dd>
+        <dt>Reads</dt><dd>Live traffic, packet captures and Zeek logs</dd>
+        <dt>Protocols</dt><dd>TLS, QUIC, SSH, X.509 and DNSSEC</dd>
+        <dt>Catalog</dt><dd>975 post-quantum identifiers, <a href="#sovereign">124 of them sovereign</a></dd>
+        <dt>Runs on</dt><dd>Linux, macOS, Windows, FreeBSD, OpenWrt and Ubiquiti routers</dd>
+        <dt>Proofs</dt><dd>89 Verus obligations on shipped code; 84 ReFlex obligations on a port</dd>
+        <dt>Funding</dt><dd>NSF Grant No. 2430244</dd>
+      </dl>
+    </div>
   </aside>
 </div>
 </div>
 
 <div class="nsf-footer-meta">
   <ul>
-    <li><strong>Last updated:</strong> <time datetime="2026-12-27">December 27, 2026</time></li>
+    <li><strong>Last updated:</strong> <time datetime="2026-12-30">December 30, 2026</time></li>
     <li><strong>Project site:</strong> <a href="https://pqsee.com/">pqsee.com</a></li>
   </ul>
 </div>
@@ -749,8 +768,9 @@
       <h3>On this page</h3>
       <ul>
         <li><a href="#overview">Overview</a></li>
-        <li><a href="#how">How PQSee works</a></li>
+        <li><a href="#priority">Algorithms to replace first</a></li>
         <li><a href="#run">Run PQSee</a></li>
+        <li><a href="#how">How PQSee works</a></li>
         <li><a href="#results">Measurements</a></li>
         <li><a href="#limits">Limits</a></li>
       </ul>
@@ -759,6 +779,11 @@
       <h3>Resources</h3>
       <ul>
         <li><a href="https://github.com/ncsa/pqsee">PQSee on GitHub</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md">Getting Started guide</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/CATALOG.md">Algorithm catalog</a></li>
+        <li><a href="https://github.com/ncsa/pqsee/blob/main/docs/pdf/pqsee-tutorial.pdf">Tutorial slides (PDF)</a></li>
+        <li><a href="https://iti.illinois.edu/research/quantum-research">Quantum risk research at ITI</a></li>
+        <li><a href="https://postquantum.web.illinois.edu/#bibtex">Cite this work</a></li>
         <li><a href="https://pqsee.com/">pqsee.com</a></li>
         <li><a href="https://fabric-testbed.net/">FABRIC testbed</a></li>
         <li><a href="https://zeek.org/">Zeek</a></li>

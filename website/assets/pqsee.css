@@ -285,3 +285,34 @@ main > .part { margin-top: 56px; }
   .compare-tbl.stack tr:last-child { border-bottom: 0; }
   .compare-tbl.stack td { padding: 3px 10px; border: 0; white-space: normal; }
 }
+
+.nb { white-space: nowrap; }
+/* The right column: the table of contents, a divider, then the quick facts. */
+aside { display: flex; flex-direction: column; padding: 16px 20px; }
+aside h2 { margin-bottom: 8px; }
+.side-facts { flex: none; }
+@media (min-width: 1081px) {
+  /* The facts stay in view; a long table of contents scrolls above them. */
+  .side-toc { flex: 0 1 auto; min-height: 180px; overflow-y: auto; }
+}
+.side-toc ul { list-style: none; margin: 0; padding: 0; }
+.side-toc li { margin: 0; }
+.side-toc h3 { margin: 10px 0 4px; font: 700 13px/1.4 var(--sans); color: var(--navy); }
+.side-toc a { padding: 3px 0 3px 10px; font-size: 14px; line-height: 1.35; border-left: 2px solid var(--line); }
+.side-toc a:hover { color: var(--accent); text-decoration: underline; }
+.side-toc a[aria-current] { border-left-color: #ff5f05; color: var(--navy); font-weight: 700; }
+.side-toc li ul { display: none; }
+.side-toc li.open > ul { display: block; }
+.side-toc li ul a { padding-left: 24px; font-size: 13px; }
+.side-facts { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-strong); }
+.side-facts .aside-facts { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 5px 10px; font-size: 12.5px; line-height: 1.4; }
+.side-facts .aside-facts dt { margin: 0; font: 600 12.5px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.side-facts .aside-facts dd { margin: 0; }
+.side-facts .aside-facts a { display: inline; padding: 0; }
+@media (max-width: 1080px) {
+  /* The column sits below the text there, so only the facts are useful. */
+  .side-toc { display: none; }
+  .side-facts { margin: 0; padding: 0; border: 0; }
+}
+@media (min-width: 961px) and (max-width: 1240px) { .topnav-link { padding: 8px 6px; font-size: 13.5px; } .topnav-link::after { left: 6px; right: 6px; } }
+@media (min-width: 961px) and (max-width: 1080px) { .topnav-link[href="#about"], .topnav-link[href="#results"] { display: none; } }

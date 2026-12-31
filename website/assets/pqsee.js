@@ -406,3 +406,31 @@
   const box = document.querySelector('#sovereign-map .scroll');
   if (box) box.scrollLeft = (box.scrollWidth - box.clientWidth) * 0.53;
 })();
+
+/* The table of contents marks the section at the top of the window and opens its group. */
+(() => {
+  'use strict';
+  const links = [...document.querySelectorAll('.side-toc a[href^="#"]')];
+  const items = links.map(a => [a, document.getElementById(a.hash.slice(1))]).filter(([, target]) => target);
+  if (!items.length) return;
+  let current = null, waiting = false;
+  const update = () => {
+    waiting = false;
+    let next = items[0][0];
+    for (const [a, target] of items) if (target.getBoundingClientRect().top <= 140) next = a;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) next = items[items.length - 1][0];
+    if (next === current) return;
+    current?.removeAttribute('aria-current');
+    current = next;
+    current.setAttribute('aria-current', 'true');
+    for (const li of document.querySelectorAll('.side-toc li')) li.classList.toggle('open', li.contains(current));
+    // Keep the mark visible when the column itself scrolls.
+    const box = current.closest('.side-toc'), r = current.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop += r.top - b.top - 12;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 12;
+  };
+  const queue = () => { if (!waiting) { waiting = true; requestAnimationFrame(update); } };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  update();
+})();
