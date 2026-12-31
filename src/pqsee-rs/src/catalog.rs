@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use crate::identifiers::Catalog as Identifiers;
+use crate::identifiers::Identifier;
 use crate::transition;
 
 /// Maps each accepted label to `true` when it counts toward PQC adoption.
@@ -264,11 +264,11 @@ const LEGACY_KEYWORDS: [&str; 9] = [
 pub const PQC_POSTURE: &str = "PQC / Hybrid";
 
 /// The posture of an algorithm name. Only the catalogs decide what is PQC: a part of the name, such as
-/// the vendor's domain after `@`, does not.
-pub fn classify_posture(catalog: &'static Identifiers, field: &str, value: &str) -> &'static str {
+/// the vendor's domain after `@`, does not. `entry`: as in [`transition::classify_entry`].
+pub fn classify_posture(entry: Option<&'static Identifier>, field: &str, value: &str) -> &'static str {
     // The same catalogs as the transition column of these tables, so the two agree. Zeek logs a
     // code point that it cannot name as unknown-N, which the catalog finds too.
-    let verdict = transition::classify_in(catalog, field, value);
+    let verdict = transition::classify_entry(entry, field, value);
     if verdict.is_some_and(|v| v.priority.is_post_quantum()) {
         return PQC_POSTURE;
     }
@@ -281,7 +281,7 @@ pub fn classify_posture(catalog: &'static Identifiers, field: &str, value: &str)
     }
     // An OID that no catalog has: the algorithm behind it can be anything.
     let dotted = value.contains('.') && value.bytes().all(|b| b.is_ascii_digit() || b == b'.');
-    if dotted && transition::identifier(field, value).or_else(|| transition::identifier_in(catalog, field, value)).is_none() {
+    if dotted && entry.is_none() && transition::identifier(field, value).is_none() {
         return "Other";
     }
     let algorithm = value.split('@').next().unwrap_or(value);
@@ -320,7 +320,7 @@ mod tests {
     use super::*;
 
     fn classify_posture(field: &str, value: &str) -> &'static str {
-        super::classify_posture(Identifiers::builtin(), field, value)
+        super::classify_posture(transition::identifier(field, value), field, value)
     }
 
     #[test]

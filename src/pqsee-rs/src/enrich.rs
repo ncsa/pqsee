@@ -25,19 +25,18 @@ use std::fs;
 use std::io::{self, Read};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::Range;
-#[cfg(unix)]
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
-use crate::analyze::{certificate_value, group_number, iso_day, Proto};
+use crate::analyze::{certificate_entry, certificate_oid, certificate_value, group_number, iso_day, Proto};
 use crate::asn::{PyLookup, PyTable};
 use crate::capture::tls::group_name;
-use crate::identifiers::Catalog;
+use crate::identifiers::{Catalog, Identifier, Protocol};
 use crate::transition;
+use crate::capture::file_id;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
 use crate::json::{field_str, parse_row, Val};
 use crate::pyfmt::{py_float_repr, py_round, py_strip, write_table, Cell};
@@ -366,6 +365,35 @@ impl Tables {
     }
 }
 
+/// Assigns small ids to the algorithms of one archive, each a name with its posture and its transition
+/// priority. Two records with one name can differ in them, if only one has the number of the algorithm.
+#[derive(Default)]
+struct Algorithms {
+    ids: HashMap<[String; 3], u32>,
+    rows: Vec<[String; 3]>,
+}
+
+impl Algorithms {
+    /// `entry`: as in [`transition::classify_entry`].
+    fn id(&mut self, entry: Option<&'static Identifier>, field: &str, name: &str) -> u32 {
+        let priority = transition::classify_entry(entry, field, name).map_or("", |v| v.priority.name());
+        let row = [name, classify_posture(entry, field, name), priority].map(str::to_string);
+        *self.ids.entry(row.clone()).or_insert_with(|| {
+            self.rows.push(row);
+            self.rows.len() as u32 - 1
+        })
+    }
+
+    fn is_pqc(&self, id: u32) -> bool {
+        self.rows[id as usize][1] == PQC_POSTURE
+    }
+
+    /// `key` with the columns of the algorithm, which [`count_row`] writes.
+    fn key(&self, key: impl IntoIterator<Item = Part>, id: u32) -> Key {
+        key.into_iter().chain(self.rows[id as usize].iter().map(s)).collect()
+    }
+}
+
 /// Assigns small ids to repeated strings within one archive.
 #[derive(Default)]
 struct Interner {
@@ -463,7 +491,8 @@ fn scope(internal: bool) -> &'static str {
 /// TLS rules of the C++ loader, then the Python code that read its output.
 fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let edu = ctx.edu_only;
-    let (mut curves, mut domains) = (Interner::default(), Interner::default());
+    let (mut algorithms, mut domains) = (Algorithms::default(), Interner::default());
+    let (mut numbers, mut names) = (HashMap::<u16, u32>::new(), HashMap::<String, u32>::new());
     let mut prefixes: HashMap<(usize, u32, bool, u32), u64> = HashMap::new();
     let mut domain_counts: HashMap<(u32, u32), u64> = HashMap::new();
     let mut twice: HashMap<(u32, bool), u64> = HashMap::new();
@@ -484,12 +513,23 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
             return Err(not_json(number));
         };
         // As in the analysis, the number decides.
-        let numbered = group_number(&group, &key_share).map(|code| group_name(code.into()));
-        let curve = curves.id(match (&numbered, field_str(&curve)) {
-            (Some(name), _) => name.as_str(),
-            (None, Some(text)) if !text.is_empty() && text != "-" => text,
-            _ => MISSING,
-        });
+        let mut number = |code: u16, algorithms: &mut Algorithms| {
+            let entry = || ctx.catalog.code(Protocol::TlsGroup, code.into());
+            *numbers.entry(code).or_insert_with(|| algorithms.id(entry(), "curve", &group_name(code.into())))
+        };
+        let text = field_str(&curve).filter(|text| !text.is_empty() && *text != "-").unwrap_or(MISSING);
+        let curve = match (group_number(&group, &key_share), names.get(text)) {
+            (Some(code), _) => number(code, &mut algorithms),
+            (None, Some(id)) => *id,
+            (None, None) => {
+                let id = match transition::group_code(text) {
+                    Some(code) => number(code, &mut algorithms),
+                    None => algorithms.id(transition::identifier_in(ctx.catalog, "curve", text), "curve", text),
+                };
+                names.insert(text.to_string(), id);
+                id
+            }
+        };
         if let Some(domain) = cpp_extract_etld1(field_str(&server_name).unwrap_or(""))
             && (!edu || (domain.len() > 4 && domain.ends_with(".edu"))) {
                 let domain = domains.id(&domain);
@@ -522,12 +562,10 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         Ok(())
     })?;
 
-    let posture: Vec<&str> = curves.names.iter().map(|c| classify_posture(ctx.catalog, "curve", c)).collect();
-    let curve = |id: u32| s(&curves.names[id as usize]);
     let mut tables = Tables::default();
     for ((role, high, internal, c), n) in prefixes {
         let prefix = net::prefix16(high << 16);
-        let key = vec![s("TLS"), s(ROLES[role]), s(prefix), s(scope(internal)), curve(c), s(posture[c as usize])];
+        let key = algorithms.key([s("TLS"), s(ROLES[role]), s(prefix), s(scope(internal))], c);
         *tables.prefixes.entry(key).or_default() += n;
     }
     for ((high, internal), n) in twice {
@@ -535,16 +573,16 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     }
     for ((d, c), n) in domain_counts {
         let domain = &domains.names[d as usize];
-        let key = vec![s("TLS"), s(domain), s(py_extract_etld1(domain).1), curve(c), s(posture[c as usize])];
+        let key = algorithms.key([s("TLS"), s(domain), s(py_extract_etld1(domain).1)], c);
         *tables.domains.entry(key).or_default() += n;
     }
     for ((hit, c), n) in asns {
         let (asn, org, eco) = ctx.network(hit);
-        let key = vec![s("TLS"), s(asn), s(org), s(eco), curve(c), s(posture[c as usize])];
+        let key = algorithms.key([s("TLS"), s(asn), s(org), s(eco)], c);
         *tables.asns.entry(key).or_default() += n;
     }
     for ((port, c), n) in ports {
-        let key = vec![s("TLS"), Part::I(port.into()), s(port_service(port.into())), curve(c), s(posture[c as usize])];
+        let key = algorithms.key([s("TLS"), Part::I(port.into()), s(port_service(port.into()))], c);
         *tables.ports.entry(key).or_default() += n;
     }
     for (d, [yes, no]) in resumed_counts {
@@ -587,8 +625,8 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
         Proto::Ssh => ("SSH", "kex_alg"),
         _ => ("X.509", "certificate.sig_alg"),
     };
-    let mut keywords = Interner::default();
-    let mut posture: Vec<&'static str> = Vec::new();
+    let mut algorithms = Algorithms::default();
+    let mut exchanges: HashMap<String, u32> = HashMap::new();
     let mut prefixes: HashMap<(usize, NetPrefix, bool, u32), u64> = HashMap::new();
     let mut twice: HashMap<(NetPrefix, bool), u64> = HashMap::new();
     let mut asns: HashMap<(PyLookup, u32), u64> = HashMap::new();
@@ -597,14 +635,6 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut domains: HashMap<(String, &'static str, u32), u64> = HashMap::new();
     let mut banners: HashMap<String, &'static str> = HashMap::new();
     let mut signatures: HashMap<(String, String), u32> = HashMap::new();
-
-    let mut keyword_id = |text: &str, keywords: &mut Interner| {
-        let id = keywords.id(text);
-        if id as usize == posture.len() {
-            posture.push(classify_posture(ctx.catalog, field, text));
-        }
-        (id, posture[id as usize] == PQC_POSTURE)
-    };
 
     let mut number = 0;
     gz::for_each_line(path, |raw| {
@@ -622,7 +652,16 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                 else {
                     return Err(not_json(number));
                 };
-                let (kw, is_pqc) = keyword_id(&py_str_or_missing(&kex), &mut keywords);
+                let name = py_str_or_missing(&kex);
+                let kw = match exchanges.get(&*name) {
+                    Some(kw) => *kw,
+                    None => {
+                        let kw = algorithms.id(transition::identifier_in(ctx.catalog, field, &name), field, &name);
+                        exchanges.insert(name.to_string(), kw);
+                        kw
+                    }
+                };
+                let is_pqc = algorithms.is_pqc(kw);
                 let addresses = [&orig_h, &resp_h].map(|address| match address {
                     Some(Val::Str(text)) if !text.is_empty() && text != "-" => net::py_ip_address(text),
                     _ => None,
@@ -665,8 +704,10 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     Some(kw) => *kw,
                     None => {
                         let text = if name == MISSING { "" } else { &*name };
-                        let value = certificate_value(field, ctx.catalog, text, oid);
-                        let kw = keyword_id(if value.is_empty() { MISSING } else { &value }, &mut keywords).0;
+                        let known = certificate_oid(text, oid);
+                        let value = certificate_value(field, ctx.catalog, text, known);
+                        let entry = certificate_entry(field, ctx.catalog, text, known);
+                        let kw = algorithms.id(entry, field, if value.is_empty() { MISSING } else { &value });
                         signatures.insert((name.to_string(), oid.to_string()), kw);
                         kw
                     }
@@ -683,10 +724,9 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
         Ok::<_, io::Error>(())
     })?;
 
-    let keyword = |id: u32| s(&keywords.names[id as usize]);
     let mut tables = Tables::default();
     for ((role, prefix, internal, kw), n) in prefixes {
-        let key = vec![s(label), s(ROLES[role]), s(prefix.render()), s(scope(internal)), keyword(kw), s(posture[kw as usize])];
+        let key = algorithms.key([s(label), s(ROLES[role]), s(prefix.render()), s(scope(internal))], kw);
         *tables.prefixes.entry(key).or_default() += n;
     }
     for ((prefix, internal), n) in twice {
@@ -694,11 +734,11 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     }
     for ((hit, kw), n) in asns {
         let (asn, org, eco) = ctx.network(hit);
-        let key = vec![s(label), s(asn), s(org), s(eco), keyword(kw), s(posture[kw as usize])];
+        let key = algorithms.key([s(label), s(asn), s(org), s(eco)], kw);
         *tables.asns.entry(key).or_default() += n;
     }
     for ((port, kw), n) in ports {
-        let key = vec![s(label), Part::I(port), s(port_service(port)), keyword(kw), s(posture[kw as usize])];
+        let key = algorithms.key([s(label), Part::I(port), s(port_service(port))], kw);
         *tables.ports.entry(key).or_default() += n;
     }
     for ((role, bucket, is_pqc), n) in versions {
@@ -709,7 +749,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
         }
     }
     for ((domain, eco, kw), n) in domains {
-        let key = vec![s(label), s(domain), s(eco), keyword(kw), s(posture[kw as usize])];
+        let key = algorithms.key([s(label), s(domain), s(eco)], kw);
         *tables.domains.entry(key).or_default() += n;
     }
     Ok(tables)
@@ -754,25 +794,13 @@ fn filter_asn_lines(lines: Vec<String>, us_only: bool) -> Vec<String> {
         .collect()
 }
 
-/// What tells one directory from another when links point to the same one:
-/// the device and inode on Unix, the resolved path elsewhere.
-#[cfg(unix)]
-fn directory_id(path: &Path) -> Option<(u64, u64)> {
-    fs::metadata(path).ok().map(|meta| (meta.dev(), meta.ino()))
-}
-
-#[cfg(not(unix))]
-fn directory_id(path: &Path) -> Option<PathBuf> {
-    fs::canonicalize(path).ok()
-}
-
 /// Recursively lists `ssl.*`, `ssh.*` and `x509.*` `.log.gz` files, following
 /// directory symlinks once each.
 fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
     static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
     let mut files = Vec::new();
     let mut seen = HashSet::new();
-    if let Some(id) = directory_id(root) {
+    if let Some(id) = file_id(root) {
         seen.insert(id);
     }
     let mut stack = vec![root.to_path_buf()];
@@ -793,7 +821,7 @@ fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
             let path = entry.path();
             match fs::metadata(&path) {
                 Ok(meta) if meta.is_dir() => {
-                    if directory_id(&path).is_some_and(|id| seen.insert(id)) {
+                    if file_id(&path).is_some_and(|id| seen.insert(id)) {
                         stack.push(path);
                     }
                 }
@@ -865,16 +893,12 @@ fn most_common<'a>(entities: impl Iterator<Item = (&'a str, u64)>, n: i64) -> Ha
     totals.into_iter().take(n.max(0) as usize).map(|(name, _)| name).collect()
 }
 
-fn count_row(catalog: &'static Catalog, key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
-    let mut cells: Vec<Cell> = key.iter().map(Cell::from).collect();
+/// The columns of a key, whose last three are of the algorithm, with the counts before its priority.
+fn count_row(key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
+    let mut cells: Vec<Cell> = key[..=posture_index].iter().map(Cell::from).collect();
     cells.push(n.into());
     cells.push(if key[posture_index].text() == PQC_POSTURE { n } else { 0 }.into());
-    let field = match key[0].text() {
-        "TLS" => "curve",
-        "SSH" => "kex_alg",
-        _ => "certificate.sig_alg",
-    };
-    cells.push(transition::classify_in(catalog, field, key[posture_index - 1].text()).map_or("", |v| v.priority.name()).into());
+    cells.push(key[posture_index + 1].text().into());
     cells
 }
 
@@ -970,7 +994,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let rest = |key: &Key| key[1].text() == other;
 
     let prefix_rows: Vec<Vec<Cell>> =
-        apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(options.catalog, k, *n, 5)).collect();
+        apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("network-prefixes.csv"),
         &["protocol", "role", "prefix_16", "scope", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -985,7 +1009,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let domain_rows: Vec<Vec<Cell>> = domain_filtered
         .iter()
         .filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k)))
-        .map(|(k, n)| count_row(options.catalog, k, *n, 4))
+        .map(|(k, n)| count_row(k, *n, 4))
         .collect();
     write_table(
         &output.join("domains.csv"),
@@ -999,7 +1023,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         options.top_asns,
     );
     let asn_rows: Vec<Vec<Cell>> =
-        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k))).map(|(k, n)| count_row(options.catalog, k, *n, 5)).collect();
+        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k))).map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("asn-adoption.csv"),
         &["protocol", "asn", "as_org", "ecosystem", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -1007,7 +1031,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     )?;
 
     let port_rows: Vec<Vec<Cell>> =
-        sorted_by_count(std::mem::take(&mut tables.ports)).iter().map(|(k, n)| count_row(options.catalog, k, *n, 4)).collect();
+        sorted_by_count(std::mem::take(&mut tables.ports)).iter().map(|(k, n)| count_row(k, *n, 4)).collect();
     write_table(
         &output.join("ports-services.csv"),
         &["protocol", "port", "service", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -1329,12 +1353,14 @@ mod tests {
             tls-group,0xfeff,ExampleKEM,,Example,kem,Example,experimental,,local\ntls-group,0x11EE,MySM2,,Example,hybrid-kem,Example,experimental,,local\n\
             ssh-kex,example-kem@example.org,ExampleSSH,,Example,kem,Example,experimental,,local\n\
             x509-oid,1.2.3.4,ExampleSign,,Example,signature,Example,experimental,,local\n").unwrap()));
+        let named = |name: &str| format!("{{\"curve\":\"{name}\",\"id.resp_p\":443,\"server_name\":\"a.example.org\"}}\n");
         let tls = |group: u16| format!("{{\"pqsee.group\":{group},\"id.resp_p\":443,\"server_name\":\"a.example.org\"}}\n");
         let logs = [
             // Custom, custom under another name, a fixed label that it lacks, and one that only the built-in catalog has.
-            (Proto::Ssl, [0xfeff, 0x11EE, 0x11EC, 0xFE47].map(tls).concat()),
+            (Proto::Ssl, [0xfeff, 0x11EE, 0x11EC, 0xFE47].map(tls).concat() + &named("curveSM2MLKEM768") + &named("x25519_efrodo640aes")),
             (Proto::Ssh, "{\"kex_alg\":\"example-kem@example.org\",\"id.resp_p\":22}\n{\"kex_alg\":\"bike-l1-sha512\",\"id.resp_p\":22}\n".into()),
-            (Proto::X509, "{\"certificate.sig_alg\":\"\",\"pqsee.sig_alg_oid\":\"1.2.3.4\",\"san.dns\":[\"b.example.net\"]}\n".into()),
+            (Proto::X509, "{\"certificate.sig_alg\":\"\",\"pqsee.sig_alg_oid\":\"1.2.3.4\",\"san.dns\":[\"b.example.net\"]}\n\
+                {\"certificate.sig_alg\":\"1.2.3.4\",\"san.dns\":[\"b.example.net\"]}\n".into()),
         ];
         let out = enriched(dir.path(), &logs, Options { min_count: 1, catalog, ..Options::default() }).unwrap();
         let ports = fs::read_to_string(out.join("ports-services.csv")).unwrap();
@@ -1342,10 +1368,27 @@ mod tests {
         let ends = |table: &str, protocol: &str, end: &str| table.lines().filter(|line| line.starts_with(protocol) && line.ends_with(end)).count();
         assert_eq!(ends(&ports, "TLS", &format!("{PQC_POSTURE},1,1,post-quantum-not-nist")), 2, "{ports}");
         assert_eq!(ends(&ports, "TLS", &format!("X25519MLKEM768,{PQC_POSTURE},1,1,post-quantum")), 1, "{ports}");
-        assert_eq!(ends(&ports, "TLS", ",Other,1,0,not-determined"), 1, "{ports}");
+        assert_eq!(ends(&ports, "TLS", ",Other,1,0,not-determined"), 2, "{ports}");
+        // A fixed label counts by its name too.
+        assert_eq!(ends(&ports, "TLS", &format!("curveSM2MLKEM768,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", &format!("example.org,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", ",Other,1,0,not-determined"), 1, "{ports}");
-        assert_eq!(ends(&domains, "X.509", &format!("1.2.3.4,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{domains}");
+        assert_eq!(ends(&domains, "X.509", &format!("1.2.3.4,{PQC_POSTURE},2,2,post-quantum-not-nist")), 1, "{domains}");
+    }
+
+    /// Zeek writes `unknown-N` for a group and a dotted OID where it has no name. PQSee can have one.
+    #[test]
+    fn a_number_in_place_of_a_name_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let logs = [
+            (Proto::Ssl, "{\"curve\":\"unknown-29\",\"id.resp_p\":443}\n{\"server_key_share_group\":29,\"id.resp_p\":443}\n{\"curve\":\"x25519\",\"id.resp_p\":443}\n".into()),
+            (Proto::X509, "{\"certificate.sig_alg\":\"1.3.101.112\",\"san.dns\":[\"a.example.org\"]}\n{\"certificate.sig_alg\":\"ED25519\",\"san.dns\":[\"a.example.org\"]}\n".into()),
+        ];
+        let out = enriched(dir.path(), &logs, Options { min_count: 1, ..Options::default() }).unwrap();
+        let ports = fs::read_to_string(out.join("ports-services.csv")).unwrap();
+        let domains = fs::read_to_string(out.join("domains.csv")).unwrap();
+        assert!(ports.contains(",x25519,Modern Classical,3,0,transition-quickly"), "{ports}");
+        assert!(domains.contains(",ED25519,Modern Classical,2,0,transition-quickly"), "{domains}");
     }
 
     #[test]

@@ -42,7 +42,7 @@ use serde::{Deserialize, Deserializer};
 
 use crate::analyze::{Archive, Failure, Proto, SummaryVerdict};
 use crate::identifiers::{Catalog, Protocol};
-use crate::capture::x509::openssl_knows;
+use crate::capture::x509::{is_dotted, openssl_knows};
 use crate::pyfmt::write_table;
 use crate::transition::{classify, endorsed, Priority};
 use crate::unlisted::{self, Sized, Sizes};
@@ -493,14 +493,6 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// Zeek's text for a certificate algorithm: OpenSSL's name, or the dotted OID.
-    fn certificate_algorithm(&mut self, text: &str) -> Option<usize> {
-        if text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.') {
-            self.oid(text)
-        } else {
-            self.name(Protocol::X509Oid, text)
-        }
-    }
 }
 
 /// Reads a field that may hold another type than expected as absent, so a
@@ -814,12 +806,11 @@ fn scan_line<'a>(
             let row: CertRow = serde_json::from_slice(line).map_err(|_| Bad)?;
             tally.pqsee_logs |= row.key_oid.is_some();
             // The OID when pqsee logged it, else what Zeek printed.
-            // Unlisted: an OID that OpenSSL cannot name either. Zeek prints such a key OID in dotted form.
-            let dotted = |text: &str| text.as_bytes().first().is_some_and(u8::is_ascii_digit) && text.contains('.');
+            // Unlisted: an OID that OpenSSL cannot name either. Zeek prints an OID that it cannot name in dotted form.
             let mut algorithm = |measure: Measure, oid: Option<&str>, text: Option<&str>, sizes: [u64; 2]| {
-                let (found, unknown) = match (oid, text) {
+                let (found, unknown) = match (oid.or(text.filter(|text| is_dotted(text))), text) {
                     (Some(oid), _) => (resolve.oid(oid), (!openssl_knows(oid)).then_some(oid)),
-                    (None, Some(text)) => (resolve.certificate_algorithm(text), dotted(text).then_some(text)),
+                    (None, Some(text)) => (resolve.name(Protocol::X509Oid, text), None),
                     (None, None) => (None, None),
                 };
                 match (found, unknown) {
@@ -1941,6 +1932,8 @@ mod tests {
             &[
                 r#"{"certificate.key_alg":"1.2.410.200004.99.1","certificate.sig_alg":"","pqsee.key_alg_oid":"1.2.410.200004.99.1","pqsee.sig_alg_oid":"1.2.410.200004.99.1","pqsee.key_bytes":1312,"pqsee.sig_bytes":2420}"#,
                 r#"{"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption","pqsee.key_alg_oid":"1.2.840.113549.1.1.1","pqsee.sig_alg_oid":"1.2.840.113549.1.1.11","pqsee.key_bytes":270,"pqsee.sig_bytes":256}"#,
+                // The same key and Ed25519, from a log that has only their OIDs.
+                r#"{"certificate.key_alg":"1.2.840.113549.1.1.1","certificate.sig_alg":"1.3.101.112"}"#,
             ],
         ));
         total.merge(tally(
@@ -1960,6 +1953,7 @@ mod tests {
         let scheme = find(Measure::TlsServerSignature, "0xFE9F");
         assert_eq!((scheme.3.as_str(), scheme.4.as_slice()), ("private-use code point; post-quantum sized", &["ML-DSA-44".to_string()][..]));
         assert_eq!(find(Measure::TlsSignatureOffer, "0xFE9F").2.records, 1);
+        assert!(!report.unlisted().iter().any(|row| [Ident::Oid("1.2.840.113549.1.1.1".into()), Ident::Oid("1.3.101.112".into())].contains(row.1)));
         let key = find(Measure::CertKey, "1.2.410.200004.99.1");
         assert_eq!(key.3, "OID under the Korea arc; post-quantum sized");
         assert_eq!(find(Measure::CertSignature, "1.2.410.200004.99.1").4, ["ML-DSA-44"]);

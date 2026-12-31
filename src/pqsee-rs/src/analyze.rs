@@ -340,10 +340,11 @@ impl Names {
     /// The transition priorities, and what only `catalog` counts as post-quantum.
     fn classify(self, field: &'static str, catalog: &'static Catalog, into: &mut Counts) {
         for (name, n) in self.0 {
-            if let Some(verdict) = transition::classify_in(catalog, field, &name) {
+            let entry = transition::identifier_in(catalog, field, &name);
+            if let Some(verdict) = transition::classify_entry(entry, field, &name) {
                 *into.transition.entry((field, verdict)).or_default() += n;
             }
-            into.other(field, &name, &name, transition::identifier_in(catalog, field, &name), n);
+            into.other(field, &name, &name, entry, n);
         }
     }
 }
@@ -390,16 +391,21 @@ pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &'static Catal
         return Cow::Borrowed(oid);
     }
     // A name that the rules do not know, as from another program, gives way to that of the OID.
-    match transition::classify_in(catalog, field, text) {
+    match transition::classify_entry(transition::identifier_in(catalog, field, text), field, text) {
         Some(verdict) if verdict.label == UNLISTED => Cow::Owned(crate::capture::x509::object_text(oid)),
         _ => Cow::Borrowed(text),
     }
 }
 
-/// The entry of `catalog` for a certificate's algorithm. The OID finds it also in a catalog that
-/// has another name for it.
-fn certificate_entry<'a>(field: &str, catalog: &'a Catalog, value: &str, oid: &str) -> Option<&'a Identifier> {
-    catalog.oid(oid).or_else(|| transition::identifier_in(catalog, field, value))
+/// The OID of a certificate's algorithm: its own field, or the text where Zeek had no name to print.
+pub(crate) fn certificate_oid<'a>(text: &'a str, oid: &'a str) -> &'a str {
+    if !set(oid) && crate::capture::x509::is_dotted(text) { text } else { oid }
+}
+
+/// The entry of `catalog` for a certificate's algorithm, as in the extended report: an OID finds it
+/// whatever its name there, and only without an OID does the logged text.
+pub(crate) fn certificate_entry(field: &str, catalog: &'static Catalog, text: &str, oid: &str) -> Option<&'static Identifier> {
+    if set(oid) { catalog.oid(oid) } else { transition::identifier_in(catalog, field, text) }
 }
 
 #[derive(Debug)]
@@ -567,7 +573,7 @@ fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names:
     let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[HashMap<(u16, String), u64>; 2]>::default());
     // Certificates by the text and the OID of the key and the signature algorithm; for a key also
     // with what names it.
-    let (mut keys, mut signatures) = (HashMap::<(String, String), (u64, String)>::new(), HashMap::<(String, String), u64>::new());
+    let (mut keys, mut signatures) = (HashMap::<(String, String), (u64, String, Option<&'static Identifier>)>::new(), HashMap::<(String, String), u64>::new());
 
     gz::for_each_line(&archive.path, |line| {
         if screen.is_match(line) {
@@ -630,18 +636,23 @@ fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names:
                     ],
                 )
                 .map_err(|_| ScanError)?;
-                let text = |value: &Option<Val>| value.as_ref().and_then(Val::as_str).unwrap_or("").to_string();
-                let (count, name) = keys.entry((text(&key_alg), text(&key_oid))).or_insert_with_key(|(text, oid)| {
-                    (0, certificate_value("certificate.key_alg", identifiers, text, oid).into_owned())
+                let names = |text: &Option<Val>, oid: &Option<Val>| {
+                    let [text, oid] = [text, oid].map(|value| value.as_ref().and_then(Val::as_str).unwrap_or(""));
+                    (text.to_string(), certificate_oid(text, oid).to_string())
+                };
+                let (key_names, signature_names) = (names(&key_alg, &key_oid), names(&sig_alg, &sig_oid));
+                let (count, name, entry) = keys.entry(key_names).or_insert_with_key(|(text, oid)| {
+                    let field = "certificate.key_alg";
+                    (0, certificate_value(field, identifiers, text, oid).into_owned(), certificate_entry(field, identifiers, text, oid))
                 });
                 *count += 1;
-                *signatures.entry((text(&sig_alg), text(&sig_oid))).or_default() += 1;
+                *signatures.entry(signature_names).or_default() += 1;
                 let key = vec![
                     named("certificate.key_alg", public_label(&key_alg, &catalog.cert_key_alg)?, &key_alg),
                     named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
                 ];
                 let key_alg = Some(Val::Str(Cow::Borrowed(name.as_str())));
-                if let Some(verdict) = transition::certificate_key_fields(identifiers, &[key_alg, key_type, curve, key_length]) {
+                if let Some(verdict) = transition::certificate_key_fields(*entry, &[key_alg, key_type, curve, key_length]) {
                     *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
                 }
                 *hist.entry(key).or_default() += 1;
@@ -661,16 +672,18 @@ fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names:
         Ok(())
     };
     for (established, (named, numbered)) in curves.into_iter().zip(numbered).enumerate() {
-        let named = named.0.into_iter().map(|(text, count)| (text.clone(), text, None, count));
-        let numbered = numbered.into_iter().map(|((code, text), count)| (group_name(code.into()), text, Some(code), count));
-        for (name, text, code, count) in named.chain(numbered) {
+        // Zeek's name for a group that it does not know has the number.
+        let named = named.0.into_iter().map(|(text, count)| ((transition::group_code(&text), text), count));
+        let numbered = numbered.into_iter().map(|((code, text), count)| ((Some(code), text), count));
+        for ((code, text), count) in named.chain(numbered) {
+            let name = code.map_or_else(|| text.clone(), |code| group_name(code.into()));
             // The number finds the entry also in a catalog that has another name for it.
             let id = match code {
                 Some(code) => identifiers.code(Protocol::TlsGroup, code.into()),
                 None => transition::identifier_in(identifiers, "curve", &name),
             };
             n.other("curve", &text, if text.starts_with("unknown-") { &text } else { &name }, id, count);
-            if let Some(verdict) = transition::classify_in(identifiers, "curve", &name) {
+            if let Some(verdict) = transition::classify_entry(id, "curve", &name) {
                 *n.transition.entry(("curve", verdict)).or_default() += count;
             }
             label(&mut n.labels, "hybrid_key_exchange", "curve", &name, count)?;
@@ -682,16 +695,17 @@ fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names:
     exchanges.classify("kex_alg", identifiers, &mut n);
     host_keys.classify("host_key_alg", identifiers, &mut n);
     // The curve and the size decide the priority of a key, so the loop above has noted it.
-    for ((text, oid), (count, value)) in keys {
+    for ((text, _), (count, value, entry)) in keys {
         let field = "certificate.key_alg";
-        n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
+        n.other(field, &text, &value, entry, count);
         label(&mut n.labels, "certificate_public_key", field, &value, count)?;
     }
     for ((text, oid), count) in signatures {
         let field = "certificate.sig_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
-        n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
-        if let Some(verdict) = transition::classify_in(identifiers, field, &value) {
+        let entry = certificate_entry(field, identifiers, &text, &oid);
+        n.other(field, &text, &value, entry, count);
+        if let Some(verdict) = transition::classify_entry(entry, field, &value) {
             *n.transition.entry((field, verdict)).or_default() += count;
         }
         label(&mut n.labels, "certificate_signature", field, &value, count)?;
@@ -882,6 +896,38 @@ mod tests {
         assert_eq!(priorities(Catalog::builtin())[..2], signature("ML-DSA-65"));
         assert_eq!(names(custom), expected("MyLabel", "OtherLabel"));
         assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
+    }
+
+    /// The priorities of a log that has numbers in place of names, and of a name that the catalog lacks.
+    #[test]
+    fn numbers_in_place_of_names_have_a_priority() {
+        let priorities = |proto: &str, line: &str, catalog: &'static Catalog| {
+            let dir = tempfile::tempdir().unwrap();
+            let day = dir.path().join("2026-12-31");
+            fs::create_dir(&day).unwrap();
+            let file = fs::File::create(day.join(format!("{proto}.10_00_00-11_00_00.log.gz"))).unwrap();
+            let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+            io::Write::write_all(&mut gz, line.as_bytes()).unwrap();
+            gz.finish().unwrap();
+            let archives = discover(dir.path(), None, None).unwrap_or_else(|_| panic!());
+            let counts = scan_archive(&archives[0], catalog, false).unwrap();
+            let mut found: Vec<_> = counts.transition.into_keys().map(|(_, verdict)| (verdict.label, verdict.priority.name())).collect();
+            found.sort();
+            found
+        };
+        let builtin = Catalog::builtin();
+        assert_eq!(priorities("ssl", r#"{"curve":"unknown-29","established":true}"#, builtin), [("x25519", "transition-quickly")]);
+        let dotted = r#"{"certificate.key_alg":"1.2.840.113549.1.1.1","certificate.key_type":"rsa","certificate.key_length":2048,"certificate.sig_alg":"1.3.101.112"}"#;
+        assert_eq!(priorities("x509", dotted, builtin), [("ED25519", "transition-quickly"), ("RSA 2048 bits or more", "deprecated-after-2028")]);
+        let custom: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            tls-group,0xFE02,LocalFrodo,,FrodoKEM,hybrid-kem,OQS,experimental,,local\nx509-oid,1.3.9999.3.12,LocalFalcon,,FN-DSA,hybrid-signature,OQS,experimental,,local\n").unwrap()));
+        for (proto, name, number, label) in [
+            ("ssl", r#"{"curve":"x25519_efrodo640aes","established":true}"#, r#"{"curve":"x25519_efrodo640aes","pqsee.group":65026,"established":true}"#, "LocalFrodo"),
+            ("x509", r#"{"certificate.sig_alg":"p256_falcon512"}"#, r#"{"certificate.sig_alg":"p256_falcon512","pqsee.sig_alg_oid":"1.3.9999.3.12"}"#, "LocalFalcon"),
+        ] {
+            assert_eq!(priorities(proto, name, custom), [(UNLISTED, "not-determined")], "{name}");
+            assert_eq!(priorities(proto, number, custom), [(label, "post-quantum-not-nist")], "{number}");
+        }
     }
 
     /// All tables of a run use the catalog that it was given.

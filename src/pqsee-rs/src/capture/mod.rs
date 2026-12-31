@@ -65,7 +65,7 @@ pub mod x509;
 mod zeek_names;
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BinaryHeap, HashMap, VecDeque};
 use std::fmt;
 use std::io;
 use std::net::IpAddr;
@@ -464,20 +464,59 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
 }
 
-/// Leaves out a capture that is given twice, in whatever spelling, and one that is the compressed
-/// copy of another one, or the reverse, with a warning.
+/// Leaves out a capture that is given twice, under whatever path or link, and one that is the
+/// compressed copy of another one, or the reverse, with a warning. The first of them stays.
 pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
-    // Standard input is no file, also when a file has its name.
-    let real = |path: &Path| if path == Path::new("-") { None } else { path.canonicalize().ok() };
-    let files = crate::gz::without_copies(captures, |path| path, |path| without_gz(&real(path).unwrap_or_else(|| path.clone())));
-    // The name of a link can say what it is a copy of, and that of its file not.
-    crate::gz::without_copies(files, |path| path, |path| {
-        let folder = path.parent().map(|folder| if folder.as_os_str().is_empty() { Path::new(".") } else { folder });
-        match (folder.and_then(real), path.file_name()) {
-            (Some(folder), Some(name)) if path != Path::new("-") => without_gz(&folder.join(name)),
-            _ => path.clone(),
+    // The files that are one, as the position of the first.
+    let mut first: Vec<usize> = (0..captures.len()).collect();
+    let join = |first: &mut Vec<usize>, a: usize, b: usize| {
+        let (low, high) = (first[a].min(first[b]), first[a].max(first[b]));
+        first.iter_mut().filter(|at| **at == high).for_each(|at| *at = low);
+    };
+    let (mut files, mut names) = (HashMap::new(), BTreeMap::<PathBuf, Vec<usize>>::new());
+    for (i, path) in captures.iter().enumerate() {
+        // Standard input is no file, also when a file has its name. A pipe can be read only once.
+        if path == Path::new("-") || !path.is_file() {
+            continue;
         }
-    })
+        let Some((real, id)) = path.canonicalize().ok().and_then(|real| Some((real.clone(), file_id(&real)?))) else { continue };
+        let same = *files.entry(id).or_insert(i);
+        join(&mut first, same, i);
+        // A link and its file can both have the name of a compressed copy.
+        let folder = path.parent().map(|folder| if folder.as_os_str().is_empty() { Path::new(".") } else { folder });
+        let link = folder.and_then(|folder| folder.canonicalize().ok()).zip(path.file_name()).map(|(folder, name)| folder.join(name));
+        for name in link.into_iter().chain([real]) {
+            names.entry(without_gz(&name)).or_default().push(i);
+        }
+    }
+    // Copies have one name before compression. Equal files with other names can come from two sensors.
+    // At most two files have one, so the first of them stands for all that are not the other.
+    for alike in names.values() {
+        let a = alike[0];
+        for &b in &alike[1..] {
+            // A file that cannot be read stays: reading it gives the error.
+            if first[a] != first[b] && crate::gz::same_content(&captures[a], &captures[b]).unwrap_or(false) {
+                join(&mut first, a, b);
+            }
+        }
+    }
+    for (i, &at) in first.iter().enumerate().filter(|(i, at)| i != *at) {
+        eprintln!("Warning: {} has the same content as {}, so only the latter is read.", captures[i].display(), captures[at].display());
+    }
+    captures.into_iter().enumerate().filter(|(i, _)| first[*i] == *i).map(|(_, path)| path).collect()
+}
+
+/// What names a file or a folder itself, so that links to it are the same.
+#[cfg(unix)]
+pub(crate) fn file_id(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    path.metadata().ok().map(|file| (file.dev(), file.ino()))
+}
+
+/// What names a file. Rust does not show the number of a file on Windows, so a hard link counts as a file.
+#[cfg(not(unix))]
+pub(crate) fn file_id(path: &Path) -> Option<PathBuf> {
+    path.canonicalize().ok()
 }
 
 /// The name of a file before compression.
@@ -1178,6 +1217,25 @@ mod plain_log_tests {
             for pair in [["a.pcap", "latest.pcap"], ["latest.pcap", "a.pcap.gz"], ["links/b.pcap", "links/b.pcap.gz"]] {
                 let both = pair.map(|name| dir.path().join(name)).to_vec();
                 assert_eq!(without_copies(both.clone()), both[..1], "{pair:?}");
+            }
+            // The link tells that the other two are copies, wherever it stands.
+            std::fs::hard_link(dir.path().join("a.pcap"), dir.path().join("other.pcap")).unwrap();
+            fs_write(&dir.path().join("recent.pcap.gz"), &std::fs::read(dir.path().join("a.pcap.gz")).unwrap());
+            std::os::unix::fs::symlink("a.pcap", dir.path().join("recent.pcap")).unwrap();
+            for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+                let all = order.map(|i| dir.path().join(["a.pcap", "recent.pcap", "recent.pcap.gz"][i])).to_vec();
+                assert_eq!(without_copies(all.clone()), all[..1], "{order:?}");
+            }
+            let hard = vec![dir.path().join("a.pcap"), dir.path().join("other.pcap")];
+            assert_eq!(without_copies(hard.clone()), hard[..1]);
+            // Compressed bytes under a plain name.
+            std::fs::copy(dir.path().join("a.pcap.gz"), dir.path().join("c.pcap")).unwrap();
+            std::fs::copy(dir.path().join("a.pcap.gz"), dir.path().join("c.pcap.gz")).unwrap();
+            fs_write(&dir.path().join("d.pcap.gz"), b"one");
+            fs_write(&dir.path().join("d.pcap"), b"one");
+            for name in ["c", "d"] {
+                let both = vec![dir.path().join(format!("{name}.pcap")), dir.path().join(format!("{name}.pcap.gz"))];
+                assert_eq!(without_copies(both.clone()), both[..1], "{name}");
             }
         }
     }

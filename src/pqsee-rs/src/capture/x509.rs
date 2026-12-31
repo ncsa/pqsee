@@ -95,6 +95,11 @@ fn curve(oid: &str) -> Option<(&'static str, u64)> {
     CURVES.binary_search_by(|(o, _, _)| (*o).cmp(oid)).ok().map(|i| (CURVES[i].1, u64::from(CURVES[i].2)))
 }
 
+/// Whether a log has an OID in place of a name.
+pub(crate) fn is_dotted(text: &str) -> bool {
+    text.contains('.') && text.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+}
+
 /// `i2t_ASN1_OBJECT(buf, 255, obj)`: the long name, or the dotted OID, cut to 254 bytes.
 pub(crate) fn object_text(oid: &str) -> String {
     let mut text = names(oid).map_or_else(|| oid.to_string(), |(_, long)| long.to_string());

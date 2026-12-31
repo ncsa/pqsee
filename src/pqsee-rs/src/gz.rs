@@ -31,14 +31,14 @@ where
     }
 }
 
-/// A file's bytes, decompressed if its name ends in `.gz`.
+/// A file's bytes, decompressed if they are gzip, whatever the file's name.
 fn open(path: &Path) -> io::Result<Box<dyn BufRead>> {
-    let file = BufReader::with_capacity(1 << 18, File::open(path)?);
-    let gzip = path.extension().is_some_and(|extension| extension == "gz");
+    let mut file = BufReader::with_capacity(1 << 18, File::open(path)?);
+    let gzip = file.fill_buf()?.starts_with(&[0x1f, 0x8b]);
     Ok(if gzip { Box::new(BufReader::with_capacity(1 << 18, MultiGzDecoder::new(file))) } else { Box::new(file) })
 }
 
-fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
+pub(crate) fn same_content(a: &Path, b: &Path) -> io::Result<bool> {
     let (mut a, mut b) = (open(a)?, open(b)?);
     loop {
         let (left, right) = (a.fill_buf()?, b.fill_buf()?);
