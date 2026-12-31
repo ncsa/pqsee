@@ -20,6 +20,7 @@ use regex::Regex;
 use crate::catalog::{Labels, CATALOG, FAILED, MISSING, SSH_SCREEN, TLS_SCREEN, UNLISTED};
 use crate::json::{parse_row, Val};
 use crate::capture::tls::group_name;
+use crate::capture::{file_id, FileId};
 use crate::identifiers::{Catalog, Identifier, Protocol};
 use crate::transition::{self, Verdict};
 use crate::{enrich, extended, gz, net, pool, report};
@@ -259,6 +260,21 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, exte
         let (size, mtime_ns) = file_state(&path)?;
         archives.push(Archive { path, day: format!("{year:04}-{month:02}-{day:02}"), proto, size, mtime_ns, hour, same_hour: false });
     }
+    // A link belongs to the day of its file, also when that day is outside the range. So the days of
+    // an archive add up to the whole. Only a run with links has to look at the other days.
+    let own = root.canonicalize()?;
+    let linked = |archive: &Archive| {
+        let place = archive.path.strip_prefix(root).map(|name| own.join(name));
+        links(&archive.path) > 1 || archive.path.canonicalize().ok() != place.ok()
+    };
+    if archives.iter().any(linked) {
+        let files = files_of(root);
+        archives.retain(|archive| {
+            let Some(file) = file_id(&archive.path).and_then(|id| files.get(&id)).filter(|file| **file != archive.path) else { return true };
+            eprintln!("Warning: {} is the same file as {}, so only the latter is read, for its day and hour.", archive.path.display(), file.display());
+            false
+        });
+    }
     if archives.is_empty() {
         return Err(Failure::General);
     }
@@ -270,6 +286,41 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, exte
         archive.same_hour = !seen.insert(hour(archive));
     }
     Ok(archives)
+}
+
+/// The number of names that a file has.
+#[cfg(unix)]
+fn links(path: &Path) -> u64 {
+    path.metadata().map_or(1, |file| file.nlink())
+}
+
+/// Rust does not show it on Windows.
+#[cfg(not(unix))]
+fn links(_: &Path) -> u64 {
+    1
+}
+
+/// The path of each file among the hourly logs of all days: its own one before links to it, and of
+/// several the first by day and hour. What cannot be read is left out.
+fn files_of(root: &Path) -> HashMap<FileId, PathBuf> {
+    let mut paths = Vec::new();
+    for day in fs::read_dir(root).into_iter().flatten().flatten() {
+        if iso_day(&day.file_name().to_string_lossy()).is_none() {
+            continue;
+        }
+        let linked = day.path().is_symlink();
+        let files = fs::read_dir(day.path()).into_iter().flatten().flatten();
+        let logs = files.filter(|file| ARCHIVE.is_match(&file.file_name().to_string_lossy()));
+        paths.extend(logs.map(|file| (linked || file.path().is_symlink(), file.path())));
+    }
+    paths.sort();
+    let mut files = HashMap::new();
+    for (_, path) in paths {
+        if let Some(id) = file_id(&path) {
+            files.entry(id).or_insert(path);
+        }
+    }
+    files
 }
 
 /// Aggregate counts for one archive, one day, or the whole run.
@@ -1046,6 +1097,46 @@ mod tests {
             std::os::unix::fs::symlink(&log, next.join("ssl.11_00_00-12_00_00.log.gz")).unwrap();
             assert_eq!(counted(), (2, 4));
         }
+    }
+
+    /// The records of a linked log count for the day and hour of the file, also in a run on one day.
+    #[test]
+    #[cfg(unix)]
+    fn the_days_of_an_archive_with_links_add_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("logs");
+        let pool = dir.path().join("pool.log.gz");
+        let days = ["2026-12-28", "2026-12-29", "2026-12-30"];
+        days.iter().for_each(|day| fs::create_dir_all(root.join(day)).unwrap());
+        fs::write(&pool, "").unwrap();
+        let log = |day: usize, hour: u32| root.join(days[day]).join(format!("ssl.{hour}_00_00-{}_00_00.log.gz", hour + 1));
+        fs::write(log(1, 10), "").unwrap();
+        fs::write(log(2, 10), "").unwrap();
+        // Before and after its file, and in another hour of its day.
+        for link in [log(0, 11), log(2, 11), log(1, 12)] {
+            std::os::unix::fs::symlink(log(1, 10), link).unwrap();
+        }
+        // Two names for one file, and two links to a file outside the archive: the first day has it.
+        fs::hard_link(log(2, 10), log(1, 20)).unwrap();
+        for day in [0, 2] {
+            std::os::unix::fs::symlink(&pool, log(day, 21)).unwrap();
+        }
+        std::os::unix::fs::symlink(root.join(days[1]), root.join("2026-12-31")).unwrap();
+        let found = |start: Option<&str>, end: Option<&str>| {
+            let edge = |text: Option<&str>| text.map(|text| parse_boundary(text).unwrap());
+            discover(&root, edge(start), edge(end)).map_or(Vec::new(), |found| found.into_iter().map(|archive| archive.path).collect())
+        };
+        let all = vec![log(0, 21), log(1, 10), log(1, 20)];
+        assert_eq!(found(None, None), all);
+        let ends = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"];
+        let daily: Vec<PathBuf> = ends.windows(2).flat_map(|day| found(Some(day[0]), Some(day[1]))).collect();
+        assert_eq!(daily, all);
+        // Hard links alone.
+        for link in [log(0, 11), log(2, 11), log(1, 12), log(0, 21), log(2, 21), root.join("2026-12-31")] {
+            fs::remove_file(link).unwrap();
+        }
+        assert_eq!(found(None, None), all[1..]);
+        assert_eq!(found(Some(ends[2]), None), Vec::<PathBuf>::new());
     }
 
     #[test]

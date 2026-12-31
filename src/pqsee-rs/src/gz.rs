@@ -28,7 +28,7 @@ pub fn for_each_plain_line<E>(path: &Path, visit: impl FnMut(&[u8]) -> Result<()
 where
     E: From<io::Error>,
 {
-    if path.extension().is_some_and(|extension| extension == "gz") && path.metadata()?.len() == 0 {
+    if is_named(path) && path.metadata()?.len() == 0 {
         return for_each_line(path, visit);
     }
     lines(open(path)?, visit)
@@ -46,6 +46,11 @@ fn lines<E: From<io::Error>>(mut reader: impl BufRead, mut visit: impl FnMut(&[u
         }
         visit(&line)?;
     }
+}
+
+/// Whether the name of a file ends in `.gz`, in small or large letters.
+pub(crate) fn is_named(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("gz"))
 }
 
 /// A file's bytes, decompressed if they are gzip, whatever the file's name.

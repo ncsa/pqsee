@@ -485,20 +485,26 @@ pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
 
 /// What names a file or a folder itself, so that links to it are the same.
 #[cfg(unix)]
-pub(crate) fn file_id(path: &Path) -> Option<(u64, u64)> {
+pub(crate) type FileId = (u64, u64);
+
+#[cfg(unix)]
+pub(crate) fn file_id(path: &Path) -> Option<FileId> {
     use std::os::unix::fs::MetadataExt;
     path.metadata().ok().map(|file| (file.dev(), file.ino()))
 }
 
 /// What names a file. Rust does not show the number of a file on Windows, so a hard link counts as a file.
 #[cfg(not(unix))]
-pub(crate) fn file_id(path: &Path) -> Option<PathBuf> {
+pub(crate) type FileId = PathBuf;
+
+#[cfg(not(unix))]
+pub(crate) fn file_id(path: &Path) -> Option<FileId> {
     path.canonicalize().ok()
 }
 
 /// The name of a file before compression.
 fn without_gz(path: &Path) -> PathBuf {
-    if path.extension().is_some_and(|extension| extension == "gz") { path.with_extension("") } else { path.to_path_buf() }
+    if crate::gz::is_named(path) { path.with_extension("") } else { path.to_path_buf() }
 }
 
 /// What a directory of unrotated Zeek logs must hold to be read.
@@ -1162,6 +1168,10 @@ mod plain_log_tests {
         let mut gz = flate2::write::GzEncoder::new(gz, flate2::Compression::fast());
         io::Write::write_all(&mut gz, b"one").unwrap();
         gz.finish().unwrap();
+        std::fs::copy(dir.path().join("a.pcap.gz"), dir.path().join("sub/e.pcap.GZ")).unwrap();
+        fs_write(&dir.path().join("sub/e.pcap"), b"one");
+        let upper = ["sub/e.pcap", "sub/e.pcap.GZ"].map(|name| dir.path().join(name)).to_vec();
+        assert_eq!(without_copies(upper.clone()), upper[..1]);
         // The same content under the same name in another folder can come from another sensor.
         fs_write(&dir.path().join("sub/a.pcap"), b"one");
         let first = dir.path().join("a.pcap");

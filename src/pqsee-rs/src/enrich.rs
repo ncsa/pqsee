@@ -492,6 +492,13 @@ fn scope(internal: bool) -> &'static str {
     if internal { "Internal" } else { "External" }
 }
 
+/// The name of a TLS group in the tables: for a post-quantum one that of the catalog of the run, or else
+/// of the built-in one, whether the log has a name or a number.
+fn group_shown<'a>(entry: Option<&'static Identifier>, builtin: Option<&'static Identifier>, name: &'a str) -> &'a str {
+    let known = |id: Option<&'static Identifier>| id.filter(|id| id.is_post_quantum());
+    known(entry).or(known(builtin)).map_or(name, |id| &id.name)
+}
+
 /// TLS rules of the C++ loader, then the Python code that read its output.
 fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let edu = ctx.edu_only;
@@ -518,8 +525,11 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         };
         // As in the analysis, the number decides.
         let mut number = |code: u16, algorithms: &mut Algorithms| {
-            let entry = || ctx.catalog.code(Protocol::TlsGroup, code.into());
-            *numbers.entry(code).or_insert_with(|| algorithms.id(entry(), "curve", &group_name(code.into())))
+            *numbers.entry(code).or_insert_with(|| {
+                let find = |catalog: &'static Catalog| catalog.code(Protocol::TlsGroup, code.into());
+                let (entry, name) = (find(ctx.catalog), group_name(code.into()));
+                algorithms.id_as(entry, "curve", &name, group_shown(entry, find(Catalog::builtin()), &name))
+            })
         };
         let text = field_str(&curve).filter(|text| !text.is_empty() && *text != "-").unwrap_or(MISSING);
         let curve = match (group_number(&group, &key_share), names.get(text)) {
@@ -528,7 +538,10 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
             (None, None) => {
                 let id = match transition::group_code(text) {
                     Some(code) => number(code, &mut algorithms),
-                    None => algorithms.id(transition::identifier_in(ctx.catalog, "curve", text), "curve", text),
+                    None => {
+                        let entry = transition::identifier_in(ctx.catalog, "curve", text);
+                        algorithms.id_as(entry, "curve", text, group_shown(entry, transition::identifier("curve", text), text))
+                    }
                 };
                 names.insert(text.to_string(), id);
                 id
@@ -769,7 +782,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
 /// with a broken address, number or country is left out: without the bytes it would say something else.
 fn read_table_lines(path: &Path) -> io::Result<Vec<String>> {
     let mut bytes = Vec::new();
-    if path.extension().is_some_and(|e| e == "gz") {
+    if gz::is_named(path) {
         MultiGzDecoder::new(fs::File::open(path)?).read_to_end(&mut bytes)?;
     } else {
         bytes = fs::read(path)?;
@@ -789,19 +802,6 @@ fn read_table_lines(path: &Path) -> io::Result<Vec<String>> {
         eprintln!("Warning: left out {damaged} damaged lines of the ASN table {}. Addresses in them count for no network.", path.display());
     }
     Ok(lines)
-}
-
-/// The rows of the ASN table that the enricher keeps for this run. Rows that lack columns stay, so that
-/// `PyTable` counts them as damaged.
-fn filter_asn_lines(lines: Vec<String>, us_only: bool) -> Vec<String> {
-    lines
-        .into_iter()
-        .filter(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
-            parts.len() < 5
-                || (parts[2] != "0" && parts[2] != "AS0" && (!us_only || py_strip(parts[3]).to_uppercase() == "US"))
-        })
-        .collect()
 }
 
 /// Recursively lists `ssl.*`, `ssh.*` and `x509.*` `.log.gz` files, following
@@ -960,7 +960,7 @@ pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result
 /// that the date range of `pqsee analyze` selected.
 pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options) -> Result<Stats, EnrichError> {
     let filtered = match &options.asn_tsv {
-        Some(path) => Some(filter_asn_lines(read_table_lines(path).map_err(|error| EnrichError(format!("{}: {error}", path.display())))?, options.us_only)),
+        Some(path) => Some(read_table_lines(path).map_err(|error| EnrichError(format!("{}: {error}", path.display())))?),
         None => None,
     };
     // The built-in ranges have no country, so without a table the option would do nothing.
@@ -971,7 +971,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     // networks outside it.
     let asn = match &filtered {
         Some(lines) => {
-            let table = PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only);
+            let table = PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only, options.us_only);
             if table.damaged > 0 {
                 eprintln!("Warning: left out {} rows of the ASN table. A row needs five columns, separated by tabs, with a valid range and network number.", table.damaged);
             }
@@ -1214,9 +1214,7 @@ mod tests {
         let bad = ["8.8.0.0,8.8.255.255,64512,US,Example", "8.8.0.0 8.8.255.255 64512 US Example", "8.8.0.0\t8.8.255.255\t64512"];
         let fine = [good, "9.0.0.0\t9.0.0.255\t0\tNone\tNot routed", "# a comment", ""];
         for us_only in [false, true] {
-            let lines = fine.iter().chain(&bad).map(|line| line.to_string()).collect();
-            let kept = filter_asn_lines(lines, us_only);
-            assert_eq!(PyTable::from_lines(kept.iter().map(String::as_str), false).damaged, bad.len());
+            assert_eq!(PyTable::from_lines(fine.into_iter().chain(bad), false, us_only).damaged, bad.len());
         }
     }
 
@@ -1381,7 +1379,8 @@ mod tests {
         assert_eq!(ends(&ports, "TLS", &format!("X25519MLKEM768,{PQC_POSTURE},1,1,post-quantum")), 1, "{ports}");
         assert_eq!(ends(&ports, "TLS", ",Other,1,0,not-determined"), 2, "{ports}");
         // A fixed label counts by its name too.
-        assert_eq!(ends(&ports, "TLS", &format!("curveSM2MLKEM768,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
+        assert_eq!(ends(&ports, "TLS", &format!("curveSM2MLKEM768,{PQC_POSTURE},1,1,post-quantum")), 1, "{ports}");
+        assert_eq!(ends(&ports, "TLS", &format!("MySM2,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", &format!("example.org,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
         assert_eq!(ends(&ports, "SSH", ",Other,1,0,not-determined"), 1, "{ports}");
         assert_eq!(ends(&domains, "X.509", &format!("ExampleSign,{PQC_POSTURE},2,2,post-quantum-not-nist")), 1, "{domains}");
@@ -1424,6 +1423,26 @@ mod tests {
         let domains = fs::read_to_string(out.join("domains.csv")).unwrap();
         assert!(ports.contains(",x25519,Modern Classical,3,0,transition-quickly"), "{ports}");
         assert!(domains.contains(",ED25519,Modern Classical,2,0,transition-quickly"), "{domains}");
+    }
+
+    #[test]
+    fn a_group_has_one_name() {
+        let custom: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            tls-group,0xfeff,ExampleKEM,other-example,Example,kem,Example,experimental,,local\n").unwrap()));
+        let built_in = Catalog::builtin().code(Protocol::TlsGroup, 0xFE47).unwrap().name.as_str();
+        for (catalog, code, names, end) in [
+            (Catalog::builtin(), 0xFE47, [built_in, built_in], format!("{built_in},{PQC_POSTURE},4,4,post-quantum-not-nist")),
+            (custom, 0xfeff, ["ExampleKEM", "other-example"], format!("ExampleKEM,{PQC_POSTURE},4,4,post-quantum-not-nist")),
+            (custom, 0xFE47, [built_in, built_in], format!("{built_in},Other,4,0,not-determined")),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let [a, b] = names;
+            let log = format!("{{\"curve\":\"{a}\",\"id.resp_p\":443}}\n{{\"curve\":\"{b}\",\"id.resp_p\":443}}\n\
+                {{\"curve\":\"unknown-{code}\",\"id.resp_p\":443}}\n{{\"pqsee.group\":{code},\"id.resp_p\":443}}\n");
+            let out = enriched(dir.path(), &[(Proto::Ssl, log)], Options { min_count: 1, catalog, ..Options::default() }).unwrap();
+            let ports = fs::read_to_string(out.join("ports-services.csv")).unwrap();
+            assert!(ports.lines().count() == 2 && ports.trim_end().ends_with(&end), "{end}: {ports}");
+        }
     }
 
     #[test]
