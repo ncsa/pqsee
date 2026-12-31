@@ -298,5 +298,5 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
 - A setting for the ring size.
 - A kernel filter that skips connections already classified.
 - Putting stripped VLAN tags back into the capture.
-- Parsers for WireGuard, IKEv1 and IKE over TCP.
+- Parsers for WireGuard, also as Tailscale and NetBird use it (planned for the next version), and for IKEv1 and IKE over TCP.
 - An open question: which records count in the percentage of a client offer. The rows `client_*` of the extended report count a record as soon as its list is in the log, also when the list is empty or holds only random GREASE values. Such a record is in `records_with_value`, although it names no algorithm, so the PQC share can be slightly too low. Leaving these records out would change the share against earlier versions.
