@@ -303,6 +303,8 @@ struct Conn {
     ssl: Option<Box<Tls>>,
     ssh: Option<Box<Ssh>>,
     dns: Option<Box<DnsTcp>>,
+    /// The server's side, then the client's.
+    dns_sides: [DnsSide; 2],
     dpd: Option<Dpd>,
     upgrade: Option<Upgrade>,
     /// The first bytes of a side whose SYN is missing, too few to tell the protocol.
@@ -460,6 +462,7 @@ impl Table {
                 ssl: None,
                 ssh: (resp_p == SSH_PORT).then(|| Box::new(Ssh::new(self.zeek, self.features))),
                 dns: (self.features.extended && is_dns_port(resp_p)).then(Box::default),
+                dns_sides: [DnsSide::Unknown(Vec::new()), DnsSide::Unknown(Vec::new())],
                 dpd: Some(Dpd { detects_ssh, ..Dpd::default() }),
                 upgrade: (self.features.extended && !ssl_port && resp_p != SSH_PORT).then(Upgrade::default),
                 undecided: Vec::new(),
@@ -574,11 +577,54 @@ pub(crate) fn uid(created: u64, key: &Key, ts: f64) -> String {
     String::from_utf8(text).expect("ASCII uid")
 }
 
-fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sink: &mut Sink, is_orig: bool, mut chunk: Vec<u8>) -> io::Result<()> {
-    if conn.partial {
-        if !features.extended {
-            return Ok(());
+/// How far one side of a DNS connection without a SYN is known to start at a message.
+enum DnsSide {
+    /// The first bytes, too few to tell.
+    Unknown(Vec<u8>),
+    /// It does, so it is read.
+    Read,
+    /// It starts inside a message.
+    Skip,
+}
+
+/// Hands the DNS parser the bytes of one side, once that side is known to start at a message.
+/// The two sides are independent: the parser needs the queries of the client for nothing.
+fn deliver_dns(conn: &mut Conn, now: f64, sink: &mut Sink, is_orig: bool, chunk: &[u8]) -> io::Result<()> {
+    let Some(dns) = conn.dns.as_mut().filter(|dns| dns.active()) else { return Ok(()) };
+    let mut ctx = Ctx { now, conn: &conn.info, sink, size: conn.orig.size + conn.resp.size };
+    let from_syn = if is_orig { conn.orig.from_syn } else { conn.resp.from_syn };
+    let side = &mut conn.dns_sides[usize::from(is_orig)];
+    match side {
+        DnsSide::Unknown(head) if conn.partial && !from_syn => {
+            head.extend_from_slice(chunk);
+            match dns_start(head, is_orig) {
+                None => Ok(()),
+                Some(true) => {
+                    let head = std::mem::take(head);
+                    *side = DnsSide::Read;
+                    dns.deliver(&mut ctx, is_orig, &head)
+                }
+                Some(false) => {
+                    *side = DnsSide::Skip;
+                    // Only the server's side has the records.
+                    if !is_orig {
+                        conn.dns = None;
+                    }
+                    Ok(())
+                }
+            }
         }
+        DnsSide::Skip => Ok(()),
+        _ => dns.deliver(&mut ctx, is_orig, chunk),
+    }
+}
+
+fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sink: &mut Sink, is_orig: bool, mut chunk: Vec<u8>) -> io::Result<()> {
+    if conn.partial && !features.extended {
+        return Ok(());
+    }
+    deliver_dns(conn, now, sink, is_orig, &chunk)?;
+    if conn.partial {
         // The handshake was not captured, so the stream may start anywhere:
         // only a signature on its first bytes starts an analyzer.
         // A side whose SYN was captured is read from its start, so its analyzers go on.
@@ -589,8 +635,7 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
             // missing, goes on if this side starts as its protocol does. Else it logs what it has.
             let started = conn.dpd.as_ref().is_none_or(|dpd| dpd.size > 0);
             conn.undecided.append(&mut chunk);
-            let dns = if conn.dns.is_some() { dns_start(&conn.undecided, is_orig) } else { Some(false) };
-            if dns.is_none() || (started && !tls_alert(&conn.undecided) && may_start(&conn.undecided)) {
+            if started && !tls_alert(&conn.undecided) && may_start(&conn.undecided) {
                 return Ok(());
             }
             chunk = std::mem::take(&mut conn.undecided);
@@ -607,9 +652,6 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
                 ssh.finish(&mut ctx)?;
                 ended |= started;
             }
-            if dns != Some(true) && let Some(mut dns) = conn.dns.take() {
-                dns.finish(&mut ctx)?;
-            }
             // The connection has its record, so the bytes kept for detection do not start a second one.
             if ended {
                 conn.dpd = None;
@@ -621,15 +663,12 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
         conn.ssl = Some(Box::new(Tls::new(zeek, features)));
     }
     let size = conn.orig.size + conn.resp.size;
-    let Conn { info, ssl, ssh, dns, dpd, upgrade, .. } = conn;
+    let Conn { info, ssl, ssh, dpd, upgrade, .. } = conn;
     let mut ctx = Ctx { now, conn: info, sink, size };
     if let Some(a) = ssl.as_mut().filter(|a| a.active()) {
         a.deliver(&mut ctx, is_orig, &chunk)?;
     }
     if let Some(a) = ssh.as_mut().filter(|a| a.active()) {
-        a.deliver(&mut ctx, is_orig, &chunk)?;
-    }
-    if let Some(a) = dns.as_mut().filter(|a| a.active()) {
         a.deliver(&mut ctx, is_orig, &chunk)?;
     }
     // Extended mode: a ClientHello after a plaintext exchange.
@@ -1018,6 +1057,36 @@ pub(crate) mod tests {
                 table.finish(&mut sink).unwrap();
                 assert_eq!(sink.summary.dnssec, 1, "{with_syn} {split}");
             }
+        }
+        // Neither SYN was captured. Each packet is (from the client, bytes), in the order of arrival.
+        let records = |packets: &[(bool, &[u8])]| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::Native, Features::extended(), 10, false);
+            let mut at = [71, 6];
+            for &(client, bytes) in packets {
+                let seq = at[usize::from(client)];
+                at[usize::from(client)] += bytes.len() as u32;
+                let packet = if client { segment_to(53, seq, ACK, bytes) } else { Segment { sport: 53, ..reply(1000, seq, ACK, bytes) } };
+                table.packet(1.0, &packet, &mut sink).unwrap();
+            }
+            table.finish(&mut sink).unwrap();
+            sink.summary.dnssec
+        };
+        for cut in 1..query.len() {
+            for split in 1..message.len() {
+                // The pieces of the two sides alternate, as with a length in a segment of its own.
+                let pieces = [(true, &query[..cut]), (false, &message[..split]), (true, &query[cut..]), (false, &message[split..])];
+                assert_eq!(records(&pieces), 1, "{cut} {split}");
+            }
+            // The client's side starts inside a query.
+            assert_eq!(records(&[(true, &query[cut..]), (false, &message)]), 1, "{cut}");
+        }
+        // The server's side starts inside a message, before or after a whole query.
+        for cut in 1..message.len() {
+            let rest = [&message[cut..], &message].concat();
+            assert_eq!(records(&[(true, &query), (false, &rest)]), 0, "{cut}");
+            assert_eq!(records(&[(false, &rest), (true, &query)]), 0, "{cut}");
         }
         // Not the start of a message: a capture that begins in the middle.
         assert_eq!(dns_start(&message[3..], false), Some(false));
