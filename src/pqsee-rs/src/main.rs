@@ -247,7 +247,7 @@ enum Command {
         /// Keep only Education/R&E ASNs and .edu domains
         #[arg(long)]
         edu_only: bool,
-        /// Restrict ASN lookup to U.S. (country code US) networks
+        /// Restrict ASN lookup to U.S. (country code US) networks; needs --asn-tsv
         #[arg(long)]
         us_only: bool,
     },

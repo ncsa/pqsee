@@ -182,22 +182,7 @@ struct Algorithm {
 }
 
 fn algorithm(field: &str, label: &str) -> Algorithm {
-    use crate::identifiers::{Catalog, Protocol::*};
-    let catalog = Catalog::builtin();
-    let entry = match field {
-        "curve" => label
-            .strip_prefix("unknown-")
-            .and_then(|n| n.parse().ok())
-            .and_then(|n| catalog.code(TlsGroup, n))
-            .or_else(|| catalog.name(TlsGroup, label)),
-        "kex_alg" => catalog.name(SshKex, label),
-        "host_key_alg" => catalog.name(SshHostkey, label),
-        "certificate.key_alg" | "certificate.sig_alg" => {
-            catalog.oid(label).or_else(|| catalog.name(X509Oid, label))
-        }
-        _ => None,
-    };
-    if let Some(id) = entry {
+    if let Some(id) = crate::transition::identifier(field, label) {
         return Algorithm {
             name: &id.name,
             family: &id.family,
@@ -558,6 +543,71 @@ fn distinguish_classical_unlisted_and_catalog_kinds() {
         kind("certificate.sig_alg", "sha256WithRSAEncryption"),
         "classical"
     );
+}
+
+/// What the scan of a community report writes for a catalogued name still tells its kind, for each entry.
+#[test]
+fn each_catalogued_name_keeps_its_kind() {
+    use crate::identifiers::{Catalog, Protocol};
+    let mut checked = 0;
+    for id in Catalog::builtin().entries().filter(|id| !id.value.contains('*')) {
+        let (fields, value): (&[&'static str], _) = match id.protocol {
+            Protocol::TlsGroup => (&["curve"], &id.name),
+            Protocol::SshKex => (&["kex_alg"], &id.value),
+            Protocol::SshHostkey => (&["host_key_alg"], &id.value),
+            Protocol::X509Oid => (&["certificate.key_alg", "certificate.sig_alg"], &id.value),
+            _ => continue,
+        };
+        for field in fields {
+            let label = crate::analyze::community_label(field, value);
+            assert_eq!(algorithm(field, &label).kind, algorithm(field, value).kind, "{field} {value} as {label}");
+            assert_ne!(algorithm(field, &label).kind, "unclassified", "{field} {value} as {label}");
+            // The fixed labels alone decide the default counts, which the name must not change.
+            let fixed = crate::analyze::summary_verdict(field, Some(value)) == crate::analyze::SummaryVerdict::Pqc;
+            assert_eq!(crate::catalog::CATALOG.is_pq(field, &label), fixed, "{field} {value} as {label}");
+            checked += 1;
+        }
+    }
+    assert!(checked > 1200, "{checked}");
+}
+
+/// The report and its metadata agree on an algorithm that only the identifier catalog has.
+#[test]
+fn the_report_counts_what_its_metadata_counts() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let day = dir.path().join("logs/2026-12-30");
+    std::fs::create_dir_all(&day).unwrap();
+    let file = std::fs::File::create(day.join("ssh.10:00:00-11:00:00.log.gz")).unwrap();
+    let mut log = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    for (exchange, key) in [("bike-l1-sha512", "ssh-mayo2"), ("curve25519-sha256", "ssh-ed25519"), ("private@example.org", "ssh-ed25519")] {
+        writeln!(log, r#"{{"ts":1798624800.0,"id.resp_h":"192.0.2.1","kex_alg":"{exchange}","host_key_alg":"{key}"}}"#).unwrap();
+    }
+    log.finish().unwrap();
+    let output = dir.path().join("out");
+    let options = crate::analyze::Options {
+        input: dir.path().join("logs"),
+        output: Some(output.clone()),
+        start: None,
+        end: None,
+        jobs: 1,
+        enrich: false,
+        min_count: 50,
+        asn_tsv: None,
+        extended: Some(crate::identifiers::Catalog::builtin()),
+    };
+    assert!(crate::analyze::run(&options).is_ok());
+    let report = write_report(&output, &Capture::default(), || Some(Location::default())).unwrap().unwrap();
+    assert!(report.csv.contains("SSH,hybrid_key_exchange,3,3,1,33.333333,1,0,"), "{}", report.csv);
+    assert!(report.csv.contains("SSH,host_key,3,3,1,33.333333,"), "{}", report.csv);
+    assert!(report.csv.contains(",bike-l1-sha512 (OQS),BIKE,kem,OQS,experimental,1,"), "{}", report.csv);
+    assert!(!report.csv.contains("private"));
+    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3"] {
+        assert!(report.metadata_csv.contains(line), "{line}\n{}", report.metadata_csv);
+    }
+    // The default counts stay those of the fixed labels.
+    let daily = std::fs::read_to_string(output.join("daily-adoption.csv")).unwrap();
+    assert!(daily.contains("TOTAL,1,SSH,hybrid_key_exchange,3,3,0,"), "{daily}");
 }
 
 #[test]

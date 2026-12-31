@@ -262,27 +262,29 @@ const LEGACY_KEYWORDS: [&str; 9] = [
 
 pub const PQC_POSTURE: &str = "PQC / Hybrid";
 
-/// Port of `enrich.classify_posture`.
+/// The posture of an algorithm name. Only the catalogs decide what is PQC: a part of the name, such as
+/// the vendor's domain after `@`, does not.
 pub fn classify_posture(field: &str, value: &str) -> &'static str {
     // The same catalog as the transition column of these tables, so the two agree. Zeek names code points
     // by version: Zeek 8 logs curveSM2MLKEM768 as unknown-4590, which the catalog finds too.
-    if CATALOG.is_pq(field, value) || transition::classify(field, value).is_some_and(|v| v.priority.is_post_quantum()) {
+    let verdict = transition::classify(field, value);
+    if verdict.is_some_and(|v| v.priority.is_post_quantum()) {
         return PQC_POSTURE;
     }
     if value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
         return "Other";
     }
+    let algorithm = value.split('@').next().unwrap_or(value);
     if LEGACY_KEYWORDS.contains(&value)
-        || ["SHA1", "MD5", "RC4", "3DES", "NULL", "ANON"].iter().any(|token| value.contains(token))
+        || ["SHA1", "MD5", "RC4", "3DES", "NULL", "ANON"].iter().any(|token| algorithm.contains(token))
     {
         return "Legacy / Weak";
     }
-    let low = value.to_lowercase();
-    if ["mlkem", "kyber", "sntrup", "mldsa", "slh", "falcon", "sphincs", "ml-kem", "ml-dsa", "mceliece", "frodo"]
-        .iter()
-        .any(|token| low.contains(token))
-    {
-        return PQC_POSTURE;
+    // A name that only looks post-quantum is not counted anywhere, but it is not classical either.
+    let low = algorithm.to_lowercase();
+    let looks_pqc = ["mlkem", "kyber", "sntrup", "mldsa", "slh", "falcon", "sphincs", "ml-kem", "ml-dsa", "mceliece", "frodo"];
+    if verdict.is_some_and(|v| v.label == UNLISTED) && looks_pqc.iter().any(|token| low.contains(token)) {
+        return "Other";
     }
     "Modern Classical"
 }
@@ -353,7 +355,16 @@ mod tests {
         assert_eq!(classify_posture("curve", "unknown-4593"), "Other");
         assert_eq!(classify_posture("kex_alg", "diffie-hellman-group1-sha1"), "Legacy / Weak");
         assert_eq!(classify_posture("kex_alg", "mlkem768x25519-sha256"), PQC_POSTURE);
-        assert_eq!(classify_posture("curve", "X25519MLKEM1024"), PQC_POSTURE);
+        // Unlike the first analyzer, which went by parts of a name.
+        assert_eq!(classify_posture("curve", "X25519MLKEM1024"), "Other");
+        for (field, name) in [
+            ("kex_alg", "curve25519-sha256@falcon.example"),
+            ("host_key_alg", "ssh-ed25519@mldsa.example"),
+            ("kex_alg", "private@kyber.example"),
+            ("kex_alg", "private@SHA1.example"),
+        ] {
+            assert_eq!(classify_posture(field, name), "Modern Classical", "{name}");
+        }
         assert_eq!(classify_posture("curve", "-"), "Modern Classical");
     }
 }

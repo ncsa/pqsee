@@ -130,9 +130,10 @@ fn endorsed(id: &Identifier) -> Priority {
     if id.endorsed_by.iter().any(|program| program == "NIST") { Priority::Pqc } else { Priority::PqcNotNist }
 }
 
-fn catalogued(field: &str, value: &str) -> Option<&'static Identifier> {
+/// The entry of the identifier catalog for a logged value, post-quantum or classical.
+pub fn identifier(field: &str, value: &str) -> Option<&'static Identifier> {
     let catalog = Catalog::builtin();
-    let id = match field {
+    match field {
         "curve" => match value.strip_prefix("unknown-") {
             Some(code) => catalog.code(Protocol::TlsGroup, code.parse().ok()?),
             None => catalog.name(Protocol::TlsGroup, value),
@@ -143,8 +144,11 @@ fn catalogued(field: &str, value: &str) -> Option<&'static Identifier> {
             catalog.oid(value).or_else(|| catalog.name(Protocol::X509Oid, value))
         }
         _ => None,
-    };
-    id.filter(|id| id.is_post_quantum())
+    }
+}
+
+fn catalogued(field: &str, value: &str) -> Option<&'static Identifier> {
+    identifier(field, value).filter(|id| id.is_post_quantum())
 }
 
 /// The verdict on a logged algorithm name, or `None` where the record names none.

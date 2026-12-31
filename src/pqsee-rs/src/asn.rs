@@ -268,6 +268,8 @@ mod tests {
         let PyLookup::Range(i) = table.lookup("163.253.1.1".parse().unwrap()) else { panic!() };
         assert_eq!(table.range(i).asn, "AS11537");
         assert_eq!(table.range(i).eco, "R&E");
+        // A table that the filters emptied names nothing.
+        assert_eq!(PyTable::from_lines([], false).lookup("163.253.1.1".parse().unwrap()), PyLookup::Unmapped);
         // Shared address space belongs to no organization.
         assert_eq!(table.lookup("100.64.1.1".parse().unwrap()), PyLookup::Unmapped);
     }

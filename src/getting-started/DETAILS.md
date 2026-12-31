@@ -624,7 +624,7 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 
 The first four tables end with a `transition` column, the priority of the algorithm in that row.
 
-These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains) and `--us-only` (networks that the table places in the United States). PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
+These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains) and `--us-only` (networks that the table places in the United States, so it needs `--asn-tsv`). PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 
 ### Community reports
 

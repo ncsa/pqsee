@@ -751,6 +751,10 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         }
         _ => None,
     };
+    // The built-in ranges have no country, so without a table the option would do nothing.
+    if options.us_only && filtered.is_none() {
+        return Err(EnrichError("--us-only needs a table of networks with their countries. Give one with --asn-tsv.".into()));
+    }
     let cpp_asn = match (&filtered, has_tls) {
         (Some(lines), true) => CppTable::from_lines(lines.iter().map(String::as_str)),
         _ => CppTable::empty(),
@@ -915,6 +919,20 @@ mod tests {
         let rows = apply_k_anon(&counter, 1..3, 50);
         assert_eq!(rows[0], (vec![s("TLS"), s("a.com"), s("Other"), s("x25519")], 60));
         assert_eq!(rows[1], (vec![s("TLS"), s("Other (<50)"), s("Other"), s("x25519")], 7));
+    }
+
+    #[test]
+    fn us_only_needs_a_table_with_countries() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = |table: &Path, out: &str| {
+            let options = Options { us_only: true, asn_tsv: Some(table.to_path_buf()), ..Options::default() };
+            enrich_files(&[], &dir.path().join(out), &options).map(|_| ())
+        };
+        let table = dir.path().join("asn.tsv");
+        assert!(run(&table, "a").unwrap_err().to_string().contains("--asn-tsv"));
+        assert!(!dir.path().join("a").exists());
+        fs::write(&table, "8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n").unwrap();
+        assert!(run(&table, "b").is_ok());
     }
 
     #[test]

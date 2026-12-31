@@ -315,19 +315,33 @@ fn public_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, st
     }
 }
 
-/// As [`public_label`]; with `name_oids`, an OID that only the built-in
-/// identifier catalog names keeps that name instead of `(unlisted)`. The PQC
-/// counts stay those of the fixed labels; the community report, which counts
-/// with the catalog, needs the name.
-fn certificate_label(value: &Option<Val>, allowed: &Labels, name_oids: bool) -> Result<Cow<'static, str>, ScanError> {
-    let label = public_label(value, allowed)?;
-    if let (true, UNLISTED, Some(Val::Str(text))) = (name_oids, label.as_ref(), value)
-        && let Some(entry) = Catalog::builtin().oid(text)
-        && !allowed.contains_key(entry.name.as_str())
-    {
-        return Ok(Cow::Borrowed(entry.name.as_str()));
+/// The names that only the built-in identifier catalog has, for a run that counts with it.
+///
+/// The PQC counts stay those of the fixed labels; the community report, which counts with the
+/// catalog, needs the name in place of `(unlisted)`. Each value is looked up once.
+#[derive(Default)]
+struct CatalogNames(HashMap<(&'static str, String), Option<&'static str>>);
+
+impl CatalogNames {
+    fn name(&mut self, field: &'static str, label: Cow<'static, str>, value: &Option<Val>) -> Cow<'static, str> {
+        let (UNLISTED, Some(text)) = (label.as_ref(), value.as_ref().and_then(Val::as_str)) else { return label };
+        let name = self.0.entry((field, text.to_string())).or_insert_with(|| {
+            let id = transition::identifier(field, text)?;
+            // A name that the fixed labels hold would change their counts.
+            let fixed = CATALOG.field(field)?;
+            [&id.name, &id.value].into_iter().chain(&id.aliases).map(String::as_str).find(|name| !fixed.contains_key(name))
+        });
+        name.map_or(label, Cow::Borrowed)
     }
-    Ok(label)
+}
+
+/// The label of a value in the tables of a community report.
+#[cfg(test)]
+pub(crate) fn community_label(field: &'static str, value: &str) -> Cow<'static, str> {
+    let value = Some(Val::Str(Cow::Borrowed(value)));
+    let labels = CATALOG.field(field).unwrap();
+    let label = if field == "curve" { tls_label(&value, labels) } else { public_label(&value, labels) };
+    CatalogNames::default().name(field, label.unwrap(), &value)
 }
 
 /// How the printed PQC adoption summary counts one algorithm field of a record.
@@ -387,15 +401,20 @@ pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, Su
 static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TLS_SCREEN).unwrap());
 static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
 
-fn scan(archive: &Archive, name_oids: bool) -> Result<Counts, Failure> {
-    scan_archive(archive, name_oids).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
+fn scan(archive: &Archive, catalog_names: bool) -> Result<Counts, Failure> {
+    scan_archive(archive, catalog_names).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
 }
 
-fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError> {
+fn scan_archive(archive: &Archive, catalog_names: bool) -> Result<Counts, ScanError> {
     archive.check()?;
     let mut n = Counts { hours: 1, ..Counts::default() };
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
     let catalog = &*CATALOG;
+    let mut names = catalog_names.then(CatalogNames::default);
+    let mut named = |field, label, value: &Option<Val>| match &mut names {
+        Some(names) => names.name(field, label, value),
+        None => label,
+    };
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
     let (mut curves, mut exchanges, mut host_keys, mut signatures) = (Names::default(), Names::default(), Names::default(), Names::default());
 
@@ -413,7 +432,7 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
                 let key = vec![
                     tls_label(&version, &catalog.version)?,
                     tls_label(&cipher, &catalog.cipher)?,
-                    tls_label(&curve, &catalog.curve)?,
+                    named("curve", tls_label(&curve, &catalog.curve)?, &curve),
                     Cow::Borrowed(if established { "true" } else { "false" }),
                 ];
                 *hist.entry(key).or_default() += 1;
@@ -423,8 +442,8 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
                     parse_row(line, &["kex_alg", "host_key_alg", "id.resp_h"]).map_err(|_| ScanError)?;
                 exchanges.add(&kex);
                 host_keys.add(&host_key);
-                let kex = public_label(&kex, &catalog.kex_alg)?;
-                let host_key = public_label(&host_key, &catalog.host_key_alg)?;
+                let kex = named("kex_alg", public_label(&kex, &catalog.kex_alg)?, &kex);
+                let host_key = named("host_key_alg", public_label(&host_key, &catalog.host_key_alg)?, &host_key);
                 if catalog.host_key_alg.get(host_key.as_ref()) == Some(&true) {
                     n.pq_host_with_hybrid += u64::from(catalog.kex_alg.get(kex.as_ref()) == Some(&true));
                     match responder {
@@ -448,8 +467,8 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
                 .map_err(|_| ScanError)?;
                 signatures.add(&sig_alg);
                 let key = vec![
-                    certificate_label(&key_alg, &catalog.cert_key_alg, name_oids)?,
-                    certificate_label(&sig_alg, &catalog.cert_sig_alg, name_oids)?,
+                    named("certificate.key_alg", public_label(&key_alg, &catalog.cert_key_alg)?, &key_alg),
+                    named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
                 ];
                 if let Some(verdict) = transition::certificate_key_fields(&[key_alg, key_type, curve, key_length]) {
                     *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
