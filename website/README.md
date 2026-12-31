@@ -20,6 +20,7 @@ Before publishing:
 - The sovereign tables come from `python3 website/tools/make-sovereign.py v1.1.0`. Run it again with each release, and check the 167 in the text. Before the tag exists, use `v1.1.0=next`.
 - Text follows the cao-writing-style skill. Keep the three quotes word for word.
 - Do not name anything `qc…`: ad blockers hide it, because the Quantcast cookie banner uses that prefix.
+- `tls-groups.php` has the TLS group names of the catalog, for `connection.php`. Run `python3 website/tools/make-groups.py` for each release.
 - The connection note reads `connection.php`, adapted from `tls-check.php` of the PQC dashboard. On 2026-12-24 the web server ran OpenSSL 1.1.1k, which has no post-quantum key exchange, so all visitors see "classical". The note changes by itself if the server gets OpenSSL 3.5 and reports the group. The local preview shows "could not be checked".
 - The cover animation always starts by itself, at half speed when the visitor asks for reduced motion (on Windows, "Animation effects" off).
 - The world map in "Sovereign algorithms" comes from `tools/make-map.py`; run it after `tools/make-sovereign.py` for a new release. The outlines are the public-domain Natural Earth 1:110m countries.

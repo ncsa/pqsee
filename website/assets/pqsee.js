@@ -103,7 +103,7 @@
   }
   const cap = $('#capture-chart');
   bars(cap, table(cap).map(r => ({ name: r[0], n: +r[1], of: +r[2], alg: r[3], v: r[1] / r[2] * 100 })), 100,
-    r => `${r.v.toFixed(1)}%  (${r.n}/${r.of})`, r => [`${r.n} of ${r.of} post-quantum`, `Most common: ${r.alg}`]);
+    r => `${r.v.toFixed(1)}%  (${r.n}/${r.of})`, r => [`${r.n} of ${r.of} post-quantum`, `Most common post-quantum algorithm: ${r.alg}`]);
   const cat = $('#catalog-chart');
   if (cat) bars(cat, table(cat).map(r => ({ name: r[0], v: +r[1] })), 553, r => String(r.v), r => [`${r.v} of 1,299 identifiers`]);
 
@@ -376,7 +376,7 @@
   let moved = false;
   for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { moved = true; }, { once: true, passive: true });
   show('', 'Checking your connection to this page (illinois.edu)', ['This takes a moment.']);
-  const unknown = () => show('', `${HERE} could not be checked`, ['The server did not report which key exchange the connection uses.']);
+  const unknown = group => show('', `${HERE} could not be checked`, typeof group === 'string' && group ? ['The server reported a key exchange that this check does not know: ', [group], '.'] : ['The server did not report which key exchange the connection uses.']);
   fetch(SOURCE, { cache: 'no-store', credentials: 'omit' })
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
     .then(d => {
@@ -392,7 +392,7 @@
       else if (d.kex === 'classical') show('classical', `${HERE} uses classical cryptography`, [
         'Your browser and this server agreed on ', ...(d.group ? [[d.group], ', a classical key exchange,'] : [curve ? 'elliptic-curve Diffie-Hellman (ECDHE) key exchange' : 'a classical key exchange']), ...rest,
         ...(d.server_pqc === false ? [' The server does not support post-quantum key exchange yet, so all visitors get this result. It does not tell you whether your browser supports it.'] : [])]);
-      else unknown();
+      else unknown(d.group);
       if (d.kex === 'pqc' || d.kex === 'classical') {
         document.dispatchEvent(new CustomEvent('pq-connection', { detail: { pq: d.kex === 'pqc', name: d.group || (curve ? 'ECDHE' : d.cipher.split('-')[0]) } }));
         wire(d.kex === 'pqc' ? 'Post-quantum key exchange' : 'Classical key exchange', d.group || (curve ? 'ECDHE' : d.cipher.split('-')[0]), d.cipher);

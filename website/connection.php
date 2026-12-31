@@ -20,8 +20,11 @@ $old = preg_match('~^OpenSSL/(\d+\.\d+)~', $get("SSL_VERSION_LIBRARY"), $m) === 
 
 $kex = "unknown";
 if ($get("SSL_PROTOCOL") !== "") {
-    if ($group !== "") $kex = preg_match("/mlkem|kyber|sntrup/i", $group) === 1 ? "pqc" : "classical";
-    elseif ($old) $kex = "classical";
+    // Names of the PQSee catalog. A group that is not in it stays unknown.
+    $known = require __DIR__ . "/tls-groups.php";
+    $name = preg_replace("/[^a-z0-9]/", "", strtolower($group));
+    if (isset($known["pqc"][$name]) || preg_match("/mlkem|kyber|sntrup/", $name) === 1) $kex = "pqc";
+    elseif (isset($known["classical"][$name]) || $old) $kex = "classical";
 }
 echo json_encode([
     "kex" => $kex,

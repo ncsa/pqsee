@@ -217,7 +217,8 @@ writes. It has two references:
 
 Both give messages. `compare.py` pairs them into negotiations by the rules of RFC 7296,
 without code from PQSee: a response belongs to the last request that has a key for the
-method it takes, in any order of the packets. The script compares the time, the addresses and ports, the key exchanges, the cipher and its
+method it takes, in any order of the packets. As PQSee does, it waits one second for the rest
+of an exchange, and takes the same exchange a minute after its last message as a new one. The script compares the time, the addresses and ports, the key exchanges, the cipher and its
 key length, the PRF, the integrity algorithm, the sizes of both keys, and the support for
 preshared keys and for additional key exchanges.
 

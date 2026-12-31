@@ -159,10 +159,10 @@ fn punycode(label: &str) -> Option<String> {
     Some(format!("xn--{out}"))
 }
 
-/// The labels of a host name in lower case, with international ones in Punycode. `None` for a name
-/// that can be written in several ways, with separate accents, Hangul parts or wide letters: its
-/// suffix would not be found, and unrelated domains below it would count as one. No label has over 63 letters.
-fn labels(host: &str) -> Option<Vec<String>> {
+/// The labels of a host name in lower case, with international ones in Punycode. `None` for a label
+/// that can be written in several ways, with separate accents, Hangul parts or wide letters, and for
+/// one with over 63 letters, which no name has.
+fn labels(host: &str) -> Vec<Option<String>> {
     let several = |c: char| matches!(u32::from(c), 0x300..=0x36F | 0x1100..=0x11FF | 0x3099 | 0x309A | 0xF900..=0xFAFF | 0xFB00..=0xFB4F | 0xFF01..=0xFFEF);
     let parts = host.split(DOTS).filter(|part| !part.is_empty());
     parts.map(|part| {
@@ -174,30 +174,43 @@ fn labels(host: &str) -> Option<Vec<String>> {
     }).collect()
 }
 
-/// The public suffix and the label before it; a name that is itself a suffix stays as it is.
+/// The public suffix and the label before it; a name that is itself a suffix stays as it is. A label of
+/// unclear spelling does not matter before them. In them, or where a suffix could have it, the result is
+/// `None`: unrelated domains below a suffix that is not found would count as one.
 fn registered_domain(host: &str) -> Option<String> {
-    let parts = labels(host)?;
-    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let parts = labels(host);
     let n = parts.len();
     if n < 2 {
         return None;
     }
     let mut suffix = 1;
-    if let Some(rules) = SUFFIXES.get(parts[n - 1]) {
+    if let Some(rules) = SUFFIXES.get(parts[n - 1].as_deref()?) {
+        let mut known = parts[n - 1].clone()?;
         // The longest rule applies, unless an exception (`!`) names the domain. No rule has over four labels.
         for labels in 2..=n.min(4) {
-            let name = parts[n - labels..].join(".");
-            if rules.contains(format!("!{name}").as_str()) {
+            let any = rules.contains(format!("*.{known}").as_str());
+            let Some(label) = &parts[n - labels] else {
+                let end = format!(".{known}");
+                if rules.iter().any(|rule| rule.strip_suffix(&end).is_some_and(|rest| rest != "*")) {
+                    return None;
+                }
+                if any {
+                    suffix = labels;
+                }
+                break;
+            };
+            known = format!("{label}.{known}");
+            if rules.contains(format!("!{known}").as_str()) {
                 suffix = labels - 1;
                 break;
             }
-            let any = format!("*.{}", parts[n - labels + 1..].join("."));
-            if rules.contains(name.as_str()) || rules.contains(any.as_str()) {
+            if any || rules.contains(known.as_str()) {
                 suffix = labels;
             }
         }
     }
-    Some(parts[n - (suffix + 1).min(n)..].join("."))
+    let parts: Option<Vec<&str>> = parts[n - (suffix + 1).min(n)..].iter().map(Option::as_deref).collect();
+    Some(parts?.join("."))
 }
 
 /// `enrich.extract_etld1`: registered domain (eTLD+1) and ecosystem label.
@@ -1099,6 +1112,28 @@ mod tests {
         // The same name with a separate accent. Its suffix may be in the table in another form.
         assert_eq!((cpp_extract_etld1("a.b\u{e5}tsfjord.no").as_deref(), cpp_extract_etld1("a.ba\u{30a}tsfjord.no")), (Some("a.xn--btsfjord-9za.no"), None));
         assert_eq!(py_extract_etld1("a.ba\u{30a}tsfjord.no").0, "(other)");
+        // Before the registered domain, the spelling does not matter.
+        for (host, domain) in [
+            ("cafe\u{301}.example.org", Some("example.org")),
+            ("ba\u{30a}tsfjord.a.example.co.uk", Some("example.co.uk")),
+            ("ba\u{30a}t.example.no", Some("example.no")),
+            // `*.ck` is a rule and `!www.ck` an exception.
+            ("a.cafe\u{301}.b.ck", None),
+            ("cafe\u{301}.a.b.ck", Some("a.b.ck")),
+            ("a.\u{FF57}ww.ck", None),
+            // In the domain, before a suffix, and where a longer suffix could be.
+            // `*.sch.uk` and `våler.hedmark.no` are suffixes, without one for `sch.uk` or `hedmark.no`.
+            ("a.cafe\u{301}.sch.uk", None),
+            ("a.va\u{30a}ler.hedmark.no", None),
+            ("cafe\u{301}.org", None),
+            ("a.cafe\u{301}.co.uk", None),
+            ("a.\u{FF43}o.uk", None),
+            ("example.cafe\u{301}", None),
+        ] {
+            assert_eq!(cpp_extract_etld1(host).as_deref(), domain, "{host}");
+            assert_eq!(py_extract_etld1(host).0, domain.unwrap_or("(other)"), "{host}");
+        }
+        assert_eq!(cpp_extract_etld1(&format!("{}.example.com", "\u{4e00}".repeat(100))).as_deref(), Some("example.com"));
         // No overflow, and no long search in a field that is no name.
         assert!(punycode(&"\u{10FFFF}a".repeat(31)).is_some());
         assert_eq!(cpp_extract_etld1(&format!("{}.com", "\u{4e00}".repeat(100_000))), None);

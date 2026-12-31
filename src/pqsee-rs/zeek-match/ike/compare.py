@@ -10,15 +10,18 @@ and HLTO its analyzer, compiled with
 Both references give messages. Neither pairs a request with its response, so this script does, by the
 rules of RFC 7296 and without code of PQSee. A response answers the request that has a key for the method
 that it takes. A message that the capture cut off is left out here. If a side has no whole message, its
-fields are not compared. The exit status is 1 if a record differs from tshark, or from Zeek
+fields are not compared. PQSee waits one second for the rest of an exchange and forgets
+it after a minute, so the script does too. The exit status is 1 if a record differs from tshark, or from Zeek
 where Zeek read the messages that tshark read. It is not 0 either if a program fails or a file is missing.
 """
-import glob, gzip, json, os, subprocess, sys, tempfile
+import bisect, calendar, glob, gzip, itertools, json, os, subprocess, sys, tempfile, time
+from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SA_INIT, PPK, INTERMEDIATE = 34, {16435, 16445}, 16438
-# How long PQSee waits for the rest of an exchange after a response, in seconds.
-WAIT = 1.0
+# Times are whole microseconds. PQSee waits this long for the rest of an exchange after a response, and
+# forgets a negotiation this long after its last message, or after the end of that wait. Both end at the limit.
+WAIT, FORGET = 1_000_000, 60_000_000
 
 
 def run(*command, **options):
@@ -35,7 +38,7 @@ def message(ts, src, sport, dst, dport, spi, response, proposals, share, notifie
     every = [t for transforms in ike for t in transforms]
     first = lambda kind: next((t for t in every if t[0] == kind), None)
     unique = lambda kinds: list(dict.fromkeys(t[1] for t in every if t[0] in kinds))
-    return dict(ts=round(ts, 5), src=src, sport=sport, dst=dst, dport=dport, spi=spi, response=response, proposals=len(ike),
+    return dict(ts=ts, src=src, sport=sport, dst=dst, dport=dport, spi=spi, response=response, proposals=len(ike),
                 methods=unique({4}), more=[n for n in unique(range(6, 13)) if n], cipher=first(1), prf=first(2), integrity=first(3),
                 share=share, ppk=bool(PPK & set(notifies)), intermediate=INTERMEDIATE in notifies, cut=False)
 
@@ -62,7 +65,7 @@ def zeek(capture, package, hlto):
                 proposals.append((row['proposals'][len(proposals)], transforms))
                 transforms = []
         share = tuple(map(int, row['share'].split())) or None
-        found.append(message(row['ts'], row['src'], row['sport'], row['dst'], row['dport'], row['spi'], row['response'], proposals, share, row['notifies']))
+        found.append(message(None, row['src'], row['sport'], row['dst'], row['dport'], row['spi'], row['response'], proposals, share, row['notifies']))
     return found
 
 
@@ -107,18 +110,26 @@ def tshark(capture):
                 proposals.append((int(dict(plain(proposal))['prop.protoid']), transforms))
         ip, udp = dict(layers.get('ip') or layers['ipv6']), dict(layers['udp'])
         kind = 'ip' if 'ip' in layers else 'ipv6'
-        found.append(message(float(frame['frame.time_epoch']) if '-' not in frame['frame.time_epoch'] else when(frame['frame.time_epoch']),
+        found.append(message(when(frame['frame.time_epoch']),
                              ip[kind + '.src'], int(udp['udp.srcport']), ip[kind + '.dst'], int(udp['udp.dstport']),
                              head['ispi'].replace(':', ''), flags['flag_r'] in ('1', True), proposals, share, notifies))
-        found[-1] |= {'cut': cut, 'size': int(udp['udp.length'])}
+        found[-1] |= {'cut': cut, 'size': int(udp['udp.length']), 'frame': int(frame['frame.number'])}
     return found
 
 
 def when(text):
-    """`frame.time_epoch` is a date in UTC in the JSON of some versions."""
-    import datetime
-    whole, _, rest = text.rstrip('Z').partition('.')
-    return datetime.datetime.fromisoformat(whole + '+00:00').timestamp() + float('0.' + (rest or '0'))
+    """Microseconds. `frame.time_epoch` is a date in UTC in the JSON of some versions."""
+    if '-' in text[1:]:
+        whole, _, rest = text.rstrip('Z').partition('.')
+        text = f"{calendar.timegm(time.strptime(whole.replace(' ', 'T'), '%Y-%m-%dT%H:%M:%S'))}.{rest or 0}"
+    return round(Decimal(text) * 1_000_000)
+
+
+def clock(capture):
+    """The latest time up to each packet of the capture. Any packet moves the clock, but not back."""
+    out = run('tshark', '-r', capture, '-T', 'fields', '-e', 'frame.time_epoch').stdout
+    times = [when(line.strip()) for line in out.splitlines()]
+    return list(itertools.accumulate(times, max))
 
 
 def answered(requests, method):
@@ -135,25 +146,53 @@ def answered(requests, method):
     return None
 
 
-def negotiations(messages):
-    """The records, and what is unknown: for a record, the times that the first copy of its response can have,
-    and whether a request was only seen in part. `None` for a negotiation whose responses were all cut off."""
-    groups, rows = {}, []
+def separate(messages, clock):
+    """The negotiations: messages between the same ends with the same SPI, until PQSee has forgotten them."""
+    now = lambda m: clock[m['frame'] - 1]
+    accepts = lambda m: m['response'] and m['proposals'] == 1 and len(m['methods']) == 1 and not m['cut']
+    open_, done = {}, []
     for m in messages:
-        groups.setdefault((frozenset([(m['src'], m['sport']), (m['dst'], m['dport'])]), m['spi']), []).append(m)
-    for ends, group in groups.items():
+        ends = frozenset([(m['src'], m['sport']), (m['dst'], m['dport'])]), m['spi']
+        g = open_.get(ends)
+        if g and g['wait'] is not None and g['wait'] <= now(m):
+            # The first packet at or after the end of the wait ended it.
+            g['due'], g['wait'] = clock[bisect.bisect_left(clock, g['wait'])] + FORGET, None
+        if g is None or g['wait'] is None and g['due'] <= now(m):
+            g = open_[ends] = {'messages': [], 'wait': None, 'due': 0, 'response': None}
+            done.append((ends, g['messages']))
+        g['messages'].append(m)
+        started = g['response'] is None and accepts(m)
+        if started:
+            g['response'] = m
+        if (started or g['wait'] is not None) and not answered([q for q in g['messages'] if not q['response']], g['response']['methods'][0]):
+            g['wait'] = now(m) + WAIT if started else g['wait']
+        else:
+            g['wait'], g['due'] = None, now(m) + FORGET
+    return done
+
+
+def negotiations(messages, clock):
+    """The records, and what is unknown: for a record, the times that the first copy of its response can have,
+    and whether a request was only seen in part. Without a record, the times that it can have, and whether there
+    has to be one, for a negotiation whose response was cut off."""
+    now, rows = lambda m: clock[m['frame'] - 1], []
+    for ends, group in separate(messages, clock):
         accepts = lambda m: m['response'] and not m['cut'] and m['proposals'] == 1 and len(m['methods']) == 1
         at = next((i for i, m in enumerate(group) if accepts(m)), None)
         if at is None:
             rows.append((ends, None, [m['ts'] for m in group if m['response'] and m['cut']], False))
             continue
         m = group[at]
+        parts = [c for c in group[:at] if c['response'] and c['cut']]
+        if any(now(c) + WAIT <= now(m) for c in parts):
+            # The wait for a better copy of the response may have ended before this one.
+            rows.append((ends, None, [c['ts'] for c in [*parts, m]], True))
+            continue
         asked = lambda part: [q for q in part if not q['response']]
         # The request can come after its response, when two processors or sensors recorded them.
-        requests, clock = asked(group[:at]), m['ts']
+        requests = asked(group[:at])
         for later in group[at + 1:]:
-            clock = max(clock, later['ts'])
-            if answered(requests, m['methods'][0]) or clock > m['ts'] + WAIT:
+            if answered(requests, m['methods'][0]) or now(later) >= now(m) + WAIT:
                 break
             requests += asked([later])
         q = answered(requests, m['methods'][0])
@@ -166,10 +205,9 @@ def negotiations(messages):
             # Refused. RFC 7296, 1.2: the initiator then has to offer the same again.
             last = [c for c in requests if not c['cut']][-1]
             row |= {'offers': last['methods'], 'more_offers': last['more']}
-        times = [c['ts'] for c in group[:at] if c['response'] and c['cut'] and c['ts'] >= m['ts'] - WAIT]
         # A request that was cut off, and is no copy of a whole one by its size, may be the one that was answered.
         sizes = {c['size'] for c in requests if not c['cut']}
-        rows.append((ends, row, times, any(c['cut'] and not c['response'] and c['size'] not in sizes for c in group)))
+        rows.append((ends, row, [c['ts'] for c in parts], any(c['cut'] and not c['response'] and c['size'] not in sizes for c in group)))
     return rows
 
 
@@ -187,7 +225,7 @@ def placed(by_zeek, by_tshark):
         if not other['cut']:
             if not left or any(left[0][k] != other[k] for k in ('src', 'sport', 'dst', 'dport', 'spi', 'response')):
                 return None
-            rows.append(left.pop(0) | {k: other[k] for k in ('ts', 'size')})
+            rows.append(left.pop(0) | {k: other[k] for k in ('ts', 'size', 'frame')})
         else:
             rows.append(other)
     return None if left else rows
@@ -200,7 +238,7 @@ def pqsee(program, capture):
         for path in glob.glob(work + '/logs/*/ike.*.gz'):
             for line in gzip.open(path, 'rt'):
                 r = json.loads(line)
-                row = {'ts': round(r['ts'], 5), 'orig': (r['id.orig_h'], r['id.orig_p']), 'resp': (r['id.resp_h'], r['id.resp_p'])}
+                row = {'ts': round(r['ts'] * 1_000_000), 'orig': (r['id.orig_h'], r['id.orig_p']), 'resp': (r['id.resp_h'], r['id.resp_p'])}
                 row |= {short: r.get(name) for short, name in NAMES.items()}
                 rows.append(row)
     return rows
@@ -220,7 +258,7 @@ def same(ours, theirs):
         found = next((r for r in left if fits(r)), None)
         if found is not None:
             left.remove(found)
-        elif row is not None:
+        elif row is not None or half:
             return False
     return not left
 
@@ -234,19 +272,19 @@ def main():
             sys.exit(f'{path}: no such file')
     failed = total = 0
     for capture in map(os.path.abspath, captures):
-        by_tshark, by_zeek = tshark(capture), zeek(capture, package, hlto)
-        ours, reference = pqsee(program, capture), negotiations(by_tshark)
+        by_tshark, by_zeek, times = tshark(capture), zeek(capture, package, hlto), clock(capture)
+        ours, reference = pqsee(program, capture), negotiations(by_tshark, times)
         verdicts = {'tshark': same(ours, reference)}
         # The analyzer gives no event for a message that it cannot read to the end.
         rows = placed(by_zeek, by_tshark)
-        verdicts['zeek'] = None if rows is None else same(ours, negotiations(rows))
+        verdicts['zeek'] = None if rows is None else same(ours, negotiations(rows, times))
         total += len(ours)
         bad = False in verdicts.values()
         failed += bad
         words = {True: 'same', False: 'DIFFERS', None: f'read {len(by_zeek)} of {len(by_tshark)} messages'}
         print('FAIL' if bad else 'PASS', os.path.basename(capture), len(ours), 'records;', '; '.join(f'{k}: {words[v]}' for k, v in verdicts.items()))
         if bad:
-            print('  pqsee ', ours, '\n  tshark', reference, '\n  zeek  ', rows is not None and negotiations(rows))
+            print('  pqsee ', ours, '\n  tshark', reference, '\n  zeek  ', rows is not None and negotiations(rows, times))
     print(f'{len(captures)} captures, {total} records, {failed} failed')
     return failed > 0
 

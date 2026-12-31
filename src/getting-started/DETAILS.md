@@ -650,7 +650,7 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 | File | Records by |
 |---|---|
 | `network-prefixes.csv` | /16 network prefix of the clients and servers |
-| `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/), with international names in their DNS form, such as `xn--bcher-kva.example`; names below a hosting service, such as `github.io`, count as one domain |
+| `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/), with international names in their DNS form, such as `xn--bcher-kva.example`; a name whose registered domain is written with separate accents or wide letters is under `(other)` for certificates and left out for TLS connections; names below a hosting service, such as `github.io`, count as one domain |
 | `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; without one, TLS is left out and SSH names only a few large networks |
 | `ports-services.csv` | port and service |
 | `ssh-versions.csv` | SSH software version; `pqc_pct` is the share of all sessions, also those that agreed on no algorithm |
