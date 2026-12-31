@@ -48,8 +48,9 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#inside">Programs in the machine</a></li>
         <li><a href="#distance-notes">Simulated distance</a></li>
         <li><a href="#notes">Limits</a></li>
+        <li><a href="#download">Download PQSee</a></li>
       \2''', foot, count=1, flags=re.S)
-foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
+foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-30">December 30, 2026</time>', foot, count=1)
 foot = swap(foot, '<script src="assets/pqsee.js"></script>', '<script type="application/json" id="vm-files">{}</script>\n<script type="module" src="demo.js"></script>')
 
 fabric = (ROOT / 'tools/demo/fabric-map.svg').read_text()  # drawn by tools/make-fabric.py
@@ -202,6 +203,9 @@ body = f'''<div class="page demo-page" id="top">
       <li>The machine keeps its files in memory. Reloading or closing the page erases them.</li>
       <li>The page needs Chrome or Edge 137, Firefox 153, Safari 27, or a later version.</li>
     </ul>
+    <h2 id="download">Run PQSee on your own computer</h2>
+    <p>PQSee is free and open source. The GitHub page has the downloads for Linux, macOS, Windows, FreeBSD and routers, and the commands to run them.</p>
+    <p class="download"><a class="start-btn" href="https://github.com/ncsa/pqsee#getting-started">Download PQSee from GitHub</a></p>
     <p class="fine">The machine contains free software from other projects. See the <a href="vm/LICENSES.txt">licenses and sources</a>.</p>
     </div>
   </main>

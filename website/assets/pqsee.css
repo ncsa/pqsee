@@ -319,3 +319,19 @@ aside h2 { margin-bottom: 8px; }
 .sov-pairs td.num { font-weight: 700; }
 .sov-pairs + p { font-size: 15px; }
 @media (max-width: 680px) { .sov-pairs td.num::after { content: ' identifiers'; font-weight: 400; } }
+
+/* Map of national algorithms in network tools */
+.coverage .plot { fill: #fafbfd; stroke: #e3e7ee; }
+.coverage .zone { fill: #e8edf6; stroke: #a9b4c8; stroke-dasharray: 4 3; }
+.coverage .axis { fill: none; stroke: var(--navy); stroke-width: 1.8; } .coverage .arrow { fill: var(--navy); }
+.coverage text { font-size: 13.5px; } .coverage text.small { font-size: 12px; fill: #565c65; } .coverage text.strong, .coverage text.tool { font-weight: 700; fill: #1c1d1f; }
+.coverage text.axis-name { font-weight: 700; font-size: 14px; fill: var(--navy); }
+.coverage text.own-name { font-weight: 700; font-size: 19px; fill: var(--navy); } .coverage text.own-sub { font-weight: 700; font-size: 12.5px; fill: #a33a06; }
+.coverage .dot { stroke: #fff; stroke-width: 2; } .coverage .dot.own { fill: #c84113; } .coverage .dot.reads { fill: #0a5cab; } .coverage .dot.probes { fill: #6b7686; }
+.coverage .halo { fill: #c84113; opacity: .14; } .coverage .halo.in { opacity: .22; }
+.legend i.pq { background: #c84113; } .legend i.reads { background: #0a5cab; } .legend i.probes { background: #6b7686; }
+.coverage .narrow { display: none; }
+@media (max-width: 680px) {
+  .coverage .wide { display: none; } .coverage .narrow { display: block; }
+  .coverage text { font-size: 12px; } .coverage text.tool { font-size: 11px; } .coverage text.small { font-size: 11.5px; } .coverage text.own-name { font-size: 17px; } .coverage text.own-sub { font-size: 12px; }
+}

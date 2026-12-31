@@ -102,3 +102,7 @@ div.keys p { margin: 8px 0 0; }
 .under pre { margin: 8px 0; padding: 10px 12px; background: var(--paper); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 1180px) { .machine { --w: 100%; grid-template-columns: minmax(0, 1fr); margin-left: 0; } .screen + .screen .glass { min-height: 220px; } .keys { min-height: 0; } }
 @media (max-width: 680px) { .pair, .pair:has(#method) { grid-template-columns: minmax(0, 1fr); } .bar { flex-wrap: wrap; } #state { padding: 0 14px 8px; text-align: left; } .demo-page .lead { font-size: 17px; } }
+
+.download { margin: 18px 0 30px; }
+.download .start-btn { display: inline-block; margin: 0; border-color: #238049; background: #238049; }
+.download .start-btn:hover, .download .start-btn:focus-visible { border-color: #1b683a; background: #1b683a; }

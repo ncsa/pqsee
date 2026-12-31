@@ -177,6 +177,89 @@
 
       <h3 id="sovereign-tools">Coverage in other network tools</h3>
       <p>On December 30, 2026, we searched the public source code of eleven other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, nDPI, ssh-audit, pqcscan and pqc-scanner2. Zeek, nDPI, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the eleven <a class="cite-ref" href="#ref-9">[9]</a>. Of the twelve tools, PQSee is the only tool that recognizes sovereign algorithms from all three countries. We did not check commercial products.</p>
+<!-- coverage map: made by tools/make-coverage.py -->
+<figure class="chart coverage" id="coverage-map">
+  <h3>National algorithms and protocols in twelve network tools</h3>
+  <div class="legend"><span><i class="dot pq"></i>PQSee</span><span><i class="dot reads"></i>Reads traffic</span><span><i class="dot probes"></i>Probes servers</span></div>
+  <svg class="wide" viewBox="0 0 780 482" role="img" aria-label="Map of twelve network tools. PQSee is at the top right, with algorithms of three countries and four protocols. Zeek, nDPI, testssl.sh and SSLyze name one Chinese identifier. The other seven tools name none.">
+<rect class="plot" x="164" y="16" width="600" height="394"/>
+<rect class="zone" x="512" y="16" width="252" height="82"/>
+<path class="grid" d="M216 16V410"/>
+<path class="grid" d="M340 16V410"/>
+<path class="grid" d="M464 16V410"/>
+<path class="grid" d="M588 16V410"/>
+<path class="grid" d="M712 16V410"/>
+<path class="grid" d="M164 354H764"/>
+<path class="grid" d="M164 256H764"/>
+<path class="grid" d="M164 158H764"/>
+<path class="grid" d="M164 60H764"/>
+<path class="axis" d="M164 10V410H770"/><path class="arrow" d="M159 12L164 2L169 12zM768 405L778 410L768 415z"/>
+<text class="strong" text-anchor="end" x="154" y="354">No country</text><text class="small" text-anchor="end" x="154" y="370">none of the algorithms</text>
+<text class="strong" text-anchor="end" x="154" y="256">One country</text><text class="small" text-anchor="end" x="154" y="272">China, one identifier</text>
+<text class="strong" text-anchor="end" x="154" y="162">Two countries</text>
+<text class="strong" text-anchor="end" x="154" y="60">Three countries</text><text class="small" text-anchor="end" x="154" y="76">China, South Korea, Japan</text>
+<text class="strong" text-anchor="middle" x="216" y="431">0</text>
+<text class="strong" text-anchor="middle" x="340" y="431">1</text>
+<text class="strong" text-anchor="middle" x="464" y="431">2</text>
+<text class="strong" text-anchor="middle" x="588" y="431">3</text>
+<text class="strong" text-anchor="middle" x="712" y="431">4</text>
+<text class="axis-name" text-anchor="middle" x="464" y="456">Protocols with post-quantum names in the source code</text>
+<text class="small" text-anchor="middle" x="464" y="474">of TLS, SSH, certificates and DNSSEC</text>
+<circle class="halo" cx="712" cy="60" r="21"/><circle class="halo in" cx="712" cy="60" r="14"/><circle class="dot own" cx="712" cy="60" r="9"/><text class="own-name" text-anchor="end" x="682" y="57">PQSee</text><text class="own-sub" text-anchor="end" x="682" y="74">124 sovereign entries</text>
+<circle class="dot reads" cx="588" cy="256" r="7"/><text class="tool" x="601" y="260.5">Zeek</text>
+<circle class="dot reads" cx="340" cy="245.5" r="7"/><text class="tool" x="353" y="250">nDPI</text>
+<circle class="dot probes" cx="340" cy="266.5" r="7"/><text class="tool" x="353" y="271">SSLyze</text>
+<circle class="dot probes" cx="464" cy="256" r="7"/><text class="tool" x="477" y="260.5">testssl.sh</text>
+<circle class="dot reads" cx="588" cy="333" r="7"/><text class="tool" x="601" y="337.5">Wireshark</text>
+<circle class="dot reads" cx="588" cy="354" r="7"/><text class="tool" x="601" y="358.5">pqc-scanner2</text>
+<circle class="dot probes" cx="588" cy="375" r="7"/><text class="tool" x="601" y="379.5">ZGrab</text>
+<circle class="dot probes" cx="464" cy="343.5" r="7"/><text class="tool" x="477" y="348">Nmap</text>
+<circle class="dot probes" cx="464" cy="364.5" r="7"/><text class="tool" x="477" y="369">pqcscan</text>
+<circle class="dot probes" cx="340" cy="354" r="7"/><text class="tool" x="353" y="358.5">ssh-audit</text>
+<circle class="dot reads" cx="216" cy="354" r="7"/><text class="tool" x="229" y="358.5">Suricata</text>
+</svg>
+  <svg class="narrow" viewBox="0 0 412 440" role="img" aria-label="Map of twelve network tools. PQSee is at the top right, with algorithms of three countries and four protocols. Zeek, nDPI, testssl.sh and SSLyze name one Chinese identifier. The other seven tools name none.">
+<rect class="plot" x="80" y="16" width="316" height="352"/>
+<rect class="zone" x="196" y="16" width="200" height="82"/>
+<path class="grid" d="M100 16V368"/>
+<path class="grid" d="M167 16V368"/>
+<path class="grid" d="M234 16V368"/>
+<path class="grid" d="M301 16V368"/>
+<path class="grid" d="M368 16V368"/>
+<path class="grid" d="M80 312H396"/>
+<path class="grid" d="M80 228H396"/>
+<path class="grid" d="M80 144H396"/>
+<path class="grid" d="M80 60H396"/>
+<path class="axis" d="M80 10V368H402"/><path class="arrow" d="M75 12L80 2L85 12zM400 363L410 368L400 373z"/>
+<text class="strong" text-anchor="end" x="70" y="316">None</text>
+<text class="strong" text-anchor="end" x="70" y="232">1 country</text>
+<text class="strong" text-anchor="end" x="70" y="148">2 countries</text>
+<text class="strong" text-anchor="end" x="70" y="64">3 countries</text>
+<text class="strong" text-anchor="middle" x="100" y="389">0</text>
+<text class="strong" text-anchor="middle" x="167" y="389">1</text>
+<text class="strong" text-anchor="middle" x="234" y="389">2</text>
+<text class="strong" text-anchor="middle" x="301" y="389">3</text>
+<text class="strong" text-anchor="middle" x="368" y="389">4</text>
+<text class="axis-name" text-anchor="middle" x="238" y="414">Protocols with post-quantum names</text>
+<text class="small" text-anchor="middle" x="238" y="432">in the source code: TLS, SSH, certificates, DNSSEC</text>
+<circle class="halo" cx="368" cy="60" r="18"/><circle class="halo in" cx="368" cy="60" r="12"/><circle class="dot own" cx="368" cy="60" r="8"/><text class="own-name" text-anchor="end" x="344" y="57">PQSee</text><text class="own-sub" text-anchor="end" x="344" y="74">124 sovereign entries</text>
+<circle class="dot reads" cx="301" cy="228" r="6"/><text class="tool" x="310" y="232.5">Zeek</text>
+<circle class="dot reads" cx="167" cy="219" r="6"/><text class="tool" x="176" y="223.5">nDPI</text>
+<circle class="dot probes" cx="167" cy="237" r="6"/><text class="tool" x="176" y="241.5">SSLyze</text>
+<circle class="dot probes" cx="234" cy="228" r="6"/><text class="tool" x="243" y="232.5">testssl.sh</text>
+<circle class="dot reads" cx="301" cy="294" r="6"/><text class="tool" x="310" y="298.5">Wireshark</text>
+<circle class="dot reads" cx="301" cy="312" r="6"/><text class="tool" x="310" y="316.5">pqc-scanner2</text>
+<circle class="dot probes" cx="301" cy="330" r="6"/><text class="tool" x="310" y="334.5">ZGrab</text>
+<circle class="dot probes" cx="234" cy="303" r="6"/><text class="tool" x="243" y="307.5">Nmap</text>
+<circle class="dot probes" cx="234" cy="321" r="6"/><text class="tool" x="243" y="325.5">pqcscan</text>
+<circle class="dot probes" cx="167" cy="312" r="6"/><text class="tool" x="176" y="316.5">ssh-audit</text>
+<circle class="dot reads" cx="100" cy="312" r="6"/><text class="tool" x="109" y="316.5">Suricata</text>
+</svg>
+  <figcaption>The position shows names in the source code of PQSee 0.3.18 and of the other tools on December 30, 2026. It does not rate the quality of a tool. Zeek gets certificate names from OpenSSL. ZGrab includes its zcrypto library.</figcaption>
+  <details class="data"><summary>Show the protocols of each tool</summary>
+  <table class="compare-tbl small"><thead><tr><th>Tool</th><th>Protocols</th><th>National algorithms</th><th>Method</th></tr></thead><tbody><tr><td>PQSee</td><td>TLS, SSH, certificates, DNSSEC</td><td>China, South Korea, Japan</td><td>Reads traffic</td></tr><tr><td>Zeek</td><td>TLS, SSH, certificates</td><td>China</td><td>Reads traffic</td></tr><tr><td>nDPI</td><td>TLS</td><td>China</td><td>Reads traffic</td></tr><tr><td>testssl.sh</td><td>TLS, certificates</td><td>China</td><td>Probes servers</td></tr><tr><td>SSLyze</td><td>TLS</td><td>China</td><td>Probes servers</td></tr><tr><td>Wireshark</td><td>TLS, SSH, DNSSEC</td><td>None</td><td>Reads traffic</td></tr><tr><td>pqc-scanner2</td><td>TLS, SSH, certificates</td><td>None</td><td>Reads traffic</td></tr><tr><td>ZGrab</td><td>TLS, SSH, certificates</td><td>None</td><td>Probes servers</td></tr><tr><td>Nmap</td><td>TLS, SSH</td><td>None</td><td>Probes servers</td></tr><tr><td>pqcscan</td><td>TLS, SSH</td><td>None</td><td>Probes servers</td></tr><tr><td>ssh-audit</td><td>SSH</td><td>None</td><td>Probes servers</td></tr><tr><td>Suricata</td><td>None</td><td>None</td><td>Reads traffic</td></tr></tbody></table></details>
+</figure>
+<!-- end coverage map -->
       <p>These algorithms are still experimental or in draft, so a match needs a second check. The Chinese candidates include Aigis-Enc+ and Aigis-Sig+; the catalog has the earlier Aigis designs. The technical part has <a href="#sovereign-list">all 124 entries and their sources</a>.</p>
 
       <h2 id="why">How a connection chooses its cryptography</h2>
