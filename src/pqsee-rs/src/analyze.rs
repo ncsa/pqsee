@@ -854,6 +854,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn names_are_listed_in_a_sentence() {
+        assert_eq!(listed(vec!["DNSSEC", "IKEv2", "WireGuard"]), "DNSSEC, IKEv2 and WireGuard");
+        assert_eq!([listed(vec!["DNSSEC", "IKEv2"]), listed(vec!["IKEv2"]), listed(vec![])], ["DNSSEC and IKEv2", "IKEv2", ""]);
+    }
+
+    #[test]
     fn boundaries_follow_strptime() {
         assert_eq!(parse_boundary("2025-01-02T03"), Ok(Stamp(2025, 1, 2, 3)));
         assert_eq!(parse_boundary("2025-1-2t3"), Ok(Stamp(2025, 1, 2, 3)));
