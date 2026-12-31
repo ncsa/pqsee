@@ -317,7 +317,7 @@ their type and size. That sets these limits:
   mark for a repeated handshake, or its discovery messages from the five minutes
   before the handshake. Without them, a classical tunnel of Tailscale looks like
   any other.
-- Both messages have to be in the capture, whole, within 30 seconds of each other
+- Both messages have to be in the capture, whole, less than 30 seconds apart
   and between the same addresses and ports. With one direction, as on some mirror
   ports, or with packets cut off by a small snapshot length, there is no record.
 - Traffic through a relay is not read. Tailscale's DERP servers and NetBird's

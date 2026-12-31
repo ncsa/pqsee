@@ -7,6 +7,9 @@ SITE="${SITE:-$HOME/sync/w/postquantum.web.illinois.edu}"
 HOST=postquantum@web.illinois.edu
 python3 "$SRC/tools/make-is-pqc.py"
 [ -f "$SRC/demo/vm/guest.bin" ] || { echo "Run website/tools/demo/build.py first." >&2; exit 1; }
+[ ! -e "$SRC/demo/vm/TEST-BUILD" ] || { echo "demo/vm has a test program. Run website/tools/demo/build.py without PQSEE_PROGRAM." >&2; exit 1; }
+# The page offers IKEv2 and WireGuard, which PQSee reads from 1.1.0 on.
+grep -Eq '^PQSee (1\.[1-9]|1\.[1-9][0-9]|[2-9])' "$SRC/demo/vm/LICENSES.txt" || { echo "demo/vm has an older PQSee. Run website/tools/demo/build.py." >&2; exit 1; }
 python3 "$SRC/tools/make-demo.py"
 mkdir -p "$SITE"
 rsync -a --delete --exclude tools --exclude '*.md' --exclude .DS_Store --exclude .gitignore --exclude __pycache__ "$SRC/" "$SITE/"

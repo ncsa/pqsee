@@ -9,8 +9,13 @@ import gzip, hashlib, os, pathlib, shutil, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
 import samples
 
-PQSEE = '0.3.18'
-PQSEE_SHA256 = '0f77387c7b97abb74e89f9363e537673a2b02335aed664c75ade986a02906872'
+# The page needs 1.1.0 for IKEv2, WireGuard and Tailscale. Take the checksum of Linux-aarch64 from the release's SHA256SUMS.
+PQSEE = '1.1.0'
+PQSEE_SHA256 = None
+# Before a release, PQSEE_PROGRAM=FILE builds the page with another program for Linux on ARM. publish.sh refuses such a build.
+PROGRAM = os.environ.get('PQSEE_PROGRAM')
+if not PROGRAM and not PQSEE_SHA256:
+    sys.exit(f'PQSee {PQSEE} has no checksum here yet. After its release, set PQSEE_SHA256. To test before it, set PQSEE_PROGRAM.')
 UNKERNEL = '0.3.0-261211-8c60aa6'
 UNKERNEL_INTEGRITY = 'sha512-jT9F0JIsmmdXmi2217tgIWDaE5HtquEUkrlj8mhFLBdKhTqlXebkZUqVgoavG6YUThvKMOQB9dnZreEOrpn+8g=='
 XTERM = '6.0.0'
@@ -33,8 +38,12 @@ with tempfile.TemporaryDirectory() as temporary:
     recorded.mkdir()
     new.mkdir()
 
-    run('gh', 'release', 'download', f'v{PQSEE}', '--repo', 'ncsa/pqsee', '-p', f'pqsee-{PQSEE}-Linux-aarch64', '-O', stage / 'bin' / 'pqsee')
-    assert hashlib.sha256((stage / 'bin' / 'pqsee').read_bytes()).hexdigest() == PQSEE_SHA256, 'the PQSee program changed'
+    if PROGRAM:
+        shutil.copy(PROGRAM, stage / 'bin' / 'pqsee')
+        (new / 'TEST-BUILD').write_text('Not a released PQSee program.\n')
+    else:
+        run('gh', 'release', 'download', f'v{PQSEE}', '--repo', 'ncsa/pqsee', '-p', f'pqsee-{PQSEE}-Linux-aarch64', '-O', stage / 'bin' / 'pqsee')
+        assert hashlib.sha256((stage / 'bin' / 'pqsee').read_bytes()).hexdigest() == PQSEE_SHA256, 'the PQSee program changed'
     for name in ('replay', 'fiber'):
         run('rustc', '--edition', '2021', '-O', '-C', 'strip=symbols', '-C', 'panic=abort', '--target', 'aarch64-unknown-linux-musl',
             '-C', 'linker=rust-lld', '-C', 'link-self-contained=yes', HERE / f'{name}.rs', '-o', stage / 'bin' / name)

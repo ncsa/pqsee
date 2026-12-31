@@ -66,21 +66,54 @@ fn parse(data: &[u8]) -> Option<Message> {
     Some(Message { response, hybrid, retry: kind & RETRY != 0, index: le32(data, if response { 8 } else { 4 })? })
 }
 
-/// When two peers last sent messages of each kind to find a path.
+/// Whether `later` is so long after `earlier` that they do not belong together. The tables forget
+/// an entry at the same microsecond, so the order of the packets in a capture does not matter.
+fn apart(earlier: f64, later: f64, limit: f64) -> bool {
+    micros(later) - micros(earlier) >= micros(limit)
+}
+
+/// The first and the last message of a series without a pause of [`DISCOVERY`].
 #[derive(Clone, Copy)]
+struct Series {
+    first: f64,
+    last: f64,
+}
+
+impl Series {
+    fn add(series: &mut Option<Series>, ts: f64) {
+        match series {
+            Some(s) if !apart(s.last, ts, DISCOVERY) => {
+                // A message from long before the series says nothing about it.
+                if !apart(ts, s.first, DISCOVERY) {
+                    s.first = s.first.min(ts);
+                }
+                s.last = s.last.max(ts);
+            }
+            _ => *series = Some(Series { first: ts, last: ts }),
+        }
+    }
+
+    /// Whether one of the messages came at `ts` or shortly before. Later ones do not count, as a
+    /// capture in order would not have shown them yet.
+    fn before(&self, ts: f64) -> bool {
+        self.first <= ts && !apart(self.last, ts, DISCOVERY)
+    }
+}
+
+/// The messages of each kind with which two peers find a path.
+#[derive(Clone, Copy, Default)]
 struct Peers {
-    disco: f64,
-    ice: f64,
+    disco: Option<Series>,
+    ice: Option<Series>,
 }
 
 impl Peers {
-    /// What tells most about a handshake at `ts`. Tailscale peers can use STUN, too.
+    /// What tells most about a handshake that ended at `ts`. Tailscale peers can use STUN, too.
     fn before(&self, ts: f64) -> Option<Discovery> {
-        let recent = |seen: f64| (ts - seen).abs() <= DISCOVERY;
-        if recent(self.disco) {
+        if self.disco.is_some_and(|s| s.before(ts)) {
             Some(Discovery::Disco)
         } else {
-            recent(self.ice).then_some(Discovery::Ice)
+            self.ice.is_some_and(|s| s.before(ts)).then_some(Discovery::Ice)
         }
     }
 }
@@ -150,13 +183,12 @@ impl WireGuardTable {
         let Some(message) = parse(seg.payload) else {
             if let Some(found) = discovery(seg.payload) {
                 let k = key(seg.src, seg.sport, seg.dst, seg.dport);
-                let due = micros(self.now + DISCOVERY);
+                let due = micros(self.now) + micros(DISCOVERY);
                 if !self.peers.contains(&k) {
-                    self.peers.insert(k, Peers { disco: f64::NEG_INFINITY, ice: f64::NEG_INFINITY }, due);
+                    self.peers.insert(k, Peers::default(), due);
                 }
                 let peers = self.peers.get_mut(&k).expect("peers");
-                let seen = if found == Discovery::Disco { &mut peers.disco } else { &mut peers.ice };
-                *seen = seen.max(ts);
+                Series::add(if found == Discovery::Disco { &mut peers.disco } else { &mut peers.ice }, ts);
                 self.peers.settle(&k, 0, due);
             }
             return Ok(false);
@@ -164,7 +196,7 @@ impl WireGuardTable {
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         let id = (k, message.index);
         if !self.handshakes.contains(&id) {
-            self.handshakes.insert(id, Handshake::default(), micros(self.now + TIMEOUT));
+            self.handshakes.insert(id, Handshake::default(), micros(self.now) + micros(TIMEOUT));
         }
         let handshake = self.handshakes.get_mut(&id).expect("handshake");
         let slot = if message.response { &mut handshake.response } else { &mut handshake.initiation };
@@ -172,11 +204,12 @@ impl WireGuardTable {
         let (Some(asked), Some(answer)) = (handshake.initiation, handshake.response) else { return Ok(true) };
         // A copy of either message adds nothing, and the two sides use the same handshake.
         // The clock does not go back, so the times decide where a capture has the packets in another order.
-        if handshake.logged || (asked.ts - answer.ts).abs() > TIMEOUT || asked.from != answer.to || asked.message.hybrid != answer.message.hybrid {
+        let late = apart(asked.ts.min(answer.ts), asked.ts.max(answer.ts), TIMEOUT);
+        if handshake.logged || late || asked.from != answer.to || asked.message.hybrid != answer.message.hybrid {
             return Ok(true);
         }
         handshake.logged = true;
-        let found = self.peers.get(&k).and_then(|peers| peers.before(asked.ts));
+        let found = self.peers.get(&k).and_then(|peers| peers.before(asked.ts.max(answer.ts)));
         let info = ConnInfo {
             uid: uid(self.salt + self.logged, &k, asked.ts),
             orig_h: asked.from.0,
@@ -300,9 +333,13 @@ mod tests {
             ("two kinds of handshake", vec![asked(), (0.1, false, message(2, 1196, 22, 11))]),
             ("too late, read in reverse", vec![(TIMEOUT + 1.0, false, message(2, 92, 22, 11)), asked()]),
             ("too late", vec![asked(), (TIMEOUT + 1.0, false, message(2, 92, 22, 11))]),
+            ("just too late, read in reverse", vec![(TIMEOUT, false, message(2, 92, 22, 11)), asked()]),
+            ("just too late", vec![asked(), (TIMEOUT, false, message(2, 92, 22, 11))]),
         ] {
             assert!(records(&packets, 10).is_empty(), "{name}");
         }
+        let answer = || (TIMEOUT - 0.001, false, message(2, 92, 22, 11));
+        assert_eq!((records(&[asked(), answer()], 10).len(), records(&[answer(), asked()], 10).len()), (1, 1));
         // The oldest one makes room.
         let packets = [asked(), (0.1, true, message(1, 148, 12, 0)), (0.2, false, message(2, 92, 22, 11)), (0.3, false, message(2, 92, 23, 12))];
         assert_eq!((records(&packets, 1).len(), records(&packets, 2).len()), (0, 2));
@@ -324,6 +361,11 @@ mod tests {
         assert_eq!(with(vec![(0.0, true, stun(0))], 1.0), (None, Some("ICE".into())));
         // STUN does not renew what Tailscale's messages showed.
         assert_eq!(with(vec![(0.0, true, disco.clone()), (200.0, true, stun(0))], DISCOVERY + 1.0), (None, Some("ICE".into())));
+        // What came after the handshake does not count, also when a capture has it first.
+        assert_eq!(with(vec![(200.0, true, disco.clone())], 1.0), (None, None));
+        assert_eq!(with(vec![(200.0, true, disco.clone()), (0.0, true, stun(0))], 1.0), (None, Some("ICE".into())));
+        assert_eq!(with(vec![(0.0, true, disco.clone()), (200.0, true, disco.clone())], 1.0), tailscale);
+        assert_eq!(with(vec![(200.0, true, disco.clone()), (0.0, true, disco.clone())], 1.0), tailscale);
         // Long ago, and again since.
         assert_eq!(with(vec![(0.0, true, disco.clone())], DISCOVERY + 1.0), (None, None));
         assert_eq!(with(vec![(0.0, true, disco.clone()), (200.0, true, disco.clone())], DISCOVERY + 1.0), tailscale);

@@ -563,7 +563,7 @@ fn require_records(parsed: &capture::Summary, place: &str, extended: bool, foote
     if let Some(text) = footer {
         eprintln!("{text}");
     }
-    print_live_summary();
+    print_live_summary(false);
     Err(ExitCode::FAILURE)
 }
 
@@ -629,6 +629,7 @@ fn main() -> ExitCode {
     let mut nothing_sent = false;
     let mut capture_failed = false;
     let mut footer = None;
+    let mut filtered = false;
     match command {
         Command::Analyze {
             input,
@@ -769,6 +770,7 @@ fn main() -> ExitCode {
                 Ok(archives) => archives,
                 Err(code) => return code,
             };
+            filtered = start.is_some() || end.is_some();
             footer = archives.footer;
             capture_failed = archives.failed;
             if capture_failed && community_host.take().is_some() {
@@ -919,7 +921,7 @@ fn main() -> ExitCode {
     if let Some(text) = footer {
         println!("\n{text}");
     }
-    print_live_summary();
+    print_live_summary(filtered);
     if let Some(exported) = community_csv
         && !community::share_intake(&exported.csv, &exported.metadata_csv)
     {
@@ -935,9 +937,13 @@ fn main() -> ExitCode {
 }
 
 /// The table of the live session, if one ran, after everything else it reports.
-fn print_live_summary() {
+/// `filtered`: the reports cover only the hours of `--start` and `--end`, and the live view shows all packets.
+fn print_live_summary(filtered: bool) {
     if let Some(table) = capture::livestats::summary() {
         println!("{table}");
+        if filtered {
+            println!("This summary covers the whole capture. The report and the CSV tables cover only the hours that --start and --end select.");
+        }
     }
 }
 

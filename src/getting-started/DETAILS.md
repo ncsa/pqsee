@@ -326,7 +326,7 @@ PQSee 0.3.16 live · replay of real-handshakes.pcap · 2,294 packets · 115 reco
 Settings  PQC catalog 1253 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
-The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.
+The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`. With `--start` or `--end`, they cover only the selected hours, while the live view and its summary cover the whole capture.
 
 ## 3. Algorithms and fields that Zeek does not log
 
