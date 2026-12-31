@@ -23,7 +23,9 @@
   <a href="https://postquantum.web.illinois.edu/demo/"><img src="assets/try-in-browser.svg" width="460" alt="Try PQSee in your browser: a Linux virtual machine in WebAssembly, nothing to install"></a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. It recognizes [1,253 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. 
+
+With the most extensitve PQC algorithms catalog, PQSee recognizes [1,253 PQC identifiers](CATALOG.md), including 124 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -44,7 +46,13 @@ Use PQSee to build a network-based cryptographic inventory, establish a migratio
 **[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](docs/pdf/pqsee-tutorial.pdf)**
 ## Getting started
 
-Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
+PQSee works in your browser, using a lightweight Linux VM to demonstrate its parsing capabilities.
+
+<p align="center">
+  <a href="https://postquantum.web.illinois.edu/demo/"><img src="assets/try-in-browser.svg" width="460" alt="Try PQSee in your browser: a Linux virtual machine in WebAssembly, nothing to install"></a>
+</p>
+
+You can also try PQSee on sample data on your local computer. It takes one command, and you do not need administrator rights. Run it in an empty folder:
 
 **macOS, Linux and WSL 2**
 
