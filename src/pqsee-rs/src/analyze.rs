@@ -1121,22 +1121,22 @@ mod tests {
         for day in [0, 2] {
             std::os::unix::fs::symlink(&pool, log(day, 21)).unwrap();
         }
-        std::os::unix::fs::symlink(root.join(days[1]), root.join("2026-12-31")).unwrap();
+        std::os::unix::fs::symlink(root.join(days[1]), root.join("2026-12-27")).unwrap();
         let found = |start: Option<&str>, end: Option<&str>| {
             let edge = |text: Option<&str>| text.map(|text| parse_boundary(text).unwrap());
             discover(&root, edge(start), edge(end)).map_or(Vec::new(), |found| found.into_iter().map(|archive| archive.path).collect())
         };
         let all = vec![log(0, 21), log(1, 10), log(1, 20)];
         assert_eq!(found(None, None), all);
-        let ends = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"];
+        let ends = ["2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"];
         let daily: Vec<PathBuf> = ends.windows(2).flat_map(|day| found(Some(day[0]), Some(day[1]))).collect();
         assert_eq!(daily, all);
         // Hard links alone.
-        for link in [log(0, 11), log(2, 11), log(1, 12), log(0, 21), log(2, 21), root.join("2026-12-31")] {
+        for link in [log(0, 11), log(2, 11), log(1, 12), log(0, 21), log(2, 21), root.join("2026-12-27")] {
             fs::remove_file(link).unwrap();
         }
         assert_eq!(found(None, None), all[1..]);
-        assert_eq!(found(Some(ends[2]), None), Vec::<PathBuf>::new());
+        assert_eq!(found(Some(ends[3]), None), Vec::<PathBuf>::new());
     }
 
     #[test]
