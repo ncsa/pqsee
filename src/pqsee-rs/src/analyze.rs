@@ -190,15 +190,19 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnss
         if chars.len() != 10 || chars[4] != '-' || chars[7] != '-' {
             continue;
         }
+        // A day outside the range is not read, so its files cannot stop the analysis.
+        let date = iso_day(&day_name);
+        if date.is_some_and(|(year, month, day)| {
+            start.is_some_and(|s| s > Stamp(year, month, day, 23)) || end.is_some_and(|e| e <= Stamp(year, month, day, 0))
+        }) {
+            continue;
+        }
         let unreadable = |error: io::Error| Failure::Day { day: day_name.clone(), error: error.kind() };
         let files = match fs::read_dir(day_dir.path()) {
             Ok(files) => files,
             Err(error) => {
-                // A day outside the range is not read, and a file is not a day.
-                let selected = iso_day(&day_name).is_some_and(|(year, month, day)| {
-                    start.is_none_or(|s| s <= Stamp(year, month, day, 23)) && end.is_none_or(|e| e > Stamp(year, month, day, 0))
-                });
-                if selected && day_dir.path().is_dir() {
+                // A file is not a day.
+                if date.is_some() && day_dir.path().is_dir() {
                     return Err(unreadable(error));
                 }
                 continue;

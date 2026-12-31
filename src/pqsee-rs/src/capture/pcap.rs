@@ -6,13 +6,23 @@ use std::path::Path;
 
 use flate2::read::MultiGzDecoder;
 
+use super::dated::DatedTime;
+
 /// One captured frame.
 pub struct Packet<'a> {
     /// Seconds since the Unix epoch, at the microsecond precision libpcap
-    /// hands to Zeek: `tv_sec + tv_usec / 1e6`.
-    pub ts: f64,
+    /// hands to Zeek: `tv_sec + tv_usec / 1e6`. `None` for a pcapng Simple Packet Block, which has no time.
+    pub ts: Option<f64>,
     pub linktype: u32,
     pub data: &'a [u8],
+}
+
+/// A frame whose bytes are still in the reader ([`Reader::data`]).
+pub(crate) struct Frame {
+    pub ts: Option<f64>,
+    pub linktype: u32,
+    start: usize,
+    end: usize,
 }
 
 enum Format {
@@ -101,9 +111,9 @@ impl Reader {
         let mut head = Vec::with_capacity(2);
         source.by_ref().take(2).read_to_end(&mut head)?;
         let gzip = head == [0x1f, 0x8b];
-        let file = BufReader::with_capacity(1 << 20, io::Cursor::new(head).chain(source));
+        let file = BufReader::with_capacity(1 << 18, io::Cursor::new(head).chain(source));
         let mut input: Box<dyn BufRead> = if gzip {
-            Box::new(BufReader::with_capacity(1 << 20, MultiGzDecoder::new(file)))
+            Box::new(BufReader::with_capacity(1 << 18, MultiGzDecoder::new(file)))
         } else {
             Box::new(file)
         };
@@ -138,11 +148,16 @@ impl Reader {
         Ok(Reader { input, format, buffer: Vec::with_capacity(65536) })
     }
 
-    /// The first packet's timestamp, `INFINITY` for a capture without
-    /// packets, or `None` if the file is not a capture.
+    /// The time of the first packet with a date, `INFINITY` for a capture without
+    /// such a packet, or `None` if the file is not a capture.
     pub fn probe(path: &Path) -> Option<f64> {
         let mut reader = Reader::open(path).ok()?;
-        Some(reader.next_packet().ok().flatten().map_or(f64::INFINITY, |p| p.ts))
+        while let Ok(Some(frame)) = reader.next_frame() {
+            if let Some(ts) = frame.ts.filter(|ts| DatedTime::of(*ts).is_some()) {
+                return Some(ts);
+            }
+        }
+        Some(f64::INFINITY)
     }
 
     /// Reads the rest of a section header block whose type field was already consumed.
@@ -169,6 +184,17 @@ impl Reader {
     }
 
     pub fn next_packet(&mut self) -> io::Result<Option<Packet<'_>>> {
+        let Some(frame) = self.next_frame()? else { return Ok(None) };
+        Ok(Some(Packet { ts: frame.ts, linktype: frame.linktype, data: self.data(&frame) }))
+    }
+
+    /// The bytes of the last frame read.
+    pub(crate) fn data(&self, frame: &Frame) -> &[u8] {
+        &self.buffer[frame.start..frame.end]
+    }
+
+    /// Reads the next frame into the buffer, over the one before.
+    pub(crate) fn next_frame(&mut self) -> io::Result<Option<Frame>> {
         match self.format {
             Format::Pcap { big_endian, nanos, linktype } => {
                 let mut header = [0u8; 16];
@@ -187,13 +213,13 @@ impl Reader {
                 }
                 let micros = if nanos { fraction / 1000 } else { fraction };
                 let ts = timeval(i64::from(seconds), u64::from(micros));
-                Ok(Some(Packet { ts, linktype, data: &self.buffer }))
+                Ok(Some(Frame { ts: Some(ts), linktype, start: 0, end: captured }))
             }
-            Format::PcapNg { .. } => self.next_pcapng_packet(),
+            Format::PcapNg { .. } => self.next_pcapng_frame(),
         }
     }
 
-    fn next_pcapng_packet(&mut self) -> io::Result<Option<Packet<'_>>> {
+    fn next_pcapng_frame(&mut self) -> io::Result<Option<Frame>> {
         loop {
             let Format::PcapNg { big_endian, .. } = self.format else { unreachable!() };
             let mut head = [0u8; 8];
@@ -268,14 +294,14 @@ impl Reader {
                     let captured = (u32_at(&self.buffer, 12, big_endian) as usize).min(body_len - 20);
                     let Some(&face) = interfaces.get(interface) else { continue };
                     let ts = face.ts((high << 32) | low);
-                    return Ok(Some(Packet { ts, linktype: face.linktype, data: &self.buffer[20..20 + captured] }));
+                    return Ok(Some(Frame { ts: Some(ts), linktype: face.linktype, start: 20, end: 20 + captured }));
                 }
                 // Simple packet block: no timestamp, first interface.
                 3 if body_len >= 4 => {
                     let Some(&Interface { linktype, .. }) = interfaces.first() else { continue };
                     let original = u32_at(&self.buffer, 0, big_endian) as usize;
                     let captured = original.min(body_len - 4);
-                    return Ok(Some(Packet { ts: 0.0, linktype, data: &self.buffer[4..4 + captured] }));
+                    return Ok(Some(Frame { ts: None, linktype, start: 4, end: 4 + captured }));
                 }
                 // Obsolete packet block.
                 2 if body_len >= 20 => {
@@ -285,7 +311,7 @@ impl Reader {
                     let captured = (u32_at(&self.buffer, 12, big_endian) as usize).min(body_len - 20);
                     let Some(&face) = interfaces.get(interface) else { continue };
                     let ts = face.ts((high << 32) | low);
-                    return Ok(Some(Packet { ts, linktype: face.linktype, data: &self.buffer[20..20 + captured] }));
+                    return Ok(Some(Frame { ts: Some(ts), linktype: face.linktype, start: 20, end: 20 + captured }));
                 }
                 _ => continue,
             }

@@ -834,12 +834,6 @@ impl fmt::Display for Stats {
     }
 }
 
-/// The ASN table shipped in the checkout, if present.
-fn default_asn_tsv() -> Option<PathBuf> {
-    let path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/ip2asn-v4.tsv.gz"));
-    path.exists().then(|| path.to_path_buf())
-}
-
 /// Scans rotated Zeek JSON `.log.gz` archives and writes privacy-preserving enriched CSVs.
 pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result<Stats, EnrichError> {
     enrich_files(&walk(input)?, output, options)
@@ -848,12 +842,9 @@ pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result
 /// Like [`enrich_archives`] for a given list of archives, such as the ones
 /// that the date range of `pqsee analyze` selected.
 pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options) -> Result<Stats, EnrichError> {
-    let asn_tsv = options.asn_tsv.clone().or_else(default_asn_tsv);
-    let filtered = match &asn_tsv {
-        Some(path) if path.exists() => {
-            Some(filter_asn_lines(read_table_lines(path)?, options.us_only))
-        }
-        _ => None,
+    let filtered = match &options.asn_tsv {
+        Some(path) => Some(filter_asn_lines(read_table_lines(path).map_err(|error| EnrichError(format!("{}: {error}", path.display())))?, options.us_only)),
+        None => None,
     };
     // The built-in ranges have no country, so without a table the option would do nothing.
     if options.us_only && filtered.is_none() {
@@ -1046,7 +1037,10 @@ mod tests {
             enrich_files(&[], &dir.path().join(out), &options).map(|_| ())
         };
         let table = dir.path().join("asn.tsv");
-        assert!(run(&table, "a").unwrap_err().to_string().contains("--asn-tsv"));
+        // No table, and a table that does not exist.
+        let without = enrich_files(&[], &dir.path().join("a"), &Options { us_only: true, ..Options::default() }).map(|_| ());
+        assert!(without.unwrap_err().to_string().contains("--asn-tsv"));
+        assert!(run(&table, "a").unwrap_err().to_string().contains("asn.tsv"));
         assert!(!dir.path().join("a").exists());
         fs::write(&table, "8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n").unwrap();
         assert!(run(&table, "b").is_ok());

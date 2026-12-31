@@ -1845,7 +1845,7 @@ mod tests {
         // The record at the end of the connection adds no second event, and a
         // QUIC record without a key share event still adds its own.
         let record = |uid: &str, ts: i64| {
-            stats.record(Kind::Ssl, &format!(r#"{{"ts":{},"uid":"{uid}","curve":"X25519MLKEM768","pqsee.transport":"quic","server_name":"www.example.org","id.resp_p":443}}"#, 1_700_000_000 + ts));
+            stats.show(Kind::Ssl, &format!(r#"{{"ts":{},"uid":"{uid}","curve":"X25519MLKEM768","pqsee.transport":"quic","server_name":"www.example.org","id.resp_p":443}}"#, 1_700_000_000 + ts));
         };
         record("C1", 12);
         record("C2", 13);
@@ -1865,7 +1865,7 @@ mod tests {
     fn events_stay_newest_first_by_record_time() {
         let mut stats = stats(true);
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
-        let at = |seconds: i64| stats.record(Kind::Ssl, &format!(r#"{{"ts":{},"curve":"X25519MLKEM768"}}"#, 1_700_000_000 + seconds));
+        let at = |seconds: i64| stats.show(Kind::Ssl, &format!(r#"{{"ts":{},"curve":"X25519MLKEM768"}}"#, 1_700_000_000 + seconds));
         // Records arrive when connections end, not in the order they started.
         for seconds in [30, 10, 50, 20, 40, 60] {
             at(seconds);
@@ -1895,14 +1895,14 @@ mod tests {
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
         let zone = jiff::tz::TimeZone::system();
         let time = jiff::civil::date(2026, 12, 13).at(23, 7, 4, 0).to_zoned(zone).unwrap();
-        stats.record(
+        stats.show(
             Kind::Ssl,
             &format!(
                 r#"{{"ts":{}.25,"curve":"SecP384r1MLKEM1024"}}"#,
                 time.timestamp().as_second()
             ),
         );
-        stats.record(
+        stats.show(
             Kind::X509,
             &format!(
                 r#"{{"ts":{},"certificate.sig_alg":"ML-DSA-65"}}"#,
@@ -1920,25 +1920,25 @@ mod tests {
     #[test]
     fn combined_offers_count_each_client_record_once_and_ignore_servers() {
         let stats = stats(true);
-        stats.record(
+        stats.show(
             Kind::Ssl,
             r#"{"client_curves":[4588,29],"client_key_share_groups":[4588],"sigalgs":[5],"hashalgs":[9]}"#,
         );
-        stats.record(
+        stats.show(
             Kind::Ssl,
             r#"{"client_curves":[29],"sigalgs":[5],"hashalgs":[9],"pqsee.transport":"quic"}"#);
-        stats.record(
+        stats.show(
             Kind::Ssh,
             r#"{"pqsee.client_kex_algorithms":["curve25519-sha256"],"pqsee.server_kex_algorithms":["mlkem768x25519-sha256"]}"#,
         );
-        stats.record(Kind::Ssh,
+        stats.show(Kind::Ssh,
             r#"{"pqsee.server_kex_algorithms":["mlkem768x25519-sha256"]}"#,
         );
-        stats.record(
+        stats.show(
             Kind::Ssh,
             r#"{"pqsee.client_kex_algorithms":["mlkem768x25519-sha256"]}"#,
         );
-        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
         let mut view = Dashboard::new(&stats);
         assert_eq!(view.sample.client_offers, (3, 4));
         assert_eq!(view.sample.pqc_records, 1);
@@ -1962,7 +1962,7 @@ mod tests {
         assert_eq!((view.sample.pqc_records, view.sample.records), (1, 1));
         assert_eq!(view.history[0], 1.);
         // A classical TLS record on the Application layer joins the same total.
-        stats.record(Kind::Ssl, r#"{"curve":"x25519"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"x25519"}"#);
         server_share(29);
         view.refresh_sample(&stats);
         assert_eq!((view.sample.pqc_records, view.sample.records), (1, 3));
@@ -1976,7 +1976,7 @@ mod tests {
         stats.wire_to(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &[] }, Some(server));
         view.refresh_sample(&stats);
         assert_eq!((view.sample.pqc_records, view.sample.records), (2, 4));
-        stats.record(Kind::Ssl, r#"{"uid":"CQuic1","curve":"X25519MLKEM768"}"#);
+        stats.show(Kind::Ssl, r#"{"uid":"CQuic1","curve":"X25519MLKEM768"}"#);
         view.refresh_sample(&stats);
         assert_eq!((view.sample.pqc_records, view.sample.records), (2, 4));
     }
@@ -2013,11 +2013,11 @@ mod tests {
         assert!(screen(&view, 80, 24)[2].contains("Waiting for protocol records"));
         assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("Algorithms Seen"));
         assert!(screen(&view, 80, 24)[17].contains("Waiting for PQC use"));
-        stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
+        stats.show(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
         view.refresh_sample(&stats);
         assert_eq!(view.history[0], 0.);
         assert!(view.sample.events.is_empty());
-        stats.record(
+        stats.show(
             Kind::X509,
             r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#,
         );
@@ -2026,7 +2026,7 @@ mod tests {
         assert_eq!(view.sample.events.len(), 1);
         assert!(screen(&view, 80, 24)[0].contains("1/2 · 50.0%"));
         for _ in 0..HISTORY {
-            stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"quic"}"#);
+            stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"quic"}"#);
             view.refresh_sample(&stats);
         }
         assert_eq!(view.history.len(), HISTORY);
@@ -2310,15 +2310,15 @@ mod tests {
         view.key(Key::ToggleDetail);
         assert!(row(&screen(&view, 80, 24), "No classical algorithms").contains("observed yet"));
         for curve in ["x25519", "x25519", "secp256r1", "secp384r1", "X25519MLKEM768", "curveSM2MLKEM768"] {
-            stats.record(Kind::Ssl, &format!(r#"{{"curve":"{curve}"}}"#));
+            stats.show(Kind::Ssl, &format!(r#"{{"curve":"{curve}"}}"#));
         }
         // The same algorithm in SSH, and DSA.
-        stats.record(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","host_key_alg":"ssh-dss"}"#);
+        stats.show(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","host_key_alg":"ssh-dss"}"#);
         // The key size of a certificate decides.
         for bits in [1024, 2048, 4096] {
-            stats.record(Kind::X509, &format!(r#"{{"certificate.key_alg":"rsaEncryption","certificate.key_type":"rsa","certificate.key_length":{bits}}}"#));
+            stats.show(Kind::X509, &format!(r#"{{"certificate.key_alg":"rsaEncryption","certificate.key_type":"rsa","certificate.key_length":{bits}}}"#));
         }
-        stats.record(Kind::X509, r#"{"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption"}"#);
+        stats.show(Kind::X509, r#"{"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption"}"#);
         view.refresh_sample(&stats);
         let lines = screen(&view, 110, 40);
         for (label, n) in [("Mitigate now", 2), ("Quickly", 2), ("After 2028", 2), ("Size not known", 1)] {
@@ -2340,7 +2340,7 @@ mod tests {
         quic.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(29), name: "x25519", bytes: &[] });
         view.refresh_sample(&quic);
         assert_eq!(view.sample.groups[1], [("X25519", 0)]);
-        quic.record(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic"}"#);
+        quic.show(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic"}"#);
         view.refresh_sample(&quic);
         assert_eq!(view.sample.groups[1], [("X25519", 1)]);
     }
@@ -2365,7 +2365,7 @@ mod tests {
         view.key(Key::ToggleDetail);
         assert_eq!((view.detail, view.list), (false, List::Row));
 
-        stats.record(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
         view.refresh_sample(&stats);
         let (counts, seen) = &view.sample.sovereign;
         assert_eq!((counts.used, counts.total), (1, 167));
@@ -2414,19 +2414,19 @@ mod tests {
         };
         group(true, false, 0x11ec);
         group(false, true, 29);
-        stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"unknown-65535"}"#);
+        stats.show(Kind::Ssl, r#"{"client_curves":[4588],"curve":"unknown-65535"}"#);
         assert_eq!(Sample::read(&stats).unique, 0);
 
         group(false, true, 0x11ec);
         group(false, true, 0x11ec);
-        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"quic"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"quic"}"#);
         let sample = Sample::read(&stats);
         assert_eq!(sample.unique, 1);
         assert_eq!(sample.catalog["hybrid-kem"].used, 1);
 
         group(false, false, 0x11ec);
-        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"tcp"}"#);
-        stats.record(
+        stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","pqsee.transport":"tcp"}"#);
+        stats.show(
             Kind::X509,
             r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#,
         );
@@ -2588,7 +2588,7 @@ mod tests {
     fn details_list_the_selected_row_and_scroll() {
         let stats = stats(false);
         for n in 0..24 {
-            stats.record(Kind::Ssl, &format!(r#"{{"curve":"group-{n:02}"}}"#));
+            stats.show(Kind::Ssl, &format!(r#"{{"curve":"group-{n:02}"}}"#));
         }
         let mut view = Dashboard::new(&stats);
         view.key(Key::ToggleDetail);
@@ -2612,7 +2612,7 @@ mod tests {
         fill(&stats);
         let mut view = Dashboard::new(&stats);
         view.key(Key::Pause);
-        stats.record(Kind::Ssl, r#"{"curve":"x25519"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"x25519"}"#);
         view.key(Key::ToggleDetail);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && row(&frozen, "TLS key exchange").contains("50.0%       1/2"));
@@ -2625,7 +2625,7 @@ mod tests {
     #[test]
     fn unlisted_groups_are_not_classical() {
         let stats = stats(true);
-        stats.record(Kind::Ssl, r#"{"curve":"unknown-65535"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"unknown-65535"}"#);
         let mut view = Dashboard::new(&stats);
         view.key(Key::ToggleDetail);
         let text = screen(&view, 80, 24).join("\n");
@@ -2639,16 +2639,16 @@ mod tests {
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
         // The client offered ML-KEM; the server chose X25519: upgrade the server.
         for _ in 0..3 {
-            stats.record(Kind::Ssl, r#"{"curve":"x25519","server_name":"api.example.com","id.resp_h":"192.0.2.10","id.resp_p":443,"client_curves":[4588,29],"client_key_share_groups":[4588,29]}"#);
+            stats.show(Kind::Ssl, r#"{"curve":"x25519","server_name":"api.example.com","id.resp_h":"192.0.2.10","id.resp_p":443,"client_curves":[4588,29],"client_key_share_groups":[4588,29]}"#);
         }
         // The client offered no PQC: upgrade the client.
-        stats.record(Kind::Ssl, r#"{"curve":"secp256r1","server_name":"legacy.example.org","id.resp_p":443,"client_curves":[23,29]}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"secp256r1","server_name":"legacy.example.org","id.resp_p":443,"client_curves":[23,29]}"#);
         // PQC in use.
-        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","server_name":"pq.example.net","id.resp_p":443,"client_curves":[4588,29],"pqsee.transport":"quic"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","server_name":"pq.example.net","id.resp_p":443,"client_curves":[4588,29],"pqsee.transport":"quic"}"#);
         // SSH without a client list: either side.
-        stats.record(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","id.resp_h":"2001:db8::5","id.resp_p":22}"#);
+        stats.show(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","id.resp_h":"2001:db8::5","id.resp_p":22}"#);
         // No server to name: not a target.
-        stats.record(Kind::Ssl, r#"{"curve":"x25519"}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"x25519"}"#);
         let mut view = Dashboard::new(&stats);
         view.refresh_sample(&stats);
         let actions: Vec<(String, Action, u64)> =
@@ -2695,10 +2695,10 @@ mod tests {
         let mut stats = stats(false);
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
         for (curve, server) in [("x25519", "a.example"), ("secp384r1", "b.example"), ("X25519MLKEM768", "c.example")] {
-            stats.record(Kind::Ssl, &format!(r#"{{"curve":"{curve}","server_name":"{server}","id.resp_p":443}}"#));
+            stats.show(Kind::Ssl, &format!(r#"{{"curve":"{curve}","server_name":"{server}","id.resp_p":443}}"#));
         }
         for curve in ["prime256v1", "secp384r1"] {
-            stats.record(Kind::X509, &format!(r#"{{"certificate.key_alg":"id-ecPublicKey","certificate.curve":"{curve}","certificate.sig_alg":"ecdsa-with-SHA256"}}"#));
+            stats.show(Kind::X509, &format!(r#"{{"certificate.key_alg":"id-ecPublicKey","certificate.curve":"{curve}","certificate.sig_alg":"ecdsa-with-SHA256"}}"#));
         }
         assert_eq!(priority("sntrup761x25519-sha512@openssh.com").1, "not NIST");
         assert_eq!(priority("id-ecPublicKey prime256v1").1, "quickly");

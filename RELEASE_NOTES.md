@@ -46,7 +46,12 @@
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
 - PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
-- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Records of captured packets with such a time are left out of the results and the counts, with a warning. Damaged lines of an ASN table are left out with a warning.
+- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Damaged lines of an ASN table are left out with a warning.
+- Captured packets with a time outside the years 1 to 9999, or without a time (pcapng Simple Packet Blocks), are left out with a warning. Before, one such packet could hide the connections after it, and packets without a time counted under January 1, 1970.
+- PQSee reads several captures together, in the order of their packet times. Before, it read one file after the other, so captures of the same hours, for example from two sensors, could put connections under a wrong day or leave out certificates.
+- `--start` and `--end` leave out a day before its files are checked, so a wrong file name in another day no longer stops the analysis. A `dnssec.log` before rotation is read only with `--extended`.
+- PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
+- The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. Verus now checks 127 obligations in 17 modules.
 - The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.

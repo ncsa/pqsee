@@ -424,6 +424,7 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
         row("capture", field, &value);
     }
     if let Some(t) = &capture.traffic {
+        use crate::capture::dated::Kind;
         for (field, value) in [
             ("packets", t.packets),
             ("bytes", t.bytes),
@@ -433,10 +434,10 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
             ("tunneled", t.tunneled),
             ("other_packets", t.undecoded),
             ("connections", t.connections),
-            ("ssl_records", t.ssl),
-            ("ssh_records", t.ssh),
-            ("x509_records", t.x509),
-            ("dnssec_records", t.dnssec),
+            ("ssl_records", t.records.of(Kind::Ssl)),
+            ("ssh_records", t.records.of(Kind::Ssh)),
+            ("x509_records", t.records.of(Kind::X509)),
+            ("dnssec_records", t.records.of(Kind::Dnssec)),
         ] {
             row("traffic", field, &value.to_string());
         }
@@ -494,13 +495,17 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
     std::fs::write(&daily, "header\nTOTAL,1,TLS,hybrid_key_exchange,3,2,1,secret,secret\nTOTAL,1,SSH,host_key,1,0,0,,\n").unwrap();
     std::fs::write(dir.path().join("algorithm-totals.csv"),
         "protocol_log,field,value,records\nssl,curve,X25519MLKEM768,1\nssl,curve,x25519,1\nssl,curve,(missing),1\nssh,host_key_alg,(missing),1\n").unwrap();
+    let mut records = crate::capture::dated::Ledger::new();
+    for _ in 0..52 {
+        assert!(records.admit(crate::capture::dated::Kind::Ssl, crate::capture::dated::DatedTime::new(0)).is_some());
+    }
     let capture = Capture {
         os_version: "macOS 26.7.3".into(),
         kernel: "Darwin 25.6.0".into(),
         cpu: "aarch64, 12 logical CPUs, Apple M4 Pro".into(),
         link_speed_mbps: Some(1000),
         seconds: 30,
-        traffic: Some(crate::capture::Summary { packets: 2119, bytes: 1_840_200, parsed_bytes: 61_440, tcp_segments: 1992, connections: 103, ssl: 52, ..Default::default() }),
+        traffic: Some(crate::capture::Summary { packets: 2119, bytes: 1_840_200, parsed_bytes: 61_440, tcp_segments: 1992, connections: 103, records, ..Default::default() }),
         note: "=campus Wi-Fi, building 2\nsecond line".into(),
         location: None,
         labels: None,

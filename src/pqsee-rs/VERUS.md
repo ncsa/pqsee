@@ -1,7 +1,8 @@
 # Verus-verified parsers
 
-Fourteen modules in `src/capture/` carry Verus specifications. Twelve are
-parsers, and two keep [state within limits](#state-within-limits). Each parser is a pure
+Seventeen modules in `src/capture/` carry Verus specifications. Twelve are
+parsers, two keep [state within limits](#state-within-limits), and three take
+[decisions about connections and records](#decisions-about-connections-and-records). Each parser is a pure
 function over a byte slice, extracted from the production parser it now
 serves, so the code Cargo compiles and the code Verus checks are the same
 functions. No module keeps a second, proof-only copy: specifications and
@@ -38,6 +39,17 @@ the wrappers against a plain model. Three things stay with the callers. They
 report the bytes that a connection holds, and they empty a connection that the
 table reports as over the budget. The bytes counted for a segment or fragment
 include a fixed estimate of its overhead, not the memory the allocator uses.
+
+### Decisions about connections and records
+
+| Module | What is proved | Production caller |
+|---|---|---|
+| `dated.rs` | A `DatedTime` always lies in the years 1 to 9999, and its hour is the right one. The count of each log grows by one for each admitted record. A record without a date is counted as left out. The writer and the live view accept only an admitted record. | `mod.rs`, `writer.rs`, `livestats.rs` |
+| `dnsside.rs` | For DNS over TCP without a captured SYN: the parser gets a side from its first captured byte without a gap, or nothing. The decision depends on the bytes, not on how packets split them. A skipped side stays skipped. A step on one side leaves the other unchanged. At most seven bytes wait. | `tcp.rs` |
+| `connection.rs` | When a SYN opens a new connection on the same ports: always after the end of the old one, and never for a repeated SYN. It joins an existing connection only if its side is new and nobody has sent data. The first packet of a side fixes its first sequence number and whether it is read from the start. | `tcp.rs` |
+
+These proofs cover one step. That `tcp.rs` calls the steps in the right order
+and that a new connection starts with new parsers is outside them.
 
 NIST publications enter through the protocols they adopt. NIST SP 800-52r2
 prescribes TLS 1.3 as specified by RFC 8446, which RFC 9846 replaced in July 2026.
@@ -245,10 +257,11 @@ or run one module by hand:
 verus --crate-type lib src/capture/tlsbody.rs
 ```
 
-The script checks all fourteen modules. At the time of writing the total is
-89 verified proof obligations (functions, lemmas, loops and constants) with 0 errors: `handshake` 5, `record` 2, `varint` 1,
+The script checks all seventeen modules. At the time of writing the total is
+127 verified proof obligations (functions, lemmas, loops and constants) with 0 errors: `handshake` 5, `record` 2, `varint` 1,
 `sshpacket` 2, `dnsheader` 6, `der` 4, `tlsbody` 4, `kexinit` 4,
-`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7, `bounded` 19, `fragments` 24.
+`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7, `bounded` 19, `fragments` 24,
+`dated` 23, `dnsside` 5, `connection` 10.
 
 Modules with a verified loop start with
 `#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]`: Verus checks

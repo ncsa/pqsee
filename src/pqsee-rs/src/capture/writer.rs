@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use flate2::write::GzEncoder;
 use flate2::Compression;
 
+use super::dated::Admitted;
 use super::Kind;
 
 const MAX_OPEN: usize = 24;
@@ -25,11 +26,6 @@ pub(crate) struct HourlyWriter {
     open: HashMap<(Kind, i64), (Encoder, u64)>,
     created: HashSet<PathBuf>,
     clock: u64,
-}
-
-/// Whether a time in seconds since 1970 is in the years 1 to 9999.
-pub(crate) fn has_date(time: f64) -> bool {
-    (-62_135_596_800.0..253_402_300_800.0).contains(&time)
 }
 
 /// Days since 1970-01-01 to a proleptic Gregorian (year, month, day).
@@ -61,11 +57,8 @@ impl HourlyWriter {
         HourlyWriter { root: root.to_path_buf(), open: HashMap::new(), created: HashSet::new(), clock: 0 }
     }
 
-    pub fn write(&mut self, kind: Kind, time: f64, line: &str) -> io::Result<()> {
-        if !has_date(time) {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("no folder for the time {time}")));
-        }
-        let hour = (time / 3600.0).floor() as i64;
+    pub fn write(&mut self, record: Admitted, line: &str) -> io::Result<()> {
+        let (kind, hour) = (record.kind(), record.time().hour());
         self.clock += 1;
         let clock = self.clock;
         if !self.open.contains_key(&(kind, hour)) {
@@ -100,17 +93,17 @@ impl HourlyWriter {
 
 #[cfg(test)]
 mod tests {
+    use super::super::dated::DatedTime;
     use super::*;
 
     #[test]
     fn dates_have_four_digit_years() {
-        assert!(has_date(0.0) && has_date(253_402_300_799.9) && has_date(-62_135_596_800.0));
-        assert!(!has_date(253_402_300_800.0) && !has_date(-62_135_596_801.0) && !has_date(f64::NAN));
-        assert_eq!((civil(253_402_300_799 / 86400), civil(-62_135_596_800 / 86400)), ((9999, 12, 31), (1, 1, 1)));
-        let dir = tempfile::tempdir().unwrap();
-        let mut writer = HourlyWriter::new(dir.path());
-        assert!(writer.write(Kind::Ssl, 9e18, "{}").is_err());
-        assert_eq!(writer.finish().unwrap(), 0);
+        let day = |seconds: f64| DatedTime::of(seconds).map(|time| civil(time.hour().div_euclid(24)));
+        assert_eq!((day(253_402_300_799.9), day(-62_135_596_800.0)), (Some((9999, 12, 31)), Some((1, 1, 1))));
+        assert_eq!((day(0.0), day(-0.5)), (Some((1970, 1, 1)), Some((1969, 12, 31))));
+        for seconds in [253_402_300_800.0, -62_135_596_801.0, 9e18, -9e18, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(day(seconds).is_none(), "{seconds}");
+        }
     }
 
     #[test]

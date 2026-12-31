@@ -165,7 +165,7 @@ enum Command {
     #[command(after_help = "Reads Ethernet, VLAN, MPLS, PPPoE, SLL and raw-IP captures, and unwraps \
                       GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, TZSP and IP-in-IP tunnels. Archive hours are UTC.")]
     Capture {
-        /// Capture files (.pcap, .pcapng, optionally gzip-compressed, or `-` for standard input), read in order
+        /// Capture files (.pcap, .pcapng, optionally gzip-compressed, or `-` for standard input), read together in the order of their packet times
         #[arg(required_unless_present = "interface", conflicts_with = "interface")]
         inputs: Vec<PathBuf>,
         /// Capture on a named interface or use "auto" for the default route (IPv4 first)
@@ -397,11 +397,15 @@ fn capture_inputs(input: &Path, extended: bool) -> std::io::Result<Option<Vec<Pa
     if !archived && analyze::has_archives(input, true) {
         eprintln!("Warning: {} holds hourly DNSSEC logs, which PQSee analyzes only with --extended.", input.display());
     }
+    let plain_logs = capture::has_plain_logs(input, extended);
+    if !plain_logs && capture::has_plain_logs(input, true) {
+        eprintln!("Warning: {} holds a DNSSEC log, which PQSee analyzes only with --extended.", input.display());
+    }
     let captures = capture::find_captures(input)?;
     let kinds = [
         (archived, "hourly Zeek archives in day folders"),
         (!captures.is_empty(), "packet captures"),
-        (capture::has_plain_logs(input), "Zeek logs before rotation, such as ssl.log"),
+        (plain_logs, "Zeek logs before rotation, such as ssl.log"),
     ];
     let mut found = kinds.iter().filter(|(present, _)| *present).map(|(_, kind)| *kind);
     if let Some(used) = found.next() {
@@ -423,8 +427,15 @@ fn warn_damaged(summary: &capture::Summary) {
     for damage in &summary.damaged {
         eprintln!("Warning: stopped reading at a damaged or cut-off packet ({damage}); kept the packets before it.");
     }
+    let count = |n: u64, noun: &str| plural(usize::try_from(n).unwrap_or(usize::MAX), noun);
     if summary.undated > 0 {
-        eprintln!("Warning: left out {} records of packets whose time is after the year 9999 or before the year 1.", summary.undated);
+        eprintln!("Warning: left out {} with a time after the year 9999 or before the year 1.", count(summary.undated, "packet"));
+    }
+    if summary.untimed > 0 {
+        eprintln!("Warning: left out {} without a time in the capture (pcapng Simple Packet Blocks).", count(summary.untimed, "packet"));
+    }
+    if summary.records.undated() > 0 {
+        eprintln!("Warning: left out {} with a time after the year 9999 or before the year 1.", count(summary.records.undated(), "record"));
     }
     if summary.closed_early > 0 {
         eprintln!(
@@ -517,7 +528,7 @@ fn no_records_status(contribute: bool, failed: bool) -> ExitCode {
 
 /// Without a record there is nothing to report: says so and fails.
 fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>) -> Result<(), ExitCode> {
-    if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec > 0 {
+    if parsed.records.total() > 0 {
         return Ok(());
     }
     eprintln!("Found no SSH, TLS, X.509 or DNSSEC records {place} ({parsed}).");
@@ -529,9 +540,9 @@ fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>)
 }
 
 /// Regroups unrotated Zeek logs into temporary hourly archives.
-fn regroup_plain_logs(input: &Path) -> Result<Archives, ExitCode> {
+fn regroup_plain_logs(input: &Path, extended: bool) -> Result<Archives, ExitCode> {
     let scratch = scratch_directory("pqsee-logs", "logs")?;
-    match capture::archive_plain_logs(input, scratch.path()) {
+    match capture::archive_plain_logs(input, scratch.path(), extended) {
         Ok(0) => {
             eprintln!("The Zeek logs hold no SSH, TLS or X.509 records.");
             Err(ExitCode::FAILURE)
@@ -690,7 +701,7 @@ fn main() -> ExitCode {
             // Opened before the location lookup: without the right to capture
             // there is no report, and so nothing to look up.
             let mut community_host = None;
-            let plain_logs = input.is_dir() && capture::has_plain_logs(&input) && !analyze::has_archives(&input, extended);
+            let plain_logs = input.is_dir() && capture::has_plain_logs(&input, extended) && !analyze::has_archives(&input, extended);
             let native_dates = live.is_some() || captures.is_some() || plain_logs;
             if contribute && let Some(config) = &live {
                 if let Err(error) = config.open() {
@@ -716,7 +727,7 @@ fn main() -> ExitCode {
                 });
                 parse_captures(captures, &options, replay.as_ref(), info.as_ref())
             } else if plain_logs {
-                regroup_plain_logs(&input)
+                regroup_plain_logs(&input, extended)
             } else if input.is_dir() {
                 Ok(Archives { directory: input, _scratch: None, traffic: None, seconds: 0, footer: None, failed: false })
             } else {

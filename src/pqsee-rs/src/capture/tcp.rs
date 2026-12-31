@@ -31,8 +31,10 @@ use std::io;
 use std::net::IpAddr;
 
 use super::bounded::Bounded;
+use super::connection::{Connection, Header, Opens};
 use super::decode::{micros, Segment, ACK, FIN, RST, SYN};
-use super::dns::{dns_start, is_dns_port, DnsTcp};
+use super::dns::{is_dns_port, DnsTcp};
+use super::dnsside::{Sides, Step};
 use super::ssh::Ssh;
 use super::tls::Tls;
 use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
@@ -87,11 +89,6 @@ pub(crate) fn key(a: IpAddr, ap: u16, b: IpAddr, bp: u16) -> Key {
 
 #[derive(Default)]
 struct Endpoint {
-    seen: bool,
-    /// The first packet of this side was a SYN, so its stream is read from the start.
-    from_syn: bool,
-    /// Saw a SYN-ACK from this side as its first packet (Zeek: ESTABLISHED).
-    established: bool,
     /// Sequence number of stream offset `next`.
     next_seq: Option<u32>,
     next: u64,
@@ -99,18 +96,11 @@ struct Endpoint {
     pending_bytes: usize,
     /// A hole that will never be filled; nothing more is delivered.
     lost: bool,
-    fin: bool,
     /// Highest stream offset seen, Zeek's endpoint size.
     size: u64,
 }
 
 impl Endpoint {
-    /// Whether the stream started with a SYN numbered `seq`, so that another
-    /// SYN with this number is a retransmission.
-    fn starts_at(&self, seq: u32) -> bool {
-        self.next_seq == Some(seq.wrapping_add(1).wrapping_add(self.next as u32))
-    }
-
     /// Places a segment in the stream; returns the chunks now in order.
     fn accept(&mut self, seq: u32, data: &[u8]) -> Vec<Vec<u8>> {
         let Some(next_seq) = self.next_seq else {
@@ -294,7 +284,8 @@ struct Conn {
     last: f64,
     orig: Endpoint,
     resp: Endpoint,
-    partial: bool,
+    /// What the flags and the sequence numbers show.
+    facts: Connection,
     /// Extended mode: a partial connection whose port analyzers were dropped.
     midstream: bool,
     /// The responder port is a TLS port: the first data starts the analyzer.
@@ -303,8 +294,7 @@ struct Conn {
     ssl: Option<Box<Tls>>,
     ssh: Option<Box<Ssh>>,
     dns: Option<Box<DnsTcp>>,
-    /// The server's side, then the client's.
-    dns_sides: [DnsSide; 2],
+    dns_sides: Sides,
     dpd: Option<Dpd>,
     upgrade: Option<Upgrade>,
     /// The first bytes of a side whose SYN is missing, too few to tell the protocol.
@@ -313,32 +303,6 @@ struct Conn {
 }
 
 impl Conn {
-    /// Whether only the server's SYN-ACK has come, ahead of the client's SYN,
-    /// as in a mirrored capture that swaps packets.
-    fn awaits_syn(&self) -> bool {
-        !self.orig.seen && self.resp.established && self.resp.size == 0
-    }
-
-    /// Whether `syn`, a SYN without an ACK, starts a new connection between the
-    /// same ports, which the server can open as well as the client.
-    fn replaced_by(&self, syn: &Segment, now: f64) -> bool {
-        if self.closing.is_some() {
-            return true;
-        }
-        let from_orig = (syn.src, syn.sport) == (self.info.orig_h, self.info.orig_p);
-        let side = if from_orig { &self.orig } else { &self.resp };
-        if side.seen {
-            // Another sequence number: the capture missed the end of this one.
-            !side.starts_at(syn.seq)
-        } else if from_orig {
-            !self.awaits_syn()
-        } else {
-            // Only a SYN that crosses the client's on the way opens the same connection.
-            let crossing = self.orig.from_syn && self.orig.size == 0 && now - self.last <= SIMULTANEOUS_OPEN;
-            !crossing
-        }
-    }
-
     fn deadline(&self) -> f64 {
         let idle = self.last + INACTIVITY_TIMEOUT;
         self.closing.map_or(idle, |c| c.min(idle))
@@ -432,7 +396,13 @@ impl Table {
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         let pure_syn = seg.flags & SYN != 0 && seg.flags & ACK == 0;
         // A new SYN can start a new connection on the same ports, in either direction.
-        if pure_syn && self.conns.get(&k).is_some_and(|c| c.replaced_by(seg, now)) {
+        let header = |from_orig| Header { from_orig, syn: seg.flags & SYN != 0, ack: seg.flags & ACK != 0, fin: seg.flags & FIN != 0, rst: seg.flags & RST != 0, seq: seg.seq };
+        let replaced = |c: &Conn| {
+            let from_orig = (seg.src, seg.sport) == (c.info.orig_h, c.info.orig_p);
+            let recent = now - c.last <= SIMULTANEOUS_OPEN;
+            c.facts.opens(header(from_orig), c.orig.size > 0, c.resp.size > 0, recent) == Opens::New
+        };
+        if pure_syn && self.conns.get(&k).is_some_and(|c| replaced(c)) {
             let conn = self.conns.remove(&k).expect("connection");
             remove(conn, now, sink)?;
         }
@@ -456,13 +426,13 @@ impl Table {
                 last: now,
                 orig: Endpoint::default(),
                 resp: Endpoint::default(),
-                partial: false,
+                facts: Connection::new(),
                 midstream: false,
                 ssl_port,
                 ssl: None,
                 ssh: (resp_p == SSH_PORT).then(|| Box::new(Ssh::new(self.zeek, self.features))),
                 dns: (self.features.extended && is_dns_port(resp_p)).then(Box::default),
-                dns_sides: [DnsSide::Unknown(Vec::new()), DnsSide::Unknown(Vec::new())],
+                dns_sides: Sides::new(),
                 dpd: Some(Dpd { detects_ssh, ..Dpd::default() }),
                 upgrade: (self.features.extended && !ssl_port && resp_p != SSH_PORT).then(Upgrade::default),
                 undecided: Vec::new(),
@@ -480,35 +450,15 @@ impl Table {
         conn.last = now;
         let is_orig = (seg.src, seg.sport) == (conn.info.orig_h, conn.info.orig_p);
         let syn = seg.flags & SYN != 0;
-        let ack = seg.flags & ACK != 0;
-        let (endpoint, peer) = if is_orig { (&mut conn.orig, &conn.resp) } else { (&mut conn.resp, &conn.orig) };
+        conn.facts.observe(header(is_orig));
 
-        // TCPSessionAdapter::SetPartialStatus and the inactive-state updates.
-        if !endpoint.seen {
-            if is_orig {
-                conn.partial = !syn || ack;
-            } else if !conn.partial {
-                conn.partial = !syn;
-            }
-            if syn {
-                endpoint.established = !is_orig && ack;
-            } else if seg.flags & (FIN | RST) == 0 && ack && peer.established {
-                endpoint.established = true;
-                conn.partial = false;
-            }
-            endpoint.seen = true;
-            endpoint.from_syn = syn;
-        }
-        if syn {
-            if endpoint.next_seq.is_none() {
-                endpoint.next_seq = Some(seg.seq.wrapping_add(1));
-            }
-        } else if endpoint.next_seq.is_none() {
-            endpoint.next_seq = Some(seg.seq);
+        let (facts, endpoint) = if is_orig { (&conn.facts.orig, &mut conn.orig) } else { (&conn.facts.resp, &mut conn.resp) };
+        if endpoint.next_seq.is_none() {
+            endpoint.next_seq = facts.first;
         }
 
         // Without extended mode, a partial connection is not parsed, so it holds nothing back.
-        let ignored = conn.partial && !features.extended;
+        let ignored = conn.facts.partial && !features.extended;
         if !seg.payload.is_empty() && conn.wants_data() && !ignored {
             let seq = if syn { seg.seq.wrapping_add(1) } else { seg.seq };
             let endpoint = if is_orig { &mut conn.orig } else { &mut conn.resp };
@@ -532,13 +482,7 @@ impl Table {
                 endpoint.pending_bytes = 0;
             }
         }
-        if seg.flags & FIN != 0 {
-            if is_orig { conn.orig.fin = true } else { conn.resp.fin = true }
-            if conn.orig.fin && conn.resp.fin && conn.closing.is_none() {
-                conn.closing = Some(now + CLOSE_DELAY);
-            }
-        }
-        if seg.flags & RST != 0 && conn.closing.is_none() {
+        if conn.facts.closing && conn.closing.is_none() {
             conn.closing = Some(now + CLOSE_DELAY);
         }
         let (held, due) = (conn.held(), micros(conn.deadline()));
@@ -577,59 +521,30 @@ pub(crate) fn uid(created: u64, key: &Key, ts: f64) -> String {
     String::from_utf8(text).expect("ASCII uid")
 }
 
-/// How far one side of a DNS connection without a SYN is known to start at a message.
-enum DnsSide {
-    /// The first bytes, too few to tell.
-    Unknown(Vec<u8>),
-    /// It does, so it is read.
-    Read,
-    /// It starts inside a message.
-    Skip,
-}
-
 /// Hands the DNS parser the bytes of one side, once that side is known to start at a message.
-/// The two sides are independent: the parser needs the queries of the client for nothing.
 fn deliver_dns(conn: &mut Conn, now: f64, sink: &mut Sink, is_orig: bool, chunk: &[u8]) -> io::Result<()> {
     let Some(dns) = conn.dns.as_mut().filter(|dns| dns.active()) else { return Ok(()) };
     let mut ctx = Ctx { now, conn: &conn.info, sink, size: conn.orig.size + conn.resp.size };
-    let from_syn = if is_orig { conn.orig.from_syn } else { conn.resp.from_syn };
-    let side = &mut conn.dns_sides[usize::from(is_orig)];
-    match side {
-        DnsSide::Unknown(head) if conn.partial && !from_syn => {
-            head.extend_from_slice(chunk);
-            match dns_start(head, is_orig) {
-                None => Ok(()),
-                Some(true) => {
-                    let head = std::mem::take(head);
-                    *side = DnsSide::Read;
-                    dns.deliver(&mut ctx, is_orig, &head)
-                }
-                Some(false) => {
-                    *side = DnsSide::Skip;
-                    // Only the server's side has the records.
-                    if !is_orig {
-                        conn.dns = None;
-                    }
-                    Ok(())
-                }
-            }
-        }
-        DnsSide::Skip => Ok(()),
-        _ => dns.deliver(&mut ctx, is_orig, chunk),
+    match conn.dns_sides.deliver(is_orig, conn.facts.from_start(is_orig), chunk.to_vec()) {
+        Step::Hold => {}
+        Step::Feed(bytes) => dns.deliver(&mut ctx, is_orig, &bytes)?,
+        // Only the server's side has the records.
+        Step::Drop if !is_orig => conn.dns = None,
+        Step::Drop => {}
     }
+    Ok(())
 }
 
 fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sink: &mut Sink, is_orig: bool, mut chunk: Vec<u8>) -> io::Result<()> {
-    if conn.partial && !features.extended {
+    if conn.facts.partial && !features.extended {
         return Ok(());
     }
     deliver_dns(conn, now, sink, is_orig, &chunk)?;
-    if conn.partial {
+    if conn.facts.partial {
         // The handshake was not captured, so the stream may start anywhere:
         // only a signature on its first bytes starts an analyzer.
         // A side whose SYN was captured is read from its start, so its analyzers go on.
-        let from_syn = if is_orig { conn.orig.from_syn } else { conn.resp.from_syn };
-        if !conn.midstream && !from_syn {
+        if !conn.midstream && !conn.facts.from_start(is_orig) {
             conn.ssl_port = false;
             // An analyzer that has read the other side from its SYN, where only the SYN-ACK is
             // missing, goes on if this side starts as its protocol does. Else it logs what it has.
@@ -756,6 +671,7 @@ fn remove(mut conn: Box<Conn>, now: f64, sink: &mut Sink) -> io::Result<()> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use super::super::dated::Kind;
     use super::*;
 
     fn test_sink(dir: &std::path::Path) -> Sink {
@@ -977,7 +893,7 @@ pub(crate) mod tests {
             table.packet(1.2, &segment(1000, 6, ACK, b"\x16\x03\x01"), &mut sink).unwrap();
             table.packet(1.3, &reply(1000, 71, ACK, b"\x16\x03\x03"), &mut sink).unwrap();
             assert_eq!((table.connections(), table.parsed()), (1, 6), "{zeek}");
-            assert!(table.conns.values().all(|c| !c.partial && c.resp.established));
+            assert!(table.conns.values().all(|c| !c.facts.partial && c.facts.resp.established));
             // After the server's data, a SYN is of a new connection.
             table.packet(2.0, &reply(1001, 70, SYN | ACK, b""), &mut sink).unwrap();
             table.packet(2.1, &reply(1001, 71, ACK, b"data"), &mut sink).unwrap();
@@ -1007,9 +923,9 @@ pub(crate) mod tests {
             table.packet(1.1, &segment(1000, 6, ACK, &hello), &mut sink).unwrap();
             table.packet(1.2, &reply(1000, 71, ACK, server), &mut sink).unwrap();
             // The analyzer goes on where the server's hello starts its stream.
-            assert!(table.conns.values().all(|c| c.partial && c.ssl.is_some() == (server[0] == 0x16)));
+            assert!(table.conns.values().all(|c| c.facts.partial && c.ssl.is_some() == (server[0] == 0x16)));
             table.finish(&mut sink).unwrap();
-            assert_eq!(sink.summary.ssl, 1);
+            assert_eq!(sink.summary.records.of(Kind::Ssl), 1);
         }
     }
 
@@ -1029,7 +945,7 @@ pub(crate) mod tests {
                 table.packet(1.3, &swap(reply(40001, 71, ACK, b"SSH-2.0-b\r\n")), &mut sink).unwrap();
                 assert_eq!(table.connections(), 1);
                 let conn = table.conns.values().next().unwrap();
-                assert_eq!((conn.info.resp_p, conn.partial, conn.ssh.is_some()), (2222, false, ssh), "{zeek} {with_syn}");
+                assert_eq!((conn.info.resp_p, conn.facts.partial, conn.ssh.is_some()), (2222, false, ssh), "{zeek} {with_syn}");
             }
         }
     }
@@ -1055,7 +971,7 @@ pub(crate) mod tests {
                 table.packet(1.2, &from_dns(71, &message[..split]), &mut sink).unwrap();
                 table.packet(1.3, &from_dns(71 + split as u32, &message[split..]), &mut sink).unwrap();
                 table.finish(&mut sink).unwrap();
-                assert_eq!(sink.summary.dnssec, 1, "{with_syn} {split}");
+                assert_eq!(sink.summary.records.of(Kind::Dnssec), 1, "{with_syn} {split}");
             }
         }
         // Neither SYN was captured. Each packet is (from the client, bytes), in the order of arrival.
@@ -1071,7 +987,7 @@ pub(crate) mod tests {
                 table.packet(1.0, &packet, &mut sink).unwrap();
             }
             table.finish(&mut sink).unwrap();
-            sink.summary.dnssec
+            sink.summary.records.of(Kind::Dnssec)
         };
         for cut in 1..query.len() {
             for split in 1..message.len() {
@@ -1089,9 +1005,9 @@ pub(crate) mod tests {
             assert_eq!(records(&[(false, &rest), (true, &query)]), 0, "{cut}");
         }
         // Not the start of a message: a capture that begins in the middle.
-        assert_eq!(dns_start(&message[3..], false), Some(false));
-        assert_eq!(dns_start(&message, true), Some(false));
-        assert_eq!([0, 7, 8].map(|n| dns_start(&message[..n], false)), [None, None, Some(true)]);
+        assert_eq!(super::super::dnsside::dns_start(&message[3..], false), Some(false));
+        assert_eq!(super::super::dnsside::dns_start(&message, true), Some(false));
+        assert_eq!([0, 7, 8].map(|n| super::super::dnsside::dns_start(&message[..n], false)), [None, None, Some(true)]);
     }
 
     #[test]
@@ -1117,7 +1033,7 @@ pub(crate) mod tests {
             table.packet(2.5, &reply(1000, 71 + split as u32, ACK, &server[split..]), &mut sink).unwrap();
             assert!(table.conns.values().all(|c| c.ssl.is_some() && c.undecided.is_empty()), "{split}");
             table.finish(&mut sink).unwrap();
-            assert_eq!(sink.summary.ssl, 2, "{split}");
+            assert_eq!(sink.summary.records.of(Kind::Ssl), 2, "{split}");
         }
     }
 

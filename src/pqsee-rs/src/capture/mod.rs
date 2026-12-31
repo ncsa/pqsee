@@ -33,6 +33,11 @@ mod tcp;
 mod der;
 #[allow(dead_code, clippy::question_mark)]
 mod bounded;
+#[allow(clippy::wrong_self_convention)]
+mod connection;
+#[allow(clippy::manual_range_contains)]
+pub mod dated;
+mod dnsside;
 #[allow(clippy::ptr_arg, clippy::question_mark)]
 mod fragments;
 mod expandlabel;
@@ -56,12 +61,14 @@ mod writer;
 pub mod x509;
 mod zeek_names;
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::fmt;
 use std::io;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
+use dated::{DatedTime, Kind, Ledger};
 use json::JsonLine;
 
 /// Whose logs the capture parser reproduces: PQSee's own (`Native`, the
@@ -224,11 +231,8 @@ pub struct Summary {
     pub reassembled: u64,
     pub undecoded: u64,
     pub connections: u64,
-    pub ssl: u64,
-    pub ssh: u64,
-    pub x509: u64,
-    /// Extended mode: DNSSEC records (`dnssec` log).
-    pub dnssec: u64,
+    /// The records written, by log. Only extended mode has DNSSEC records.
+    pub records: Ledger,
     pub files: u64,
     /// Captured bytes of all packets.
     pub bytes: u64,
@@ -245,45 +249,37 @@ pub struct Summary {
     /// Captures that ended in a damaged or cut-off packet, with the reason.
     /// Their packets up to that point are kept, as Zeek does.
     pub damaged: Vec<String>,
-    /// Records left out because their packets have no date from the year 1 to 9999.
+    /// Packets left out because their time is not in the years 1 to 9999.
     pub undated: u64,
+    /// Packets left out because the capture has no time for them.
+    pub untimed: u64,
     /// Why a live capture ended before its limit or a stop. The records before that are kept.
     pub live_failure: Option<String>,
 }
 
 impl fmt::Display for Summary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let [ssl, ssh, x509, dnssec] = [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec].map(|kind| self.records.of(kind));
         let udp = if self.udp_datagrams > 0 { format!(", {} UDP", self.udp_datagrams) } else { String::new() };
         let fragments = if self.fragments > 0 {
             format!(", {} IP fragments into {} datagrams", self.fragments, self.reassembled)
         } else {
             String::new()
         };
-        let dnssec = if self.dnssec > 0 { format!(", {} dnssec", self.dnssec) } else { String::new() };
+        let dnssec = if dnssec > 0 { format!(", {dnssec} dnssec") } else { String::new() };
         let outside = if self.outside > 0 { format!(", {} of them outside --cidr and skipped", self.outside) } else { String::new() };
         write!(
             f,
             "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other){outside}, {} connections; \
-             wrote {} ssl, {} ssh{dnssec} and {} x509 records to {} hourly files",
+             wrote {ssl} ssl, {ssh} ssh{dnssec} and {x509} x509 records to {} hourly files",
             self.packets,
             self.tcp_segments,
             self.tunneled,
             self.undecoded,
             self.connections,
-            self.ssl,
-            self.ssh,
-            self.x509,
             self.files
         )
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Kind {
-    Ssl,
-    Ssh,
-    X509,
-    Dnssec,
 }
 
 impl Kind {
@@ -344,21 +340,11 @@ impl Sink {
     }
 
     fn write_record(&mut self, kind: Kind, time: f64, saved: &str, live_line: &str) -> io::Result<()> {
-        // No folder has such a day, so no count includes the record.
-        if !writer::has_date(time) {
-            self.summary.undated += 1;
-            return Ok(());
-        }
-        match kind {
-            Kind::Ssl => self.summary.ssl += 1,
-            Kind::Ssh => self.summary.ssh += 1,
-            Kind::X509 => self.summary.x509 += 1,
-            Kind::Dnssec => self.summary.dnssec += 1,
-        }
+        let Some(record) = self.summary.records.admit(kind, DatedTime::of(time)) else { return Ok(()) };
         if let Some(live) = &self.live {
-            live.record(kind, live_line);
+            live.record(&record, live_line);
         }
-        self.writer.write(kind, time, saved)
+        self.writer.write(record, saved)
     }
 
     /// True when a live view shows the bytes of handshake fields.
@@ -391,28 +377,27 @@ impl Sink {
 
     /// X.509 deduplication: log each (certificate, role) once in 24 hours, as Zeek does.
     pub fn first_sighting(&mut self, fingerprint: &str, host_cert: bool, client_cert: bool, now: f64) -> bool {
-        self.known_certs.first_sighting((fingerprint.to_string(), host_cert, client_cert), now)
+        // A record without a date is left out, so it must not stand for a later one.
+        DatedTime::of(now).is_none_or(|now| self.known_certs.first_sighting((fingerprint.to_string(), host_cert, client_cert), now))
     }
 }
 
 /// The certificates logged within the last day.
 #[derive(Default)]
 struct KnownCerts {
-    seen: HashMap<(String, bool, bool), f64>,
+    /// When each was logged, in microseconds.
+    seen: HashMap<(String, bool, bool), i64>,
     /// When the entries older than a day were last removed.
-    pruned: f64,
+    pruned: i64,
 }
 
 impl KnownCerts {
-    const DAY: f64 = 86400.0;
+    const DAY: i64 = 86_400_000_000;
 
-    fn first_sighting(&mut self, key: (String, bool, bool), now: f64) -> bool {
-        // A record without a date is left out, so it must not stand for a later one.
-        if !writer::has_date(now) {
-            return true;
-        }
+    fn first_sighting(&mut self, key: (String, bool, bool), now: DatedTime) -> bool {
+        let now = now.micros();
         // Hourly, so that a capture of many days does not keep every certificate.
-        if now - self.pruned >= 3600.0 {
+        if now - self.pruned >= Self::DAY / 24 {
             self.seen.retain(|_, seen| now - *seen < Self::DAY);
             self.pruned = now;
         }
@@ -475,9 +460,12 @@ pub const NOT_JSON_LOGS: &str = "Zeek logs must be JSON, one record per line, wi
 
 /// Zeek's unrotated logs directly inside `dir`: `ssl.log`, `ssh.log` and `x509.log` (and the
 /// `dnssec.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
-fn plain_logs(dir: &Path) -> Vec<(Kind, PathBuf)> {
+fn plain_logs(dir: &Path, dnssec: bool) -> Vec<(Kind, PathBuf)> {
     let mut found = Vec::new();
     for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec] {
+        if kind == Kind::Dnssec && !dnssec {
+            continue;
+        }
         for suffix in ["log", "log.gz"] {
             let path = dir.join(format!("{}.{suffix}", kind.name()));
             if path.is_file() {
@@ -489,17 +477,18 @@ fn plain_logs(dir: &Path) -> Vec<(Kind, PathBuf)> {
 }
 
 /// Whether `dir` holds logs as a running Zeek, or `zeek -r`, writes them, before rotation.
-pub fn has_plain_logs(dir: &Path) -> bool {
-    !plain_logs(dir).is_empty()
+/// `dnssec`: a dnssec.log counts too, as with `--extended`.
+pub fn has_plain_logs(dir: &Path, dnssec: bool) -> bool {
+    !plain_logs(dir, dnssec).is_empty()
 }
 
 /// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
 /// in the UTC hour of its `ts`, and returns how many records it wrote.
-pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
+pub fn archive_plain_logs(dir: &Path, output: &Path, dnssec: bool) -> io::Result<u64> {
     use std::io::BufRead;
     let mut writer = writer::HourlyWriter::new(output);
-    let mut records = 0;
-    for (kind, path) in crate::gz::without_copies(plain_logs(dir), |(_, path)| path, |(kind, _)| kind.name()) {
+    let mut records = Ledger::new();
+    for (kind, path) in crate::gz::without_copies(plain_logs(dir, dnssec), |(_, path)| path, |(kind, _)| kind.name()) {
         let mut number = 0;
         let mut visit = |line: &[u8]| -> io::Result<()> {
             number += 1;
@@ -518,11 +507,10 @@ pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
                 Some(crate::json::Val::UInt(seconds)) => seconds as f64,
                 _ => return Err(not_json()),
             };
-            if !writer::has_date(time) {
+            let Some(record) = records.admit(kind, DatedTime::of(time)) else {
                 return Err(wrong(&format!("the time {time} is after the year 9999 or before the year 1. The field ts is in seconds since 1970.")));
-            }
-            writer.write(kind, time, std::str::from_utf8(line).map_err(|_| not_json())?)?;
-            records += 1;
+            };
+            writer.write(record, std::str::from_utf8(line).map_err(|_| not_json())?)?;
             Ok(())
         };
         if path.extension().is_some_and(|extension| extension == "gz") {
@@ -534,7 +522,7 @@ pub fn archive_plain_logs(dir: &Path, output: &Path) -> io::Result<u64> {
         }
     }
     writer.finish()?;
-    Ok(records)
+    Ok(records.total())
 }
 
 /// Where packets come from: a capture file (or `-`), or a live interface.
@@ -553,13 +541,26 @@ impl Input<'_> {
 
     fn open(&self) -> io::Result<pcap::Reader> {
         match self {
-            Input::File(path) => pcap::Reader::open(path),
+            Input::File(path) => pcap::Reader::open(path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", self.name()))),
+            // The live source's own message already names the interface.
             Input::Live(config) => pcap::Reader::from_read(config.stream()?),
+        }
+    }
+
+    /// When the capture must be open, in microseconds: at its first packet. Pipes and
+    /// files that cannot be read are opened first.
+    fn first(&self) -> i64 {
+        match self {
+            Input::File(path) if path.is_file() => match pcap::Reader::probe(path) {
+                Some(time) => DatedTime::of(time).map_or(i64::MAX, |time| time.micros()),
+                None => i64::MIN,
+            },
+            _ => i64::MIN,
         }
     }
 }
 
-/// Parses every capture in order and writes hourly ssl, ssh and x509 archives below `output`.
+/// Parses the captures in the order of their packet times and writes hourly ssl, ssh and x509 archives below `output`.
 pub fn run(inputs: &[PathBuf], output: &Path, options: &Options) -> io::Result<Summary> {
     run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None, None)
 }
@@ -656,6 +657,125 @@ fn replay_name(inputs: &[Input]) -> String {
     }
 }
 
+/// A capture that is read together with the others.
+struct Source<'a> {
+    input: Input<'a>,
+    /// Open once the packets before it are done.
+    reader: Option<pcap::Reader>,
+    /// The packet that comes next.
+    frame: Option<pcap::Frame>,
+}
+
+/// Several captures as one, in the order of the packet times. Captures that overlap, for example
+/// from two sensors, would otherwise move the clock back at each file. The packets of one capture
+/// keep their order. A capture is opened when its first packet is due, so that a folder with
+/// many rotated files needs few open files.
+struct Merge<'a> {
+    sources: Vec<Source<'a>>,
+    /// When each capture is due, in microseconds, with its position in `sources`.
+    due: BinaryHeap<Reverse<(i64, usize)>>,
+    /// How many captures are open.
+    open: usize,
+    /// The capture whose packet is in use.
+    current: Option<usize>,
+}
+
+/// Raises the limit of open files, 256 on macOS, for many captures of the same hours.
+fn allow_open_files() {
+    #[cfg(unix)]
+    unsafe {
+        let mut limit: libc::rlimit = std::mem::zeroed();
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 {
+            let wanted = limit.rlim_max.min(10_240);
+            if limit.rlim_cur < wanted {
+                limit.rlim_cur = wanted;
+                libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+            }
+        }
+    }
+}
+
+impl<'a> Merge<'a> {
+    fn new(inputs: Vec<Input<'a>>) -> Self {
+        // One capture needs no order, and a stream cannot be read twice.
+        let several = inputs.len() > 1;
+        if inputs.len() > 100 {
+            allow_open_files();
+        }
+        let due = inputs.iter().enumerate().map(|(at, input)| Reverse((if several { input.first() } else { i64::MIN }, at))).collect();
+        let sources = inputs.into_iter().map(|input| Source { input, reader: None, frame: None }).collect();
+        Merge { sources, due, open: 0, current: None }
+    }
+
+    /// Reads up to the next packet with a date. Returns its time in microseconds, or `None` at the end.
+    fn load(&mut self, at: usize, summary: &mut Summary) -> Option<i64> {
+        let source = &mut self.sources[at];
+        let reader = source.reader.as_mut()?;
+        loop {
+            match reader.next_frame() {
+                Ok(Some(frame)) => match frame.ts.map(DatedTime::of) {
+                    Some(Some(time)) => {
+                        source.frame = Some(frame);
+                        return Some(time.micros());
+                    }
+                    // Its time would move every clock, and no folder has its day.
+                    Some(None) => summary.undated += 1,
+                    None => summary.untimed += 1,
+                },
+                Ok(None) => break,
+                // A capture cut off mid-write (for example, tcpdump stopped
+                // by a signal) still yields its earlier packets.
+                Err(e) if matches!(source.input, Input::Live(_)) => {
+                    summary.live_failure = Some(e.to_string());
+                    break;
+                }
+                Err(e) => {
+                    summary.damaged.push(format!("{}: {e}", source.input.name()));
+                    break;
+                }
+            }
+        }
+        source.reader = None;
+        source.frame = None;
+        self.open -= 1;
+        None
+    }
+
+    /// Moves to the next packet of all captures; false at the end. The packet before is no longer
+    /// needed, so a live packet is handled before this waits for another one.
+    /// `opened` gets each capture that opens, and whether no other one is open.
+    fn advance(&mut self, summary: &mut Summary, mut opened: impl FnMut(&Input, bool)) -> io::Result<bool> {
+        if let Some(at) = self.current.take()
+            && let Some(time) = self.load(at, summary) {
+                if self.due.peek().is_none_or(|Reverse(other)| (time, at) <= *other) {
+                    self.current = Some(at);
+                    return Ok(true);
+                }
+                self.due.push(Reverse((time, at)));
+            }
+        while let Some(Reverse((_, at))) = self.due.pop() {
+            let source = &mut self.sources[at];
+            if source.reader.is_some() {
+                self.current = Some(at);
+                return Ok(true);
+            }
+            source.reader = Some(source.input.open()?);
+            opened(&source.input, self.open == 0);
+            self.open += 1;
+            if let Some(time) = self.load(at, summary) {
+                self.due.push(Reverse((time, at)));
+            }
+        }
+        Ok(false)
+    }
+
+    /// The packet in use and its time.
+    fn packet(&self) -> Option<(f64, pcap::Packet<'_>)> {
+        let Source { reader: Some(reader), frame: Some(frame), .. } = &self.sources[self.current?] else { return None };
+        Some((frame.ts?, pcap::Packet { ts: frame.ts, linktype: frame.linktype, data: reader.data(frame) }))
+    }
+}
+
 fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>, info: Option<&SystemInfo>) -> io::Result<Summary> {
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
@@ -700,92 +820,75 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut stopped = false;
     // The live view starts after the interface is open and ends after the last records.
     let mut _live_display = None;
-    for input in &inputs {
-        if stopped {
+    let mut merge = Merge::new(inputs);
+    loop {
+        let more = merge.advance(&mut sink.summary, |input, alone| {
+            // The replay does not wait for the time between two captures.
+            if alone && let Some(pace) = &mut pace {
+                pace.previous = None;
+            }
+            if let Input::Live(config) = input {
+                _live_display = config.stats.map(|seconds| {
+                    let stats = livestats::LiveStats::with_info(livestats::Setup {
+                        interface: config.interface.clone(),
+                        promiscuous: !cfg!(windows) && config.promiscuous,
+                        seconds: config.seconds,
+                        packets: config.packets,
+                        refresh: seconds,
+                        extended: options.features.extended,
+                        catalog: config.catalog,
+                        output: config.output.clone(),
+                        replay: None,
+                        tui: config.tui,
+                        only: only.clone(),
+                    }, info);
+                    sink.live = Some(std::sync::Arc::clone(&stats));
+                    livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
+                });
+            }
+        })?;
+        if !more {
             break;
         }
+        let Some((ts, packet)) = merge.packet() else { break };
         if let Some(pace) = &mut pace {
-            pace.previous = None;
-        }
-        let mut reader = match input {
-            Input::File(_) => input.open().map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", input.name())))?,
-            // The live source's own message already names the interface.
-            Input::Live(_) => input.open()?,
-        };
-        if let Input::Live(config) = input {
-            _live_display = config.stats.map(|seconds| {
-                let stats = livestats::LiveStats::with_info(livestats::Setup {
-                    interface: config.interface.clone(),
-                    promiscuous: !cfg!(windows) && config.promiscuous,
-                    seconds: config.seconds,
-                    packets: config.packets,
-                    refresh: seconds,
-                    extended: options.features.extended,
-                    catalog: config.catalog,
-                    output: config.output.clone(),
-                    replay: None,
-                    tui: config.tui,
-                    only: only.clone(),
-                }, info);
-                sink.live = Some(std::sync::Arc::clone(&stats));
-                livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
-            });
-        }
-        loop {
-            let packet = match reader.next_packet() {
-                Ok(Some(packet)) => packet,
-                Ok(None) => break,
-                // A capture cut off mid-write (for example, tcpdump stopped
-                // by a signal) still yields its earlier packets.
-                Err(e) if matches!(input, Input::Live(_)) => {
-                    sink.summary.live_failure = Some(e.to_string());
-                    break;
-                }
-                Err(e) => {
-                    sink.summary.damaged.push(format!("{}: {e}", input.name()));
-                    break;
-                }
-            };
-            let ts = packet.ts;
-            if let Some(pace) = &mut pace {
-                if !pace.wait(ts) {
-                    stopped = true;
-                    break;
-                }
-                if let Some(live) = &sink.live {
-                    live.clock(pace.capture_seconds);
-                }
+            if !pace.wait(ts) {
+                stopped = true;
+                break;
             }
-            match decoder.decode(ts, packet.linktype, packet.data) {
-                // Outside --cidr: no reassembly and no parsing, only the clocks of the tables move.
-                Some(segment) if !Network::wanted(&options.only, segment.src, segment.dst) => {
-                    outside += 1;
-                    table.advance(ts, &mut sink)?;
-                    quic.advance(ts, &mut sink)?;
-                }
-                Some(segment) if segment.udp => {
-                    table.advance(ts, &mut sink)?;
-                    if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
-                        quic.advance(ts, &mut sink)?;
-                        dns_parsed += segment.payload.len() as u64;
-                        dns.datagram(ts, &segment, &mut sink)?;
-                    } else {
-                        quic.packet(ts, &segment, &mut sink)?;
-                    }
-                }
-                Some(segment) => {
-                    table.packet(ts, &segment, &mut sink)?;
-                    quic.advance(ts, &mut sink)?;
-                }
-                None => {
-                    table.advance(ts, &mut sink)?;
-                    quic.advance(ts, &mut sink)?;
-                }
-            }
-            decoder.counters.outside = outside;
             if let Some(live) = &sink.live {
-                live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections(), live::dropped());
+                live.clock(pace.capture_seconds);
             }
+        }
+        match decoder.decode(ts, packet.linktype, packet.data) {
+            // Outside --cidr: no reassembly and no parsing, only the clocks of the tables move.
+            Some(segment) if !Network::wanted(&options.only, segment.src, segment.dst) => {
+                outside += 1;
+                table.advance(ts, &mut sink)?;
+                quic.advance(ts, &mut sink)?;
+            }
+            Some(segment) if segment.udp => {
+                table.advance(ts, &mut sink)?;
+                if extended && (dns::is_dns_port(segment.sport) || dns::is_dns_port(segment.dport)) {
+                    quic.advance(ts, &mut sink)?;
+                    dns_parsed += segment.payload.len() as u64;
+                    dns.datagram(ts, &segment, &mut sink)?;
+                } else {
+                    quic.packet(ts, &segment, &mut sink)?;
+                }
+            }
+            Some(segment) => {
+                table.packet(ts, &segment, &mut sink)?;
+                quic.advance(ts, &mut sink)?;
+            }
+            None => {
+                table.advance(ts, &mut sink)?;
+                quic.advance(ts, &mut sink)?;
+            }
+        }
+        decoder.counters.outside = outside;
+        if let Some(live) = &sink.live {
+            live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections(), live::dropped());
         }
     }
     table.finish(&mut sink)?;
@@ -846,37 +949,129 @@ mod plain_log_tests {
     fn certificates_are_forgotten_after_a_day() {
         let mut known = KnownCerts::default();
         let key = |n: u32| (n.to_string(), true, false);
+        let at = |seconds: f64| DatedTime::of(seconds).unwrap();
         let start = 1_700_000_000.0;
         for n in 0..100 {
-            assert!(known.first_sighting(key(n), start));
+            assert!(known.first_sighting(key(n), at(start)));
         }
-        assert!(!known.first_sighting(key(1), start + 80_000.0));
+        assert!(!known.first_sighting(key(1), at(start + 80_000.0)));
         assert_eq!(known.seen.len(), 100);
-        assert!(known.first_sighting(key(1), start + 86_400.0));
+        assert!(known.first_sighting(key(1), at(start + 86_400.0)));
         assert_eq!(known.seen.len(), 1);
     }
 
     #[test]
     fn a_certificate_without_a_date_does_not_hide_a_later_one() {
-        let mut known = KnownCerts::default();
-        let key = || ("a".to_string(), true, false);
+        let mut sink = test_sink(Path::new("unused"));
         for time in [9e18, -9e18, f64::NAN] {
-            assert!(known.first_sighting(key(), time));
+            assert!(sink.first_sighting("a", true, false, time));
         }
-        assert!(known.first_sighting(key(), 1_700_000_000.0));
-        assert!(!known.first_sighting(key(), 1_700_000_001.0));
+        assert!(sink.first_sighting("a", true, false, 1_700_000_000.0));
+        assert!(!sink.first_sighting("a", true, false, 1_700_000_001.0));
+    }
+
+    fn test_sink(output: &Path) -> Sink {
+        Sink {
+            local: Vec::new(),
+            writer: writer::HourlyWriter::new(output),
+            known_certs: KnownCerts::default(),
+            summary: Summary::default(),
+            live: None,
+        }
+    }
+
+    /// A pcapng capture with one-byte packets at these times in seconds. `None`: no time.
+    fn capture(times: &[Option<u64>]) -> Vec<u8> {
+        let block = |kind: u32, body: &[u8]| {
+            let length = (12 + body.len() as u32).to_le_bytes();
+            [&kind.to_le_bytes(), &length[..], body, &length].concat()
+        };
+        let words = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
+        let mut file = block(0x0A0D_0D0A, &words(&[0x1A2B_3C4D, 1, u32::MAX, u32::MAX]));
+        // One tick is one second.
+        file.extend(block(1, &words(&[1, 0, 9 | 1 << 16, 0, 0])));
+        for time in times {
+            file.extend(match time {
+                Some(time) => block(6, &words(&[0, (time >> 32) as u32, *time as u32, 1, 1, 0])),
+                None => block(3, &words(&[1, 0])),
+            });
+        }
+        file
+    }
+
+    /// The packet times in the order of the merge, the summary, and the most captures open at once.
+    fn merged(paths: &[PathBuf]) -> (Vec<i64>, Summary, usize) {
+        let mut merge = Merge::new(paths.iter().map(|path| Input::File(path)).collect());
+        let (mut times, mut summary, mut open) = (Vec::new(), Summary::default(), 0);
+        while merge.advance(&mut summary, |_, _| {}).unwrap() {
+            times.push(merge.packet().unwrap().0 as i64);
+            open = open.max(merge.open);
+        }
+        (times, summary, open)
+    }
+
+    #[test]
+    fn captures_are_merged_by_packet_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |name: &str, times: &[u64]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, capture(&times.iter().map(|time| Some(*time)).collect::<Vec<_>>())).unwrap();
+            path
+        };
+        let long = file("long", &[100, 200, 900]);
+        let inside = file("inside", &[150, 160, 300]);
+        let (late, early) = (file("late", &[5000, 5001]), file("early", &[10, 20]));
+        let (times, summary, open) = merged(&[late.clone(), long, inside, early.clone()]);
+        assert_eq!(times, [10, 20, 100, 150, 160, 200, 300, 900, 5000, 5001]);
+        assert!(summary.damaged.is_empty());
+        // A capture is opened at its first packet and closed after its last one.
+        assert_eq!(open, 2);
+        // The packets of one capture keep their order, and equal times the order of the captures.
+        let back = file("back", &[15, 12, 30]);
+        assert_eq!(merged(&[early, back]).0, [10, 15, 12, 20, 30]);
+        // A cut-off capture gives its packets, and a file that is no capture stops the run.
+        let bytes = std::fs::read(&late).unwrap();
+        std::fs::write(&late, &bytes[..bytes.len() - 3]).unwrap();
+        let (times, summary, _) = merged(std::slice::from_ref(&late));
+        assert_eq!((times, summary.damaged.len()), (vec![5000], 1));
+        std::fs::write(dir.path().join("text"), "no capture").unwrap();
+        let mut merge = Merge::new(vec![Input::File(&late), Input::File(Path::new("text"))]);
+        assert!(merge.advance(&mut Summary::default(), |_, _| {}).is_err());
+    }
+
+    #[test]
+    fn packets_without_a_date_are_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mixed.pcapng");
+        std::fs::write(&path, capture(&[Some(300_000_000_000), None, Some(1_700_000_000), None, Some(1_700_000_001)])).unwrap();
+        assert_eq!(pcap::Reader::probe(&path), Some(1_700_000_000.0));
+        let (times, summary, _) = merged(std::slice::from_ref(&path));
+        assert_eq!((times, summary.undated, summary.untimed), (vec![1_700_000_000, 1_700_000_001], 1, 2));
+        let features = Features::default();
+        let options = Options { zeek: ZeekVersion::Native, local_networks: vec![], only: vec![], features, max_connections: 10, lite: false };
+        let summary = run(&[path], &dir.path().join("out"), &options).unwrap();
+        assert_eq!((summary.packets, summary.undated, summary.untimed), (2, 1, 2));
+        // A time of zero is a time.
+        let zero = dir.path().join("zero.pcapng");
+        std::fs::write(&zero, capture(&[Some(0)])).unwrap();
+        assert_eq!(merged(&[zero]).0, [0]);
+    }
+
+    #[test]
+    fn a_dnssec_log_is_read_only_in_extended_mode() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("dnssec.log"), "#not json\n").unwrap();
+        assert_eq!([false, true].map(|dnssec| has_plain_logs(dir.path(), dnssec)), [false, true]);
+        std::fs::write(dir.path().join("ssl.log"), "{\"ts\":1735689600.5}\n").unwrap();
+        let out = dir.path().join("archive");
+        assert_eq!(archive_plain_logs(dir.path(), &out, false).unwrap(), 1);
+        assert!(archive_plain_logs(dir.path(), &out, true).is_err());
     }
 
     #[test]
     fn records_without_a_date_are_not_counted() {
         let dir = tempfile::tempdir().unwrap();
-        let mut sink = Sink {
-            local: Vec::new(),
-            writer: writer::HourlyWriter::new(dir.path()),
-            known_certs: KnownCerts::default(),
-            summary: Summary::default(),
-            live: None,
-        };
+        let mut sink = test_sink(dir.path());
         let line = JsonLine::new();
         for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec] {
             for time in [253_402_300_800.0, -62_135_596_801.0] {
@@ -884,10 +1079,9 @@ mod plain_log_tests {
             }
         }
         sink.write_plain_quic(9e18, JsonLine::new()).unwrap();
-        let summary = &sink.summary;
-        assert_eq!((summary.ssl, summary.ssh, summary.x509, summary.dnssec, summary.undated), (0, 0, 0, 0, 9));
+        assert_eq!((sink.summary.records.total(), sink.summary.records.undated()), (0, 9));
         sink.write(Kind::Ssl, 1_700_000_000.0, &line).unwrap();
-        assert_eq!((sink.summary.ssl, sink.summary.undated, sink.writer.finish().unwrap()), (1, 9, 1));
+        assert_eq!((sink.summary.records.of(Kind::Ssl), sink.summary.records.undated(), sink.writer.finish().unwrap()), (1, 9, 1));
     }
 
     #[test]
@@ -917,13 +1111,13 @@ mod plain_log_tests {
         let dir = tempfile::tempdir().unwrap();
         let logs = dir.path().join("logs");
         std::fs::create_dir(&logs).unwrap();
-        assert!(!has_plain_logs(&logs));
+        assert!(!has_plain_logs(&logs, true));
         // 1735689600 is 2025-01-01T00:00:00Z; the second record is in the next hour.
         std::fs::write(logs.join("ssl.log"), "{\"ts\":1735689600.5,\"curve\":\"X25519MLKEM768\"}\n\n{\"ts\":1735693200,\"curve\":\"x25519\"}\n").unwrap();
         std::fs::write(logs.join("ssh.log"), "{\"ts\":1735689601.25,\"kex_alg\":\"mlkem768x25519-sha256\"}").unwrap();
-        assert!(has_plain_logs(&logs));
+        assert!(has_plain_logs(&logs, true));
         let out = dir.path().join("archive");
-        assert_eq!(archive_plain_logs(&logs, &out).unwrap(), 3);
+        assert_eq!(archive_plain_logs(&logs, &out, true).unwrap(), 3);
         let path = |name: &str| {
             let day = out.join("2025-01-01");
             if cfg!(windows) { day.join(name.replace(':', "_")) } else { day.join(name) }
@@ -944,7 +1138,7 @@ mod plain_log_tests {
     fn tab_separated_logs_are_refused() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("x509.log"), "#separator \\x09\n#fields\tts\tfingerprint\n").unwrap();
-        let error = archive_plain_logs(dir.path(), &dir.path().join("archive")).unwrap_err();
+        let error = archive_plain_logs(dir.path(), &dir.path().join("archive"), true).unwrap_err();
         assert_eq!(error.to_string(), format!("x509.log, line 1: {NOT_JSON_LOGS}"));
     }
 
@@ -952,7 +1146,7 @@ mod plain_log_tests {
     fn a_time_in_milliseconds_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("ssl.log"), "{\"ts\":1798675200.0}\n{\"ts\":1798675200000}\n").unwrap();
-        let error = archive_plain_logs(dir.path(), &dir.path().join("archive")).unwrap_err().to_string();
+        let error = archive_plain_logs(dir.path(), &dir.path().join("archive"), true).unwrap_err().to_string();
         assert!(error.starts_with("ssl.log, line 2: the time 1798675200000 "), "{error}");
     }
 }

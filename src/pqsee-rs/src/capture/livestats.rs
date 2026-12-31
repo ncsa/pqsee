@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 
 use super::decode::Counters;
 use super::tui;
+use super::dated::Admitted;
 use super::Kind;
 use crate::analyze::{Proto, SummaryVerdict};
 use crate::catalog::FAILED;
@@ -1186,8 +1187,13 @@ impl LiveStats {
         t.quic_connections = quic_connections;
     }
 
-    /// Counts one log record. A record that does not parse is skipped.
-    pub(crate) fn record(&self, kind: Kind, line: &str) {
+    /// Counts one log record.
+    pub(crate) fn record(&self, record: &Admitted, line: &str) {
+        self.show(record.kind(), line);
+    }
+
+    /// A record that does not parse is skipped.
+    fn show(&self, kind: Kind, line: &str) {
         let proto = match kind {
             Kind::Ssl => Proto::Ssl,
             Kind::Ssh => Proto::Ssh,
@@ -1860,7 +1866,7 @@ mod tests {
         }
         assert_eq!(lock(&stats.counts).record_totals(), (most, most));
         for i in 0..most + 10 {
-            stats.record(Kind::Ssl, &format!(r#"{{"uid":"C{i}","curve":"X25519MLKEM768"}}"#));
+            stats.show(Kind::Ssl, &format!(r#"{{"uid":"C{i}","curve":"X25519MLKEM768"}}"#));
         }
         assert_eq!(lock(&stats.counts).record_totals(), (most + 10, most + 10));
     }
@@ -1919,16 +1925,16 @@ mod tests {
 
     pub(super) fn fill(stats: &LiveStats) {
         stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2, 0);
-        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","established":true,"pqsee.transport":"tcp","client_curves":[4588,29]}"#);
-        stats.record(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic","client_curves":[29,23]}"#);
-        stats.record(Kind::Ssl, r#"{"version":"TLSv13"}"#);
-        stats.record(Kind::Ssh, r#"{"kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-ed25519"}"#);
-        stats.record(Kind::X509, r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#);
-        stats.record(Kind::X509, r#"{"certificate.key_alg":"id-ecPublicKey","certificate.sig_alg":"ecdsa-with-SHA256"}"#);
-        stats.record(Kind::Dnssec, r#"{"rrtype":"RRSIG","algorithm":18,"signature_bytes":2420}"#);
-        stats.record(Kind::Dnssec, r#"{"rrtype":"RRSIG","algorithm":13,"signature_bytes":64}"#);
-        stats.record(Kind::Dnssec, r#"{"rrtype":"DNSKEY","algorithm":254,"private_algorithm":"2.16.840.1.101.3.4.3.18","key_bytes":1952}"#);
-        stats.record(Kind::Dnssec, r#"{"rrtype":"DS","algorithm":18}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","established":true,"pqsee.transport":"tcp","client_curves":[4588,29]}"#);
+        stats.show(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic","client_curves":[29,23]}"#);
+        stats.show(Kind::Ssl, r#"{"version":"TLSv13"}"#);
+        stats.show(Kind::Ssh, r#"{"kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-ed25519"}"#);
+        stats.show(Kind::X509, r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#);
+        stats.show(Kind::X509, r#"{"certificate.key_alg":"id-ecPublicKey","certificate.sig_alg":"ecdsa-with-SHA256"}"#);
+        stats.show(Kind::Dnssec, r#"{"rrtype":"RRSIG","algorithm":18,"signature_bytes":2420}"#);
+        stats.show(Kind::Dnssec, r#"{"rrtype":"RRSIG","algorithm":13,"signature_bytes":64}"#);
+        stats.show(Kind::Dnssec, r#"{"rrtype":"DNSKEY","algorithm":254,"private_algorithm":"2.16.840.1.101.3.4.3.18","key_bytes":1952}"#);
+        stats.show(Kind::Dnssec, r#"{"rrtype":"DS","algorithm":18}"#);
         let classical: Vec<u8> = [0x00, 0x1d, 0x00, 0x20].into_iter().chain(1..=32).collect();
         for client in [true, false] {
             stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client, algorithm: Named::TlsGroup(29), name: "x25519", bytes: &classical });
@@ -1953,7 +1959,7 @@ mod tests {
     #[test]
     fn a_failed_negotiation_is_no_algorithm() {
         let stats = stats(true);
-        stats.record(Kind::Ssh, &format!(r#"{{"kex_alg":"{FAILED}","host_key_alg":"{FAILED}"}}"#));
+        stats.show(Kind::Ssh, &format!(r#"{{"kex_alg":"{FAILED}","host_key_alg":"{FAILED}"}}"#));
         assert!(!stats.text(110).join("\n").contains(FAILED));
     }
 
@@ -1997,13 +2003,13 @@ mod tests {
     #[test]
     fn header_counts_catalog_ids_and_records_independently() {
         let view = stats(true);
-        view.record(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
+        view.show(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
         assert!(view.text(110)[1].ends_with("0 PQC records · 0/1296 unique PQC identifiers used"));
         let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
-        view.record(Kind::X509, cert);
+        view.show(Kind::X509, cert);
         assert!(view.text(110)[1].ends_with("1 PQC record · 1/1296 unique PQC identifier used"));
-        view.record(Kind::X509, cert);
-        view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        view.show(Kind::X509, cert);
+        view.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
         assert!(view.text(110)[1].ends_with("3 PQC records · 2/1296 unique PQC identifiers used"));
     }
 
@@ -2024,12 +2030,12 @@ mod tests {
         assert_eq!(totals(), (1, 0));
         share(true, false, 0x11ec);
         share(false, false, 0x11ec);
-        view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        view.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
         assert_eq!(totals(), (1, 1));
 
         share(true, false, 0x11eb);
         assert_eq!(totals(), (2, 1));
-        view.record(Kind::Ssl, r#"{"curve":"SecP256r1MLKEM768","pqsee.transport":"quic"}"#);
+        view.show(Kind::Ssl, r#"{"curve":"SecP256r1MLKEM768","pqsee.transport":"quic"}"#);
         assert_eq!(totals(), (2, 2));
         share(false, false, 0x11ed);
         assert_eq!(totals(), (3, 2));
@@ -2079,13 +2085,13 @@ mod tests {
     fn signature_offers_and_observed_signatures_have_independent_totals() {
         let stats = stats(true);
         for _ in 0..105 {
-            stats.record(Kind::Ssl, r#"{"sigalgs":[5],"hashalgs":[9]}"#);
+            stats.show(Kind::Ssl, r#"{"sigalgs":[5],"hashalgs":[9]}"#);
         }
         for _ in 0..4 {
-            stats.record(Kind::Ssl, r#"{"sigalgs":[3],"hashalgs":[4]}"#);
+            stats.show(Kind::Ssl, r#"{"sigalgs":[3],"hashalgs":[4]}"#);
         }
         for _ in 0..21 {
-            stats.record(Kind::Ssl, r#"{"pqsee.server_signature":2052}"#);
+            stats.show(Kind::Ssl, r#"{"pqsee.server_signature":2052}"#);
         }
         for utf8 in [true, false] {
             let frame = stats.frame(110, 45, utf8);
@@ -2170,10 +2176,10 @@ mod tests {
         // Many algorithms: the line names those that fit and counts the rest.
         let many = stats(true);
         for curve in ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM512", "MLKEM768", "MLKEM1024", "x25519", "secp256r1"] {
-            many.record(Kind::Ssl, &format!(r#"{{"curve":"{curve}"}}"#));
+            many.show(Kind::Ssl, &format!(r#"{{"curve":"{curve}"}}"#));
         }
-        many.record(Kind::Ssl, r#"{"curve":"MLKEM512"}"#);
-        many.record(Kind::Ssl, r#"{"curve":"unknown-60000"}"#);
+        many.show(Kind::Ssl, r#"{"curve":"MLKEM512"}"#);
+        many.show(Kind::Ssl, r#"{"curve":"unknown-60000"}"#);
         let row = many.text(110).into_iter().find(|line| line.contains("TLS key exchange")).unwrap();
         assert!(row.ends_with("70.0%       7/10 ┃   [pqc] MLKEM512 2 +5 [classical] 2") && row.chars().count() <= 110, "{row}");
         let row = many.text(140).into_iter().find(|line| line.contains("TLS key exchange")).unwrap();

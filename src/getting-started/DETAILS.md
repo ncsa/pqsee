@@ -637,7 +637,7 @@ PQSee keeps every result on your computer. Only `pqsee contribute` (short: `pqse
 
 Each run needs a new output folder. Without an output folder on the command line, `pqsee` writes to `pqsee-results`, or to a numbered folder if `pqsee-results` exists.
 
-For a packet capture, pass a `.pcap` or `.pcapng` file, a folder of rotated capture files, or `-` for standard input. `pqsee` reads Ethernet, VLAN, MPLS, PPPoE, Linux cooked, and raw IP captures. It unwraps GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, and IP-in-IP tunnels. For a live interface, use `-i` as in step 2.
+For a packet capture, pass a `.pcap` or `.pcapng` file, a folder of capture files, or `-` for standard input. `pqsee` reads several files together, in the order of their packet times. Files from two networks that use the same private addresses belong in separate runs. Packets without a time are left out with a warning. `pqsee` reads Ethernet, VLAN, MPLS, PPPoE, Linux cooked, and raw IP captures. It unwraps GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, and IP-in-IP tunnels. For a live interface, use `-i` as in step 2.
 
 ```sh
 pqsee analyze /path/to/traffic.pcap my-capture-results
