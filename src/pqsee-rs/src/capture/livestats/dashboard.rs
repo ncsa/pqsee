@@ -2078,7 +2078,8 @@ mod tests {
         stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2, 100);
         view.refresh_sample(&stats);
         let top = &screen(&view, 121, 34)[0];
-        assert!(top.contains("LIVE test0 · 00:00:00 · DROPPED 100 (2.3%) ━"), "{top}");
+        // The clock between the two shows how long the test has run.
+        assert!(top.contains("LIVE test0 · 00:0") && top.contains(" · DROPPED 100 (2.3%) ━"), "{top}");
         // A narrow frame keeps the share.
         assert!(screen(&view, 60, 24)[0].contains("DROP 2.3%"), "{}", screen(&view, 60, 24)[0]);
         let text = stats.text(110);
