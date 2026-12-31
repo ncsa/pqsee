@@ -155,7 +155,7 @@ fn damaged_captures_never_break_the_parser() {
         std::fs::write(&input, damaged).unwrap();
         let (zeek, features) = match run % 3 {
             0 => (ZeekVersion::Native, Features::extended()),
-            1 => (ZeekVersion::V8, Features::default()),
+            1 => (ZeekVersion::Native, Features::default()),
             _ => (ZeekVersion::V9, Features::default()),
         };
         let options = Options { zeek, local_networks: Vec::new(), only: Vec::new(), features, max_connections: capture::MAX_CONNECTIONS, lite: run % 5 == 4 };

@@ -10,8 +10,7 @@
 //! returned range is inside the input, every length is the big-endian
 //! value the specification assigns, and a truncated body yields `None`.
 //! Callers keep the algorithm negotiation itself: which offered name the
-//! peer selected, the Zeek 8 rule that drops empty names, and the Zeek 9
-//! cap of 100 names are all policy applied to these ranges by `ssh.rs`.
+//! peer selected and the Zeek 9 cap of 100 names are policy applied to these ranges by `ssh.rs`.
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 

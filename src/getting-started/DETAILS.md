@@ -10,7 +10,7 @@ This page continues [Getting started](README.md), which shows the installer, the
 |---|---|
 | A packet capture (`.pcap` or `.pcapng`, also gzip-compressed), a folder of captures, or packets on standard input | [`data/pqc-pcaps`](../../data/pqc-pcaps/README.md), 391 captures |
 | A live network interface, as `tcpdump -i` reads it | your own machine |
-| A folder of Zeek logs as Zeek writes them (`ssl.log`, `ssh.log`, and `x509.log` in JSON) | [`data/zeek-logs`](../../data/zeek-logs/README.md) from Zeek 8.0.6 and Zeek 9.0.2, and [`data/sample`](../../data/sample) |
+| A folder of Zeek logs as Zeek writes them (`ssl.log`, `ssh.log`, and `x509.log` in JSON) | [`data/zeek-logs`](../../data/zeek-logs/README.md) from Zeek 9.0.2, and [`data/sample`](../../data/sample) |
 | A Zeek archive with one folder per day and hourly `*.log.gz` files | your own archive |
 
 We built every example in this repository from synthetic traffic or from traffic that we recorded on a loopback interface. The examples contain no real addresses.
@@ -470,11 +470,11 @@ ssl.23:00:00-00:00:00.log.gz
 x509.23:00:00-00:00:00.log.gz
 ```
 
-Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended` and without a `--zeek` flag, a record is PQSee's own reading: it names ML-KEM certificate keys, accepts certificates OpenSSL rejects, and infers SSH authentication for key exchanges Zeek does not know. `--local-net NETWORK` names a local network besides the private ones, for the direction in `ssh.log`. `--zeek 9` selects the fields and blind spots of Zeek 9 exactly, and `--zeek 8` selects those of Zeek 8.
+Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended` and without a `--zeek` flag, a record is PQSee's own reading: it names ML-KEM certificate keys, accepts certificates OpenSSL rejects, and infers SSH authentication for key exchanges Zeek does not know. `--local-net NETWORK` names a local network besides the private ones, for the direction in `ssh.log`. `--zeek 9` selects the fields and blind spots of Zeek 9 exactly.
 
-## 6. Logs from Zeek 8 and Zeek 9
+## 6. Logs from Zeek
 
-A site that runs Zeek can give its logs to `pqsee`. The folder [`data/zeek-logs`](../../data/zeek-logs/README.md) holds the logs that Zeek 8.0.6 and Zeek 9.0.2 wrote for the same two synthetic captures: TLS 1.3, TLS 1.2 with post-quantum certificates, and SSH. Give `pqsee` a folder with `ssl.log`, `ssh.log`, and `x509.log`. The option `--summary` prints the report, which `pqsee` prints for a capture by default.
+A site that runs Zeek can give its logs to `pqsee`. The folder [`data/zeek-logs`](../../data/zeek-logs/README.md) holds the logs that Zeek 9.0.2 wrote for two synthetic captures: TLS 1.3, TLS 1.2 with post-quantum certificates, and SSH. Give `pqsee` a folder with `ssl.log`, `ssh.log`, and `x509.log`. The option `--summary` prints the report, which `pqsee` prints for a capture by default.
 
 ```console
 $ pqsee analyze data/zeek-logs/zeek-9.0.2 zeek-9-results --summary
@@ -487,19 +487,9 @@ PQC adoption, 2025-12-11 (UTC):
   X.509 certificate key         3 of 5 certificates         60.0%  ML-DSA-65 1, ML-DSA-87 1, SLH-DSA-SHA2-128s 1
   X.509 certificate signature   3 of 4 certificates         75.0%  ML-DSA-87 2, SLH-DSA-SHA2-128s 1
 Counts include only records that name an algorithm; a certificate counts once in 24 hours.
-$ pqsee analyze data/zeek-logs/zeek-8.0.6 zeek-8-results
-Published aggregate CSVs in zeek-8-results. Hourly archives analyzed: 3.
-$ diff -r zeek-8-results zeek-9-results
 ```
 
-`diff` prints nothing, so `pqsee` reports the same algorithms and counts from both Zeek versions. The logs themselves differ in two places.
-
-| Log | Field | Zeek 8.0.6 | Zeek 9.0.2 |
-|---|---|---|---|
-| `x509.log` | `certificate.key_type` and `certificate.key_length` | logged for the RSA certificate only | also logged for the ML-DSA and SLH-DSA certificates |
-| `ssh.log` | host key fingerprint | `host_key` | `host_key_fingerprint` |
-
-`pqsee` takes the certificate algorithms from `certificate.key_alg` and `certificate.sig_alg`. Both Zeek versions log these two fields, so the counts do not depend on the fields that changed. [`data/zeek-logs/README.md`](../../data/zeek-logs/README.md) lists every value in the two sets of logs.
+`pqsee` takes the certificate algorithms from `certificate.key_alg` and `certificate.sig_alg`. [`data/zeek-logs/README.md`](../../data/zeek-logs/README.md) lists the values in the logs. PQSee is tested with Zeek 9.
 
 Zeek logs hold less than a capture holds. `--extended` runs on Zeek logs too, and its report lists the measures that the logs cannot supply.
 

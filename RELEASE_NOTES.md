@@ -4,6 +4,8 @@
 
 - Commands, options, output files, columns and exit statuses keep working in each 1.x release. [What stays stable](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/STABILITY.md) lists them, and what can still change, such as the catalog.
 
+- PQSee is compatible with Zeek 9. The option `--zeek 8`, which wrote logs in the form of Zeek 8, is gone; `--zeek 9` stays.
+
 ## Which algorithms to replace first
 
 - PQSee marks each classical algorithm with its transition priority under the U.S. guidance of December 30, 2026: NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) of five agencies. P-256, X25519 and Ed25519 are to be replaced quickly. P-384, P-521 and RSA of 2,048 bits or more have until the end of 2028 before NIST deprecates them.

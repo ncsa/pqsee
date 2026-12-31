@@ -10,9 +10,7 @@
 //!   `EVP_PKEY_get_bits` (8 bits per public key byte for ML-DSA and SLH-DSA).
 //! * validity: Zeek's own ASN.1 time parser, quirks included.
 //!
-//! Zeek 8 names only "rsa", "dsa" and "ecdsa" keys and measures only those;
-//! every other key, ML-DSA included, logs no key_type and no key_length.
-//! Zeek 9 also caps each SAN list at 500 entries and all of them at 1500,
+//! Zeek 9 caps each SAN list at 500 entries and all of them at 1500,
 //! but logs no key_type or key_length for ML-KEM keys. PQSee's Native
 //! mode names ML-KEM keys too and accepts certificates whose serial
 //! INTEGER is not minimally encoded, or whose names hold a value that
@@ -628,15 +626,13 @@ pub(crate) fn ocsp_signature_oid(der: &[u8]) -> Option<String> {
 }
 
 /// Parses a DER certificate. Returns `None` when OpenSSL would reject it.
-/// `zeek` selects the personality: V8 logs only classical key types, V9
-/// additionally omits ML-KEM key type and length and rejects
+/// `zeek` selects the personality: V9 omits ML-KEM key type and length and rejects
 /// certificates OpenSSL's strict DER decoder refuses (such as a
 /// non-minimal serial INTEGER); Native keeps the fresh parser's
 /// tolerant reading. `extended` adds the dotted key, signature and key
 /// parameter OIDs as `pqsee.*` fields, so the catalog can name
 /// algorithms OpenSSL does not know.
 pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificate> {
-    let zeek8 = zeek == ZeekVersion::V8;
     let (certificate, _) = tlv(der)?;
     if certificate.tag != 0x30 {
         return None;
@@ -711,7 +707,6 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
     line.str("certificate.sig_alg", &names(&sig_oid).map_or_else(String::new, |(_, long)| long.to_string()));
 
     let key = key_bits.and_then(|k| k.body.get(1..)).and_then(|k| public_key(&key_oid, parameters.as_ref(), k));
-    let key = key.filter(|k| !zeek8 || matches!(k.kind.as_str(), "rsa" | "dsa" | "ecdsa"));
     // Zeek 9.0.2 logs neither key_type nor key_length for ML-KEM keys
     // (its EVP_PKEY mapping has no ML-KEM entry); ML-DSA and SLH-DSA keys
     // do log. Native mode names ML-KEM keys like every other PQ key.
@@ -785,21 +780,19 @@ pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificat
     if let Some((mut dns, mut uri, mut email, mut ip)) = san {
         // The hostname check reads the certificate, not the capped log list.
         let san_dns_all = dns.clone();
-        if !zeek8 {
-            // X509::default_max_field_container_elements and
-            // default_max_total_container_elements in Zeek 9.
-            let mut budget = 1500usize;
-            let mut cap = |len: usize| {
-                let keep = len.min(500).min(budget);
-                budget -= keep;
-                keep
-            };
-            let keep = [cap(dns.len()), cap(uri.len()), cap(email.len()), cap(ip.len())];
-            dns.truncate(keep[0]);
-            uri.truncate(keep[1]);
-            email.truncate(keep[2]);
-            ip.truncate(keep[3]);
-        }
+        // X509::default_max_field_container_elements and
+        // default_max_total_container_elements in Zeek 9.
+        let mut budget = 1500usize;
+        let mut cap = |len: usize| {
+            let keep = len.min(500).min(budget);
+            budget -= keep;
+            keep
+        };
+        let keep = [cap(dns.len()), cap(uri.len()), cap(email.len()), cap(ip.len())];
+        dns.truncate(keep[0]);
+        uri.truncate(keep[1]);
+        email.truncate(keep[2]);
+        ip.truncate(keep[3]);
         if !dns.is_empty() {
             line.list("san.dns", &dns);
         }
@@ -943,15 +936,11 @@ mod tests {
         // Zeek 9.0.2 logs neither field for ML-KEM keys.
         let v9 = parse(&cert, ZeekVersion::V9, false).expect("zeek 9 parses ML-KEM cert");
         assert!(!v9.fields.finish().contains("certificate.key_type"));
-        // Zeek 8 logs no key type for non-classical keys either.
-        let v8 = parse(&cert, ZeekVersion::V8, false).expect("zeek 8 parses ML-KEM cert");
-        assert!(!v8.fields.finish().contains("certificate.key_type"));
         // A redundant leading zero in the serial is non-minimal DER:
         // OpenSSL rejects the certificate and Zeek drops it; Native keeps it.
         let sloppy = cert_with(&[0x00, 0x19, 0xa8], &mlkem768, 1184);
         assert!(parse(&sloppy, ZeekVersion::Native, false).is_some());
         assert!(parse(&sloppy, ZeekVersion::V9, false).is_none());
-        assert!(parse(&sloppy, ZeekVersion::V8, false).is_none());
     }
 
     #[test]

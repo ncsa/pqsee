@@ -265,8 +265,8 @@ pub const PQC_POSTURE: &str = "PQC / Hybrid";
 /// The posture of an algorithm name. Only the catalogs decide what is PQC: a part of the name, such as
 /// the vendor's domain after `@`, does not.
 pub fn classify_posture(field: &str, value: &str) -> &'static str {
-    // The same catalog as the transition column of these tables, so the two agree. Zeek names code points
-    // by version: Zeek 8 logs curveSM2MLKEM768 as unknown-4590, which the catalog finds too.
+    // The same catalog as the transition column of these tables, so the two agree. Zeek logs a
+    // code point that it cannot name as unknown-N, which the catalog finds too.
     let verdict = transition::classify(field, value);
     if verdict.is_some_and(|v| v.priority.is_post_quantum()) {
         return PQC_POSTURE;

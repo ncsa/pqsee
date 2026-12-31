@@ -35,18 +35,16 @@ use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
 
 const INACTIVITY_TIMEOUT: f64 = 60.0;
 const QUIC_PORTS: [u16; 3] = [443, 784, 853];
-/// UDP `likely_server_ports` of Zeek 8.0 and 9.0 with their default scripts.
-const LIKELY_SERVER_PORTS_V8: &[u16] =
-    &[53, 67, 88, 123, 137, 161, 162, 389, 443, 514, 1812, 2123, 2152, 3389, 3544, 4789, 5060, 5072, 5353, 5355, 6081, 20000];
-const LIKELY_SERVER_PORTS_V9: &[u16] = &[
+/// UDP `likely_server_ports` of Zeek 9.0 with its default scripts.
+const LIKELY_SERVER_PORTS: &[u16] = &[
     53, 67, 88, 123, 137, 161, 162, 389, 443, 514, 1812, 2123, 2152, 3389, 3544, 4011, 4754, 4789, 5060, 5072, 5353, 5355,
     6081, 20000,
 ];
 const IGNORE_VIOLATIONS_AFTER: u64 = 10 * 1024;
-/// RFC 9846's record limit: Zeek's bound on a handshake message and, in
-/// Zeek 9, on the CRYPTO stream range.
+/// RFC 9846's record limit: Zeek's bound on a handshake message and on the
+/// CRYPTO stream range.
 const MAX_CRYPTO_DATA_SIZE: u64 = (1 << 14) + 256;
-/// The furthest CRYPTO byte buffered in any mode.
+/// The furthest CRYPTO offset accepted, for a frame without data.
 const MAX_CRYPTO_OFFSET: u64 = 1 << 20;
 const MAX_INITIAL_PAYLOAD: u64 = 10_000;
 
@@ -199,7 +197,6 @@ impl CryptoSink {
 
 /// The QUIC analyzer's per-connection `Context`.
 struct Quic {
-    v9: bool,
     client_cid_len: u64,
     initial_dcid: Option<Vec<u8>>,
     keys: Option<InitialKeys>,
@@ -209,8 +206,8 @@ struct Quic {
 }
 
 impl Quic {
-    fn new(zeek: ZeekVersion) -> Self {
-        Quic { v9: zeek != ZeekVersion::V8, client_cid_len: 0, initial_dcid: None, keys: None, crypto: [None, None], disabled: false }
+    fn new() -> Self {
+        Quic { client_cid_len: 0, initial_dcid: None, keys: None, crypto: [None, None], disabled: false }
     }
 
     fn can_decrypt(&self, is_orig: bool) -> bool {
@@ -221,12 +218,6 @@ impl Quic {
     fn datagram(&mut self, ctx: &mut Ctx, tls: &mut Tls, is_orig: bool, payload: &[u8]) -> Parse<()> {
         let mut r = Reader::new(payload);
         while !r.is_empty() {
-            if !self.v9 {
-                // Zeek 8 creates both directions' crypto state on every packet.
-                for side in &mut self.crypto {
-                    side.get_or_insert_with(CryptoSink::default);
-                }
-            }
             let start = r.at;
             let first = r.u8()?;
             if first & 0x40 == 0 {
@@ -294,14 +285,14 @@ impl Quic {
             let side = if is_orig { &keys.client } else { &keys.server };
             let frames = side.open(&payload[start..r.at], pn_offset).filter(|f| !f.is_empty()).ok_or(Stop::Violation)?;
             let sink = self.crypto[usize::from(is_orig)].get_or_insert_with(CryptoSink::default);
-            frames_of(self.v9, &frames, sink, ctx, tls, is_orig)?;
+            frames_of(&frames, sink, ctx, tls, is_orig)?;
         }
         Ok(())
     }
 }
 
 /// `Frame[]` of a decrypted Initial packet.
-fn frames_of(v9: bool, frames: &[u8], sink: &mut CryptoSink, ctx: &mut Ctx, tls: &mut Tls, is_orig: bool) -> Parse<()> {
+fn frames_of(frames: &[u8], sink: &mut CryptoSink, ctx: &mut Ctx, tls: &mut Tls, is_orig: bool) -> Parse<()> {
     let mut r = Reader::new(frames);
     while !r.is_empty() {
         match r.u8()? {
@@ -323,10 +314,10 @@ fn frames_of(v9: bool, frames: &[u8], sink: &mut CryptoSink, ctx: &mut Ctx, tls:
             0x06 => {
                 let offset = r.varint()?;
                 let length = r.varint()?;
-                if v9 && length > 0 && offset.saturating_add(length) > MAX_CRYPTO_DATA_SIZE {
+                if length > 0 && offset.saturating_add(length) > MAX_CRYPTO_DATA_SIZE {
                     return Err(Stop::Violation);
                 }
-                // Zeek 8 has no limit. Without one, scattered offsets would fill the memory.
+                // An empty frame can name an offset further away.
                 if offset.saturating_add(length) > MAX_CRYPTO_OFFSET {
                     return Err(Stop::Violation);
                 }
@@ -430,17 +421,15 @@ impl QuicTable {
         let now = self.now;
         let k = key(seg.src, seg.sport, seg.dst, seg.dport);
         if !self.flows.contains(&k) {
-            let likely = if self.zeek == ZeekVersion::V8 { LIKELY_SERVER_PORTS_V8 } else { LIKELY_SERVER_PORTS_V9 };
-            let flip = likely.contains(&seg.sport) && !likely.contains(&seg.dport);
+            let flip = LIKELY_SERVER_PORTS.contains(&seg.sport) && !LIKELY_SERVER_PORTS.contains(&seg.dport);
             let (orig_h, orig_p, resp_h, resp_p) =
                 if flip { (seg.dst, seg.dport, seg.src, seg.sport) } else { (seg.src, seg.sport, seg.dst, seg.dport) };
-            let signatures = self.zeek != ZeekVersion::V8 || self.features.extended;
-            if !QUIC_PORTS.contains(&resp_p) && !(signatures && dpd_signature(seg.payload)) {
+            if !QUIC_PORTS.contains(&resp_p) && !dpd_signature(seg.payload) {
                 return Ok(());
             }
             let info = ConnInfo { uid: uid(self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
-            let flow = Box::new(Flow { info, last: now, size: 0, quic: Quic::new(self.zeek), tls: Tls::quic(self.zeek, self.features) });
+            let flow = Box::new(Flow { info, last: now, size: 0, quic: Quic::new(), tls: Tls::quic(self.zeek, self.features) });
             // In a full table, the least recently active connection ends as its timeout would end it.
             if let Some(ended) = self.flows.insert(k, flow, micros(now + INACTIVITY_TIMEOUT)) {
                 self.evicted += 1;

@@ -541,12 +541,6 @@ pub static ALERTS: [(u32, &str); 35] = [
     (0x0079, "ech_required"),
 ];
 
-/// Entries Zeek 9 names that Zeek 8 logs as `unknown-N`.
-pub static ZEEK8_UNNAMED: [(&str, u32); 2] = [
-    ("GROUPS", 0x11EE), // curveSM2MLKEM768
-    ("ALERTS", 0x0075), // general_error
-];
-
 /// Cipher suites whose ServerKeyExchange Zeek parses as `ecdhe_server_key_exchange`.
 pub static ECDHE_CIPHERS: [u32; 59] = [
     0xC006, 0xC007, 0xC008, 0xC009, 0xC00A, 0xC010, 0xC011, 0xC012,

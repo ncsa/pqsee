@@ -37,18 +37,14 @@ use super::ssh::Ssh;
 use super::tls::Tls;
 use super::{ConnInfo, Ctx, Features, Sink, ZeekVersion};
 
-/// TCP `likely_server_ports` of Zeek 8.0 and 9.0 with their default scripts
+/// TCP `likely_server_ports` of Zeek 9.0 with its default scripts
 /// (Spicy analyzers included, as in Zeek's binary packages).
-const LIKELY_SERVER_PORTS_V8: &[u16] = &[
-    21, 22, 25, 53, 79, 80, 81, 88, 135, 139, 143, 389, 443, 445, 502, 563, 585, 587, 614, 631, 636, 989, 990, 992, 993,
-    995, 1080, 1883, 2811, 3128, 3268, 3389, 5222, 5223, 5269, 5432, 6379, 6666, 6667, 6668, 6669, 8000, 8080, 8888, 20000,
-];
-const LIKELY_SERVER_PORTS_V9: &[u16] = &[
+const LIKELY_SERVER_PORTS: &[u16] = &[
     21, 22, 25, 53, 79, 80, 81, 88, 135, 139, 143, 389, 443, 445, 465, 502, 514, 563, 585, 587, 614, 631, 636, 989,
     990, 992, 993, 995, 1080, 1434, 1883, 2811, 3128, 3268, 3306, 3389, 5222, 5223, 5269, 5432, 6379, 6666, 6667,
     6668, 6669, 8000, 8080, 8888, 20000,
 ];
-/// `SSL::ssl_ports`; Zeek 8 lacks 465.
+/// `SSL::ssl_ports`.
 const SSL_PORTS: &[u16] = &[443, 465, 563, 585, 614, 636, 989, 990, 992, 993, 995, 5223];
 const SSH_PORT: u16 = 22;
 const DPD_BUFFER_SIZE: usize = 1024;
@@ -436,8 +432,7 @@ impl Table {
             if seg.payload.is_empty() && seg.flags & SYN == 0 {
                 return Ok(());
             }
-            let ports = if self.zeek == ZeekVersion::V8 { LIKELY_SERVER_PORTS_V8 } else { LIKELY_SERVER_PORTS_V9 };
-            let likely = |p: u16| ports.contains(&p);
+            let likely = |p: u16| LIKELY_SERVER_PORTS.contains(&p);
             // Only a server sends a SYN-ACK, whatever its port.
             let syn_ack = seg.flags & SYN != 0 && !pure_syn;
             let flip = syn_ack || (!pure_syn && likely(seg.sport) && (!likely(seg.dport) || seg.sport < seg.dport));
@@ -447,7 +442,7 @@ impl Table {
                 if flip { (seg.dst, seg.dport, seg.src, seg.sport) } else { (seg.src, seg.sport, seg.dst, seg.dport) };
             let uid = uid(self.created, &k, ts);
             self.created += 1;
-            let ssl_port = SSL_PORTS.contains(&resp_p) && !(self.zeek == ZeekVersion::V8 && resp_p == 465);
+            let ssl_port = SSL_PORTS.contains(&resp_p);
             let conn = Box::new(Conn {
                 info: ConnInfo { uid, orig_h, orig_p, resp_h, resp_p },
                 last: now,
@@ -671,15 +666,9 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
     state.chunks.push((is_orig, chunk));
     let overflow = state.size > DPD_BUFFER_SIZE || state.chunks.len() > DPD_MAX_PACKETS;
 
-    // Zeek 8's TLS signatures require the client hello from the originator
-    // and the server hello from the responder; Zeek 9 accepts either side.
+    // As Zeek's TLS signatures, a hello of either kind from either side.
     let head = &state.heads[side];
-    let tls = if zeek == ZeekVersion::V8 {
-        if is_orig { tls_client_signature(head) } else { tls_server_signature(head) }
-    } else {
-        tls_client_signature(head) || tls_server_signature(head)
-    };
-    if tls && ssl.is_none() {
+    if (tls_client_signature(head) || tls_server_signature(head)) && ssl.is_none() {
         let mut analyzer = Box::new(Tls::new(zeek, features));
         for (orig, data) in &state.chunks {
             if analyzer.active() {
@@ -888,7 +877,7 @@ pub(crate) mod tests {
     fn a_syn_ack_can_come_before_its_syn() {
         let dir = tempfile::tempdir().unwrap();
         let mut sink = test_sink(dir.path());
-        for zeek in [ZeekVersion::Native, ZeekVersion::V9, ZeekVersion::V8] {
+        for zeek in [ZeekVersion::Native, ZeekVersion::V9] {
             let mut table = Table::new(zeek, Features::default(), 100, false);
             table.packet(1.0, &reply(1000, 70, SYN | ACK, b""), &mut sink).unwrap();
             table.packet(1.1, &segment(1000, 5, SYN, b""), &mut sink).unwrap();
@@ -934,7 +923,7 @@ pub(crate) mod tests {
     #[test]
     fn a_syn_ack_shows_the_server_on_any_port() {
         let swap = |s: Segment<'static>| Segment { sport: if s.sport == 443 { 2222 } else { s.sport }, dport: if s.dport == 443 { 2222 } else { s.dport }, ..s };
-        for (zeek, ssh) in [(ZeekVersion::Native, true), (ZeekVersion::V9, false), (ZeekVersion::V8, false)] {
+        for (zeek, ssh) in [(ZeekVersion::Native, true), (ZeekVersion::V9, false)] {
             for with_syn in [true, false] {
                 let dir = tempfile::tempdir().unwrap();
                 let mut sink = test_sink(dir.path());

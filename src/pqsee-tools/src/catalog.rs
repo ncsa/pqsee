@@ -662,7 +662,7 @@ fn section(catalog: &Catalog) -> String {
         String::new(),
         format!(
             "Zeek prints OpenSSL's name for an algorithm. When OpenSSL does not know the OID, Zeek logs the dotted OID as \
-             the key algorithm and an empty signature algorithm (checked with Zeek 8.0.6 and 9.0.2). A certificate that \
+             the key algorithm and an empty signature algorithm (checked with Zeek 9.0.2). A certificate that \
              is signed with such an algorithm therefore cannot be recognized in `x509.log`. This is the case for \
              {zeek_blind} of the {} identifiers below. The Rust parser \
              always records both OIDs, as `pqsee.key_alg_oid` and `pqsee.sig_alg_oid`, with the key and signature \

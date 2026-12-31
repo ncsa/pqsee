@@ -1,9 +1,8 @@
 //! Reads pcap and pcapng captures without Zeek and writes ssl, ssh and
 //! x509 logs as hourly JSON archives that `pqsee analyze` and
 //! `pqsee enrich` read. By default the logs are PQSee's own (`Native`);
-//! `--zeek 8` and `--zeek 9` select the log schema and analyzer behavior
-//! of each Zeek release instead, for 1:1 compatibility; see
-//! [`ZeekVersion`].
+//! `--zeek 9` selects the log schema and analyzer behavior of Zeek 9
+//! instead, for 1:1 compatibility; see [`ZeekVersion`].
 //!
 //! The pipeline mirrors Zeek's: [`decode`] strips link layers and tunnels,
 //! [`tcp`] tracks and reassembles connections and attaches analyzers by port
@@ -66,34 +65,19 @@ use std::path::{Path, PathBuf};
 use json::JsonLine;
 
 /// Whose logs the capture parser reproduces: PQSee's own (`Native`, the
-/// default), or a Zeek release's (`--zeek 8`, `--zeek 9`), blind spots
+/// default), or those of Zeek 9 (`--zeek 9`), blind spots
 /// included. Compatibility mode also matches Zeek where Zeek sees less
 /// than the wire offers: no SSH authentication inference, host key or
 /// reply parsing for key exchanges binpac does not know (FrodoKEM under
-/// Zeek 9.0.2, ML-KEM under Zeek 8); no `certificate.key_type` for
-/// ML-KEM keys (Zeek 9); and no certificate at all when OpenSSL's strict
+/// Zeek 9.0.2); no `certificate.key_type` for ML-KEM keys; and no certificate at all when OpenSSL's strict
 /// DER decoder rejects it, such as a non-minimal serial INTEGER.
-///
-/// Zeek 8 differs from Zeek 9 in what reaches the logs:
-/// * ssh.log names the host key `host_key` (an MD5 colon-hex digest) instead
-///   of `host_key_fingerprint` (`SHA256:` and base64, which Zeek 9 cuts
-///   to 32 characters).
-/// * Zeek 8 does not know the `mlkem*` SSH key exchanges, so those
-///   connections log no host key and no authentication outcome.
-/// * x509.log names and measures only RSA, DSA and ECDSA keys.
-/// * TLS group 4590 (curveSM2MLKEM768) and alert 117 (general_error) log as
-///   `unknown-4590` and `unknown-117`.
-/// * Port 465 is not a TLS port, the TLS detection signatures only match in
-///   the expected direction, hello extensions run to the end of the message,
-///   and there is no limit of 100 certificates per message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ZeekVersion {
     /// PQSee's own output: the fresh parser's best reading of the wire,
     /// with the newest naming and no Zeek blind spots. This is the
-    /// default; `--zeek 8` and `--zeek 9` opt into compatibility.
+    /// default; `--zeek 9` opts into compatibility.
     #[default]
     Native,
-    V8,
     V9,
 }
 
@@ -102,9 +86,8 @@ impl ZeekVersion {
         match text.trim().to_ascii_lowercase().as_str() {
             "native" | "pqsee" => Ok(ZeekVersion::Native),
             _ => match text.trim_start_matches(['v', 'V']).split('.').next() {
-                Some("8") => Ok(ZeekVersion::V8),
                 Some("9") => Ok(ZeekVersion::V9),
-                _ => Err(format!("unsupported Zeek version {text:?}; use 8, 9 or native")),
+                _ => Err(format!("unsupported Zeek version {text:?}; use 9 or native")),
             },
         }
     }
@@ -124,7 +107,6 @@ impl fmt::Display for ZeekVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             ZeekVersion::Native => "native",
-            ZeekVersion::V8 => "8",
             ZeekVersion::V9 => "9",
         })
     }

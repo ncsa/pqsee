@@ -147,8 +147,7 @@ enum Command {
         /// With --live on capture files: capture seconds for each second of the replay (0: no pauses). A pause lasts at most 2 seconds
         #[arg(long, value_name = "FACTOR", default_value = "1", requires = "live", conflicts_with = "interface")]
         speed: f64,
-        /// Zeek release whose logs a capture input reproduces (8 or 9);
-        /// without this flag the capture parser emits PQSee's own logs
+        /// Read a capture as Zeek 9 does, with `--zeek 9`; without this flag the capture parser emits PQSee's own logs
         #[arg(long, default_value = "native", value_parser = ZeekVersion::parse)]
         zeek: ZeekVersion,
         /// Print the PQC adoption summary for Zeek archives too (always printed for captures)
@@ -208,9 +207,8 @@ enum Command {
         /// New directory for the YYYY-MM-DD archives
         #[arg(short, long)]
         output: PathBuf,
-        /// Zeek release whose logs to reproduce (8 or 9); without this
-        /// flag the parser emits PQSee's own logs. Use --zeek 9 for 1:1
-        /// compatibility with Zeek 9's ssl, ssh and x509 logs
+        /// Reproduce the ssl, ssh and x509 logs of Zeek 9, with `--zeek 9`;
+        /// without this flag the parser emits PQSee's own logs
         #[arg(long, default_value = "native", value_parser = ZeekVersion::parse)]
         zeek: ZeekVersion,
         /// Local network for ssh.log's direction, in addition to private address space (repeatable)

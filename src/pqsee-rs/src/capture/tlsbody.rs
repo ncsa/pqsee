@@ -9,9 +9,8 @@
 //! one certificate-list entry: every returned range is inside the input,
 //! every length is the big-endian value the specification assigns, and a
 //! truncated body yields `None` rather than a partial layout. Callers keep
-//! ownership of event ordering, the per-extension dispatch, certificate
-//! storage, and the Zeek 8 rule that extensions run to the end of the
-//! message. Two production quirks are preserved: an odd cipher-suite
+//! ownership of event ordering, the per-extension dispatch, and
+//! certificate storage. Two production quirks are preserved: an odd cipher-suite
 //! length contributes only its even floor to the suite list, leaving the
 //! odd byte to be read as the compression-methods length, and a DTLS
 //! ClientHello (legacy_version FEFF or FEFD) carries a cookie between the

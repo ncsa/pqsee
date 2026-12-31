@@ -351,9 +351,7 @@ fn certificate(key: &[u8]) -> Vec<u8> {
 fn post_quantum_public_keys() {
     let fields = |key: &[u8]| -> Option<Value> {
         // A malformed key must not stop the parser in any mode.
-        for zeek in [ZeekVersion::V8, ZeekVersion::V9] {
-            let _ = x509::parse(&certificate(key), zeek, false);
-        }
+        let _ = x509::parse(&certificate(key), ZeekVersion::V9, false);
         let parsed = x509::parse(&certificate(key), ZeekVersion::Native, true)?;
         Some(serde_json::from_str(&parsed.fields.finish()).unwrap())
     };

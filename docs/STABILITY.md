@@ -28,8 +28,8 @@ after the existing ones, so read columns by name.
 - **Corrections.** A fix to a parser can change a count that was wrong.
 - **Text for people.** This covers the live view, the printed summary, and
   messages. Use the CSV files in scripts.
-- **Logs in the form of another program.** With `--zeek`, the logs follow the
-  Zeek release that you select.
+- **Logs in the form of another program.** With `--zeek 9`, the logs follow
+  Zeek 9.
 - **The Rust library.** The crate contains one for the program's own use. Its
   functions can change in any release. Use the `pqsee` command instead.
 - **Systems.** An OpenBSD program runs on one OpenBSD release, so its file name

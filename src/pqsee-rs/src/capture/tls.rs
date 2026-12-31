@@ -32,7 +32,7 @@ use super::json::JsonLine;
 use super::tcp::Analyzer;
 use super::x509::{self, Certificate};
 use super::zeek_names::{
-    ALERTS, CIPHERS, DHE_CIPHERS, DH_ANON_CIPHERS, ECDHE_CIPHERS, ECDH_ANON_CIPHERS, GROUPS, VERSIONS, ZEEK8_UNNAMED,
+    ALERTS, CIPHERS, DHE_CIPHERS, DH_ANON_CIPHERS, ECDHE_CIPHERS, ECDH_ANON_CIPHERS, GROUPS, VERSIONS,
 };
 use super::livestats::{Server, Source, Wire};
 use super::{Ctx, Features, Kind, ZeekVersion};
@@ -111,22 +111,19 @@ impl<'a> Cursor<'a> {
 
 /// The name of a TLS group in the log of the native mode.
 pub(crate) fn group_name(code: u32) -> String {
-    zeek_name(ZeekVersion::Native, "GROUPS", code)
+    zeek_name("GROUPS", code)
 }
 
 /// The name Zeek logs for a code, with each table's `&default`.
-fn zeek_name(zeek: ZeekVersion, table: &'static str, code: u32) -> String {
+fn zeek_name(table: &'static str, code: u32) -> String {
     let rows: &[(u32, &str)] = match table {
         "VERSIONS" => &VERSIONS,
         "CIPHERS" => &CIPHERS,
         "GROUPS" => &GROUPS,
         _ => &ALERTS,
     };
-    let unnamed = zeek == ZeekVersion::V8 && ZEEK8_UNNAMED.iter().any(|(t, c)| *t == table && *c == code);
-    if !unnamed {
-        if let Ok(i) = rows.binary_search_by_key(&code, |(k, _)| *k) {
-            return rows[i].1.to_string();
-        }
+    if let Ok(i) = rows.binary_search_by_key(&code, |(k, _)| *k) {
+        return rows[i].1.to_string();
     }
     if table == "VERSIONS" && code / 0xFF == 0x7F {
         return format!("TLSv13-draft{}", code % 0x7F);
@@ -445,7 +442,7 @@ impl Tls {
         line.str("ssl_history", &info.history);
         let cap = |fps: &[String]| -> Vec<String> {
             // Log::default_max_field_container_elements in Zeek 9.
-            fps.iter().take(if self.zeek != ZeekVersion::V8 { 100 } else { usize::MAX }).cloned().collect()
+            fps.iter().take(100).cloned().collect()
         };
         if let Some(v) = &info.cert_chain_fps {
             line.list("cert_chain_fps", &cap(v));
@@ -457,7 +454,7 @@ impl Tls {
             line.bool("sni_matches_cert", v);
         }
         if self.features.ssl_log_ext || self.features.extended {
-            info.ext.write(&mut line, if self.zeek != ZeekVersion::V8 { 100 } else { usize::MAX });
+            info.ext.write(&mut line, 100);
         }
         if self.features.extended {
             line.str("pqsee.transport", self.transport);
@@ -563,9 +560,9 @@ impl Tls {
         }
         if info.version_num.is_none() {
             info.version_num = Some(version);
-            info.version = Some(zeek_name(zeek, "VERSIONS", u32::from(version)));
+            info.version = Some(zeek_name("VERSIONS", u32::from(version)));
         }
-        info.cipher = Some(zeek_name(zeek, "CIPHERS", cipher));
+        info.cipher = Some(zeek_name("CIPHERS", cipher));
         if random == HRR_RANDOM {
             info.hrr_seen = true;
         }
@@ -672,7 +669,7 @@ impl Tls {
     fn alert_event(&mut self, ctx: &Ctx, is_client: bool, description: u32) {
         self.add_to_history(ctx, is_client, 'l');
         let zeek = self.zeek;
-        self.set_session(ctx).last_alert = Some(zeek_name(zeek, "ALERTS", description));
+        self.set_session(ctx).last_alert = Some(zeek_name("ALERTS", description));
     }
 
     /// file_sniff, x509_certificate and file_state_remove for one certificate.
@@ -1077,7 +1074,7 @@ impl Tls {
         self.client_hello_event(ctx, record_version, session_id);
         // The server name can come after the key shares, so the live view gets them here.
         if let Some((group, header)) = self.offered_share.take() {
-            let name = zeek_name(self.zeek, "GROUPS", u32::from(group));
+            let name = zeek_name("GROUPS", u32::from(group));
             let source = Source::TlsKeyShare { quic: self.transport == "quic" };
             let wire = Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: &header };
             ctx.sink.wire_to(wire, self.server(ctx));
@@ -1109,15 +1106,10 @@ impl Tls {
         Ok(())
     }
 
-    /// `ext_len` and the extension list, bounded by `ext_len` in Zeek 9 and
-    /// by the end of the message in Zeek 8.
+    /// `ext_len` and the extension list that it bounds.
     fn extensions(&mut self, ctx: &mut Ctx, is_orig: bool, msg_type: u8, c: &mut Cursor) -> Result<(), HandshakeError> {
         let ext_len = c.optional_u16()?;
-        let mut list = if self.zeek != ZeekVersion::V8 {
-            Cursor::new(c.take(usize::from(ext_len.unwrap_or(0)))?)
-        } else {
-            Cursor::new(c.rest())
-        };
+        let mut list = Cursor::new(c.take(usize::from(ext_len.unwrap_or(0)))?);
         while !list.is_empty() {
             let Some((code, data_start, after)) = super::tlsbody::next_extension(list.data) else {
                 return Err(Malformed.into());
@@ -1179,15 +1171,8 @@ impl Tls {
                     ext.hashalgs = Some(schemes.iter().map(|s| (s >> 8) as u8).collect());
                 }
             }
-            50 if self.zeek != ZeekVersion::V8 || self.features.extended => {
-                // Zeek 8 does not parse signature_algorithms_cert; extended
-                // mode reads it without letting a parse error stop Zeek 8's
-                // analyzer.
-                let schemes = match signature_algorithms(&mut c) {
-                    Ok(schemes) => schemes,
-                    Err(e) if self.zeek != ZeekVersion::V8 => return Err(e),
-                    Err(_) => return Ok(()),
-                };
+            50 => {
+                let schemes = signature_algorithms(&mut c)?;
                 if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
                     extra.client_signature_algorithms_cert = Some(schemes);
                 }
@@ -1268,10 +1253,10 @@ impl Tls {
                     if !is_client {
                         let zeek = self.zeek;
                         // The live view takes the server from the session.
-                        self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
+                        self.set_session(ctx).curve = Some(zeek_name("GROUPS", u32::from(group)));
                         // A HelloRetryRequest names a group and carries no key.
                         if data.len() != 2 && ctx.sink.live_view() {
-                            let name = zeek_name(zeek, "GROUPS", u32::from(group));
+                            let name = zeek_name("GROUPS", u32::from(group));
                             let source = Source::TlsKeyShare { quic: self.transport == "quic" };
                             // Only the entry header (group and key length); the
                             // share itself is key material and stays unshown.
@@ -1303,7 +1288,7 @@ impl Tls {
                     let zeek = self.zeek;
                     let info = self.set_session(ctx);
                     info.version_num = Some(version);
-                    info.version = Some(zeek_name(zeek, "VERSIONS", u32::from(version)));
+                    info.version = Some(zeek_name("VERSIONS", u32::from(version)));
                     if let Some(ext) = self.ext(ctx) {
                         ext.server_supported_version = Some(version);
                     }
@@ -1341,7 +1326,7 @@ impl Tls {
                 let n = c.u8()?;
                 c.take(usize::from(n))?;
             }
-            65037 if self.zeek != ZeekVersion::V8 => {
+            65037 => {
                 if c.u8()? == 0 {
                     let (kdf, aead) = (c.u16()?, c.u16()?);
                     c.u8()?;
@@ -1364,21 +1349,13 @@ impl Tls {
         let length = c.u24()?;
         let mut list = Cursor::new(c.take(length as usize)?);
         let mut certificates = Vec::new();
-        while !list.is_empty() {
-            if self.zeek != ZeekVersion::V8 && self.certificates_seen >= MAX_CERTIFICATES {
-                break;
-            }
+        while !list.is_empty() && self.certificates_seen < MAX_CERTIFICATES {
             let Some((_, after)) = super::tlsbody::next_certificate(list.data) else {
                 return Err(Malformed.into());
             };
             let full = list.take(after)?;
             certificates.push(full[3..].to_vec());
-            if self.zeek != ZeekVersion::V8 {
-                self.certificates_seen += 1;
-                if self.certificates_seen >= MAX_CERTIFICATES {
-                    break;
-                }
-            }
+            self.certificates_seen += 1;
         }
         // proc_certificate
         let is_client = is_orig ^ self.flipped;
@@ -1405,7 +1382,7 @@ impl Tls {
             c.take(usize::from(n))?;
             let (signature, signature_bytes) = if ecdhe { self.key_exchange_signature(c)? } else { (None, None) };
             let zeek = self.zeek;
-            self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(curve)));
+            self.set_session(ctx).curve = Some(zeek_name("GROUPS", u32::from(curve)));
             if let Some(extra) = self.extra(ctx) {
                 extra.group = Some(curve);
                 extra.server_signature = signature;
@@ -1538,13 +1515,11 @@ mod tests {
 
     #[test]
     fn names_follow_zeek_defaults() {
-        assert_eq!(zeek_name(ZeekVersion::V9, "VERSIONS", 0x0304), "TLSv13");
-        assert_eq!(zeek_name(ZeekVersion::V9, "VERSIONS", 0x7F12), "TLSv13-draft18");
-        assert_eq!(zeek_name(ZeekVersion::V9, "VERSIONS", 0x7FFF), "unknown-32767");
-        assert_eq!(zeek_name(ZeekVersion::V9, "GROUPS", 4588), "X25519MLKEM768");
-        assert_eq!(zeek_name(ZeekVersion::V9, "GROUPS", 4590), "curveSM2MLKEM768");
-        assert_eq!(zeek_name(ZeekVersion::V8, "GROUPS", 4590), "unknown-4590");
-        assert_eq!(zeek_name(ZeekVersion::V8, "ALERTS", 117), "unknown-117");
-        assert_eq!(zeek_name(ZeekVersion::V9, "CIPHERS", 0x1301), "TLS_AES_128_GCM_SHA256");
+        assert_eq!(zeek_name("VERSIONS", 0x0304), "TLSv13");
+        assert_eq!(zeek_name("VERSIONS", 0x7F12), "TLSv13-draft18");
+        assert_eq!(zeek_name("VERSIONS", 0x7FFF), "unknown-32767");
+        assert_eq!(zeek_name("GROUPS", 4588), "X25519MLKEM768");
+        assert_eq!(zeek_name("GROUPS", 4590), "curveSM2MLKEM768");
+        assert_eq!(zeek_name("CIPHERS", 0x1301), "TLS_AES_128_GCM_SHA256");
     }
 }
