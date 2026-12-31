@@ -23,7 +23,7 @@
   <a href="https://postquantum.web.illinois.edu/demo/"><img src="assets/try-in-browser.svg" width="460" alt="Try PQSee in your browser: a Linux virtual machine in WebAssembly, nothing to install"></a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, IPsec VPNs (IKEv2), DNSSEC and X.509 certificates. 
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, IPsec VPNs (IKEv2), WireGuard (also Tailscale and NetBird), DNSSEC and X.509 certificates. 
 
 With the most extensive PQC algorithms catalog, PQSee recognizes [1,299 PQC identifiers](CATALOG.md), including 167 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
@@ -234,7 +234,7 @@ In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-tha
 
 </details>
 
-PQSee looks for PQC in these log fields. DNSSEC and IKEv2 results need the `--extended` option.
+PQSee looks for PQC in these log fields. DNSSEC, IKEv2 and WireGuard results need the `--extended` option.
 
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
@@ -243,6 +243,7 @@ PQSee looks for PQC in these log fields. DNSSEC and IKEv2 results need the `--ex
 | SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincssha256128frobust` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
 | IPsec VPN key exchange (IKEv2) | `ike.log` | `key_exchange`, `additional_key_exchanges` | `35` (ML-KEM-512), `36` (ML-KEM-768), `37` (ML-KEM-1024) |
+| WireGuard key exchange, also Tailscale and NetBird ([limits](docs/LIMITS.md#wireguard-tailscale-and-netbird)) | `wireguard.log` | `key_exchange`, `cipher_suite` | `X25519MLKEM768` (Tailscale 1.106 and later) |
 
  
 - **[Live dashboard](src/getting-started/README.md#2-live-capture)** — Distinguish algorithms offered by clients from those actually negotiated.

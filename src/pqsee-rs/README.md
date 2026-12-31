@@ -7,7 +7,7 @@
 [![License: Apache-2.0](https://badgen.net/badge/license/Apache-2.0/blue)](https://github.com/ncsa/pqsee/blob/main/src/pqsee-rs/LICENSE)
 [![Formal verification with Verus](https://badgen.net/badge/formal%20verification/Verus/blue)](https://github.com/verus-lang/verus)
 
-`pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, DNSSEC, and IPsec VPNs (IKEv2). It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md) covers raw Zeek logs and live capture, and [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md) shows each command with the output that it prints.
+`pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, DNSSEC, IPsec VPNs (IKEv2), and WireGuard. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md) covers raw Zeek logs and live capture, and [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md) shows each command with the output that it prints.
 
 ## Install
 
@@ -85,11 +85,11 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
 | `pqsee contribute` (short: `pqsee -c`) | Measure for 300 seconds, then send a [community report](#optional-community-reports) |
 | `pqsee analyze INPUT [OUTPUT]` | Count the PQC in a capture, a folder of captures, standard input (`-`), a folder of Zeek JSON logs, or a Zeek archive, and write CSV reports |
 | `pqsee analyze -i INTERFACE [OUTPUT]` | Capture on a live interface until `--duration`, `--packets`, or Ctrl-C, then report |
-| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with a live view during the capture: the PQC at each of the four TCP/IP layers, client offers against use, and the latest handshake header bytes (`--tui` opens the interactive dashboard; `--refresh` sets the interval; `--extended` adds client offers, TLS 1.2 signatures, QUIC, DNSSEC, and IKEv2) |
+| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with a live view during the capture: the PQC at each of the four TCP/IP layers, client offers against use, and the latest handshake header bytes (`--tui` opens the interactive dashboard; `--refresh` sets the interval; `--extended` adds client offers, TLS 1.2 signatures, QUIC, DNSSEC, IKEv2, and WireGuard) |
 | `pqsee capture INPUT... --output DIR` | Write hourly Zeek-style `ssl`, `ssh`, and `x509` logs from captures or from a live interface (`-i`) |
 | `pqsee enrich INPUT OUTPUT` | Write k-anonymized tables of network prefixes, domains, and AS numbers from a Zeek archive |
 
-The option `--extended` adds the fields that Zeek does not log, the DNSSEC and IKEv2 records, and the report by origin and endorsement. On a machine with little memory, such as a router, add `--lite` to a live command ([router guide](https://github.com/ncsa/pqsee/blob/main/docs/ROUTERS.md)). Each command prints its options with `--help`.
+The option `--extended` adds the fields that Zeek does not log, the DNSSEC, IKEv2 and WireGuard records, and the report by origin and endorsement. On a machine with little memory, such as a router, add `--lite` to a live command ([router guide](https://github.com/ncsa/pqsee/blob/main/docs/ROUTERS.md)). Each command prints its options with `--help`.
 
 ## Test
 
@@ -102,7 +102,7 @@ cargo test --release
 | Path | Content |
 |---|---|
 | `src/main.rs` | Command line |
-| `src/capture/` | Packet parser: capture files and live interfaces, TCP reassembly, tunnels, TLS, QUIC, X.509, SSH, DNSSEC, and IKEv2 |
+| `src/capture/` | Packet parser: capture files and live interfaces, TCP reassembly, tunnels, TLS, QUIC, X.509, SSH, DNSSEC, IKEv2, and WireGuard |
 | `src/analyze.rs`, `src/report.rs` | Counts from Zeek-style logs and the CSV reports |
 | `src/extended.rs`, `src/identifiers.rs`, `src/unlisted.rs` | Extended report, identifier catalog, and size matching for identifiers that no catalog lists |
 | `src/enrich.rs`, `src/asn.rs`, `src/net.rs` | k-anonymized tables by network prefix, domain, and AS number |
