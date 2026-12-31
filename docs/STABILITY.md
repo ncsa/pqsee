@@ -32,6 +32,10 @@ after the existing ones, so read columns by name.
   Zeek 9.
 - **The Rust library.** The crate contains one for the program's own use. Its
   functions can change in any release. Use the `pqsee` command instead.
+- **Links and capital letters in input files.** PQSee does not support them.
+  What it does with such files can change in any release.
+  [Prepare the input files](../src/getting-started/DETAILS.md#prepare-the-input-files)
+  says what it expects.
 - **Systems.** An OpenBSD program runs on one OpenBSD release, so its file name
   changes with it.
 

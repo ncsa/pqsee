@@ -729,6 +729,16 @@ For a Zeek archive, pass the folder that holds one subfolder per day, with the n
 pqsee analyze /path/to/zeek-archive day-results --start 2025-01-01 --end 2025-01-02 --jobs 4 --summary
 ```
 
+### Prepare the input files
+
+Put the logs or captures into one folder of their own, or mount the directory that holds them, before you run `pqsee`. PQSee assumes that this folder is self-contained:
+
+- **It holds the files themselves.** PQSee does not support symbolic links (soft links) or hard links, to files or to folders. A linked file can be skipped, or counted more than once.
+- **File names have small letters**, extensions included: `ssl.log.gz` and `monday.pcap`, not `SSL.log`, `ssl.log.GZ` or `Monday.PCAP`. A file with capital letters can be skipped without a warning.
+- **Each file is there once.** Leave out second copies, also under another name.
+
+PQSee does not check these points. Some versions handle some of these cases, but none of that is a promise, and results from such input can be wrong. If your archive uses links or capital letters, copy the files with their contents first (`cp -RL archive input` follows the links), rename them, and delete second copies.
+
 ### File names of Zeek logs
 
 PQSee finds Zeek logs by their names. It skips files with other names without a warning, so check the names first.
@@ -740,10 +750,10 @@ PQSee finds Zeek logs by their names. It skips files with other names without a 
 | Logs before rotation, all in one folder | `ssl.log`, `ssh.log`, `x509.log`, each also as `.log.gz` |
 | `pqsee enrich` | `ssl.*.log.gz`, `ssh.*.log.gz`, `x509.*.log.gz`, also in subfolders |
 
-- All letters of a file name are small: PQSee does not look for `ssl.log.GZ` or `SSL.log`.
+- All letters are small, and the files are no links: see [Prepare the input files](#prepare-the-input-files).
 - The two times of an hourly file are the full hour and the next one, such as `ssl.09:00:00-10:00:00.log.gz` and `ssl.23:00:00-00:00:00.log.gz`. `pqsee analyze` skips a file for a part of an hour, such as `ssl.09:12:41-10:00:00.log.gz`.
 - An underscore can stand for each colon, as in `ssl.09_00_00-10_00_00.log.gz`, because Windows allows no colons.
-- The records count for the day and hour in the name. PQSee assumes that an archive has no symbolic or hard links: a log that is linked into a second day or hour counts there again.
+- The records count for the day and hour in the name.
 
 One log missing is no error. Without `x509` files, for example, the report has no certificates.
 

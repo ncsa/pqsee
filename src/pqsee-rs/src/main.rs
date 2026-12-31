@@ -84,6 +84,9 @@ enum Command {
                       An hourly Zeek archive needs the name \
                       YYYY-MM-DD/ssl.HH:00:00-HH:00:00.log.gz in small letters, likewise ssh and \
                       x509; other files in day folders are skipped. \
+                      Input files must be the files themselves, in a folder or mounted directory of \
+                      their own, with small letters in their names: links and capital letters are not \
+                      supported. \
                       Dates use the archive clock (UTC for captures).")]
     Analyze {
         /// Capture file, directory of captures, `-`, directory of YYYY-MM-DD Zeek archives, or directory of Zeek JSON logs
@@ -168,7 +171,8 @@ enum Command {
     },
     /// Parse pcap/pcapng captures into hourly Zeek-style ssl, ssh and x509 archives.
     #[command(after_help = "Reads Ethernet, VLAN, MPLS, PPPoE, SLL and raw-IP captures, and unwraps \
-                      GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, TZSP and IP-in-IP tunnels. Archive hours are UTC.")]
+                      GRE, ERSPAN, VXLAN, Geneve, GTP-U, Teredo, TZSP and IP-in-IP tunnels. Archive hours are UTC. \
+                      Links and capital letters in the names of input files are not supported.")]
     Capture {
         /// Capture files (.pcap, .pcapng, optionally gzip-compressed, or `-` for standard input), read together in the order of their packet times
         #[arg(required_unless_present = "interface", conflicts_with = "interface")]
@@ -228,7 +232,7 @@ enum Command {
     },
     /// Write k-anonymized prefix, domain, ASN, port, SSH version and TLS readiness CSVs.
     Enrich {
-        /// Directory containing rotated Zeek archives, named ssl.*.log.gz, ssh.*.log.gz and x509.*.log.gz in small letters
+        /// Directory containing rotated Zeek archives, named ssl.*.log.gz, ssh.*.log.gz and x509.*.log.gz in small letters; links are not supported
         input: PathBuf,
         /// New or empty directory for the enriched aggregate CSVs
         output: PathBuf,

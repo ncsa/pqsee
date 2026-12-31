@@ -255,6 +255,15 @@ Contribute from a mirror port only with permission to share a summary of that
 network's traffic. With `--cidr`, the report covers only the listed networks,
 but its `packets` and `bytes` still count everything the interface carried.
 
+## Input files
+
+PQSee expects a self-contained folder or a mounted directory with the files
+themselves, each one once, and with small letters in the file names. It does not
+support symbolic links, hard links or capital letters in names: such files can be
+skipped or counted more than once, and PQSee does not check for them. Preparing
+the folder is up to you. [Prepare the input files](../src/getting-started/DETAILS.md#prepare-the-input-files)
+shows how.
+
 ## Protocols that PQSee does not read
 
 PQSee reads TLS, QUIC, SSH and, with `--extended`, DNSSEC, IKEv2 and WireGuard.
