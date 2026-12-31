@@ -10,7 +10,7 @@
 #   scripts/release.sh verify          check what each channel serves
 #
 # After `prepare`, every step reads the version from Cargo.toml. A step that
-# fails can run again. Needs git, cargo, curl, python3, and gh with a login that may
+# fails can run again. Needs git, cargo, curl, python3, Verus, and gh with a login that may
 # write to ncsa/pqsee; `publish` also needs a crates.io token for cargo.
 set -euo pipefail
 
@@ -76,12 +76,30 @@ prepare() {
     echo "Next: write the changes in RELEASE_NOTES.md, review git diff, commit, then scripts/release.sh check"
 }
 
+# Every module passes Verus with the number of proofs that VERUS.md gives. The number
+# shows a module whose specifications are switched off, which also has no errors.
+proofs() {
+    local verus want got
+    verus=${VERUS:-$(command -v verus || echo "$HOME/.local/verus/verus-arm64-macos/verus")}
+    [ -x "$verus" ] || { echo "no Verus at $verus: see src/pqsee-rs/VERUS.md, or set VERUS"; return 1; }
+    "$verus" --version | sed -n 's/^ *Version: /Verus /p'
+    src/pqsee-rs/verify-verus.sh "$verus" > "$work/verus.log" 2>&1 || { cat "$work/verus.log"; return 1; }
+    want=$(sed -n 's/^\([0-9]*\) verified proof obligations.*/\1/p' src/pqsee-rs/VERUS.md)
+    got=$(awk '/^verification results::/ { n += $3 } END { print n + 0 }' "$work/verus.log")
+    if [ "$got" != "$want" ]; then
+        cat "$work/verus.log"
+        echo "Verus proved $got obligations; src/pqsee-rs/VERUS.md says ${want:-nothing}"
+        return 1
+    fi
+    echo "Verus proved $got obligations, 0 errors"
+}
+
 check() {
     git diff --quiet HEAD -- || die "commit the changed files first"
     tools bump-version --check
     tools catalog-page --check
     python3 scripts/check-transition-rules.py || die "the transition rules do not match NIST's data, or it could not be read"
-    # The two crates share nothing, so test them at the same time.
+    # The proofs and the two crates share nothing, so check them at the same time.
     local crate pids=() pid failed=0
     for crate in pqsee-tools pqsee-rs; do
         {
@@ -90,9 +108,11 @@ check() {
         } > "$work/$crate.txt" 2>&1 &
         pids+=($!)
     done
+    proofs > "$work/verus.txt" 2>&1 &
+    pids+=($!)
     for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
-    cat "$work/pqsee-tools.txt" "$work/pqsee-rs.txt"
-    [ "$failed" = 0 ] || die "the tests failed"
+    cat "$work/pqsee-tools.txt" "$work/pqsee-rs.txt" "$work/verus.txt"
+    [ "$failed" = 0 ] || die "the tests or the proofs failed"
     cargo publish --dry-run --locked --manifest-path src/pqsee-rs/Cargo.toml
     echo "Next: git push origin HEAD:main, then scripts/release.sh build"
 }

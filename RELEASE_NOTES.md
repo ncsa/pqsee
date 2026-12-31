@@ -46,7 +46,7 @@
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
 - PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
-- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Damaged lines of an ASN table are left out with a warning.
+- PQSee stops with an error at a day folder or capture file that it may not read, and at a log record whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Records of captured packets with such a time are left out of the results and the counts, with a warning. Damaged lines of an ASN table are left out with a warning.
 - The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.

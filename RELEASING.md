@@ -5,14 +5,14 @@
 | Step | What it does |
 |---|---|
 | `scripts/release.sh prepare X.Y.Z` | Sets the version everywhere and starts the release notes |
-| `scripts/release.sh check` | Tests the committed source and packs the crate without uploading it |
+| `scripts/release.sh check` | Tests the committed source, runs the Verus proofs, and packs the crate without uploading it |
 | `scripts/release.sh build` | Builds and tests every target on GitHub, and leaves a draft release |
 | `scripts/release.sh publish` | Publishes the crate and the draft. A crate version cannot be replaced |
 | `scripts/release.sh recipes` | Updates Homebrew, DNF, Arch and winget, pushes them, and waits for their install tests |
 | `scripts/release.sh winget` | Opens or updates the pull request to Microsoft's winget catalog |
 | `scripts/release.sh verify` | Checks what each channel serves |
 
-You need `git`, `cargo`, `curl`, `python3`, and `gh` with a login that may write to `ncsa/pqsee`. `publish` also needs a crates.io token for `cargo`.
+You need `git`, `cargo`, `curl`, `python3`, [Verus](src/pqsee-rs/VERUS.md#running-the-verification), and `gh` with a login that may write to `ncsa/pqsee`. `publish` also needs a crates.io token for `cargo`.
 
 ## Prepare
 
@@ -28,7 +28,7 @@ Write the changes in place of each `TODO`, review `git diff`, commit, run `check
 
 `check` also compares the [transition rules](src/pqsee-rs/data/transition-rules.csv) with the status data that NIST publishes, and fails if NIST changed a date, an algorithm or the version of the data. `scripts/check-transition-rules.py` runs that comparison alone. The joint statement of the agencies has no data file, so read [its page](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) for changes.
 
-If parser code changed since the last proof run, run [Verus](src/pqsee-rs/VERUS.md) and [ReFlex](ReFlex.md) again before the build.
+`check` runs the [Verus](src/pqsee-rs/VERUS.md) proofs with `verus` from your `PATH`, or the program that the variable `VERUS` names. It fails on an error, or if the number of proofs differs from the one in `VERUS.md`. It does not run [ReFlex](ReFlex.md): if parser code changed since the last ReFlex run, run it again before the build.
 
 ## Build
 

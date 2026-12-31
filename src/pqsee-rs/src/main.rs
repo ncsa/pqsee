@@ -424,7 +424,7 @@ fn warn_damaged(summary: &capture::Summary) {
         eprintln!("Warning: stopped reading at a damaged or cut-off packet ({damage}); kept the packets before it.");
     }
     if summary.undated > 0 {
-        eprintln!("Warning: left out {} records of packets whose time is after the year 9999.", summary.undated);
+        eprintln!("Warning: left out {} records of packets whose time is after the year 9999 or before the year 1.", summary.undated);
     }
     if summary.closed_early > 0 {
         eprintln!(

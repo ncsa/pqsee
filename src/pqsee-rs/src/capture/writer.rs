@@ -25,8 +25,6 @@ pub(crate) struct HourlyWriter {
     open: HashMap<(Kind, i64), (Encoder, u64)>,
     created: HashSet<PathBuf>,
     clock: u64,
-    /// Records without a date that a folder can have.
-    undated: u64,
 }
 
 /// Whether a time in seconds since 1970 is in the years 1 to 9999.
@@ -60,13 +58,12 @@ fn relative_path(kind: Kind, hour: i64) -> PathBuf {
 
 impl HourlyWriter {
     pub fn new(root: &Path) -> Self {
-        HourlyWriter { root: root.to_path_buf(), open: HashMap::new(), created: HashSet::new(), clock: 0, undated: 0 }
+        HourlyWriter { root: root.to_path_buf(), open: HashMap::new(), created: HashSet::new(), clock: 0 }
     }
 
     pub fn write(&mut self, kind: Kind, time: f64, line: &str) -> io::Result<()> {
         if !has_date(time) {
-            self.undated += 1;
-            return Ok(());
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("no folder for the time {time}")));
         }
         let hour = (time / 3600.0).floor() as i64;
         self.clock += 1;
@@ -92,11 +89,6 @@ impl HourlyWriter {
         encoder.write_all(b"\n")
     }
 
-    /// How many records had no date.
-    pub fn undated(&self) -> u64 {
-        self.undated
-    }
-
     /// Closes every file; returns how many distinct files the run wrote.
     pub fn finish(mut self) -> io::Result<u64> {
         for (_, (encoder, _)) in self.open.drain() {
@@ -117,8 +109,8 @@ mod tests {
         assert_eq!((civil(253_402_300_799 / 86400), civil(-62_135_596_800 / 86400)), ((9999, 12, 31), (1, 1, 1)));
         let dir = tempfile::tempdir().unwrap();
         let mut writer = HourlyWriter::new(dir.path());
-        writer.write(Kind::Ssl, 9e18, "{}").unwrap();
-        assert_eq!((writer.undated(), writer.finish().unwrap()), (1, 0));
+        assert!(writer.write(Kind::Ssl, 9e18, "{}").is_err());
+        assert_eq!(writer.finish().unwrap(), 0);
     }
 
     #[test]

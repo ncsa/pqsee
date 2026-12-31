@@ -344,6 +344,11 @@ impl Sink {
     }
 
     fn write_record(&mut self, kind: Kind, time: f64, saved: &str, live_line: &str) -> io::Result<()> {
+        // No folder has such a day, so no count includes the record.
+        if !writer::has_date(time) {
+            self.summary.undated += 1;
+            return Ok(());
+        }
         match kind {
             Kind::Ssl => self.summary.ssl += 1,
             Kind::Ssh => self.summary.ssh += 1,
@@ -402,6 +407,10 @@ impl KnownCerts {
     const DAY: f64 = 86400.0;
 
     fn first_sighting(&mut self, key: (String, bool, bool), now: f64) -> bool {
+        // A record without a date is left out, so it must not stand for a later one.
+        if !writer::has_date(now) {
+            return true;
+        }
         // Hourly, so that a capture of many days does not keep every certificate.
         if now - self.pruned >= 3600.0 {
             self.seen.retain(|_, seen| now - *seen < Self::DAY);
@@ -791,7 +800,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         let ending = if stopped { "Stopped the replay after" } else { "Replayed" };
         livestats::message(&format!("{ending} {packets} {noun} of {replay_name}."));
     }
-    sink.summary.undated = sink.writer.undated();
     sink.summary.files = sink.writer.finish()?;
     let mut summary = sink.summary;
     let counters = decoder.counters;
@@ -846,6 +854,40 @@ mod plain_log_tests {
         assert_eq!(known.seen.len(), 100);
         assert!(known.first_sighting(key(1), start + 86_400.0));
         assert_eq!(known.seen.len(), 1);
+    }
+
+    #[test]
+    fn a_certificate_without_a_date_does_not_hide_a_later_one() {
+        let mut known = KnownCerts::default();
+        let key = || ("a".to_string(), true, false);
+        for time in [9e18, -9e18, f64::NAN] {
+            assert!(known.first_sighting(key(), time));
+        }
+        assert!(known.first_sighting(key(), 1_700_000_000.0));
+        assert!(!known.first_sighting(key(), 1_700_000_001.0));
+    }
+
+    #[test]
+    fn records_without_a_date_are_not_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = Sink {
+            local: Vec::new(),
+            writer: writer::HourlyWriter::new(dir.path()),
+            known_certs: KnownCerts::default(),
+            summary: Summary::default(),
+            live: None,
+        };
+        let line = JsonLine::new();
+        for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec] {
+            for time in [253_402_300_800.0, -62_135_596_801.0] {
+                sink.write(kind, time, &line).unwrap();
+            }
+        }
+        sink.write_plain_quic(9e18, JsonLine::new()).unwrap();
+        let summary = &sink.summary;
+        assert_eq!((summary.ssl, summary.ssh, summary.x509, summary.dnssec, summary.undated), (0, 0, 0, 0, 9));
+        sink.write(Kind::Ssl, 1_700_000_000.0, &line).unwrap();
+        assert_eq!((sink.summary.ssl, sink.summary.undated, sink.writer.finish().unwrap()), (1, 9, 1));
     }
 
     #[test]
