@@ -386,14 +386,17 @@ fn usage_error(message: &str) -> ! {
 /// The captures `input` names: a capture file, `-`, or a directory holding
 /// captures and no hourly Zeek archives. `None` means Zeek logs. The kinds of
 /// input in one directory can hold the same traffic, so only one kind is read.
-fn capture_inputs(input: &Path) -> std::io::Result<Option<Vec<PathBuf>>> {
+fn capture_inputs(input: &Path, extended: bool) -> std::io::Result<Option<Vec<PathBuf>>> {
     if input.as_os_str() == "-" || input.is_file() {
         return Ok(Some(vec![input.to_path_buf()]));
     }
     if !input.is_dir() {
         return Ok(None);
     }
-    let archived = analyze::has_archives(input);
+    let archived = analyze::has_archives(input, extended);
+    if !archived && analyze::has_archives(input, true) {
+        eprintln!("Warning: {} holds hourly DNSSEC logs, which PQSee analyzes only with --extended.", input.display());
+    }
     let captures = capture::find_captures(input)?;
     let kinds = [
         (archived, "hourly Zeek archives in day folders"),
@@ -667,7 +670,7 @@ fn main() -> ExitCode {
             }
             let captures = match &live {
                 Some(_) => None,
-                None => match capture_inputs(&input) {
+                None => match capture_inputs(&input, extended) {
                     Ok(captures) => captures,
                     Err(error) => {
                         eprintln!("Could not read {}: {error}", input.display());
@@ -684,7 +687,7 @@ fn main() -> ExitCode {
             // Opened before the location lookup: without the right to capture
             // there is no report, and so nothing to look up.
             let mut community_host = None;
-            let plain_logs = input.is_dir() && capture::has_plain_logs(&input) && !analyze::has_archives(&input);
+            let plain_logs = input.is_dir() && capture::has_plain_logs(&input) && !analyze::has_archives(&input, extended);
             let native_dates = live.is_some() || captures.is_some() || plain_logs;
             if contribute && let Some(config) = &live {
                 if let Err(error) = config.open() {

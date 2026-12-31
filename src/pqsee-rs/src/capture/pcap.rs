@@ -96,9 +96,12 @@ impl Reader {
     }
 
     /// Reads a capture from any byte stream, for example a live interface.
-    pub fn from_read(source: Box<dyn Read>) -> io::Result<Self> {
-        let mut file = BufReader::with_capacity(1 << 20, source);
-        let gzip = file.fill_buf()?.starts_with(&[0x1f, 0x8b]);
+    pub fn from_read(mut source: Box<dyn Read>) -> io::Result<Self> {
+        // A pipe can deliver the first byte alone.
+        let mut head = Vec::with_capacity(2);
+        source.by_ref().take(2).read_to_end(&mut head)?;
+        let gzip = head == [0x1f, 0x8b];
+        let file = BufReader::with_capacity(1 << 20, io::Cursor::new(head).chain(source));
         let mut input: Box<dyn BufRead> = if gzip {
             Box::new(BufReader::with_capacity(1 << 20, MultiGzDecoder::new(file)))
         } else {
@@ -313,6 +316,28 @@ mod tests {
             let packet = reader.next_packet().unwrap().unwrap();
             assert_eq!((packet.linktype, packet.data), (1, &[7, 9][..]), "{flags:#x}");
         }
+    }
+
+    #[test]
+    fn a_compressed_stream_may_arrive_byte_by_byte() {
+        struct Slow(io::Cursor<Vec<u8>>);
+        impl Read for Slow {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                let n = buf.len().min(1);
+                self.0.read(&mut buf[..n])
+            }
+        }
+        let mut file = vec![0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0];
+        file.extend([0u8; 8]);
+        file.extend(65535u32.to_le_bytes());
+        file.extend([1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 7, 9]);
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        io::Write::write_all(&mut gz, &file).unwrap();
+        for bytes in [file, gz.finish().unwrap()] {
+            let mut reader = Reader::from_read(Box::new(Slow(io::Cursor::new(bytes)))).unwrap();
+            assert_eq!(reader.next_packet().unwrap().unwrap().data, [7, 9]);
+        }
+        assert!(Reader::from_read(Box::new(io::empty())).is_err());
     }
 
     #[test]

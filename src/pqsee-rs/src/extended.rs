@@ -676,6 +676,8 @@ fn scan_line<'a>(
             let mut sized_codes =
                 |measure: Measure, protocol: Protocol, list: &Option<Vec<u32>>, sizes: Option<&Vec<u64>>, slot: usize| {
                     let offered = measure.spec().role == Role::Offered;
+                    // A list can repeat an identifier; the record counts once.
+                    let mut unknown: BTreeMap<u32, u64> = BTreeMap::new();
                     for (i, code) in list.iter().flatten().enumerate() {
                         // Clients mix random GREASE values into their lists. One of them,
                         // 0x0A0A, is also the number a draft asks for mldsa65_ed25519_sha512.
@@ -685,12 +687,17 @@ fn scan_line<'a>(
                         match resolve.code(protocol, *code) {
                             Some(id) => ids.push(id),
                             None if !unlisted::classical_code(protocol, *code) => {
-                                let mut seen = [0u64; 2];
-                                seen[slot] = sizes.and_then(|s| s.get(i)).copied().unwrap_or(0);
-                                tally.note(Ident::Code(protocol, *code), measure, seen);
+                                let size = sizes.and_then(|s| s.get(i)).copied().unwrap_or(0);
+                                let largest = unknown.entry(*code).or_default();
+                                *largest = size.max(*largest);
                             }
                             None => {}
                         }
+                    }
+                    for (code, size) in unknown {
+                        let mut seen = [0u64; 2];
+                        seen[slot] = size;
+                        tally.note(Ident::Code(protocol, code), measure, seen);
                     }
                     tally.count(catalog, measure, list.is_some(), ids);
                 };
@@ -741,14 +748,18 @@ fn scan_line<'a>(
             name(Measure::SshHostKeyType, Protocol::SshHostkey, set(&row.host_key_type), [key, 0]);
             name(Measure::SshHostKeySignature, Protocol::SshHostkey, set(&row.host_key_signature), [0, signature]);
             let mut names = |measure: Measure, protocol: Protocol, list: &Option<Vec<String>>| {
+                let mut unknown: BTreeSet<&str> = BTreeSet::new();
                 for text in list.iter().flatten() {
                     match resolve.name(protocol, text) {
                         Some(id) => ids.push(id),
                         None if !unlisted::classical_ssh(protocol, text) => {
-                            tally.note(Ident::Name(protocol, text.clone()), measure, [0, 0]);
+                            unknown.insert(text);
                         }
                         None => {}
                     }
+                }
+                for text in unknown {
+                    tally.note(Ident::Name(protocol, text.to_string()), measure, [0, 0]);
                 }
                 tally.count(catalog, measure, list.is_some(), ids);
             };
@@ -1595,6 +1606,18 @@ mod tests {
         let id = catalog.code_index(Protocol::TlsGroup, 4590).unwrap();
         assert_eq!(t.identifiers[&(Measure::TlsGroup, id)], 2);
         assert_eq!(t.groups[&(Measure::TlsGroup, Grouping::Origin, "China", true)], 2);
+    }
+
+    #[test]
+    fn a_repeated_unlisted_identifier_counts_once_per_record() {
+        let catalog = Catalog::builtin();
+        let t = tally(catalog, Proto::Ssl, &[r#"{"client_key_share_groups":[65000,65000,65000],"pqsee.client_key_share_bytes":[10,30,20]}"#]);
+        let seen = t.unlisted[&(Measure::TlsKeyShare, Ident::Code(Protocol::TlsGroup, 65000))];
+        assert_eq!((seen.records, seen.sizes), (1, [30, 0]));
+        let line = r#"{"pqsee.client_kex_algorithms":["new@example.com","new@example.com"]}"#;
+        let t = tally(catalog, Proto::Ssh, &[line, line]);
+        let seen = t.unlisted[&(Measure::SshKexClientOffer, Ident::Name(Protocol::SshKex, "new@example.com".into()))];
+        assert_eq!(seen.records, 2);
     }
 
     #[test]

@@ -18,8 +18,10 @@
 - A new connection on reused ports counts as a new connection, as in Zeek, also when the former server opens it. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted. A connection whose SYN-ACK was captured before its SYN, or without it, is read in full on any port. Zeek does the same for TLS.
 - With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before, and a name such as `curve25519-sha256@falcon.example` counted as PQC because of its domain. Algorithms to mitigate now, such as `secp192r1`, are `Legacy / Weak`, and `domains.csv` names a certificate signature by its OID where OpenSSL has no name for it.
 - `domains.csv` and `tls-readiness.csv` find the registered domain with the [Public Suffix List](https://publicsuffix.org/). Before, sites below suffixes such as `co.nz` counted as one domain, which could then pass `--min-count`. `network-prefixes.csv` lists loopback, link-local and other reserved addresses as `Internal` for TLS, as it did for SSH.
+- A connection between two addresses of one network counts once in `asn-adoption.csv` and toward `--min-count`. Before, it counted twice, so 25 such connections passed the default minimum of 50.
+- With `--edu-only`, a network has the same name and ecosystem in its TLS and SSH rows, and `ports-services.csv` leaves out SSH as it did TLS.
 - Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
-- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog.
+- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID.
 
 ## A larger catalog
 
@@ -39,6 +41,9 @@
 - The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`. Ed25519, Ed448 and SM2 keys in DNSSEC, and DSA, Brainpool and SM2 signatures in TLS 1.2, are in their priority groups. A key share shows the server name wherever the name stands in the ClientHello.
 - After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
+- `pqsee enrich` stops with an error at a log line that is not JSON, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables.
+- `extended-unlisted.csv` counts a record once when its list repeats an identifier.
+- PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
 - `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
 - PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS or SSH connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
 - A folder that holds hourly archives next to packet captures or to logs before rotation gives a warning, and PQSee reads the archives. Before, one `ssh.log` could hide a whole archive.

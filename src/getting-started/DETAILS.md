@@ -331,7 +331,18 @@ The title line gives the file name, and its clock shows the time in the capture:
 
 ## 3. Algorithms and fields that Zeek does not log
 
-By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds the fields that Zeek omits: the algorithms that a client offers, the signature that a TLS 1.2 server makes, TLS after STARTTLS, certificates with a second (alternative) key, SSH host key offers, and DNSSEC records. `pqsee` identifies each code point with a catalog of 1,331 entries (1,296 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+By default, `pqsee` records the fields that Zeek 9 records, so a site without Zeek can compare its numbers with a site that runs Zeek. The option `--extended` adds more fields, most of which Zeek does not log.
+
+What PQSee shows that the default logs of Zeek 9.0.2 do not:
+
+- **Algorithm names.** Zeek writes many draft, vendor and national TLS groups as `unknown-N`, and leaves a certificate signature blank when its OpenSSL does not know the algorithm. The logs of PQSee keep the number, or the OID with `--extended`, and its reports name the algorithm from the catalog.
+- **SSH.** The host key fingerprint and the login outcome for key exchanges that Zeek does not know, such as FrodoKEM.
+- **Certificates.** The key type and length of ML-KEM keys, and certificates that OpenSSL rejects.
+- **With `--extended`.** The algorithms that TLS and SSH clients offer, the signature that a TLS 1.2 server makes, certificates with a second (alternative) key, DNSSEC algorithms, and the algorithms of a TLS connection whose SYN-ACK is missing from the capture. For TLS client offers, Zeek has the optional policy `ssl-log-ext`.
+
+TLS after STARTTLS, for example in SMTP, is the other way around: Zeek logs it, and PQSee does so only with `--extended`.
+
+`pqsee` identifies each code point with a catalog of 1,331 entries (1,296 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -614,7 +625,7 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 
 The first four tables end with a `transition` column, the priority of the algorithm in that row.
 
-These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains) and `--us-only` (networks that the table places in the United States, so it needs `--asn-tsv`). PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
+These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. A connection between two addresses of one network counts once toward that number and once in `asn-adoption.csv`, while `network-prefixes.csv` lists it for the client and for the server. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains; the prefix and port tables stay empty, and `ssh-versions.csv` still covers all sessions) and `--us-only` (networks that the table places in the United States, so it needs `--asn-tsv`). A log line that is not JSON stops the run with an error. PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 
 ### Community reports
 

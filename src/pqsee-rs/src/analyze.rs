@@ -19,7 +19,8 @@ use regex::Regex;
 
 use crate::catalog::{Labels, CATALOG, FAILED, MISSING, SSH_SCREEN, TLS_SCREEN, UNLISTED};
 use crate::json::{parse_row, Val};
-use crate::identifiers::Catalog;
+use crate::capture::tls::group_name;
+use crate::identifiers::{Catalog, Identifier, Protocol};
 use crate::transition::{self, Verdict};
 use crate::{enrich, extended, gz, net, pool, report};
 
@@ -155,12 +156,13 @@ pub fn parse_boundary(text: &str) -> Result<Stamp, String> {
 static ARCHIVE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
 
-/// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive.
-pub fn has_archives(root: &Path) -> bool {
+/// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `dnssec` as in [`discover_logs`].
+pub fn has_archives(root: &Path, dnssec: bool) -> bool {
+    let counted = |name: &str| ARCHIVE.is_match(name) && (dnssec || !name.starts_with("dnssec."));
     let files = |dir: &Path| fs::read_dir(dir).into_iter().flatten().flatten();
     files(root)
         .filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some())
-        .any(|day| files(&day.path()).any(|file| ARCHIVE.is_match(&file.file_name().to_string_lossy())))
+        .any(|day| files(&day.path()).any(|file| counted(&file.file_name().to_string_lossy())))
 }
 
 /// Finds hourly ssl, ssh and x509 archives under `root/YYYY-MM-DD/`, sorted by path.
@@ -289,19 +291,20 @@ impl Names {
             if let Some(verdict) = transition::classify(field, &name) {
                 *into.transition.entry((field, verdict)).or_default() += n;
             }
-            into.other(field, catalog, &name, &name, n);
+            into.other(field, &name, &name, transition::identifier_in(catalog, field, &name), n);
         }
     }
 }
 
 impl Counts {
-    /// Notes `n` records with `text` in `field`, if `catalog` has `value` as post-quantum and the
-    /// summary does not count the text. The two differ where only an OID names the algorithm.
-    fn other(&mut self, field: &'static str, catalog: &Catalog, text: &str, value: &str, n: u64) {
+    /// Notes `n` records with `text` in `field`, if their entry `id` of the run's catalog is
+    /// post-quantum and the summary does not count the text. `value` is the built-in name, which
+    /// differs from the text where the log has only a number or an OID.
+    fn other(&mut self, field: &'static str, text: &str, value: &str, id: Option<&Identifier>, n: u64) {
         if summary_verdict(field, Some(text)) == SummaryVerdict::Pqc {
             return;
         }
-        let Some(id) = transition::identifier_in(catalog, field, value).filter(|id| id.is_post_quantum()) else { return };
+        let Some(id) = id.filter(|id| id.is_post_quantum()) else { return };
         // A code point keeps its number, which is what the log shows.
         let name = if value.starts_with("unknown-") { format!("{value} = {}", id.name) } else { id.name.clone() };
         *self.other_pqc.entry((field, name)).or_default() += n;
@@ -313,14 +316,14 @@ fn set(value: &str) -> bool {
     !value.is_empty() && value != "-"
 }
 
-/// The name of the TLS group of a record that has its number and no `curve`. The numbers are those
-/// of PQSee's `pqsee.group` and of Zeek's ssl-log-ext policy.
-pub(crate) fn group_without_name(curve: &Option<Val>, group: &Option<Val>, key_share: &Option<Val>) -> Option<String> {
+/// The TLS group of a record that has its number and no `curve`. The numbers are those of
+/// PQSee's `pqsee.group` and of Zeek's ssl-log-ext policy.
+pub(crate) fn group_without_name(curve: &Option<Val>, group: &Option<Val>, key_share: &Option<Val>) -> Option<u16> {
     if curve.as_ref().and_then(Val::as_str).is_some_and(set) {
         return None;
     }
     let code = |value: &Option<Val>| value.as_ref().and_then(Val::as_int).and_then(|code| u16::try_from(code).ok());
-    code(group).or_else(|| code(key_share)).map(|code| crate::capture::tls::group_name(code.into()))
+    code(group).or_else(|| code(key_share))
 }
 
 /// What names a certificate's algorithm: the logged text, or the OID that `--extended` logs next to
@@ -335,6 +338,12 @@ pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text
     }
     let pqc = |catalog| transition::identifier_in(catalog, field, oid).is_some_and(|id| id.is_post_quantum());
     Cow::Borrowed(if pqc(catalog) || pqc(Catalog::builtin()) { oid } else { text })
+}
+
+/// The entry of `catalog` for a certificate's algorithm. The OID finds it also in a catalog that
+/// has another name for it.
+fn certificate_entry<'a>(field: &str, catalog: &'a Catalog, value: &str, oid: &str) -> Option<&'a Identifier> {
+    catalog.oid(oid).or_else(|| transition::identifier_in(catalog, field, value))
 }
 
 #[derive(Debug)]
@@ -498,8 +507,8 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
     let (mut exchanges, mut host_keys) = (Names::default(), Names::default());
     // The TLS groups of the handshakes that did not complete, and of those that did: by name, and
-    // the names of those that the log has as a number.
-    let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[Names; 2]>::default());
+    // by number where the log has no name.
+    let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[HashMap<u16, u64>; 2]>::default());
     // Certificates by the text and the OID of the key and the signature algorithm.
     let (mut keys, mut signatures) = (HashMap::<(String, String), u64>::new(), HashMap::<(String, String), u64>::new());
 
@@ -514,7 +523,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                     parse_row(line, &["version", "cipher", "curve", "established", "pqsee.group", "server_key_share_group"]).map_err(|_| ScanError)?;
                 let Some(Val::Bool(established)) = established else { return Err(ScanError) };
                 match group_without_name(&curve, &group, &key_share) {
-                    Some(name) => numbered[usize::from(established)].add(&Some(Val::Str(Cow::Owned(name)))),
+                    Some(code) => *numbered[usize::from(established)].entry(code).or_default() += 1,
                     None => curves[usize::from(established)].add(&curve),
                 }
                 let key = vec![
@@ -592,17 +601,22 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
         *labels.entry(measure).or_default().entry(names.name(field, label, &value).into_owned()).or_default() += count;
         Ok(())
     };
-    for (logged, groups) in [(true, curves), (false, numbered)] {
-        for (established, groups) in groups.into_iter().enumerate() {
-            for (name, count) in groups.0 {
-                n.other("curve", identifiers, if logged { &name } else { "" }, &name, count);
-                if let Some(verdict) = transition::classify("curve", &name) {
-                    *n.transition.entry(("curve", verdict)).or_default() += count;
-                }
-                label(&mut n.labels, "hybrid_key_exchange", "curve", &name, count)?;
-                if established == 1 {
-                    label(&mut n.labels, "hybrid_key_exchange_established_only", "curve", &name, count)?;
-                }
+    for (established, (named, numbered)) in curves.into_iter().zip(numbered).enumerate() {
+        let named = named.0.into_iter().map(|(name, count)| (name, None, count));
+        let numbered = numbered.into_iter().map(|(code, count)| (group_name(code.into()), Some(code), count));
+        for (name, code, count) in named.chain(numbered) {
+            // The number finds the entry also in a catalog that has another name for it.
+            let id = match code {
+                Some(code) => identifiers.code(Protocol::TlsGroup, code.into()),
+                None => transition::identifier_in(identifiers, "curve", &name),
+            };
+            n.other("curve", if code.is_none() { &name } else { "" }, &name, id, count);
+            if let Some(verdict) = transition::classify("curve", &name) {
+                *n.transition.entry(("curve", verdict)).or_default() += count;
+            }
+            label(&mut n.labels, "hybrid_key_exchange", "curve", &name, count)?;
+            if established == 1 {
+                label(&mut n.labels, "hybrid_key_exchange_established_only", "curve", &name, count)?;
             }
         }
     }
@@ -612,13 +626,13 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     for ((text, oid), count) in keys {
         let field = "certificate.key_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
-        n.other(field, identifiers, &text, &value, count);
+        n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
         label(&mut n.labels, "certificate_public_key", field, &value, count)?;
     }
     for ((text, oid), count) in signatures {
         let field = "certificate.sig_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
-        n.other(field, identifiers, &text, &value, count);
+        n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
         if let Some(verdict) = transition::classify(field, &value) {
             *n.transition.entry((field, verdict)).or_default() += count;
         }
@@ -763,14 +777,51 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_catalog_finds_algorithms_by_number_and_oid() {
+        let columns = "protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source";
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("catalog.csv");
+        fs::write(&file, format!("{columns}\ntls-group,0x11EC,MyLabel,,ML-KEM,hybrid-kem,NIST,standard,NIST,local\nx509-oid,2.16.840.1.101.3.4.3.18,OtherLabel,,ML-DSA,signature,NIST,standard,NIST,local\n")).unwrap();
+        let custom = Catalog::load(&file).unwrap();
+        let day = dir.path().join("2026-12-31");
+        fs::create_dir(&day).unwrap();
+        for (name, line) in [
+            ("ssl", r#"{"server_key_share_group":4588,"established":true}"#),
+            ("x509", r#"{"pqsee.key_alg_oid":"2.16.840.1.101.3.4.3.18","pqsee.sig_alg_oid":"2.16.840.1.101.3.4.3.18"}"#),
+        ] {
+            let file = fs::File::create(day.join(format!("{name}.10_00_00-11_00_00.log.gz"))).unwrap();
+            let mut gz = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+            io::Write::write_all(&mut gz, line.as_bytes()).unwrap();
+            gz.finish().unwrap();
+        }
+        let names = |catalog: &Catalog| {
+            let mut all = Counts::default();
+            for archive in discover(dir.path(), None, None).unwrap_or_else(|_| panic!()) {
+                all.merge(&scan_archive(&archive, catalog, false).unwrap());
+            }
+            let mut names: Vec<_> = all.other_pqc.into_iter().collect();
+            names.sort();
+            names
+        };
+        let expected = |group: &str, signature: &str| {
+            [("certificate.key_alg", signature), ("certificate.sig_alg", signature), ("curve", group)]
+                .map(|(field, name)| ((field, name.to_string()), 1)).to_vec()
+        };
+        assert_eq!(names(&custom), expected("MyLabel", "OtherLabel"));
+        assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
+    }
+
+    #[test]
     fn a_folder_of_days_holds_archives_only_with_hourly_files() {
         let dir = tempfile::tempdir().unwrap();
         let day = dir.path().join("2026-12-31");
         fs::create_dir(&day).unwrap();
         fs::write(day.join("capture.pcap"), "").unwrap();
-        assert!(!has_archives(dir.path()));
+        assert!(!has_archives(dir.path(), true));
+        fs::write(day.join("dnssec.10_00_00-11_00_00.log.gz"), "").unwrap();
+        assert_eq!([false, true].map(|dnssec| has_archives(dir.path(), dnssec)), [false, true]);
         fs::write(day.join("ssl.10_00_00-11_00_00.log.gz"), "").unwrap();
-        assert!(has_archives(dir.path()));
+        assert!(has_archives(dir.path(), false));
     }
 
     #[test]

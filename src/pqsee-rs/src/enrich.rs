@@ -12,8 +12,8 @@
 //!
 //! TLS logs follow the rules of the C++ loader, which the first enricher used for TLS.
 //! SSH and X.509 logs follow the rules of `_scan_one_py`. The two differ in
-//! places (IPv6 handling, the private-address table, which domains count);
-//! both are kept so published numbers do not move.
+//! places (IPv6 handling, which domains count); both are kept so published
+//! numbers do not move. Networks have the same names and ecosystems in both.
 //!
 //! Rows with equal counts are ordered by key. Python left that order to hash
 //! iteration in the C++ helper, so it was not reproducible.
@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::fs;
 use std::io::{self, Read};
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::Range;
 #[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
@@ -34,7 +34,8 @@ use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
 use crate::analyze::{certificate_value, group_without_name, Proto};
-use crate::asn::{classify_org, is_edu_asn_org, CppTable, PyLookup, PyTable};
+use crate::asn::{is_edu_asn_org, PyLookup, PyTable};
+use crate::capture::tls::group_name;
 use crate::identifiers::Catalog;
 use crate::transition;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
@@ -247,6 +248,8 @@ type Counter = HashMap<Key, u64>;
 #[derive(Default)]
 struct Tables {
     prefixes: Counter,
+    /// (prefix, scope) → records with both addresses there, which `prefixes` has in both roles.
+    prefixes_twice: Counter,
     domains: Counter,
     asns: Counter,
     ports: Counter,
@@ -265,6 +268,7 @@ fn add(into: &mut Counter, from: Counter) {
 impl Tables {
     fn merge(&mut self, other: Tables) {
         add(&mut self.prefixes, other.prefixes);
+        add(&mut self.prefixes_twice, other.prefixes_twice);
         add(&mut self.domains, other.domains);
         add(&mut self.asns, other.asns);
         add(&mut self.ports, other.ports);
@@ -303,8 +307,49 @@ impl Interner {
 struct Context {
     edu_only: bool,
     us_only: bool,
-    cpp_asn: CppTable,
-    py_asn: PyTable,
+    asn: PyTable,
+    /// False without a table: the built-in ranges are for SSH only.
+    tls_asn: bool,
+}
+
+impl Context {
+    /// The networks of a record's addresses that `asn-adoption.csv` counts, each of them once.
+    fn networks(&self, addresses: [Option<IpAddr>; 2]) -> impl Iterator<Item = PyLookup> {
+        let counted = |ip: IpAddr| {
+            let hit = self.asn.lookup(ip);
+            let counted = match hit {
+                PyLookup::Range(i) => !self.edu_only || self.asn.range(i).edu,
+                // The table has IPv4 ranges only, so the country of an IPv6 address is not known.
+                PyLookup::V6 => !self.edu_only && !self.us_only,
+                PyLookup::Private | PyLookup::Unmapped => false,
+            };
+            counted.then_some(hit)
+        };
+        let [from, to] = addresses.map(|ip| ip.and_then(counted));
+        let same = match (from, to) {
+            (Some(a), Some(b)) => self.network(a) == self.network(b),
+            _ => false,
+        };
+        from.into_iter().chain(to.filter(|_| !same))
+    }
+
+    /// The number, name and ecosystem of a network.
+    fn network(&self, hit: PyLookup) -> (&str, &str, &'static str) {
+        match hit {
+            PyLookup::Range(i) => {
+                let range = self.asn.range(i);
+                (&range.asn, &range.org, if self.edu_only { "R&E" } else { range.eco })
+            }
+            _ => ("IPv6", "IPv6 Network", "Other"),
+        }
+    }
+}
+
+/// The error for a log line that is not a JSON object.
+fn not_json(line: usize) -> io::Error {
+    io::Error::other(format!(
+        "line {line} is not a JSON record. PQSee reads the logs that Zeek writes with LogAscii::use_json=T"
+    ))
 }
 
 #[derive(Debug)]
@@ -324,29 +369,36 @@ impl From<io::Error> for EnrichError {
 
 const ROLES: [&str; 2] = ["client", "server"];
 
+fn scope(internal: bool) -> &'static str {
+    if internal { "Internal" } else { "External" }
+}
+
 /// TLS rules of the C++ loader, then the Python code that read its output.
 fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let edu = ctx.edu_only;
     let (mut curves, mut domains) = (Interner::default(), Interner::default());
     let mut prefixes: HashMap<(usize, u32, bool, u32), u64> = HashMap::new();
     let mut domain_counts: HashMap<(u32, u32), u64> = HashMap::new();
-    let mut asns: HashMap<(usize, u32), u64> = HashMap::new();
+    let mut twice: HashMap<(u32, bool), u64> = HashMap::new();
+    let mut asns: HashMap<(PyLookup, u32), u64> = HashMap::new();
     let mut ports: HashMap<(i32, u32), u64> = HashMap::new();
     let mut resumed_counts: HashMap<u32, [u64; 2]> = HashMap::new();
 
+    let mut number = 0;
     gz::for_each_line(path, |line| {
-        if line.is_empty() || line[0] == b'#' {
+        number += 1;
+        if line.trim_ascii().is_empty() || line[0] == b'#' {
             return Ok::<_, io::Error>(());
         }
         let Ok([curve, server_name, resumed, port, orig_h, resp_h, group, key_share]) =
             parse_row(line, &["curve", "server_name", "resumed", "id.resp_p", "id.orig_h", "id.resp_h", "pqsee.group", "server_key_share_group"])
         else {
-            return Ok(());
+            return Err(not_json(number));
         };
         // As in the analysis, the number names the group of a record without a name.
-        let numbered = group_without_name(&curve, &group, &key_share);
+        let numbered = group_without_name(&curve, &group, &key_share).map(|code| group_name(code.into()));
         let curve = curves.id(match (&numbered, field_str(&curve)) {
-            (Some(name), _) => name,
+            (Some(name), _) => name.as_str(),
             (None, Some(text)) if !text.is_empty() && text != "-" => text,
             _ => MISSING,
         });
@@ -363,14 +415,20 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
                 let port = port.clamp(i32::MIN.into(), i32::MAX.into()) as i32;
                 *ports.entry((port, curve)).or_default() += 1;
             }
-        for (role, address) in [&orig_h, &resp_h].into_iter().enumerate() {
-            if let Some(ip) = field_str(address).and_then(net::inet_pton4) {
-                if !edu {
-                    *prefixes.entry((role, ip >> 16, net::is_internal_v4(ip.into()), curve)).or_default() += 1;
-                }
-                if let Some(range) = ctx.cpp_asn.lookup(ip) {
-                    *asns.entry((range, curve)).or_default() += 1;
-                }
+        let addresses = [&orig_h, &resp_h].map(|address| field_str(address).and_then(net::inet_pton4));
+        if !edu {
+            let places = addresses.map(|ip| ip.map(|ip| (ip >> 16, net::is_internal_v4(ip.into()))));
+            for (role, place) in places.into_iter().enumerate() {
+                let Some((prefix, internal)) = place else { continue };
+                *prefixes.entry((role, prefix, internal, curve)).or_default() += 1;
+            }
+            if let [Some(from), Some(to)] = places && from == to {
+                *twice.entry(from).or_default() += 1;
+            }
+        }
+        if ctx.tls_asn {
+            for hit in ctx.networks(addresses.map(|ip| ip.map(|ip| Ipv4Addr::from(ip).into()))) {
+                *asns.entry((hit, curve)).or_default() += 1;
             }
         }
         Ok(())
@@ -381,25 +439,20 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
     let mut tables = Tables::default();
     for ((role, high, internal, c), n) in prefixes {
         let prefix = net::prefix16(high << 16);
-        let scope = if internal { "Internal" } else { "External" };
-        let key = vec![s("TLS"), s(ROLES[role]), s(prefix), s(scope), curve(c), s(posture[c as usize])];
+        let key = vec![s("TLS"), s(ROLES[role]), s(prefix), s(scope(internal)), curve(c), s(posture[c as usize])];
         *tables.prefixes.entry(key).or_default() += n;
+    }
+    for ((high, internal), n) in twice {
+        *tables.prefixes_twice.entry(vec![s(net::prefix16(high << 16)), s(scope(internal))]).or_default() += n;
     }
     for ((d, c), n) in domain_counts {
         let domain = &domains.names[d as usize];
         let key = vec![s("TLS"), s(domain), s(py_extract_etld1(domain).1), curve(c), s(posture[c as usize])];
         *tables.domains.entry(key).or_default() += n;
     }
-    for ((range, c), n) in asns {
-        let range = ctx.cpp_asn.range(range);
-        let key = vec![
-            s("TLS"),
-            s(format!("AS{}", range.asn)),
-            s(&range.org),
-            s(classify_org(&range.org)),
-            curve(c),
-            s(posture[c as usize]),
-        ];
+    for ((hit, c), n) in asns {
+        let (asn, org, eco) = ctx.network(hit);
+        let key = vec![s("TLS"), s(asn), s(org), s(eco), curve(c), s(posture[c as usize])];
         *tables.asns.entry(key).or_default() += n;
     }
     for ((port, c), n) in ports {
@@ -449,6 +502,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut keywords = Interner::default();
     let mut posture: Vec<&'static str> = Vec::new();
     let mut prefixes: HashMap<(usize, NetPrefix, bool, u32), u64> = HashMap::new();
+    let mut twice: HashMap<(NetPrefix, bool), u64> = HashMap::new();
     let mut asns: HashMap<(PyLookup, u32), u64> = HashMap::new();
     let mut ports: HashMap<(i128, u32), u64> = HashMap::new();
     let mut versions: HashMap<(usize, &'static str, bool), u64> = HashMap::new();
@@ -464,7 +518,9 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
         (id, posture[id as usize] == PQC_POSTURE)
     };
 
+    let mut number = 0;
     gz::for_each_line(path, |raw| {
+        number += 1;
         // Python reads text with universal newlines, so a bare \r also ends a line.
         for piece in raw.split(|b| *b == b'\r') {
             let decoded = decode_ignore(piece);
@@ -476,32 +532,28 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                 let Ok([kex, orig_h, resp_h, port, client, server]) =
                     parse_row(text.as_bytes(), &["kex_alg", "id.orig_h", "id.resp_h", "id.resp_p", "client", "server"])
                 else {
-                    continue;
+                    return Err(not_json(number));
                 };
                 let (kw, is_pqc) = keyword_id(&py_str_or_missing(&kex), &mut keywords);
-                for (role, address) in [&orig_h, &resp_h].into_iter().enumerate() {
-                    let ip = match address {
-                        Some(Val::Str(text)) if !text.is_empty() && text != "-" => net::py_ip_address(text),
-                        _ => None,
-                    };
-                    let Some(ip) = ip else { continue };
-                    if !edu {
-                        let (prefix, internal) = py_prefix(ip);
+                let addresses = [&orig_h, &resp_h].map(|address| match address {
+                    Some(Val::Str(text)) if !text.is_empty() && text != "-" => net::py_ip_address(text),
+                    _ => None,
+                });
+                for hit in ctx.networks(addresses) {
+                    *asns.entry((hit, kw)).or_default() += 1;
+                }
+                if !edu {
+                    let places = addresses.map(|ip| ip.map(py_prefix));
+                    for (role, place) in places.into_iter().enumerate() {
+                        let Some((prefix, internal)) = place else { continue };
                         *prefixes.entry((role, prefix, internal, kw)).or_default() += 1;
                     }
-                    let hit = ctx.py_asn.lookup(ip);
-                    let counted = match hit {
-                        PyLookup::Range(i) => !edu || ctx.py_asn.range(i).edu,
-                        // The table has IPv4 ranges only, so the country of an IPv6 address is not known.
-                        PyLookup::V6 => !edu && !ctx.us_only,
-                        PyLookup::Private | PyLookup::Unmapped => false,
-                    };
-                    if counted {
-                        *asns.entry((hit, kw)).or_default() += 1;
+                    if let [Some(from), Some(to)] = places && from == to {
+                        *twice.entry(from).or_default() += 1;
                     }
-                }
-                if let Some(port) = port.as_ref().and_then(Val::as_int) {
-                    *ports.entry((port, kw)).or_default() += 1;
+                    if let Some(port) = port.as_ref().and_then(Val::as_int) {
+                        *ports.entry((port, kw)).or_default() += 1;
+                    }
                 }
                 for (role, banner) in [&client, &server].into_iter().enumerate() {
                     let banner = field_str(banner).unwrap_or("");
@@ -517,7 +569,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                 }
             } else {
                 let Ok([sig_alg, sans, oid]) = parse_row(text.as_bytes(), &["certificate.sig_alg", "san.dns", "pqsee.sig_alg_oid"]) else {
-                    continue;
+                    return Err(not_json(number));
                 };
                 // As in the analysis, the OID names an algorithm that OpenSSL does not.
                 let (name, oid) = (py_str_or_missing(&sig_alg), field_str(&oid).unwrap_or(""));
@@ -546,19 +598,14 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let keyword = |id: u32| s(&keywords.names[id as usize]);
     let mut tables = Tables::default();
     for ((role, prefix, internal, kw), n) in prefixes {
-        let scope = if internal { "Internal" } else { "External" };
-        let key = vec![s(label), s(ROLES[role]), s(prefix.render()), s(scope), keyword(kw), s(posture[kw as usize])];
+        let key = vec![s(label), s(ROLES[role]), s(prefix.render()), s(scope(internal)), keyword(kw), s(posture[kw as usize])];
         *tables.prefixes.entry(key).or_default() += n;
     }
+    for ((prefix, internal), n) in twice {
+        *tables.prefixes_twice.entry(vec![s(prefix.render()), s(scope(internal))]).or_default() += n;
+    }
     for ((hit, kw), n) in asns {
-        let (asn, org, eco) = match hit {
-            PyLookup::Range(i) => {
-                let range = ctx.py_asn.range(i);
-                (range.asn.as_str(), range.org.as_str(), range.eco)
-            }
-            _ => ("IPv6", "IPv6 Network", "Other"),
-        };
-        let eco = if edu { "R&E" } else { eco };
+        let (asn, org, eco) = ctx.network(hit);
         let key = vec![s(label), s(asn), s(org), s(eco), keyword(kw), s(posture[kw as usize])];
         *tables.asns.entry(key).or_default() += n;
     }
@@ -667,12 +714,17 @@ fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
     files
 }
 
-/// Replaces entities whose total is below `min_count` with an "Other" bucket,
-/// then orders rows by descending count.
-fn apply_k_anon(counter: &Counter, entity: Range<usize>, min_count: i64) -> Vec<(Key, u64)> {
+/// Replaces entities with fewer than `min_count` records by an "Other" bucket, then orders rows
+/// by descending count. `twice` has the records that `counter` holds two times for an entity.
+fn apply_k_anon(counter: &Counter, twice: &Counter, entity: Range<usize>, min_count: i64) -> Vec<(Key, u64)> {
     let mut totals: HashMap<&[Part], u64> = HashMap::new();
     for (key, n) in counter {
         *totals.entry(&key[entity.clone()]).or_default() += n;
+    }
+    for (key, n) in twice {
+        if let Some(total) = totals.get_mut(key.as_slice()) {
+            *total -= n;
+        }
     }
     let mut merged: Counter = HashMap::new();
     for (key, n) in counter {
@@ -774,11 +826,7 @@ pub fn enrich_archives(input: &Path, output: &Path, options: &Options) -> Result
 /// Like [`enrich_archives`] for a given list of archives, such as the ones
 /// that the date range of `pqsee analyze` selected.
 pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options) -> Result<Stats, EnrichError> {
-    let default_tsv = default_asn_tsv();
-    let asn_tsv = options.asn_tsv.clone().or_else(|| default_tsv.clone());
-    let has_tls = files.iter().any(|(_, p)| *p == Proto::Ssl);
-    let has_other = files.iter().any(|(_, p)| *p != Proto::Ssl);
-
+    let asn_tsv = options.asn_tsv.clone().or_else(default_asn_tsv);
     let filtered = match &asn_tsv {
         Some(path) if path.exists() => {
             Some(filter_asn_lines(read_text_lines(path)?, options.us_only, options.edu_only))
@@ -789,22 +837,13 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     if options.us_only && filtered.is_none() {
         return Err(EnrichError("--us-only needs a table of networks with their countries. Give one with --asn-tsv.".into()));
     }
-    let cpp_asn = match (&filtered, has_tls) {
-        (Some(lines), true) => CppTable::from_lines(lines.iter().map(String::as_str)),
-        _ => CppTable::empty(),
+    // A table that --us-only or --edu-only empties has no fallback: the built-in ranges would name
+    // networks outside it.
+    let asn = match &filtered {
+        Some(lines) => PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only),
+        None => PyTable::builtin(options.edu_only),
     };
-    // The first enricher's SSH/X.509 workers fell back to the unfiltered checkout table,
-    // then to the built-in ranges, when no usable --asn-tsv was given. A table that --us-only or
-    // --edu-only empties has no fallback: the built-in ranges would name networks outside it.
-    let py_asn = match (&filtered, &default_tsv, has_other) {
-        (_, _, false) => PyTable::empty(),
-        (Some(lines), _, true) => PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only),
-        (None, Some(default), true) => {
-            PyTable::from_lines(read_text_lines(default)?.iter().map(String::as_str), options.edu_only)
-        }
-        (None, None, true) => PyTable::builtin(options.edu_only),
-    };
-    let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, cpp_asn, py_asn };
+    let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, asn, tls_asn: filtered.is_some() };
 
     let mut tables = Tables::default();
     pool::run(
@@ -815,23 +854,25 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
                 Proto::Ssl => scan_tls(path, &ctx),
                 _ => scan_py(path, *proto, &ctx),
             };
-            scanned.map_err(|e| EnrichError(format!("Could not read a {} archive: {e}", proto.name())))
+            scanned.map_err(|e| EnrichError(format!("Could not read {}: {e}", path.display())))
         },
         |part| tables.merge(part),
     )?;
 
     fs::create_dir_all(output)?;
     let (edu, min_count) = (options.edu_only, options.min_count);
+    // A record adds one to a domain or an ASN.
+    let once = Counter::new();
 
     let prefix_rows: Vec<Vec<Cell>> =
-        apply_k_anon(&tables.prefixes, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
+        apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("network-prefixes.csv"),
         &["protocol", "role", "prefix_16", "scope", "keyword", "posture", "records", "pqc_records", "transition"],
         prefix_rows.iter().cloned(),
     )?;
 
-    let domain_filtered = apply_k_anon(&tables.domains, 1..3, min_count);
+    let domain_filtered = apply_k_anon(&tables.domains, &once, 1..3, min_count);
     let allowed = most_common(
         domain_filtered.iter().filter(|(k, _)| !edu || k[1].text().ends_with(".edu")).map(|(k, n)| (k[1].text(), *n)),
         options.top_domains,
@@ -847,7 +888,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         domain_rows.iter().cloned(),
     )?;
 
-    let asn_filtered = apply_k_anon(&tables.asns, 1..4, min_count);
+    let asn_filtered = apply_k_anon(&tables.asns, &once, 1..4, min_count);
     let allowed = most_common(
         asn_filtered.iter().filter(|(k, _)| !(edu && k[1].text().starts_with("Other"))).map(|(k, n)| (k[1].text(), *n)),
         options.top_asns,
@@ -967,7 +1008,7 @@ mod tests {
         counter.insert(vec![s("TLS"), s("a.com"), s("Other"), s("x25519")], 60);
         counter.insert(vec![s("TLS"), s("b.com"), s("Other"), s("x25519")], 3);
         counter.insert(vec![s("TLS"), s("c.com"), s("Other"), s("x25519")], 4);
-        let rows = apply_k_anon(&counter, 1..3, 50);
+        let rows = apply_k_anon(&counter, &Counter::new(), 1..3, 50);
         assert_eq!(rows[0], (vec![s("TLS"), s("a.com"), s("Other"), s("x25519")], 60));
         assert_eq!(rows[1], (vec![s("TLS"), s("Other (<50)"), s("Other"), s("x25519")], 7));
     }
@@ -1009,6 +1050,71 @@ mod tests {
             enrich_files(&[(log.clone(), Proto::Ssh)], &out, &options).unwrap();
             let text = fs::read_to_string(out.join("asn-adoption.csv")).unwrap();
             assert_eq!((text.lines().count() - 1, text.contains("IPv6 Network")), (networks, !us_only), "{text}");
+        }
+    }
+
+    /// Runs the enricher on one log and returns the output folder.
+    fn enriched(dir: &Path, logs: &[(Proto, String)], options: Options) -> Result<PathBuf, EnrichError> {
+        let table = dir.join("asn.tsv");
+        fs::write(&table, "8.8.0.0\t8.8.255.255\t64512\tUS\t  Example University  \n9.9.0.0\t9.9.255.255\t64513\tUS\tExample Store\n").unwrap();
+        let mut files = Vec::new();
+        for (proto, text) in logs {
+            let path = dir.join(format!("{}.a.log.gz", proto.name()));
+            let mut gz = flate2::write::GzEncoder::new(fs::File::create(&path).unwrap(), flate2::Compression::fast());
+            io::Write::write_all(&mut gz, text.as_bytes()).unwrap();
+            gz.finish().unwrap();
+            files.push((path, *proto));
+        }
+        let out = tempfile::tempdir_in(dir).unwrap().keep();
+        enrich_files(&files, &out, &Options { asn_tsv: Some(table), ..options }).map(|_| out)
+    }
+
+    #[test]
+    fn a_record_counts_once_toward_the_minimum() {
+        let dir = tempfile::tempdir().unwrap();
+        for (proto, field, name) in [(Proto::Ssl, "curve", "x25519"), (Proto::Ssh, "kex_alg", "curve25519-sha256")] {
+            for (records, named) in [(49, false), (50, true)] {
+                let line = format!("{{\"{field}\":\"{name}\",\"id.orig_h\":\"8.8.1.1\",\"id.resp_h\":\"8.8.2.2\"}}\n");
+                let out = enriched(dir.path(), &[(proto, line.repeat(records))], Options::default()).unwrap();
+                let read = |file: &str| fs::read_to_string(out.join(file)).unwrap();
+                let (asns, prefixes) = (read("asn-adoption.csv"), read("network-prefixes.csv"));
+                assert_eq!((asns.contains("AS64512"), prefixes.contains("8.8.0.0/16")), (named, named), "{asns}{prefixes}");
+                assert!(asns.contains(&format!(",{records},0,")), "{asns}");
+                // Both roles stay in the table.
+                assert_eq!(prefixes.matches(&format!(",{records},0,")).count(), 2, "{prefixes}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_line_that_is_not_json_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        for proto in [Proto::Ssl, Proto::Ssh, Proto::X509] {
+            let error = |text: &str| enriched(dir.path(), &[(proto, text.into())], Options::default()).err().map(|e| e.to_string());
+            assert_eq!(error("#comment\n\n{}\n \n"), None);
+            for text in ["{}\n{}\n{\"broken\":\n", "#separator \\x09\n#fields\tts\n1767139200.0\tx\n"] {
+                let message = error(text).unwrap();
+                assert!(message.contains(&format!("{}.a.log.gz: line 3 ", proto.name())) && message.contains("use_json"), "{message}");
+            }
+        }
+    }
+
+    #[test]
+    fn edu_only_names_a_network_alike_in_tls_and_ssh() {
+        let dir = tempfile::tempdir().unwrap();
+        let addresses = "\"id.orig_h\":\"8.8.1.1\",\"id.resp_h\":\"9.9.2.2\",\"id.resp_p\":443}";
+        let logs = [
+            (Proto::Ssl, format!("{{\"curve\":\"x25519\",{addresses}\n")),
+            (Proto::Ssh, format!("{{\"kex_alg\":\"curve25519-sha256\",{addresses}\n")),
+        ];
+        // Together they reach the minimum of two, because they are one network.
+        let out = enriched(dir.path(), &logs, Options { min_count: 2, edu_only: true, ..Options::default() }).unwrap();
+        let read = |file: &str| fs::read_to_string(out.join(file)).unwrap();
+        let asns = read("asn-adoption.csv");
+        assert_eq!(asns.matches(",AS64512,Example University,R&E,").count(), 2, "{asns}");
+        assert_eq!(asns.lines().count(), 3, "{asns}");
+        for file in ["network-prefixes.csv", "ports-services.csv"] {
+            assert_eq!(read(file).lines().count(), 1, "{file}");
         }
     }
 

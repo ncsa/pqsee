@@ -96,13 +96,6 @@ pub fn py_is_private(ip: IpAddr) -> bool {
     }
 }
 
-/// The private-address rule of the C++ loader: RFC 1918, loopback and link-local only.
-pub fn cpp_is_private_v4(ip: u32) -> bool {
-    let o1 = ip >> 24;
-    let o2 = (ip >> 16) & 0xff;
-    o1 == 10 || (o1 == 172 && (16..=31).contains(&o2)) || (o1 == 192 && o2 == 168) || o1 == 127 || (o1 == 169 && o2 == 254)
-}
-
 pub fn prefix16(ip: u32) -> String {
     format!("{}.{}.0.0/16", ip >> 24, (ip >> 16) & 0xff)
 }

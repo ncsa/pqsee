@@ -1,9 +1,7 @@
 //! Offline IPv4 → ASN lookup from an `ip2asn-v4.tsv` table.
 //!
-//! The first PQSee enricher used two loaders: one in C++ for TLS logs and one
-//! in Python for SSH and X.509 logs. They parse the table and treat private
-//! space differently, so both are kept to preserve published counts.
-//! `CppTable` is the C++ loader and `PyTable` is the Python one.
+//! The table follows the Python loader of the first PQSee enricher, which used it for
+//! SSH. TLS had a loader in C++ that read fewer tables.
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::LazyLock;
@@ -11,7 +9,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::net;
-use crate::pyfmt::{c_isspace, py_strip};
+use crate::pyfmt::py_strip;
 
 /// `OfflineASNLookup._classify_org`.
 pub fn classify_org(org: &str) -> &'static str {
@@ -167,77 +165,6 @@ impl PyTable {
     }
 }
 
-pub struct CppRange {
-    start: u32,
-    end: u32,
-    pub asn: u32,
-    pub org: String,
-}
-
-/// The table loader and the lookup of the C++ loader in the first enricher.
-pub struct CppTable {
-    ranges: Vec<CppRange>,
-}
-
-/// `std::stoul` followed by a cast to `uint32_t`.
-fn c_stoul_u32(text: &str) -> Option<u32> {
-    let b = text.as_bytes();
-    let mut i = b.iter().take_while(|c| c_isspace(**c)).count();
-    let negative = b.get(i) == Some(&b'-');
-    if matches!(b.get(i), Some(b'+' | b'-')) {
-        i += 1;
-    }
-    let digits = b[i..].iter().take_while(|c| c.is_ascii_digit()).count();
-    if digits == 0 {
-        return None;
-    }
-    let mut value: u64 = 0;
-    for c in &b[i..i + digits] {
-        value = value.checked_mul(10)?.checked_add(u64::from(c - b'0'))?;
-    }
-    Some(if negative { value.wrapping_neg() } else { value } as u32)
-}
-
-impl CppTable {
-    pub fn empty() -> Self {
-        CppTable { ranges: Vec::new() }
-    }
-
-    pub fn from_lines<'a>(lines: impl IntoIterator<Item = &'a str>) -> Self {
-        let mut ranges = Vec::new();
-        for line in lines {
-            let mut tabs = line.match_indices('\t').map(|(i, _)| i);
-            let (Some(t1), Some(t2), Some(t3), Some(t4)) = (tabs.next(), tabs.next(), tabs.next(), tabs.next()) else {
-                continue;
-            };
-            let Some(asn) = c_stoul_u32(&line[t2 + 1..t3]) else { continue };
-            if asn == 0 {
-                continue;
-            }
-            let (Some(start), Some(end)) = (net::inet_pton4(&line[..t1]), net::inet_pton4(&line[t1 + 1..t2])) else {
-                continue;
-            };
-            let org = line[t4 + 1..].strip_suffix('\r').unwrap_or(&line[t4 + 1..]).to_string();
-            ranges.push(CppRange { start, end, asn, org });
-        }
-        ranges.sort_by_key(|r| r.start);
-        CppTable { ranges }
-    }
-
-    pub fn range(&self, index: usize) -> &CppRange {
-        &self.ranges[index]
-    }
-
-    pub fn lookup(&self, ip: u32) -> Option<usize> {
-        if self.ranges.is_empty() || net::cpp_is_private_v4(ip) {
-            return None;
-        }
-        let after = self.ranges.partition_point(|r| r.start <= ip);
-        let i = after.checked_sub(1)?;
-        (ip <= self.ranges[i].end).then_some(i)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,18 +199,6 @@ mod tests {
         assert_eq!(PyTable::from_lines([], false).lookup("163.253.1.1".parse().unwrap()), PyLookup::Unmapped);
         // Shared address space belongs to no organization.
         assert_eq!(table.lookup("100.64.1.1".parse().unwrap()), PyLookup::Unmapped);
-    }
-
-    #[test]
-    fn cpp_loader() {
-        let table = CppTable::from_lines(TABLE);
-        let i = table.lookup(u32::from("100.64.1.1".parse::<Ipv4Addr>().unwrap())).unwrap();
-        assert_eq!((table.range(i).asn, table.range(i).org.as_str()), (64496, "  Example University  "));
-        // "AS15169" is not a number for stoul, so that row is skipped.
-        assert_eq!(table.lookup(u32::from("8.8.8.8".parse::<Ipv4Addr>().unwrap())), None);
-        assert_eq!(c_stoul_u32(" 42x"), Some(42));
-        assert_eq!(c_stoul_u32("-1"), Some(u32::MAX));
-        assert_eq!(c_stoul_u32("99999999999999999999"), None);
     }
 
     #[test]
