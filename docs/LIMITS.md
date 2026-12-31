@@ -120,7 +120,8 @@ A connection that has sent no data, such as one from a port scan, takes about
 0.9 KB. One in the middle of a TLS ClientHello takes about 2.5 KB. A million
 bare SYNs to port 443 took 909 MB on an Apple silicon Mac, and 54 MB with
 `--max-connections 50000`. On a machine with little memory, or in a container,
-set `--max-connections` to fit.
+set `--max-connections` to fit. With several captures of the same time in one
+run, these limits hold for each of them.
 
 A TCP connection ends 5 seconds after a RST or both FINs, or after 5 minutes
 without packets. A QUIC connection ends after 60 seconds without packets. A
@@ -266,4 +267,4 @@ their configuration.
 - A kernel filter that skips connections already classified.
 - Putting stripped VLAN tags back into the capture.
 - A parser for IKE, the key exchange of IPsec.
-- An open question: which records count in the percentage of a client offer. The rows `client_*` of the extended report count a record as soon as its list is in the log, also when the list is empty or holds only random GREASE values. Such a record is in `records_with_algorithm`, although it names no algorithm, so the PQC share can be slightly too low. Leaving these records out would change the share against earlier versions.
+- An open question: which records count in the percentage of a client offer. The rows `client_*` of the extended report count a record as soon as its list is in the log, also when the list is empty or holds only random GREASE values. Such a record is in `records_with_value`, although it names no algorithm, so the PQC share can be slightly too low. Leaving these records out would change the share against earlier versions.

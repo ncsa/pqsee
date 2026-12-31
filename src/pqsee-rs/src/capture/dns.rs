@@ -278,7 +278,9 @@ pub(crate) fn message(ctx: &mut Ctx, transport: &'static str, data: &[u8]) -> io
 /// DNS over UDP: every datagram from port 53 is one response.
 #[derive(Default)]
 pub(crate) struct DnsUdp {
-    seen: u64,
+    pub seen: u64,
+    /// As in [`super::tcp::Table`].
+    pub salt: u64,
 }
 
 impl DnsUdp {
@@ -287,7 +289,7 @@ impl DnsUdp {
             return Ok(());
         }
         let info = ConnInfo {
-            uid: uid(self.seen, &key(seg.src, seg.sport, seg.dst, seg.dport), ts),
+            uid: uid(self.salt + self.seen, &key(seg.src, seg.sport, seg.dst, seg.dport), ts),
             orig_h: seg.dst,
             orig_p: seg.dport,
             resp_h: seg.src,

@@ -666,9 +666,52 @@ fn replay_name(inputs: &[Input]) -> String {
     }
 }
 
+/// How far the first packets of a rotated file can lie before the last ones of the file before it, in
+/// microseconds: a system with several processors can write packets slightly out of order.
+const ROTATION: i64 = 10_000;
+
+/// One place of observation: a capture, or rotated files that follow each other. Two captures of the
+/// same time can come from different networks with the same addresses, so each has its own connections.
+struct Chain {
+    /// The capture read last, and the times of its first and its last packet in microseconds.
+    path: PathBuf,
+    first: i64,
+    last: i64,
+    /// Whether that capture has more packets.
+    open: bool,
+}
+
+/// What the packets of one [`Chain`] have in progress.
+struct Observer {
+    decoder: decode::PacketDecoder,
+    table: tcp::Table,
+    quic: udp::QuicTable,
+    dns: dns::DnsUdp,
+}
+
+impl Observer {
+    fn new(options: &Options, number: usize) -> Self {
+        // Equal connections of two observers still get their own identifiers.
+        let salt = (number as u64) << 40;
+        let limit = options.max_connections.max(1);
+        let mut table = tcp::Table::new(options.zeek, options.features, limit, options.lite);
+        let mut quic = udp::QuicTable::new(options.zeek, options.features, limit);
+        (table.salt, quic.salt) = (salt, salt);
+        let dns = dns::DnsUdp { salt, ..Default::default() };
+        Observer { decoder: decode::PacketDecoder::with_memory(true, options.lite), table, quic, dns }
+    }
+
+    fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
+        self.table.advance(ts, sink)?;
+        self.quic.advance(ts, sink)
+    }
+}
+
 /// A capture that is read together with the others.
 struct Source<'a> {
     input: Input<'a>,
+    /// Its place in `Merge::chains`, once its first packet is read.
+    chain: Option<usize>,
     /// Open once the packets before it are done.
     reader: Option<pcap::Reader>,
     /// The packet that comes next.
@@ -683,6 +726,7 @@ struct Merge<'a> {
     sources: Vec<Source<'a>>,
     /// When each capture is due, in microseconds, with its position in `sources`.
     due: BinaryHeap<Reverse<(i64, usize)>>,
+    chains: Vec<Chain>,
     /// How many captures are open.
     open: usize,
     /// The capture whose packet is in use.
@@ -711,9 +755,33 @@ impl<'a> Merge<'a> {
         if inputs.len() > 100 {
             allow_open_files();
         }
-        let due = inputs.iter().enumerate().map(|(at, input)| Reverse((if several { input.first() } else { i64::MIN }, at))).collect();
-        let sources = inputs.into_iter().map(|input| Source { input, reader: None, frame: None }).collect();
-        Merge { sources, due, open: 0, current: None }
+        // A rotated file waits until the one before it is done.
+        let due = |input: &Input| if several { input.first().saturating_add(ROTATION) } else { i64::MIN };
+        let due = inputs.iter().enumerate().map(|(at, input)| Reverse((due(input), at))).collect();
+        let sources = inputs.into_iter().map(|input| Source { input, chain: None, reader: None, frame: None }).collect();
+        Merge { sources, due, chains: Vec::new(), open: 0, current: None }
+    }
+
+    /// The chain of a capture whose first packet has this time: the one it continues, or a new one.
+    fn chain(&mut self, path: PathBuf, first: i64) -> usize {
+        // Of several that ended, the one with the most similar name, then the latest.
+        let alike = |chain: &Chain| {
+            let (a, b) = (chain.path.as_os_str().as_encoded_bytes(), path.as_os_str().as_encoded_bytes());
+            a.iter().zip(b).take_while(|(a, b)| a == b).count()
+        };
+        let ended = self.chains.iter().enumerate().filter(|(_, chain)| !chain.open && chain.first < first && chain.last.saturating_sub(ROTATION) <= first);
+        let found = ended.max_by_key(|(_, chain)| (alike(chain), chain.last)).map(|(at, _)| at);
+        let chain = Chain { path, first, last: first, open: true };
+        match found {
+            Some(at) => {
+                self.chains[at] = chain;
+                at
+            }
+            None => {
+                self.chains.push(chain);
+                self.chains.len() - 1
+            }
+        }
     }
 
     /// Reads up to the next packet with a date. Returns its time in microseconds, or `None` at the end.
@@ -725,7 +793,15 @@ impl<'a> Merge<'a> {
                 Ok(Some(frame)) => match frame.ts.map(DatedTime::of) {
                     Some(Some(time)) => {
                         source.frame = Some(frame);
-                        return Some(time.micros());
+                        let time = time.micros();
+                        match source.chain {
+                            Some(chain) => self.chains[chain].last = self.chains[chain].last.max(time),
+                            None => {
+                                let path = PathBuf::from(source.input.name());
+                                self.sources[at].chain = Some(self.chain(path, time));
+                            }
+                        }
+                        return Some(time);
                     }
                     // Its time would move every clock, and no folder has its day.
                     Some(None) => summary.undated += 1,
@@ -746,6 +822,9 @@ impl<'a> Merge<'a> {
         }
         source.reader = None;
         source.frame = None;
+        if let Some(chain) = source.chain {
+            self.chains[chain].open = false;
+        }
         self.open -= 1;
         None
     }
@@ -778,14 +857,18 @@ impl<'a> Merge<'a> {
         Ok(false)
     }
 
-    /// The packet in use and its time.
-    fn packet(&self) -> Option<(f64, pcap::Packet<'_>)> {
-        let Source { reader: Some(reader), frame: Some(frame), .. } = &self.sources[self.current?] else { return None };
-        Some((frame.ts?, pcap::Packet { ts: frame.ts, linktype: frame.linktype, data: reader.data(frame) }))
+    /// The packet in use, with its chain and its time.
+    fn packet(&self) -> Option<(usize, f64, pcap::Packet<'_>)> {
+        let Source { reader: Some(reader), frame: Some(frame), chain: Some(chain), .. } = &self.sources[self.current?] else { return None };
+        Some((*chain, frame.ts?, pcap::Packet { ts: frame.ts, linktype: frame.linktype, data: reader.data(frame) }))
     }
 }
 
 fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>, info: Option<&SystemInfo>) -> io::Result<Summary> {
+    // The first reader would keep the second one waiting for ever.
+    if inputs.iter().filter(|input| matches!(input, Input::File(path) if path.as_os_str() == "-")).count() > 1 {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "standard input (-) can be given only once"));
+    }
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
     let mut sink = Sink {
@@ -795,16 +878,17 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         summary: Summary::default(),
         live: None,
     };
-    let mut table = tcp::Table::new(options.zeek, options.features, options.max_connections.max(1), options.lite);
-    let mut quic = udp::QuicTable::new(options.zeek, options.features, options.max_connections.max(1));
-    let mut dns = dns::DnsUdp::default();
+    // One for each chain of the merge.
+    let mut observers: Vec<Observer> = Vec::new();
+    let mut counters = decode::Counters::default();
+    // The second of capture time that all observers have reached.
+    let mut second = f64::NEG_INFINITY;
     // Bytes of DNS datagrams handed to the DNSSEC parser.
     let mut dns_parsed = 0u64;
     // Packets outside the --cidr networks.
     let mut outside = 0u64;
     let only = options.only.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
     let extended = options.features.extended;
-    let mut decoder = decode::PacketDecoder::with_memory(true, options.lite);
     // The live view of a replay covers every file and ends after the last one.
     let replay_name = replay_name(&inputs);
     let _replay_display = replay.map(|replay| {
@@ -859,7 +943,20 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         if !more {
             break;
         }
-        let Some((ts, packet)) = merge.packet() else { break };
+        let Some((chain, ts, packet)) = merge.packet() else { break };
+        while observers.len() <= chain {
+            observers.push(Observer::new(options, observers.len()));
+        }
+        // The connections of the others end in time, too.
+        if observers.len() > 1 && ts.floor() > second {
+            second = ts.floor();
+            for (_, other) in observers.iter_mut().enumerate().filter(|(at, _)| *at != chain) {
+                other.advance(ts, &mut sink)?;
+            }
+        }
+        let Observer { decoder, table, quic, dns } = &mut observers[chain];
+        // The counts cover the packets of all observers.
+        decoder.counters = counters;
         if let Some(pace) = &mut pace {
             if !pace.wait(ts) {
                 stopped = true;
@@ -896,25 +993,28 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             }
         }
         decoder.counters.outside = outside;
+        counters = decoder.counters;
         if let Some(live) = &sink.live {
-            live.progress(&decoder.counters, packet.linktype, table.connections(), quic.connections(), live::dropped());
+            let sum = |count: fn(&Observer) -> u64| observers.iter().map(count).sum();
+            live.progress(&counters, packet.linktype, sum(|o| o.table.connections()), sum(|o| o.quic.connections()), live::dropped());
         }
     }
-    table.finish(&mut sink)?;
-    quic.finish(&mut sink)?;
+    for observer in &mut observers {
+        observer.table.finish(&mut sink)?;
+        observer.quic.finish(&mut sink)?;
+    }
     if let Some(text) = live::ending() {
         livestats::message(&text);
     }
     if replay.is_some() {
         // The last update of the view has the records of the connections that were still open.
-        let packets = decoder.counters.packets;
+        let packets = counters.packets;
         let noun = if packets == 1 { "packet" } else { "packets" };
         let ending = if stopped { "Stopped the replay after" } else { "Replayed" };
         livestats::message(&format!("{ending} {packets} {noun} of {replay_name}."));
     }
     sink.summary.files = sink.writer.finish()?;
     let mut summary = sink.summary;
-    let counters = decoder.counters;
     summary.packets = counters.packets;
     summary.tcp_segments = counters.tcp;
     summary.udp_datagrams = counters.udp;
@@ -922,12 +1022,15 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     summary.fragments = counters.fragments;
     summary.reassembled = counters.reassembled;
     summary.undecoded = counters.undecoded;
-    summary.connections = table.connections() + quic.connections();
     summary.bytes = counters.bytes;
-    summary.parsed_bytes = table.parsed() + quic.parsed() + dns_parsed;
-    let (evicted, cut) = table.shed();
-    summary.closed_early = evicted + quic.evicted();
-    summary.streams_cut = cut;
+    summary.parsed_bytes = dns_parsed;
+    for Observer { table, quic, .. } in &observers {
+        summary.connections += table.connections() + quic.connections();
+        summary.parsed_bytes += table.parsed() + quic.parsed();
+        let (evicted, cut) = table.shed();
+        summary.closed_early += evicted + quic.evicted();
+        summary.streams_cut += cut;
+    }
     summary.outside = outside;
     Ok(summary)
 }
@@ -1013,7 +1116,7 @@ mod plain_log_tests {
         let mut merge = Merge::new(paths.iter().map(|path| Input::File(path)).collect());
         let (mut times, mut summary, mut open) = (Vec::new(), Summary::default(), 0);
         while merge.advance(&mut summary, |_, _| {}).unwrap() {
-            times.push(merge.packet().unwrap().0 as i64);
+            times.push(merge.packet().unwrap().1 as i64);
             open = open.max(merge.open);
         }
         (times, summary, open)
@@ -1064,6 +1167,42 @@ mod plain_log_tests {
         let zero = dir.path().join("zero.pcapng");
         std::fs::write(&zero, capture(&[Some(0)])).unwrap();
         assert_eq!(merged(&[zero]).0, [0]);
+    }
+
+    #[test]
+    fn only_captures_that_follow_each_other_share_connections() {
+        let dir = tempfile::tempdir().unwrap();
+        // The chain of the packets, by time, for captures with these names and packet times.
+        let chains = |files: &[(&str, &[u64])]| {
+            let paths: Vec<PathBuf> = files.iter().map(|(name, times)| {
+                let path = dir.path().join(name);
+                std::fs::write(&path, capture(&times.iter().map(|time| Some(*time)).collect::<Vec<_>>())).unwrap();
+                path
+            }).collect();
+            let mut merge = Merge::new(paths.iter().map(|path| Input::File(path)).collect());
+            let mut found = Vec::new();
+            while merge.advance(&mut Summary::default(), |_, _| {}).unwrap() {
+                let (chain, time, _) = merge.packet().unwrap();
+                found.push((time as u64, chain));
+            }
+            found
+        };
+        // Rotated files, also when the next one starts at the time of the last packet.
+        assert_eq!(chains(&[("a2", &[20, 30]), ("a1", &[10, 20])]), [(10, 0), (20, 0), (20, 0), (30, 0)]);
+        // Two captures of the same time.
+        assert_eq!(chains(&[("a", &[10, 11]), ("b", &[10, 11])]), [(10, 0), (10, 1), (11, 0), (11, 1)]);
+        assert_eq!(chains(&[("a", &[10]), ("b", &[10])]), [(10, 0), (10, 1)]);
+        // Two sensors with rotated files: the name tells which one goes on.
+        let sensors: &[(&str, &[u64])] = &[("a1", &[10, 20]), ("b1", &[11, 21]), ("b2", &[30, 40]), ("a2", &[31, 41])];
+        assert_eq!(chains(sensors), [(10, 0), (11, 1), (20, 0), (21, 1), (30, 1), (31, 0), (40, 1), (41, 0)]);
+    }
+
+    #[test]
+    fn standard_input_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = Options { zeek: ZeekVersion::Native, local_networks: vec![], only: vec![], features: Features::default(), max_connections: 10, lite: false };
+        let error = run(&["-".into(), "-".into()], &dir.path().join("out"), &options).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
     #[test]

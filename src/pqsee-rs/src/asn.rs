@@ -128,22 +128,36 @@ pub enum PyLookup {
 /// The ASN lookup of the Python loader in the first enricher.
 pub struct PyTable {
     ranges: Vec<PyRange>,
+    /// Rows left out because their range, address or number makes no sense.
+    pub damaged: usize,
 }
 
 impl PyTable {
     pub fn empty() -> Self {
-        PyTable { ranges: Vec::new() }
+        PyTable { ranges: Vec::new(), damaged: 0 }
     }
 
     pub fn from_lines<'a>(lines: impl IntoIterator<Item = &'a str>, edu_only: bool) -> Self {
         let mut ranges = Vec::new();
+        let mut damaged = 0;
         for line in lines {
-            let parts: Vec<&str> = line.split('\t').collect();
-            if parts.len() < 5 {
+            if line.trim().is_empty() || line.starts_with('#') {
                 continue;
             }
-            let Some(number) = parts[2].trim().trim_start_matches("AS").parse::<u32>().ok().filter(|n| *n > 0) else { continue };
-            let (Ok(start), Ok(end)) = (parts[0].parse::<Ipv4Addr>(), parts[1].parse::<Ipv4Addr>()) else { continue };
+            let parts: Vec<&str> = line.split('\t').collect();
+            // A reversed range would hide the one before it.
+            let row = (|| {
+                let (start, end) = (parts[0].parse::<IpAddr>().ok()?, parts.get(1)?.parse::<IpAddr>().ok()?);
+                let number = parts.get(2)?.trim();
+                let number = number.strip_prefix("AS").unwrap_or(number).parse::<u32>().ok()?;
+                (parts.len() >= 5 && start.is_ipv4() == end.is_ipv4() && start <= end).then_some((start, end, number))
+            })();
+            let Some((start, end, number)) = row else {
+                damaged += 1;
+                continue;
+            };
+            // Tables list unused addresses under 0, and can hold IPv6, which has no lookup.
+            let (IpAddr::V4(start), IpAddr::V4(end), 1..) = (start, end, number) else { continue };
             let asn = format!("AS{number}");
             let org = match py_strip(parts[4]) {
                 "" => "Unknown".to_string(),
@@ -152,7 +166,7 @@ impl PyTable {
             let eco = classify_org(&org);
             ranges.push(PyRange { start: start.into(), end: end.into(), asn, org, eco, edu: false });
         }
-        Self::sorted(ranges, edu_only)
+        PyTable { damaged, ..Self::sorted(ranges, edu_only) }
     }
 
     /// The built-in ranges, for a run without a table. A table that the filters leave empty stays empty.
@@ -175,7 +189,7 @@ impl PyTable {
                 range.edu = is_edu_asn_org(&range.org);
             }
         }
-        PyTable { ranges }
+        PyTable { ranges, damaged: 0 }
     }
 
     pub fn range(&self, index: usize) -> &PyRange {
@@ -233,6 +247,22 @@ mod tests {
         let names: Vec<_> = table.ranges.iter().map(|r| (r.asn.as_str(), r.org.as_str(), r.eco)).collect();
         assert_eq!(names[..3], [("AS64512", "Example University", "R&E"); 3]);
         assert_eq!(names[3..], [("AS64513", "a", "Other"); 2]);
+    }
+
+    #[test]
+    fn rows_that_make_no_sense_are_left_out() {
+        let good = "8.8.0.0\t8.8.255.255\tAS64512\tUS\tExample";
+        let fine = [good, "# comment", "", "9.0.0.0\t9.0.0.255\t0\tNone\tNot routed", "2001:db8::\t2001:db8::ff\t64512\tUS\tExample"];
+        let bad = [
+            "8.8.8.0\t8.8.7.0\t64513\tUS\tReversed",
+            "8.8.8.0\t8.8.8.255\tASAS64513\tUS\tTwo prefixes",
+            "8.8.8.0\t2001:db8::\t64513\tUS\tMixed",
+            "8.8.8.0\t8.8.8.255\t64513",
+            "8.8.8\t8.8.8.255\t64513\tUS\tShort",
+        ];
+        let table = PyTable::from_lines(fine.into_iter().chain(bad), false);
+        assert_eq!((table.ranges.len(), table.damaged), (1, bad.len()));
+        assert_eq!(table.lookup("8.8.8.8".parse().unwrap()), PyLookup::Range(0));
     }
 
     #[test]

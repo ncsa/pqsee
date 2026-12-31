@@ -331,6 +331,8 @@ pub(crate) struct Table {
     conns: Bounded<Key, Box<Conn>>,
     now: f64,
     created: u64,
+    /// Added to `created` in identifiers, so that two tables of one run differ.
+    pub salt: u64,
     /// Connections ended early to stay under the limit.
     evicted: u64,
     /// Streams given up to stay under MAX_PENDING_TOTAL.
@@ -347,6 +349,7 @@ impl Table {
             conns: Bounded::new(max_connections, if lite { LITE_PENDING_TOTAL } else { MAX_PENDING_TOTAL }),
             now: f64::NEG_INFINITY,
             created: 0,
+            salt: 0,
             evicted: 0,
             cut: 0,
             parsed: 0,
@@ -418,7 +421,7 @@ impl Table {
             let detects_ssh = !(syn_ack && self.zeek.is_compat() && !likely(seg.sport));
             let (orig_h, orig_p, resp_h, resp_p) =
                 if flip { (seg.dst, seg.dport, seg.src, seg.sport) } else { (seg.src, seg.sport, seg.dst, seg.dport) };
-            let uid = uid(self.created, &k, ts);
+            let uid = uid(self.salt + self.created, &k, ts);
             self.created += 1;
             let ssl_port = SSL_PORTS.contains(&resp_p);
             let conn = Box::new(Conn {

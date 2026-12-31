@@ -370,6 +370,8 @@ pub(crate) struct QuicTable {
     /// table is mostly spare slots, and those stay small.
     flows: Bounded<Key, Box<Flow>>,
     created: u64,
+    /// Added to `created` in identifiers, so that two tables of one run differ.
+    pub salt: u64,
     now: f64,
     /// Connections ended early to stay under the limit.
     evicted: u64,
@@ -380,7 +382,7 @@ pub(crate) struct QuicTable {
 impl QuicTable {
     /// Past `max_flows`, the least recently active connection ends early, as if it had timed out.
     pub fn new(zeek: ZeekVersion, features: Features, max_flows: usize) -> Self {
-        QuicTable { zeek, features, flows: Bounded::new(max_flows, 0), created: 0, now: f64::NEG_INFINITY, evicted: 0, parsed: 0 }
+        QuicTable { zeek, features, flows: Bounded::new(max_flows, 0), created: 0, salt: 0, now: f64::NEG_INFINITY, evicted: 0, parsed: 0 }
     }
 
     pub fn connections(&self) -> u64 {
@@ -427,7 +429,7 @@ impl QuicTable {
             if !QUIC_PORTS.contains(&resp_p) && !dpd_signature(seg.payload) {
                 return Ok(());
             }
-            let info = ConnInfo { uid: uid(self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
+            let info = ConnInfo { uid: uid(self.salt + self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
             let flow = Box::new(Flow { info, last: now, size: 0, quic: Quic::new(), tls: Tls::quic(self.zeek, self.features) });
             // In a full table, the least recently active connection ends as its timeout would end it.

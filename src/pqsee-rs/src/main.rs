@@ -99,7 +99,7 @@ enum Command {
         #[arg(long)]
         enrich: bool,
         /// Minimum count per /16 prefix, domain, or ASN when --enrich is set
-        #[arg(long, default_value_t = 50, allow_negative_numbers = true)]
+        #[arg(long, default_value_t = 50, allow_negative_numbers = true, value_parser = parse_min_count)]
         min_count: i64,
         /// Optional offline ip2asn-v4.tsv(.gz) table for --enrich ASN lookup
         #[arg(long)]
@@ -228,7 +228,7 @@ enum Command {
         /// New or empty directory for the enriched aggregate CSVs
         output: PathBuf,
         /// k-anonymity minimum count per /16, domain, or ASN
-        #[arg(long, default_value_t = 50, allow_negative_numbers = true)]
+        #[arg(long, default_value_t = 50, allow_negative_numbers = true, value_parser = parse_min_count)]
         min_count: i64,
         /// Optional offline ip2asn-v4.tsv(.gz) file for full ASN mapping
         #[arg(long)]
@@ -368,6 +368,14 @@ fn parse_connections(text: &str) -> Result<usize, String> {
     match text.parse() {
         Ok(count) if count > 0 => Ok(count),
         _ => Err("expected a positive number of connections".to_string()),
+    }
+}
+
+/// `--min-count`: 1 keeps every row; a lower number would only look like a limit.
+fn parse_min_count(text: &str) -> Result<i64, String> {
+    match text.parse() {
+        Ok(count) if count > 0 => Ok(count),
+        _ => Err("expected a positive number of records (1 keeps every row)".to_string()),
     }
 }
 

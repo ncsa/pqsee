@@ -227,12 +227,13 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnss
         let (year, month, day) = iso_day(&day_name).ok_or(Failure::General)?;
         let hour: u32 = c[2].parse().map_err(|_| Failure::General)?;
         let finish: u32 = c[3].parse().map_err(|_| Failure::General)?;
-        if hour > 23 || finish != (hour + 1) % 24 {
-            return Err(Failure::General);
-        }
         let stamp = Stamp(year, month, day, hour);
+        // An hour outside the range is not read, so its name cannot stop the analysis.
         if start.is_some_and(|s| stamp < s) || end.is_some_and(|e| stamp >= e) {
             continue;
+        }
+        if hour > 23 || finish != (hour + 1) % 24 {
+            return Err(Failure::General);
         }
         let proto = match &c[1] {
             "ssl" => Proto::Ssl,

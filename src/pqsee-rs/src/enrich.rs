@@ -853,7 +853,13 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     // A table that --us-only or --edu-only empties has no fallback: the built-in ranges would name
     // networks outside it.
     let asn = match &filtered {
-        Some(lines) => PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only),
+        Some(lines) => {
+            let table = PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only);
+            if table.damaged > 0 {
+                eprintln!("Warning: left out {} rows of the ASN table without a valid range or network number.", table.damaged);
+            }
+            table
+        }
         None => PyTable::builtin(options.edu_only),
     };
     let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, asn, tls_asn: filtered.is_some() };

@@ -18,11 +18,11 @@ MAX_CONNECTIONS="${MAX_CONNECTIONS:-50000}"
 # The first capture waits a random time up to this, so that the nodes of a
 # cluster do not all capture and upload in the same moment.
 START_DELAY_SECONDS="${START_DELAY_SECONDS:-0}"
-DRY_RUN="${DRY_RUN:-false}"
-RUN_ONCE="${RUN_ONCE:-false}"
+DRY_RUN="${DRY_RUN-false}"
+RUN_ONCE="${RUN_ONCE-false}"
 
-# Print true or false for the value $2 of the setting $1. An unknown value is an
-# error: read as false, a misspelled DRY_RUN would send reports.
+# Print true or false for the value $2 of the setting $1. An unknown or empty value
+# is an error: read as false, a misspelled or blank DRY_RUN would send reports.
 switch() {
   case "$2" in
     true | True | TRUE | 1) echo true ;;
