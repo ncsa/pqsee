@@ -1,6 +1,7 @@
 //! Measure post-quantum adoption in hourly Zeek TLS, SSH and X.509 archives.
 //!
 //! The library behind the `pqsee` program: analysis of Zeek logs, a packet parser, and the reports.
+//! It serves that program, and its functions can change in any release. Use the `pqsee` command for a stable interface.
 
 pub mod analyze;
 pub mod asn;

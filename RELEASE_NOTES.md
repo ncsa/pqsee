@@ -1,9 +1,13 @@
-# PQSee 0.4.0
+# PQSee 1.0.0
+
+## Stable from this release on
+
+- Commands, options, output files, columns and exit statuses keep working in each 1.x release. [What stays stable](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/STABILITY.md) lists them, and what can still change, such as the catalog.
 
 ## Which algorithms to replace first
 
 - PQSee marks each classical algorithm with its transition priority under the U.S. guidance of December 30, 2026: NIST's [transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines) and the [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography) of five agencies. P-256, X25519 and Ed25519 are to be replaced quickly. P-384, P-521 and RSA of 2,048 bits or more have until the end of 2028 before NIST deprecates them.
-- The priorities are in the new table [`transition-status.csv`](https://github.com/ncsa/pqsee/blob/v0.4.0/src/getting-started/DETAILS.md#transition-statuscsv), the printed summary, the live view and a new last column, `transition`, of four enriched tables. Certificates are listed by curve or key size. The priorities do not change the PQC counts.
+- The priorities are in the new table [`transition-status.csv`](https://github.com/ncsa/pqsee/blob/v1.0.0/src/getting-started/DETAILS.md#transition-statuscsv), the printed summary, the live view and a new last column, `transition`, of four enriched tables. Certificates are listed by curve or key size. The priorities do not change the PQC counts.
 
 ## Counts that can change
 
@@ -12,49 +16,49 @@
 
 ## A larger catalog
 
-- The [catalog](https://github.com/ncsa/pqsee/blob/v0.4.0/CATALOG.md) has 1,296 PQC entries, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
+- The [catalog](https://github.com/ncsa/pqsee/blob/v1.0.0/CATALOG.md) has 1,296 PQC entries, up from 975. Most of the new ones come from older Open Quantum Safe releases and IETF drafts.
 - New labels mark 369 identifiers as old, 31 as pending at IANA, and 72 as unsure because different projects gave them to different algorithms.
-- National programs and research in China, South Korea and Japan account for 167 entries. Each is now one identifier: earlier versions had 124 entries, some of which covered several identifiers or repeated others. So PQSee now tells the P-256, X25519, P-384 and X448 hybrids of SMAUG-T apart. The catalog page shows the countries on a world map.
+- Sovereign algorithms, from national programs and research in Asia, account for 167 entries. Each is now one identifier: earlier versions had 124 entries, some of which covered several identifiers or repeated others. So PQSee now tells the P-256, X25519, P-384 and X448 hybrids of SMAUG-T apart. The catalog page has a world map.
 
 ## Fixes
 
 - Names masked in the live view stay masked after you quit.
-- PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v0.4.0/docs/LIMITS.md) lists each one.
+- PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/LIMITS.md) lists each one.
 - PQSee reads nested IP fragments, and live capture on Linux continues when the packet ring cannot be mapped.
 - `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.
 - The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 
-[Getting Started](https://github.com/ncsa/pqsee/blob/v0.4.0/src/getting-started/README.md) · [PQSee 0.4.0 on crates.io](https://crates.io/crates/pqsee/0.4.0)
+[Getting Started](https://github.com/ncsa/pqsee/blob/v1.0.0/src/getting-started/README.md) · [PQSee 1.0.0 on crates.io](https://crates.io/crates/pqsee/1.0.0)
 
-## Download PQSee 0.4.0
+## Download PQSee 1.0.0
 
 Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
 
 | System | Processor | Download |
 |---|---|---|
-| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Windows-x86_64.exe) |
-| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Windows-aarch64.exe) |
-| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Darwin-arm64) |
-| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Darwin-x86_64) |
-| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Linux-x86_64) |
-| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Linux-aarch64) |
-| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Linux-riscv64) |
-| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Linux-ppc64le) |
-| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Linux-s390x) |
-| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee_0.4.0_amd64.deb) |
-| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee_0.4.0_arm64.deb) |
-| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-1.x86_64.rpm) |
-| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-1.aarch64.rpm) |
-| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Alpine-x86_64.apk) |
-| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-Alpine-aarch64.apk) |
-| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-FreeBSD-x86_64.pkg) |
-| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-OpenBSD-8.0-x86_64) |
-| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-NetBSD-x86_64) |
-| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v0.4.0/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
-| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v0.4.0/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v0.4.0/install-router.sh) |
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Windows-x86_64.exe) |
+| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Windows-aarch64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-aarch64) |
+| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-riscv64) |
+| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-ppc64le) |
+| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Linux-s390x) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee_1.0.0_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee_1.0.0_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-FreeBSD-x86_64.pkg) |
+| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-OpenBSD-8.0-x86_64) |
+| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-NetBSD-x86_64) |
+| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install-router.sh) |
 
-[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.4.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-0.4.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.4.0/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.4.0/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.4.0/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v1.0.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-1.0.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v1.0.0/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v1.0.0/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
 
 # PQSee 0.3.18
 
