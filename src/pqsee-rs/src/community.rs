@@ -94,7 +94,9 @@ fn upload(endpoint: &str, csv: &str, metadata: &str, run: &str) -> Result<String
     let answer: serde_json::Value = serde_json::from_str(answer).unwrap_or_default();
     let field = |name: &str| answer.get(name).and_then(|v| v.as_str()).unwrap_or_default().to_string();
     match code.trim() {
-        "200" | "201" => Ok(format!("{}, id {}", field("status"), field("id"))),
+        "200" | "201" if !field("status").is_empty() && !field("id").is_empty() => Ok(format!("{}, id {}", field("status"), field("id"))),
+        // A proxy or a network's login page can answer in place of the service.
+        code @ ("200" | "201") => Err(lasting(format!("HTTP {code}, but the answer is not from the intake service"))),
         // Too many requests, or trouble at the service: later may work.
         code => Err(Failure { why: format!("the service answered HTTP {code}: {}", field("error")), retry: code == "429" || code.starts_with('5') }),
     }
@@ -258,6 +260,13 @@ fn upload_reports_a_rejection_or_no_service() {
     let (url, server) = answer_once("503 Service Unavailable", "{}");
     assert!(upload(&url, "a,b\n", "", "1").unwrap_err().retry);
     server.join().unwrap();
+    // A network's login page is not the service, whatever its status says.
+    for body in ["<html>Sign in</html>", "{}", r#"{"status":"accepted"}"#] {
+        let (url, server) = answer_once("200 OK", body);
+        let failure = upload(&url, "a,b\n", "", "1").unwrap_err();
+        assert!(failure.why.contains("not from the intake service") && !failure.retry, "{body}");
+        server.join().unwrap();
+    }
     // Nothing listens on port 9 of localhost.
     assert!(upload("http://127.0.0.1:9/v1/report", "a,b\n", "", "1").unwrap_err().retry);
     assert!(upload_with_retries("http://127.0.0.1:9/v1/report", "a,b\n", "", "1", &[std::time::Duration::ZERO]).is_err());

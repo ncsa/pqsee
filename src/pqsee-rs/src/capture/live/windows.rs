@@ -80,12 +80,13 @@ fn running() -> io::Result<bool> {
         names: [0; 2048],
     };
     p.props.Wnode.BufferSize = std::mem::size_of::<Properties>() as u32;
-    // SAFETY: the properties buffer includes space for both returned strings.
+    // SAFETY: the properties buffer includes space for both returned strings. The pointer is to the
+    // whole buffer, as the size says, not only to its first field.
     match unsafe {
         ControlTraceW(
             Default::default(),
             logger().as_ptr(),
-            &mut p.props,
+            std::ptr::addr_of_mut!(p).cast(),
             EVENT_TRACE_CONTROL_QUERY,
         )
     } {

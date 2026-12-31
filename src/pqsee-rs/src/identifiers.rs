@@ -268,7 +268,7 @@ impl Catalog {
         for (i, (pattern, _)) in self.entries.iter().enumerate() {
             let rank = match pattern {
                 Pattern::Oid(o) if o == oid => usize::MAX,
-                Pattern::Arc(arc) if oid.starts_with(arc.as_str()) => arc.len(),
+                Pattern::Arc(arc) if oid.starts_with(arc.as_str()) && valid_oid(oid) => arc.len(),
                 _ => continue,
             };
             if best.is_none_or(|(r, _)| rank > r) {
@@ -293,8 +293,8 @@ impl Catalog {
         for (i, (pattern, id)) in self.entries.iter().enumerate().filter(|(_, (_, id))| id.protocol == protocol) {
             let rank = match pattern {
                 Pattern::Name(n) if n == text => usize::MAX,
-                Pattern::Glob(parts) if glob_matches(parts, text) => parts.iter().map(String::len).sum(),
                 _ if id.name == text || id.aliases.iter().any(|a| a == text) => usize::MAX - 1,
+                Pattern::Glob(parts) if glob_matches(parts, text) => parts.iter().map(String::len).sum(),
                 _ => continue,
             };
             if best.is_none_or(|(r, _)| rank > r) {
@@ -344,6 +344,8 @@ mod tests {
         assert_eq!(catalog.oid("1.3.9999.3.999").unwrap().name, "Falcon and hybrids (OQS)");
         assert_eq!(catalog.oid("1.3.9999.99.1").unwrap().name, "Other OQS experimental");
         assert_eq!(catalog.oid("1.3.99990.1"), None);
+        assert_eq!(catalog.oid("1.3.9999.invalid"), None);
+        assert_eq!(catalog.oid("1.3.9999."), None);
         assert_eq!(catalog.oid("1.2.840.113549.1.1.11"), None);
     }
 
@@ -356,6 +358,15 @@ mod tests {
         assert_eq!(catalog.name(Protocol::SshHostkey, "ssh-ed25519"), None);
         assert_eq!(catalog.name(Protocol::X509Oid, "id-ml-dsa-44").unwrap().value, "2.16.840.1.101.3.4.3.17");
         assert_eq!(catalog.name(Protocol::X509Oid, "SM2-with-SM3").unwrap().origin, "China");
+    }
+
+    #[test]
+    fn an_exact_alias_of_a_glob_entry_beats_a_longer_glob() {
+        let header = "protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n";
+        let row = |value: &str, name: &str, alias: &str| format!("ssh-kex,{value},{name},{alias},Test,kem,NIST,draft,,https://example.org/\n");
+        let catalog = Catalog::parse(&format!("{header}{}{}", row("ab*", "First", "abcdef"), row("abcd*", "Second", ""))).unwrap();
+        assert_eq!(catalog.name(Protocol::SshKex, "abcdef").unwrap().name, "First");
+        assert_eq!(catalog.name(Protocol::SshKex, "abcdeg").unwrap().name, "Second");
     }
 
     #[test]

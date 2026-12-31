@@ -1060,7 +1060,7 @@ impl LiveTally {
                 name: entry.name.as_str(),
                 origin: entry.origin.as_str(),
                 kind: entry.kind.as_str(),
-                records: self.tally.identifiers.iter().filter(|((_, i), _)| *i == id).map(|(_, n)| n).sum(),
+                records: self.tally.identifiers.iter().filter(|((measure, i), _)| *i == id && measure.spec().role == Role::InUse).map(|(_, n)| n).sum(),
             })
             .collect();
         seen.sort_by(|a, b| b.records.cmp(&a.records).then(a.name.cmp(b.name)));
@@ -1761,6 +1761,16 @@ mod tests {
         let mut builtin = LiveTally::new(Catalog::builtin(), false);
         assert!(builtin.record(Proto::Ssh, line).is_empty());
         assert_eq!(builtin.coverage(Measure::SshKex).pqc, 0);
+    }
+
+    #[test]
+    fn sovereign_records_count_use_and_not_offers() {
+        let mut live = LiveTally::new(Catalog::builtin(), false);
+        let line = br#"{"version":"TLSv13","curve":"curveSM2MLKEM768","established":true,"client_curves":[4590,29],"client_key_share_groups":[4590,29],"server_key_share_group":4590,"pqsee.group":4590}"#;
+        live.record(Proto::Ssl, line);
+        assert!(live.client_offers().1 > 0, "the record has offers");
+        let (counts, seen) = live.pqc_sovereign();
+        assert_eq!((counts.used, seen.len(), seen[0].name, seen[0].records), (1, 1, "curveSM2MLKEM768", 1));
     }
 
     #[test]

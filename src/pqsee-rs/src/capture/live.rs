@@ -224,6 +224,7 @@ impl<S: Source> Read for Stream<S> {
 pub fn open(config: &Config) -> io::Result<Box<dyn Read>> {
     #[cfg(any(windows, target_os = "linux", target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))]
     {
+        DROPPED.store(0, Ordering::Relaxed);
         let source = platform::Capture::open(&config.interface, config.promiscuous, config.lite).map_err(|error| explain(&config.interface, error))?;
         #[cfg(unix)]
         platform::stop_on_signals();
@@ -803,6 +804,8 @@ fn install_handlers() {
     extern "C" fn stop(_signal: libc::c_int) {
         STOP.store(true, Ordering::Relaxed);
     }
+    // An earlier capture in this process may have ended by them.
+    STOP.store(false, Ordering::Relaxed);
     for signal in [libc::SIGINT, libc::SIGTERM] {
         // SAFETY: an all-zero sigaction is valid; the handler only stores to an atomic.
         unsafe {

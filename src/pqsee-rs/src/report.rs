@@ -275,7 +275,9 @@ pub fn adoption_summary(directory: &Path, clock: &str, catalog: &Catalog) -> io:
         ("X.509", "certificate_public_key", "X.509 certificate key", "x509", "certificate.key_alg", "certificates"),
         ("X.509", "certificate_signature", "X.509 certificate signature", "x509", "certificate.sig_alg", "certificates"),
     ];
-    let daily = read_csv(&directory.join("daily-adoption.csv"))?;
+    // Leave out a row that is cut short, such as the last one of a file copied in part.
+    let mut daily = read_csv(&directory.join("daily-adoption.csv"))?;
+    daily.retain(|row| row.len() >= 7);
     let algorithms = read_csv(&directory.join("algorithm-totals.csv"))?;
     let days: Vec<&str> = daily.iter().map(|r| r[0].as_str()).filter(|d| *d != "TOTAL").collect();
     let (Some(first), Some(last)) = (days.iter().min(), days.iter().max()) else {
@@ -439,6 +441,13 @@ mod summary_tests {
         assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
         assert!(!text.contains("not counted above"), "{text}");
+
+        std::fs::write(
+            dir.path().join("daily-adoption.csv"),
+            "h\n2025-01-02,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1\nTOTAL,1,SSH,host_key,3\n",
+        )
+        .unwrap();
+        assert_eq!(adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap(), text, "rows cut short");
 
         // 12109 is in the identifier catalog only, 65074 in both lists, 60000 in neither and 29 is x25519.
         std::fs::write(

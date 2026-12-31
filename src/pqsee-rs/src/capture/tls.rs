@@ -779,6 +779,10 @@ impl Tls {
 
     /// One SSLRecord: `RecordText[] &length=length`.
     fn record(&mut self, ctx: &mut Ctx, is_orig: bool, head: &[u8; 5], content_type: u16, raw_version: u16, body: &[u8]) -> io::Result<()> {
+        // An SSLv2 error is all header, so its body is empty. Zeek reads no event from it.
+        if content_type == 300 && body.is_empty() && !self.zeek.is_compat() && !self.encrypted[usize::from(is_orig)] {
+            self.alert_event(ctx, is_orig ^ self.flipped, u32::from(u16::from_be_bytes([head[3], head[4]])));
+        }
         let mut rest = body;
         while !rest.is_empty() && !self.stopped {
             // determine_state
@@ -1473,6 +1477,29 @@ impl Analyzer for Tls {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_sslv2_error_is_an_alert_except_as_zeek() {
+        let alert = |zeek| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = super::super::Sink {
+                local: Vec::new(),
+                writer: super::super::writer::HourlyWriter::new(dir.path()),
+                known_certs: Default::default(),
+                summary: Default::default(),
+                live: None,
+            };
+            let conn = super::super::ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 443 };
+            let mut ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+            let mut tls = Tls::new(zeek, Features::default());
+            tls.record_layer_version = SSLV2;
+            tls.deliver(&mut ctx, false, &[0x80, 3, 0, 0, 1]).unwrap();
+            assert!(tls.buffers[0].is_empty());
+            tls.info.and_then(|info| info.last_alert)
+        };
+        assert!(alert(ZeekVersion::Native).is_some());
+        assert_eq!(alert(ZeekVersion::V9), None);
+    }
 
     #[test]
     fn names_follow_zeek_defaults() {

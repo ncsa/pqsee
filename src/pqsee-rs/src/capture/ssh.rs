@@ -550,12 +550,13 @@ impl Ssh {
                 at += buffer.len();
                 break;
             }
-            // binpac skips an LF that follows a line-ending CR.
+            // binpac skips an LF that follows a line-ending CR, also when other bytes of the next
+            // line came between them. Only the Zeek modes copy that.
             let mut skip = 0;
             if self.after_cr[side] && buffer[0] == b'\n' {
                 skip = 1;
                 self.after_cr[side] = false;
-            } else if state != State::VersionExchange {
+            } else if state != State::VersionExchange || !self.zeek.is_compat() {
                 self.after_cr[side] = false;
             }
             let buffer = &buffer[skip..];
@@ -919,6 +920,27 @@ mod tests {
             assert!(ssh.buffers[0].len() <= MAX_VERSION_LINE);
         }
         assert!(!ssh.active() && ssh.buffers[0].is_empty());
+    }
+
+    #[test]
+    fn only_the_byte_after_a_cr_is_part_of_the_line_end() {
+        for (zeek, after) in [(ZeekVersion::Native, false), (ZeekVersion::V9, true)] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = super::super::Sink {
+                local: Vec::new(),
+                writer: super::super::writer::HourlyWriter::new(dir.path()),
+                known_certs: Default::default(),
+                summary: Default::default(),
+                live: None,
+            };
+            let conn = super::super::ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 22 };
+            let mut ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+            let mut ssh = Ssh::new(zeek, Features::default());
+            // A banner line that ends with a CR alone, then the version line that ends with an LF.
+            ssh.deliver(&mut ctx, false, b"Welcome\rSSH-2.0-x\n").unwrap();
+            assert!(ssh.state[0] == State::KexInit);
+            assert_eq!(ssh.after_cr[0], after, "{zeek}");
+        }
     }
 
     #[test]

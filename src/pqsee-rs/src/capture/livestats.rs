@@ -753,6 +753,8 @@ struct Screen {
     color: bool,
     /// The TUI alternate screen is showing the view.
     alt: bool,
+    /// The terminal input mode of the full-screen view. Dropping it restores the mode before.
+    raw: Option<tui::RawMode>,
     /// Lines of the frame on the screen.
     drawn: usize,
     /// The last line written to a file or a pipe.
@@ -760,7 +762,7 @@ struct Screen {
 }
 
 static SCREEN: Mutex<Screen> =
-    Mutex::new(Screen { stats: None, terminal: false, color: false, alt: false, drawn: 0, last: String::new() });
+    Mutex::new(Screen { stats: None, terminal: false, color: false, alt: false, raw: None, drawn: 0, last: String::new() });
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -790,7 +792,15 @@ fn terminal_size() -> Option<(usize, usize)> {
         return None;
     }
     let rect = info.srWindow;
-    Some(((rect.Right - rect.Left + 1) as usize, (rect.Bottom - rect.Top + 1) as usize))
+    window_size([rect.Left, rect.Top, rect.Right, rect.Bottom])
+}
+
+/// The columns and rows of a console window from its left, top, right and bottom edges, which are
+/// part of it. `None` for a window without any, such as an inverted one.
+#[cfg(any(windows, test))]
+fn window_size([left, top, right, bottom]: [i16; 4]) -> Option<(usize, usize)> {
+    let cells = |first: i16, last: i16| usize::try_from(i32::from(last) - i32::from(first) + 1).ok().filter(|n| *n > 0);
+    Some((cells(left, right)?, cells(top, bottom)?))
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -824,6 +834,16 @@ fn clock(seconds: u64) -> String {
 }
 
 impl Screen {
+    /// Leaves the full-screen view, once: a second time would move the cursor back over what was
+    /// printed since. The input mode goes first, since it also turned off line endings.
+    fn leave(&mut self) {
+        self.raw = None;
+        if std::mem::take(&mut self.alt) {
+            eprint!("\x1b[?25h\x1b[?1049l");
+            self.drawn = 0;
+        }
+    }
+
     /// Writes the current counts: over the last frame on a terminal, as one more line elsewhere.
     fn draw(&mut self) {
         let Some(stats) = &self.stats else { return };
@@ -871,9 +891,7 @@ pub fn message(text: &str) {
     if screen.stats.is_some() {
         if screen.alt {
             // Leave the full-screen view so the message stays visible.
-            eprint!("\x1b[?25h\x1b[?1049l");
-            screen.alt = false;
-            screen.drawn = 0;
+            screen.leave();
         } else if screen.terminal {
             // Clear what the terminal echoed for Ctrl-C.
             eprint!("\r\x1b[2K");
@@ -1723,12 +1741,8 @@ impl LiveStats {
 pub struct Display {
     stats: Arc<LiveStats>,
     stop: Arc<AtomicBool>,
+    /// The key reader thread is another one, detached: it blocks on stdin and ends with the process.
     thread: Option<JoinHandle<()>>,
-    /// Full-screen mode was entered and must be left on drop.
-    alt: bool,
-    /// Restores the terminal input mode on drop. The key reader thread is
-    /// detached: it blocks on stdin and ends with the process.
-    _raw: Option<tui::RawMode>,
 }
 
 impl Display {
@@ -1750,7 +1764,7 @@ impl Display {
         }
         *lock(&LAST) = Some(Arc::clone(&stats));
         let view = Arc::clone(&stats);
-        *lock(&SCREEN) = Screen { stats: Some(Arc::clone(&stats)), terminal, color, alt: tui_active, drawn: 0, last: String::new() };
+        *lock(&SCREEN) = Screen { stats: Some(Arc::clone(&stats)), terminal, color, alt: tui_active, raw, drawn: 0, last: String::new() };
         let keys = tui_active.then(tui::spawn_keys);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
@@ -1773,7 +1787,7 @@ impl Display {
                 }
             }
         });
-        Display { stats: view, stop, thread: Some(thread), alt: tui_active, _raw: raw }
+        Display { stats: view, stop, thread: Some(thread) }
     }
 }
 
@@ -1784,14 +1798,9 @@ impl Drop for Display {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        {
-            let mut screen = lock(&SCREEN);
-            screen.stats = None;
-            screen.alt = false;
-        }
-        if self.alt {
-            eprint!("\x1b[?25h\x1b[?1049l");
-        }
+        let mut screen = lock(&SCREEN);
+        screen.stats = None;
+        screen.leave();
     }
 }
 
@@ -1813,6 +1822,14 @@ mod tests {
             tui: false,
             only: String::new(),
         })
+    }
+
+    #[test]
+    fn console_windows_have_a_size_or_none() {
+        assert_eq!(window_size([0, 100, 119, 129]), Some((120, 30)));
+        assert_eq!(window_size([5, 5, 4, 10]), None);
+        assert_eq!(window_size([0, 10, 79, 3]), None);
+        assert_eq!(window_size([i16::MIN, 0, i16::MAX, 0]), Some((65536, 1)));
     }
 
     #[test]

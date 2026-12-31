@@ -597,7 +597,7 @@ fn directory_id(path: &Path) -> Option<PathBuf> {
 /// Recursively lists `ssl.*`, `ssh.*` and `x509.*` `.log.gz` files, following
 /// directory symlinks once each.
 fn walk(root: &Path) -> Vec<(PathBuf, Proto)> {
-    static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
+    static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
     let mut files = Vec::new();
     let mut seen = HashSet::new();
     if let Some(id) = directory_id(root) {
@@ -933,6 +933,16 @@ mod tests {
         assert!(!dir.path().join("a").exists());
         fs::write(&table, "8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n").unwrap();
         assert!(run(&table, "b").is_ok());
+    }
+
+    #[test]
+    fn only_the_three_logs_are_archives() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["ssl.10_00_00-11_00_00.log.gz", "ssh.a.log.gz", "x509.a.log.gz", "openssl.a.log.gz", "known_ssh.a.log.gz", "ssl.log"] {
+            fs::write(dir.path().join(name), b"").unwrap();
+        }
+        let found: Vec<String> = walk(dir.path()).iter().map(|(path, _)| path.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(found, ["ssh.a.log.gz", "ssl.10_00_00-11_00_00.log.gz", "x509.a.log.gz"]);
     }
 
     #[test]

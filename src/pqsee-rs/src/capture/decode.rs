@@ -170,15 +170,20 @@ impl PacketDecoder {
             self.counters.undecoded += 1;
             return None;
         };
+        let mut rounds = 0;
         let (depth, tunnels, (src, dst, protocol, _)) = loop {
             let (depth, tunnels, key) = (fragment.depth, fragment.tunnels, fragment.key);
             self.datagram = self.reassembler.add(now, fragment)?;
             self.counters.reassembled += 1;
-            // A tunnel's datagram may hold a fragment of an inner one. Each round
-            // is deeper in the tunnels, so MAX_DEPTH bounds the rounds.
+            // A tunnel's datagram may hold a fragment of an inner one.
+            rounds += 1;
+            if rounds > MAX_DEPTH + 1 {
+                self.counters.undecoded += 1;
+                return None;
+            }
             let mut scratch = Counters::default();
             let mut probe = Decoder { counters: &mut scratch, tunnels, udp: self.udp, fragment: None };
-            let whole = probe.transport(key.2, key.0, key.1, &self.datagram, depth).is_some();
+            let whole = probe.reassembled(key.2, key.0, key.1, &self.datagram, depth).is_some();
             match probe.fragment.take() {
                 Some(inner) if !whole => {
                     self.counters.fragments += scratch.fragments;
@@ -190,7 +195,7 @@ impl PacketDecoder {
         let PacketDecoder { counters, udp, datagram, .. } = self;
         let datagram: &'a Vec<u8> = datagram;
         let mut decoder = Decoder { counters: &mut *counters, tunnels, udp: *udp, fragment: None };
-        let segment = decoder.transport(protocol, src, dst, datagram, depth)?;
+        let segment = decoder.reassembled(protocol, src, dst, datagram, depth)?;
         Self::count(counters, &segment);
         Some(segment)
     }
@@ -327,7 +332,11 @@ impl Decoder<'_> {
         let dst = IpAddr::V6(Ipv6Addr::from(<[u8; 16]>::try_from(packet.get(24..40)?).ok()?));
         let mut body = packet.get(40..)?;
         body = &body[..payload_len.min(body.len())];
-        let mut next = packet[6];
+        self.ipv6_payload(packet[6], src, dst, body, depth)
+    }
+
+    /// What a complete IPv6 packet carries after its header, starting with any extension headers.
+    fn ipv6_payload<'a>(&mut self, mut next: u8, src: IpAddr, dst: IpAddr, mut body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
         loop {
             match next {
                 // Hop-by-hop, routing, destination options.
@@ -356,6 +365,12 @@ impl Decoder<'_> {
             }
         }
         self.transport(next, src, dst, body, depth)
+    }
+
+    /// The payload of a reassembled datagram. In IPv6 it can start with the extension headers that
+    /// follow the fragment header, such as destination options.
+    fn reassembled<'a>(&mut self, protocol: u8, src: IpAddr, dst: IpAddr, body: &'a [u8], depth: usize) -> Option<Segment<'a>> {
+        if src.is_ipv6() { self.ipv6_payload(protocol, src, dst, body, depth) } else { self.transport(protocol, src, dst, body, depth) }
     }
 
     /// Records a fragment for reassembly; the packet itself yields nothing.
@@ -400,8 +415,14 @@ impl Decoder<'_> {
     fn udp<'a>(&mut self, src: IpAddr, dst: IpAddr, datagram: &'a [u8], depth: usize) -> Option<Segment<'a>> {
         let sport = be16(datagram, 0)?;
         let dport = be16(datagram, 2)?;
-        let length = usize::from(be16(datagram, 4)?);
-        let body = datagram.get(8..length.max(8).min(datagram.len()))?;
+        // A zero length (an IPv6 jumbogram, or segmentation offload) means the captured length.
+        let length = match usize::from(be16(datagram, 4)?) {
+            0 => datagram.len(),
+            // The length includes the header of 8 bytes.
+            1..8 => return None,
+            length => length.min(datagram.len()),
+        };
+        let body = datagram.get(8..length)?;
         let port = |p: u16| sport == p || dport == p;
         if port(4789) {
             // VXLAN: 8-byte header with the I flag, then Ethernet.
@@ -437,7 +458,9 @@ impl Decoder<'_> {
         }
         let mut at = 8;
         if flags & 0x07 != 0 {
-            let mut next_extension = *body.get(11)?;
+            // The four optional bytes are there with any of the three flags, but the last one, the
+            // type of the first extension header, counts only with the E flag.
+            let mut next_extension = if flags & 0x04 != 0 { *body.get(11)? } else { 0 };
             at = 12;
             while next_extension != 0 {
                 let len = usize::from(*body.get(at)?) * 4;
@@ -662,6 +685,72 @@ mod tests {
         packet.extend_from_slice(&tcp);
         let mut decoder = PacketDecoder::new(false);
         assert_eq!(decoder.decode(0.0, 101, &packet).unwrap().payload, b"big");
+    }
+
+    fn udp_datagram(dport: u16, length: Option<u16>, payload: &[u8]) -> Vec<u8> {
+        let mut udp = vec![0u8; 8];
+        udp[0..2].copy_from_slice(&50000u16.to_be_bytes());
+        udp[2..4].copy_from_slice(&dport.to_be_bytes());
+        udp[4..6].copy_from_slice(&length.unwrap_or(8 + payload.len() as u16).to_be_bytes());
+        udp.extend_from_slice(payload);
+        udp
+    }
+
+    fn ipv6_packet(next: u8, body: &[u8]) -> Vec<u8> {
+        let mut packet = vec![0x60, 0, 0, 0, 0, 0, next, 64];
+        packet[4..6].copy_from_slice(&(body.len() as u16).to_be_bytes());
+        packet.extend_from_slice(&[7; 32]);
+        packet.extend_from_slice(body);
+        packet
+    }
+
+    #[test]
+    fn a_zero_udp_length_means_the_captured_length() {
+        let decode = |length| {
+            let packet = ipv6_packet(17, &udp_datagram(443, length, b"payload"));
+            PacketDecoder::new(true).decode(0.0, 101, &packet).map(|segment| segment.payload.to_vec())
+        };
+        assert_eq!(decode(None).unwrap(), b"payload");
+        assert_eq!(decode(Some(0)).unwrap(), b"payload");
+        assert_eq!(decode(Some(8)).unwrap(), b"");
+        assert_eq!(decode(Some(11)).unwrap(), b"pay");
+        assert_eq!(decode(Some(1)), None);
+        assert_eq!(decode(Some(7)), None);
+    }
+
+    #[test]
+    fn gtp_extension_headers_need_the_e_flag() {
+        let inner = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], b"hello");
+        let decode = |flags: u8, optional: &[u8]| {
+            let mut gtp = vec![flags, 0xff, 0, 0, 0, 0, 0, 1];
+            gtp.extend_from_slice(optional);
+            gtp.extend_from_slice(&inner);
+            let packet = ipv6_packet(17, &udp_datagram(2152, None, &gtp));
+            PacketDecoder::new(false).decode(0.0, 101, &packet).map(|segment| segment.payload.to_vec())
+        };
+        assert_eq!(decode(0x30, &[]).unwrap(), b"hello");
+        // A sequence number only: the last byte is undefined, here not zero.
+        assert_eq!(decode(0x32, &[0, 9, 0, 0x85]).unwrap(), b"hello");
+        // One extension header of four bytes.
+        assert_eq!(decode(0x34, &[0, 0, 0, 0x85, 1, 0, 0, 0]).unwrap(), b"hello");
+    }
+
+    #[test]
+    fn reassembled_ipv6_can_start_with_extension_headers() {
+        // Destination options (8 bytes), an authentication header (12 bytes), then UDP.
+        let mut whole = vec![51, 0, 1, 4, 0, 0, 0, 0, 17, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1];
+        whole.extend(udp_datagram(443, None, &[5; 200]));
+        let piece = |range: std::ops::Range<usize>, more: bool| {
+            let mut body = vec![60, 0];
+            body.extend_from_slice(&(range.start as u16 | u16::from(more)).to_be_bytes());
+            body.extend_from_slice(&[0, 0, 0, 9]);
+            body.extend_from_slice(&whole[range]);
+            ipv6_packet(44, &body)
+        };
+        let mut decoder = PacketDecoder::new(true);
+        assert!(decoder.decode(0.0, 101, &piece(0..104, true)).is_none());
+        assert_eq!(decoder.decode(0.0, 101, &piece(104..whole.len(), false)).unwrap().payload, [5; 200]);
+        assert_eq!((decoder.counters.reassembled, decoder.counters.undecoded), (1, 0));
     }
 
     #[test]

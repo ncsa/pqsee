@@ -514,20 +514,8 @@ pub struct Published {
 
 /// `str(pathlib.Path(p))`: drops `.` components and trailing slashes.
 fn py_path_str(path: &Path) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    let mut absolute = false;
-    for component in path.components() {
-        match component {
-            Component::RootDir => absolute = true,
-            Component::CurDir => {}
-            other => parts.push(other.as_os_str().to_string_lossy().into_owned()),
-        }
-    }
-    match (absolute, parts.is_empty()) {
-        (true, _) => format!("/{}", parts.join("/")),
-        (false, true) => ".".into(),
-        (false, false) => parts.join("/"),
-    }
+    let path: PathBuf = path.components().filter(|part| *part != Component::CurDir).collect();
+    if path.as_os_str().is_empty() { ".".into() } else { path.display().to_string() }
 }
 
 /// `pqsee-results`, `pqsee-results-2`, `pqsee-results-3`, ...
@@ -626,6 +614,16 @@ mod tests {
         assert!(parse_boundary("2025-02-30").is_err());
         assert!(parse_boundary("2025-01-02T24").is_err());
         assert!(parse_boundary("0000-01-02").is_err());
+    }
+
+    #[test]
+    fn paths_print_as_the_system_writes_them() {
+        assert_eq!(py_path_str(Path::new("./a/./b/")), Path::new("a").join("b").display().to_string());
+        assert_eq!(py_path_str(Path::new("./")), ".");
+        #[cfg(unix)]
+        assert_eq!(py_path_str(Path::new("/tmp//out/")), "/tmp/out");
+        #[cfg(windows)]
+        assert_eq!(py_path_str(Path::new(r"C:\out\a")), r"C:\out\a");
     }
 
     #[test]

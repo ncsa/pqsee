@@ -21,22 +21,23 @@ fn carry(side: Side, mut from: impl Read + Send + 'static, mut to: impl Write + 
     let (send, arrive) = mpsc::channel::<(Instant, u32, Vec<u8>)>();
     let (round, mine) = (side.delay * 2, side.mine);
     thread::spawn(move || {
-        let (mut window, mut flying, mut last, mut trip) = (WINDOW, VecDeque::<(Instant, usize)>::new(), side.start, 0);
+        let (mut window, mut flying, mut last, mut trip) = (WINDOW, VecDeque::<(Instant, usize, u32)>::new(), side.start, 0);
         let mut buffer = vec![0; SEGMENT];
         while let Ok(n @ 1..) = from.read(&mut buffer) {
             let now = Instant::now();
             // The client's first bytes leave after the connection is open.
             let mut leave = now.max(last).max(if side.name == 'c' { side.start + round } else { side.start });
-            let mut waits = 0;
+            let mut after = 0;
             loop {
                 while flying.front().is_some_and(|f| f.0 <= leave) { window += flying.pop_front().unwrap().1; } // acknowledged: the window grows
                 if flying.iter().map(|f| f.1).sum::<usize>() + n <= window { break; }
-                leave = flying[0].0; waits = 2;
+                (leave, after) = (flying[0].0, flying[0].2 + 2);
             }
-            flying.push_back((leave + round, n));
             last = leave;
-            // One more trip than the newest data from the other side. Waiting for an acknowledgment costs two.
-            trip = trip.max(side.seen.load(SeqCst) + 1 + waits);
+            // One more trip than the newest data from the other side. Data that waited for an acknowledgment
+            // leaves two trips after the data it acknowledges: one there, and one back.
+            trip = trip.max(side.seen.load(SeqCst) + 1).max(after);
+            flying.push_back((leave + round, n, trip));
             let ms = |t: Instant| t.duration_since(side.start).as_secs_f64() * 1000.0;
             side.log.lock().unwrap().push(format!("flight {} {trip} {n} {:.1} {:.1}", side.name, ms(leave), ms(leave + side.delay)));
             if send.send((leave + side.delay, trip, buffer[..n].to_vec())).is_err() { break; }

@@ -343,11 +343,13 @@ impl Register<'_> {
             match entry["kind"].as_str() {
                 Some("field") => {
                     let logs = strings(entry.get("logs"));
-                    if (logs.is_empty() || logs.contains(&log)) && strings(entry.get("fields")).contains(&field) {
+                    if self.profile_applies(entry) && (logs.is_empty() || logs.contains(&log)) && strings(entry.get("fields")).contains(&field) {
                         return id();
                     }
                 }
-                Some("field_pattern") if fnmatch(field, entry["pattern"].as_str().unwrap_or_default()) => return id(),
+                Some("field_pattern") if self.profile_applies(entry) && fnmatch(field, entry["pattern"].as_str().unwrap_or_default()) => {
+                    return id();
+                }
                 Some("field_prefix") => {
                     let prefix = entry["prefix"].as_str().unwrap_or("\0");
                     if field.starts_with(prefix) && self.profile_applies(entry) {
@@ -547,6 +549,21 @@ mod tests {
         assert!(!fnmatch("ab", "a[!b]"));
         assert!(fnmatch("a?", "a[?]"));
         assert!(!fnmatch("uid", "*_fuids"));
+    }
+
+    #[test]
+    fn each_kind_of_suppression_keeps_to_its_profiles() {
+        let entries = [
+            json!({"id": "a", "kind": "field", "fields": ["uid"], "profiles": ["default"]}),
+            json!({"id": "b", "kind": "field_pattern", "pattern": "*_fuids", "profiles": ["default"]}),
+            json!({"id": "c", "kind": "field_prefix", "prefix": "pqsee.", "profiles": ["default"]}),
+            json!({"id": "d", "kind": "field", "fields": ["ts"]}),
+        ];
+        for (profile, found) in [("default", [Some("a"), Some("b"), Some("c"), Some("d")]), ("extended", [None, None, None, Some("d")])] {
+            let register = Register { entries: &entries, profile };
+            let ids = ["uid", "orig_fuids", "pqsee.x", "ts"].map(|field| register.field_suppressed("ssl", field));
+            assert_eq!(ids.each_ref().map(|id| id.as_deref()), found, "{profile}");
+        }
     }
 
     fn temp(name: &str) -> std::path::PathBuf {

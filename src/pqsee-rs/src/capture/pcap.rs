@@ -42,7 +42,7 @@ impl Interface {
     fn ts(&self, ticks: u64) -> f64 {
         let tps = self.ticks_per_second.max(1);
         let micros = (u128::from(ticks % tps) * 1_000_000 / u128::from(tps)) as u64;
-        timeval(((ticks / tps) as i64).saturating_add(self.offset), micros)
+        timeval(i64::try_from(ticks / tps).unwrap_or(i64::MAX).saturating_add(self.offset), micros)
     }
 }
 
@@ -293,6 +293,13 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_far_future_time_does_not_wrap_to_the_past() {
+        let whole_seconds = Interface { linktype: 1, ticks_per_second: 1, offset: 0 };
+        assert!(whole_seconds.ts(1 << 63) > 9e18 && whole_seconds.ts(u64::MAX) > 9e18);
+        assert_eq!(whole_seconds.ts(1_700_000_000), 1_700_000_000.0);
+    }
 
     #[test]
     fn frame_check_sequence_bits_leave_the_link_type_alone() {

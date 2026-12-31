@@ -113,6 +113,11 @@ fn hex_lower(bytes: &[u8]) -> String {
 }
 
 /// Magnitude of an unsigned INTEGER body, without leading zero bytes.
+/// The size of a named curve's order, which decides whether NIST still allows it.
+pub(crate) fn curve_bits(name: &str) -> Option<u32> {
+    CURVES.iter().find(|(_, curve, _)| *curve == name).map(|(_, _, bits)| *bits)
+}
+
 fn unsigned(body: &[u8]) -> &[u8] {
     let start = body.iter().position(|b| *b != 0).unwrap_or(body.len());
     &body[start..]
@@ -172,10 +177,8 @@ fn serial_text(body: &[u8]) -> String {
             }
         }
         unsigned(&value).to_vec()
-    } else if body.len() > 1 && body[0] == 0 {
-        body[1..].to_vec()
     } else {
-        body.to_vec()
+        unsigned(body).to_vec()
     };
     let mut text = String::new();
     if negative {
@@ -286,7 +289,8 @@ fn escape_value(chars: &[u32]) -> String {
         let mut utf8 = [0u8; 4];
         let bytes: &[u8] = match char::from_u32(c) {
             Some(ch) => ch.encode_utf8(&mut utf8).as_bytes(),
-            None => &[],
+            // A UTF-16 surrogate or a number above 10FFFF, which OpenSSL cannot print either.
+            None => "\u{fffd}".as_bytes(),
         };
         if bytes.len() > 1 {
             for b in bytes {
@@ -962,8 +966,14 @@ mod tests {
         assert_eq!(serial_text(&[0x00, 0x8f, 0x01]), "8F01");
         assert_eq!(serial_text(&[0x00]), "00");
         assert_eq!(serial_text(&[0xff]), "-01");
+        // Longer than DER allows, but the same number.
+        assert_eq!(serial_text(&[0x00, 0x00, 0x19]), "19");
+        assert_eq!(serial_text(&[0x00, 0x00]), "00");
         assert_eq!(escape_value(&" a,b ".chars().map(u32::from).collect::<Vec<_>>()), "\\ a\\,b\\ ");
         assert_eq!(escape_value(&[0xe9]), "\\C3\\A9");
+        // 0xD841 and 0x110041 are no characters; their last byte alone would read as "A".
+        assert_eq!(escape_value(&[0xd841]), "\\EF\\BF\\BD");
+        assert_eq!(escape_value(&[0x11_0041]), "\\EF\\BF\\BD");
     }
 
     #[test]

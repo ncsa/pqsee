@@ -42,9 +42,13 @@ fn tcp(mut stream: TcpStream, me: u8, messages: &Messages) -> Result<(), Error> 
 
 fn udp(socket: UdpSocket, me: u8, messages: &Messages) -> Result<(), Error> {
     socket.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let (mut buffer, mut peer) = (vec![0; 65536], socket.peer_addr().ok());
+    // The client's socket is connected. macOS and the BSDs refuse an address with each send there.
+    let connected = socket.peer_addr().is_ok();
+    let (mut buffer, mut peer) = (vec![0; 65536], None);
     for (from, bytes) in messages {
-        if *from == me {
+        if *from == me && connected {
+            socket.send(bytes)?;
+        } else if *from == me {
             socket.send_to(bytes, peer.ok_or_else(|| Error::other("no client yet"))?)?;
         } else {
             peer = Some(socket.recv_from(&mut buffer)?.1);

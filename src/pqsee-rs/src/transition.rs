@@ -176,6 +176,9 @@ pub fn classify(field: &str, value: &str) -> Option<Verdict> {
 /// and `certificate.key_alg` alone shows neither.
 pub fn certificate_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<Verdict> {
     let verdict = |priority, label| Some(Verdict { priority, label });
+    // Zeek writes "-" for a field that is not set. A named curve has a known size.
+    let curve = if curve == "-" { "" } else { curve };
+    let bits = bits.or_else(|| crate::capture::x509::curve_bits(curve).map(i128::from));
     match key_alg {
         "id-ecPublicKey" => match (curve, bits) {
             _ if key_type == "SM2" => verdict(Priority::Quick, "EC SM2"),
@@ -323,6 +326,24 @@ mod tests {
         }
         assert_eq!(of("curve", "-"), "none");
         assert_eq!(of("kex_alg", FAILED), "none");
+    }
+
+    #[test]
+    fn a_curve_name_alone_shows_a_small_curve() {
+        for (curve, priority) in [
+            ("prime192v1", Priority::Immediate),
+            ("secp160r1", Priority::Immediate),
+            ("sect163k1", Priority::Immediate),
+            ("wap-wsg-idm-ecid-wtls1", Priority::Immediate),
+            ("secp224r1", Priority::Quick),
+            ("prime256v1", Priority::Quick),
+            ("secp384r1", Priority::After2028),
+            ("-", Priority::Undetermined),
+            ("", Priority::Undetermined),
+        ] {
+            assert_eq!(certificate_key("id-ecPublicKey", "ecdsa", curve, None).unwrap().priority, priority, "{curve}");
+        }
+        assert_eq!(of_name("id-ecPublicKey prime192v1"), Some(Priority::Immediate));
     }
 
     #[test]

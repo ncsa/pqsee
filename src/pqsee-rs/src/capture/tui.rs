@@ -3,7 +3,7 @@
 //! Raw mode and key decoding by hand, on the `libc` and `windows-sys`
 //! dependencies pqsee already has: no new crate, so the binary stays small.
 //! The reader thread turns stdin bytes into [`Key`] events; arrow keys
-//! arrive as escape sequences on Unix and as 0xE0-prefixed codes on Windows.
+//! arrive as escape sequences, also on Windows, whose console is asked for them.
 //! A control sequence is read whole (ECMA-48), so a modified key such as
 //! Shift+Right leaves no stray bytes, and Esc alone is the Escape key once
 //! no sequence follows it within [`ESCAPE_TIMEOUT`].
@@ -100,17 +100,6 @@ pub fn parse_key(bytes: &[u8]) -> (Option<Key>, usize) {
             // Esc, then another key: the Escape key, and that key on its own.
             Some(_) => (Some(Key::Back), 1),
         },
-        // Windows console arrow keys: a 0xE0 or 0x00 prefix, then a code.
-        Some(0xe0) | Some(0x00) => match bytes.get(1) {
-            None => (None, 0),
-            Some(0x4b) => (Some(Key::PreviousLayer), 2),
-            Some(0x4d) => (Some(Key::NextLayer), 2),
-            Some(0x49) => (Some(Key::PageUp), 2),
-            Some(0x51) => (Some(Key::PageDown), 2),
-            Some(0x48) => (Some(Key::ScrollUp), 2),
-            Some(0x50) => (Some(Key::ScrollDown), 2),
-            Some(_) => (None, 2),
-        },
         Some(_) => (None, 1),
     }
 }
@@ -165,8 +154,18 @@ fn input_ready(timeout: Duration) -> bool {
     #[cfg(unix)]
     {
         let mut fd = libc::pollfd { fd: libc::STDIN_FILENO, events: libc::POLLIN, revents: 0 };
-        // SAFETY: poll reads and writes the one pollfd above.
-        unsafe { libc::poll(&mut fd, 1, timeout.as_millis() as libc::c_int) != 0 }
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            // SAFETY: poll reads and writes the one pollfd above.
+            match unsafe { libc::poll(&mut fd, 1, left.as_millis() as libc::c_int) } {
+                0 => return false,
+                1.. => return true,
+                // A signal is not a key: wait for the rest of the time.
+                _ if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted => {}
+                _ => return true,
+            }
+        }
     }
     #[cfg(windows)]
     {
@@ -310,7 +309,9 @@ impl RawMode {
                 return RawMode { saved: None };
             }
             let raw = mode & !(ENABLE_ECHO_INPUT | ENABLE_LINE_INPUT | ENABLE_PROCESSED_INPUT);
-            if unsafe { SetConsoleMode(handle, raw) } == 0 {
+            // Arrow and page keys have no character of their own; this mode sends them as escape
+            // sequences. A console without it still gets the letter keys.
+            if unsafe { SetConsoleMode(handle, raw | ENABLE_VIRTUAL_TERMINAL_INPUT) } == 0 && unsafe { SetConsoleMode(handle, raw) } == 0 {
                 return RawMode { saved: None };
             }
             RawMode { saved: Some(mode) }
@@ -353,7 +354,7 @@ mod tests {
         assert_eq!(parse_key(b"l"), (Some(Key::Layers), 1));
         assert_eq!(parse_key(b"\t"), (Some(Key::Layers), 1));
         assert_eq!(parse_key(b"\x1b[C"), (Some(Key::NextLayer), 3));
-        assert_eq!(parse_key(b"\xe0K"), (Some(Key::PreviousLayer), 2));
+        assert_eq!(parse_key(b"\x1b[D"), (Some(Key::PreviousLayer), 3));
         assert_eq!(parse_key(b"\x1b[5"), (None, 0));
         assert_eq!(parse_key(b"\x1b[5~"), (Some(Key::PageUp), 4));
         assert_eq!(parse_key(b"\x1b[6~"), (Some(Key::PageDown), 4));
@@ -370,8 +371,7 @@ mod tests {
         assert_eq!(parse_key(b"\x1b"), (None, 0));
         assert_eq!(parse_key(b"\x1bx"), (Some(Key::Back), 1));
         assert_eq!(parse_key(b"\x1b\x1b"), (Some(Key::Back), 1));
-        assert_eq!(parse_key(b"\xe0H"), (Some(Key::ScrollUp), 2));
-        assert_eq!(parse_key(b"\xe0"), (None, 0));
+        assert_eq!(parse_key(b"\xe0"), (None, 1));
         assert_eq!(parse_key(b"z"), (None, 1));
         assert_eq!(parse_key(b""), (None, 0));
     }

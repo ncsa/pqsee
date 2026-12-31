@@ -64,9 +64,19 @@ fn components(id: &'static Identifier) -> Parts {
         ("rsa4096", "RSA-4096"),
         ("brainpoolp256", "BP-256"),
         ("brainpoolp384", "BP-384"),
+        ("brainpoolp512", "BP-512"),
+        ("bp256", "BP-256"),
+        ("bp384", "BP-384"),
+        ("bp512", "BP-512"),
+        // Before the short names: the "p256" in scloudp256aesnistp521 is a part of SCloud+.
+        ("nistp256", "P-256"),
+        ("nistp384", "P-384"),
+        ("nistp521", "P-521"),
         ("p256", "P-256"),
         ("p384", "P-384"),
         ("p521", "P-521"),
+        // Before the JOSE names: "es256" is also in aes256. These suites do not fix the curve.
+        ("ecdhe", "ECDHE"),
         ("es256", "ES256"),
         ("es384", "ES384"),
         ("sm2", "SM2"),
@@ -113,6 +123,13 @@ mod tests {
             ("ssh-mldsa44-ed25519", ("Ed25519", "ML-DSA-44")),
             ("id-MLDSA65-RSA3072-PSS-SHA512", ("RSA-3072", "ML-DSA-65")),
             ("ML-DSA-65", ("-", "ML-DSA-65")),
+            ("scloudp256aesnistp521-sha512", ("P-521", "SCloud+")),
+            ("scloudp256shakenistp521-sha512", ("P-521", "SCloud+")),
+            ("bp256_mlkem512 (OQS)", ("BP-256", "ML-KEM-512")),
+            ("bp384_mlkem768 (OQS)", ("BP-384", "ML-KEM-768")),
+            ("bp512_mlkem1024 (OQS)", ("BP-512", "ML-KEM-1024")),
+            ("mldsa65_bp256 (OQS 0.9)", ("BP-256", "ML-DSA-65")),
+            ("TLS_ECDHE_BIKE_RSA_WITH_AES_256_GCM_SHA384 (s2n-tls)", ("ECDHE", "BIKE")),
             ("Composite ML-KEM prototype", ("?", "ML-KEM")),
         ] {
             assert_eq!(lookup(name).1, parts, "{name}");

@@ -33,6 +33,11 @@
 - When a live capture breaks off, for example because the interface went away, PQSee keeps the results so far, sends no community report and exits with code 1. Before, it could report success.
 - PCAP files whose header says that frames end with a checksum (FCS) are read. Before, PQSee skipped all their packets.
 - With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges. `--us-only` without a table is now an error, because the built-in ranges have no countries.
+- The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`.
+- After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work.
+- `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
+- `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
+- PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.
 - The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 
