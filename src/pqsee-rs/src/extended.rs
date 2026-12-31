@@ -939,10 +939,7 @@ fn scan_line<'a>(
             if let Some(method) = method {
                 let text = |field: &Option<String>| set(field).unwrap_or("").to_string();
                 let key = [text(&row.product), text(&row.peer_discovery), text(&row.cipher_suite), method.to_string()];
-                // A log of another program can have any text here.
-                if tally.wireguard.len() < MAX_UNLISTED || tally.wireguard.contains_key(&key) {
-                    *tally.wireguard.entry(key).or_default() += 1;
-                }
+                *tally.wireguard.entry(key).or_default() += 1;
             }
         }
     }

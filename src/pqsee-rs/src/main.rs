@@ -510,7 +510,7 @@ fn parse_interface(
     let footer = info.map(|host| host.report(&parsed));
     warn_damaged(&parsed);
     let failed = parsed.live_failure.is_some();
-    require_records(&parsed, &format!("on {}", config.interface), footer.as_deref())
+    require_records(&parsed, &format!("on {}", config.interface), options.features.extended, footer.as_deref())
         .map_err(|_| no_records_status(contribute, failed))?;
     eprintln!("Parsed the live capture: {parsed}");
     Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: Some(parsed), seconds, footer, failed })
@@ -535,7 +535,7 @@ fn parse_captures(
     let footer = info.map(|host| host.report(&parsed));
     warn_damaged(&parsed);
     let count = plural(captures.len(), "capture");
-    require_records(&parsed, &format!("in {count}"), footer.as_deref())?;
+    require_records(&parsed, &format!("in {count}"), options.features.extended, footer.as_deref())?;
     eprintln!("Parsed {count}: {parsed}");
     Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer, failed: false })
 }
@@ -547,11 +547,15 @@ fn no_records_status(contribute: bool, failed: bool) -> ExitCode {
 }
 
 /// Without a record there is nothing to report: says so and fails.
-fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>) -> Result<(), ExitCode> {
+fn require_records(parsed: &capture::Summary, place: &str, extended: bool, footer: Option<&str>) -> Result<(), ExitCode> {
     if parsed.records.total() > 0 {
         return Ok(());
     }
-    eprintln!("Found no SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard records {place} ({parsed}).");
+    if extended {
+        eprintln!("Found no SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard records {place} ({parsed}).");
+    } else {
+        eprintln!("Found no SSH, TLS or X.509 records {place} ({parsed}). Add --extended to look for DNSSEC, IKEv2 and WireGuard, too.");
+    }
     if let Some(text) = footer {
         eprintln!("{text}");
     }

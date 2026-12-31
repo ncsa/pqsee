@@ -174,10 +174,18 @@ pub fn has_archives(root: &Path, extended: bool) -> bool {
     has_archives_of(root, if extended { &kinds } else { &kinds[..3] })
 }
 
+/// "A", "A and B" or "A, B and C".
+pub(crate) fn listed(names: Vec<&str>) -> String {
+    match names.split_last() {
+        Some((last, more)) if !more.is_empty() => format!("{} and {last}", more.join(", ")),
+        _ => names.concat(),
+    }
+}
+
 /// The protocols of the hourly archives that only `--extended` reads, for a message.
 pub fn extended_archives(root: &Path) -> String {
     let found = [("DNSSEC", "dnssec."), ("IKEv2", "ike."), ("WireGuard", "wireguard.")].into_iter().filter(|(_, kind)| has_archives_of(root, &[kind]));
-    found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
+    listed(found.map(|(name, _)| name).collect())
 }
 
 fn has_archives_of(root: &Path, kinds: &[&str]) -> bool {

@@ -467,9 +467,27 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
 }
 
-/// Leaves out a capture that is given twice, under whatever path, and one that is the compressed copy
+/// Leaves out a capture that is given twice, under whatever path or hard link, and one that is the compressed copy
 /// of another one, or the reverse, with a warning. The first of them stays.
 pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
+    #[cfg(unix)]
+    let captures = {
+        use std::os::unix::fs::MetadataExt;
+        let mut seen: HashMap<(u64, u64), PathBuf> = HashMap::new();
+        let first = |path: &PathBuf| {
+            let Some(file) = path.metadata().ok().filter(|file| path != Path::new("-") && file.is_file()) else { return true };
+            let original = seen.entry((file.dev(), file.ino())).or_insert_with(|| path.clone());
+            // The same name is left to the check below.
+            let linked = original.canonicalize().ok() != path.canonicalize().ok();
+            if linked {
+                eprintln!("Warning: {} is the same file as {}, so only the latter is read.", path.display(), original.display());
+            }
+            !linked
+        };
+        let mut captures = captures;
+        captures.retain(first);
+        captures
+    };
     // Copies have one name before compression. Equal files with other names can come from two sensors.
     // Standard input is no file, also when a file has its name. A pipe can be read only once.
     let name = |path: &PathBuf| (path != Path::new("-") && path.is_file()).then(|| path.canonicalize().ok()).flatten().map(|path| without_gz(&path));
@@ -512,7 +530,7 @@ pub fn has_plain_logs(dir: &Path, extended: bool) -> bool {
 pub fn extended_plain_logs(dir: &Path) -> String {
     let logs = plain_logs(dir, true);
     let found = [("DNSSEC", Kind::Dnssec), ("IKEv2", Kind::Ike), ("WireGuard", Kind::WireGuard)].into_iter().filter(|(_, kind)| logs.iter().any(|(log, _)| log == kind));
-    found.map(|(name, _)| name).collect::<Vec<_>>().join(" and ")
+    crate::analyze::listed(found.map(|(name, _)| name).collect())
 }
 
 /// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
@@ -1164,6 +1182,13 @@ mod plain_log_tests {
         }
         let other = vec![first.clone(), dir.path().join("sub/a.pcap")];
         assert_eq!(without_copies(other.clone()), other);
+        #[cfg(unix)]
+        {
+            std::fs::hard_link(&first, dir.path().join("linked.pcap")).unwrap();
+            let linked = vec![first.clone(), other[1].clone(), dir.path().join("linked.pcap")];
+            assert_eq!(without_copies(linked.clone()), linked[..2]);
+            std::fs::remove_file(dir.path().join("linked.pcap")).unwrap();
+        }
         let input = vec![PathBuf::from("-"), first.clone()];
         assert_eq!(without_copies(input.clone()), input);
         {

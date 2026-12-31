@@ -91,4 +91,7 @@ fn the_report_has_the_key_exchange_and_its_priority() {
     assert_eq!(table("again"), expected);
     let (good, _, error) = pqsee(&["analyze", "logs", "default"]);
     assert!(!good && error.contains("WireGuard"), "{error}");
+    // Without the option, the message tells what was not looked for.
+    let (good, _, error) = pqsee(&["analyze", captures.join("wireguard.pcap").to_str().unwrap(), "none"]);
+    assert!(!good && error.contains("Found no SSH, TLS or X.509 records in 1 capture") && error.contains("Add --extended to look for DNSSEC, IKEv2 and WireGuard"), "{error}");
 }

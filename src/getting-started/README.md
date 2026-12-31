@@ -208,7 +208,7 @@ cargo install --locked --version 1.1.0 pqsee
 
 ## Troubleshooting and details
 
-- **`Found no SSH, TLS, X.509, DNSSEC, IKEv2 or WireGuard records`:** no new connection started during the capture. Run it again and open a website while it runs.
+- **`Found no ... records`:** no connection of the listed protocols started during the capture. Run it again and open a website while it runs. The capture can still have DNSSEC, IKEv2 or WireGuard, which `pqsee` reads only with `--extended`.
 - **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS, FreeBSD and NetBSD), `ifconfig` (OpenBSD) or `netsh interface show interface` (Windows).
 - **`No PQSee binary for ...`:** the installer has no program for your system. Look for it in the [platform guide](../../docs/PLATFORMS.md), or [build from source](#build-from-source).
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
