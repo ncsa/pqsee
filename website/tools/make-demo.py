@@ -137,7 +137,7 @@ body = f'''<div class="page demo-page" id="top">
         <h3>Other traffic</h3>
         <div class="seg">
           <button type="button" data-run="quic pq www.youtube.com" data-name="QUIC handshake" disabled>QUIC</button>
-          <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake from South Korea" disabled>SMAUG-T5</button>
+          <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake" disabled>SMAUG-T5</button>
           <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
           <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
         </div>

@@ -46,21 +46,19 @@ def label(x, y, head, lines, to=None, at=None):
     out += f'<text x="{x}" y="{y}"><tspan class="nation">{head}</tspan>' + ''.join(f'<tspan x="{x}" dy="16">{l}</tspan>' for l in lines) + '</text>'
     return out
 labels = [
-    label(424, 118, f'Japan, {n["Japan"]} identifiers', ['QR-UOV'], (140.5, 37), (420, 118)),
-    label(424, 176, f'South Korea, {n["Korea"]} identifiers', ['SMAUG-T, NTRU+', 'HAETAE, AIMer'], (127.5, 35.5), (420, 176)),
-    label(212, 268, f'China, {n["China"]} identifiers', ['Aigis-enc, Aigis-sig, SCloud+', 'ML-KEM and ML-DSA variants'], (105, 31), (268, 254)),
-    label(496, 238, f'United States (NIST), {n["NIST"]} identifiers', ['ML-KEM, ML-DSA, SLH-DSA', 'LMS, XMSS'], (-108 + 360, 37), (590, 224)),
-    label(236, 72, 'Russia', ['Hypericum, Shipovnik']),
-    label(6, 30, 'Germany, France,', ['<tspan class="nation">Netherlands, Czechia</tspan>', 'FrodoKEM in guidance'], (9.5, 51), (66, 66)),
+    label(424, 112, f'Asia, {n["Japan"] + n["Korea"] + n["China"]} identifiers', ['SMAUG-T, NTRU+', 'HAETAE, AIMer', 'QR-UOV, SCloud+', 'Aigis-enc, Aigis-sig', 'ML-KEM, ML-DSA variants'], (140.5, 37), (420, 118)),
+    label(496, 238, f'NIST, {n["NIST"]} identifiers', ['ML-KEM, ML-DSA, SLH-DSA', 'LMS, XMSS'], (-108 + 360, 37), (590, 224)),
+    label(236, 72, 'Other candidates', ['Hypericum, Shipovnik']),
+    label(6, 46, 'Europe', ['FrodoKEM in guidance'], (9.5, 51), (66, 66)),
 ]
 svg = f'''<!-- sovereign map: made by tools/make-map.py from {tag} -->
 <figure class="chart map" id="sovereign-map">
-  <h3>National post-quantum algorithms in the PQSee catalog</h3>
-  <div class="legend"><span><i class="own"></i>Identifiers in PQSee marked sovereign</span><span><i class="us"></i>U.S. standards from NIST</span><span><i class="guide"></i>Other national candidates or guidance</span></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="World map"><svg viewBox="0 0 {W} {H}" role="img" aria-label="World map. PQSee marks identifiers as sovereign for Japan ({n["Japan"]}), South Korea ({n["Korea"]}) and China ({n["China"]}). NIST in the United States accounts for {n["NIST"]}. Russia has two candidates without identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.">
+  <h3>Sovereign post-quantum algorithms in the PQSee catalog</h3>
+  <div class="legend"><span><i class="own"></i>Identifiers in PQSee marked sovereign</span><span><i class="us"></i>U.S. standards from NIST</span><span><i class="guide"></i>Other candidates or guidance</span></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="World map"><svg viewBox="0 0 {W} {H}" role="img" aria-label="World map. PQSee marks {n["Japan"] + n["Korea"] + n["China"]} identifiers from Asia as sovereign. NIST accounts for {n["NIST"]}. Two other candidates have no identifiers. Guidance in Europe includes FrodoKEM.">
 ''' + '\n'.join(f'<path class="{k}" transform="scale(.1)" d="{"".join(paths[k])}"/>' for k in ('land', 'guide', 'us', 'own')) + '\n' + '\n'.join(labels) + f'''
 </svg></div>
-  <figcaption>Counts from PQSee {tag[1:]}, by the origin that the catalog lists. The U.S. count covers NIST’s own entries; many entries from open-source projects also use NIST algorithms. Agencies in the four European countries discuss FrodoKEM, an international design, so PQSee does not mark it sovereign. Outlines: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</figcaption>
+  <figcaption>Counts from PQSee {tag[1:]}, by the origin that the catalog lists. The U.S. count covers NIST’s own entries; many entries from open-source projects also use NIST algorithms. Agencies in Europe discuss FrodoKEM, an international design, so PQSee does not mark it sovereign. The countries are in note <a class="cite-ref" href="#ref-10">[10]</a>. Outlines: <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</figcaption>
 </figure>
 <!-- end sovereign map -->'''
 page = Path(__file__).resolve().parent.parent / 'index.html'

@@ -150,7 +150,6 @@ main > .part { margin-top: 56px; }
 /* Sovereign algorithms */
 .sov small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--soft); }
 .sov td { vertical-align: top; }
-.sov tr.first td { border-top: 1px solid var(--navy); }
 .sov td.num { font-weight: 700; }
 .lookup { margin: 14px 0 26px; }
 .lookup-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; }
@@ -165,7 +164,7 @@ main > .part { margin-top: 56px; }
 @media (max-width: 680px) {
   .compare-tbl.sov { min-width: 0; table-layout: fixed; }
   .compare-tbl.sov th, .compare-tbl.sov td { min-width: 0; padding: 9px 6px; overflow-wrap: break-word; }
-  .sov th:first-child { width: 21%; } .sov th:nth-child(3) { width: 27%; } .sov th:last-child { width: 14%; font-size: 0; } .sov th:last-child::after { content: 'IDs'; font-size: 12px; }
+  .sov th:nth-child(2) { width: 32%; } .sov th:last-child { width: 14%; font-size: 0; } .sov th:last-child::after { content: 'IDs'; font-size: 12px; }
 }
 
 /* Visitor's own connection */
