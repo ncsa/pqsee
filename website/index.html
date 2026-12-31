@@ -112,7 +112,7 @@
         <li>Large quantum computers are expected to break much of the public-key cryptography that protects internet traffic. Post-quantum replacements are already in browsers and in tools for remote login.</li>
         <li>In December 2026, U.S. agencies warned that <a href="https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography">new mathematical findings also put some of today’s cryptography at risk</a>. They <a href="#priority">listed the algorithms to replace first</a>.</li>
         <li>PQSee is a free tool that reads the opening messages of each connection and <a href="#capture">counts the connections that use the new cryptography</a>. It does not decrypt traffic.</li>
-        <li>Countries are choosing different replacements. PQSee also recognizes <a href="#sovereign">national algorithms from China, South Korea and Japan</a>.</li>
+        <li>Countries are choosing different replacements. PQSee is <a href="#sovereign-tools">the only tool of eleven that we compared</a> that recognizes <a href="#sovereign">national algorithms from China, South Korea and Japan</a>.</li>
         <li>Results stay on your computer unless you run <a href="#privacy">a separate command that shares a report</a>.</li>
         <li>Organizations that are planning the move can read the <a href="https://www.ncsa.illinois.edu/2026/12/15/is-your-network-ready-for-quantum-computing/">news article from the National Center for Supercomputing Applications (NCSA)</a>. They can also use the <a href="https://iti.illinois.edu/research/quantum-research">Quantum Risk Research</a> forum and resources from the Information Trust Institute at Illinois.</li>
       </ul>
@@ -175,7 +175,7 @@
       <p>If the classical half of such a pair is broken, its protection depends on the other half alone. An operator who knows both names can judge that risk. PQSee 0.3.18 reports the sovereign algorithm. The next release adds the U.S. priority of the classical methods it finds.</p>
 
       <h3 id="sovereign-tools">Coverage in other network tools</h3>
-      <p>On December 30, 2026, we searched the public source code of ten other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, ssh-audit, pqcscan and pqc-scanner2. Zeek, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the ten.</p>
+      <p>On December 30, 2026, we searched the public source code of ten other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, ssh-audit, pqcscan and pqc-scanner2. Zeek, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the ten. Of the eleven tools, PQSee is the only tool that recognizes sovereign algorithms from all three countries.</p>
       <p>These algorithms are still experimental or in draft, so a match needs a second check. The Chinese candidates include Aigis-Enc+ and Aigis-Sig+; the catalog has the earlier Aigis designs. The technical part has <a href="#sovereign-list">all 124 identifiers and their sources</a>.</p>
 
       <h2 id="why">How a connection chooses its cryptography</h2>
