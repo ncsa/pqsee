@@ -659,16 +659,15 @@ fn read_table_lines(path: &Path) -> io::Result<Vec<String>> {
     Ok(lines)
 }
 
-/// The rows of the ASN table that the enricher keeps for this run.
+/// The rows of the ASN table that the enricher keeps for this run. Rows that lack columns stay, so that
+/// `PyTable` counts them as damaged.
 fn filter_asn_lines(lines: Vec<String>, us_only: bool) -> Vec<String> {
     lines
         .into_iter()
         .filter(|line| {
             let parts: Vec<&str> = line.split('\t').collect();
-            parts.len() >= 5
-                && parts[2] != "0"
-                && parts[2] != "AS0"
-                && (!us_only || py_strip(parts[3]).to_uppercase() == "US")
+            parts.len() < 5
+                || (parts[2] != "0" && parts[2] != "AS0" && (!us_only || py_strip(parts[3]).to_uppercase() == "US"))
         })
         .collect()
 }
@@ -856,7 +855,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         Some(lines) => {
             let table = PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only);
             if table.damaged > 0 {
-                eprintln!("Warning: left out {} rows of the ASN table without a valid range or network number.", table.damaged);
+                eprintln!("Warning: left out {} rows of the ASN table. A row needs five columns, separated by tabs, with a valid range and network number.", table.damaged);
             }
             table
         }
@@ -1033,6 +1032,19 @@ mod tests {
         let rows = apply_k_anon(&counter, &Counter::new(), 1..3, 50);
         assert_eq!(rows[0], (vec![s("TLS"), s("a.com"), s("Other"), s("x25519")], 60));
         assert_eq!(rows[1], (vec![s("TLS"), s("Other (<50)"), s("Other"), s("x25519")], 7));
+    }
+
+    /// A table with other separators or too few columns must not pass as an empty one.
+    #[test]
+    fn rows_without_all_columns_count_as_damaged() {
+        let good = "8.8.0.0\t8.8.255.255\t64512\tUS\tExample";
+        let bad = ["8.8.0.0,8.8.255.255,64512,US,Example", "8.8.0.0 8.8.255.255 64512 US Example", "8.8.0.0\t8.8.255.255\t64512"];
+        let fine = [good, "9.0.0.0\t9.0.0.255\t0\tNone\tNot routed", "# a comment", ""];
+        for us_only in [false, true] {
+            let lines = fine.iter().chain(&bad).map(|line| line.to_string()).collect();
+            let kept = filter_asn_lines(lines, us_only);
+            assert_eq!(PyTable::from_lines(kept.iter().map(String::as_str), false).damaged, bad.len());
+        }
     }
 
     #[test]

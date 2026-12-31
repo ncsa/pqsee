@@ -181,7 +181,13 @@ impl IkeTable {
 
     /// Logs the responses that still wait, at the end of the capture.
     pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
-        for mut request in self.requests.drain() {
+        // The table has no order, and the log is to be the same each time.
+        let mut requests = self.requests.drain();
+        requests.sort_by(|a, b| {
+            let time = |r: &Request| r.answer.as_ref().map_or(0.0, |(ts, _)| *ts);
+            time(a).total_cmp(&time(b)).then_with(|| a.id.cmp(&b.id))
+        });
+        for mut request in requests {
             request.on(Event::End, None, sink)?;
         }
         Ok(())
@@ -539,6 +545,21 @@ mod tests {
         assert_eq!((spi(61000, 4500, &marked), spi(4500, 61000, &marked)), (Some(1), Some(1)));
         assert_eq!((spi(4500, 4500, &low), spi(4500, 4500, &hybrid_offer())), (None, None));
         assert_eq!(spi(61000, 61001, &low), None);
+    }
+
+    /// Responses that still wait at the end of the capture come in the order of their times, then of their SPIs.
+    #[test]
+    fn waiting_responses_are_logged_in_order() {
+        let datagrams: Vec<Vec<u8>> = (0..20u8).map(|spi| {
+            let mut yes = accepted(&[(1, 20), (2, 100 + u16::from(spi)), (4, 31)], &[]);
+            yes[7] = spi;
+            yes
+        }).collect();
+        // Two at each time; the later SPI comes first.
+        let all: Vec<_> = datagrams.iter().enumerate().rev().map(|(n, yes)| (false, 500, 1.0 + ((19 - n) / 2) as f64 * 0.01, &yes[..])).collect();
+        let found: Vec<_> = records(&all).iter().map(|row| row["prf"].as_u64().unwrap() - 100).collect();
+        let expected: Vec<u64> = (0..10).rev().flat_map(|pair| [2 * pair, 2 * pair + 1]).collect();
+        assert_eq!(found, expected);
     }
 
     #[test]

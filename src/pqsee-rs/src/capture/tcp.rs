@@ -386,7 +386,7 @@ impl Table {
     pub fn finish(&mut self, sink: &mut Sink) -> io::Result<()> {
         let now = self.now;
         let mut conns = self.conns.drain();
-        conns.sort_by(|a, b| a.last.total_cmp(&b.last));
+        conns.sort_by(|a, b| a.last.total_cmp(&b.last).then_with(|| a.info.ends().cmp(&b.info.ends())));
         for conn in conns {
             remove(conn, now, sink)?;
         }

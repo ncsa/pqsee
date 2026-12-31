@@ -308,6 +308,11 @@ pub(crate) struct ConnInfo {
 }
 
 impl ConnInfo {
+    /// Orders connections of the same time, so that the logs are the same each time.
+    pub fn ends(&self) -> (IpAddr, u16, IpAddr, u16) {
+        (self.orig_h, self.orig_p, self.resp_h, self.resp_p)
+    }
+
     /// Writes `ts`, `uid` and the `id.*` fields.
     pub fn header(&self, line: &mut JsonLine, ts: f64) {
         line.time("ts", ts);

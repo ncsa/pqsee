@@ -370,8 +370,8 @@ PQSee reads untrusted network traffic, so we check its critical parts in two way
 
 **Formal verification** proves properties for every input, within stated assumptions.
 
-- [Verus](src/pqsee-rs/VERUS.md) checks the Rust code that ships: 127 proof obligations (functions, lemmas, loops and constants) in 17 modules. They cover the decoding of TLS, QUIC, SSH, DNS and X.509 fields, IP fragment reassembly, and the limits on connections and buffered data. They also cover which records have a valid date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN.
-- [ReFlex](ReFlex.md) checks a separate port of the stream logic: TCP reassembly, TLS handshake buffering and QUIC CRYPTO reassembly. It also covers sequences of packets on reused ports and DNS over TCP without a SYN. Comparison tests support that the port matches the Rust code; they do not prove it.
+- [Verus](src/pqsee-rs/VERUS.md) checks the Rust code that ships: 149 proof obligations (functions, lemmas, loops and constants) in 19 modules. They cover the decoding of TLS, QUIC, SSH, DNS, X.509 and IKEv2 fields, IP fragment reassembly, and the limits on connections and buffered data. They also cover which records have a valid date, when a SYN opens a new connection, where DNS over TCP starts without a SYN, and when an IKEv2 negotiation gets its record.
+- [ReFlex](ReFlex.md) checks a separate port of the stream logic: TCP reassembly, TLS handshake buffering and QUIC CRYPTO reassembly. It also covers sequences of packets on reused ports, DNS over TCP without a SYN, and IKEv2 negotiations. Comparison tests support that the port matches the Rust code; they do not prove it.
 
 **Testing** covers the whole program on sample inputs.
 

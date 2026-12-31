@@ -100,3 +100,37 @@ fn two_sensors_count_the_same_tunnel_twice() {
         assert_eq!(records(&paths, ZeekVersion::Native).len(), 2, "{micros} microseconds apart");
     }
 }
+
+/// Connections that are open at the end come in one order, also when they have the same time.
+#[test]
+fn open_connections_are_logged_in_order() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/pqc-pcaps/tls13-key-exchange/0x11EC-x25519mlkem768.pcap");
+    let bytes = std::fs::read(data).unwrap();
+    let (header, mut rest) = bytes.split_at(24);
+    let mut out = header.to_vec();
+    // The handshake up to the ClientHello, from 16 ports and all at one time.
+    for _ in 0..4 {
+        let (packet, tail) = rest.split_at(16 + u32::from_le_bytes(rest[8..12].try_into().unwrap()) as usize);
+        rest = tail;
+        for port in (50001..=50016u16).rev() {
+            let mut copy = packet.to_vec();
+            copy[..8].copy_from_slice(&bytes[24..32]);
+            // After the headers of the record, the loopback link and IPv4.
+            let ports = 16 + 4 + 20;
+            let client = if copy[ports..ports + 2] == 40001u16.to_be_bytes() { ports } else { ports + 2 };
+            copy[client..client + 2].copy_from_slice(&port.to_be_bytes());
+            out.extend(copy);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let capture = dir.path().join("tied.pcap");
+    std::fs::write(&capture, out).unwrap();
+    let options = Options { zeek: ZeekVersion::Native, local_networks: vec![], only: vec![], features: Features::extended(), max_connections: 1000, lite: false };
+    capture::run(&[capture], &dir.path().join("logs"), &options).unwrap();
+    let day = std::fs::read_dir(dir.path().join("logs")).unwrap().next().unwrap().unwrap().path();
+    let log = std::fs::read_dir(day).unwrap().map(|file| file.unwrap().path()).find(|path| path.file_name().unwrap().to_string_lossy().starts_with("ssl.")).unwrap();
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut flate2::read::MultiGzDecoder::new(std::fs::File::open(log).unwrap()), &mut text).unwrap();
+    let ports: Vec<u64> = text.lines().map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap()["id.orig_p"].as_u64().unwrap()).collect();
+    assert_eq!(ports, (50001..=50016).collect::<Vec<u64>>());
+}

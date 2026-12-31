@@ -561,7 +561,8 @@ fn regroup_plain_logs(input: &Path, extended: bool) -> Result<Archives, ExitCode
     let scratch = scratch_directory("pqsee-logs", "logs")?;
     match capture::archive_plain_logs(input, scratch.path(), extended) {
         Ok(0) => {
-            eprintln!("The Zeek logs hold no SSH, TLS or X.509 records.");
+            let kinds = if extended { "SSH, TLS, X.509, DNSSEC or IKEv2" } else { "SSH, TLS or X.509" };
+            eprintln!("The Zeek logs hold no {kinds} records.");
             Err(ExitCode::FAILURE)
         }
         Ok(_) => Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer: None, failed: false }),
