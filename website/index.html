@@ -177,6 +177,7 @@
 
       <h3 id="sovereign-tools">Coverage in other network tools</h3>
       <p>On December 30, 2026, we searched the public source code of eleven other tools for the names of the algorithms in PQSee’s sovereign list: Zeek, Wireshark, Suricata, Nmap, testssl.sh, SSLyze, ZGrab, nDPI, ssh-audit, pqcscan and pqc-scanner2. Zeek, nDPI, testssl.sh and SSLyze include one, China’s <code>curveSM2MLKEM768</code>. We found no South Korean or Japanese algorithm from the list in any of the eleven. Of the twelve tools, PQSee is the only tool that recognizes sovereign algorithms from all three countries. We did not check commercial products.</p>
+      <p>Open Quantum Safe also publishes a <a href="https://github.com/open-quantum-safe/oqs-demos/tree/main/wireshark">modified Wireshark</a> that takes its algorithm names from the project’s own library. The version set in its build file has none of the sovereign algorithms. A build with a newer version of that library could add Japan’s QR-UOV.</p>
       <p>These algorithms are still experimental or in draft, so a match needs a second check. The Chinese candidates include Aigis-Enc+ and Aigis-Sig+; the catalog has the earlier Aigis designs. The technical part has <a href="#sovereign-list">all 124 entries and their sources</a>.</p>
 
       <h2 id="why">How a connection chooses its cryptography</h2>
