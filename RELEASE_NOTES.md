@@ -52,6 +52,7 @@
 
 ## Fixes
 
+- `RECENT PQC EVENTS` in the live view shows up to 13 events, as many as fit beside `Algorithms Seen`. Before, it stopped at six.
 - Names masked in the live view stay masked after you quit.
 - PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md) lists each one.
 - PQSee reads nested IP fragments, and live capture on Linux continues when the packet ring cannot be mapped.

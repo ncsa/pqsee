@@ -43,7 +43,10 @@ use crate::unlisted;
 mod components;
 mod dashboard;
 
-const MAX_EVENTS: usize = 6; // Maximum number of visible PQC events.
+/// PQC events kept: as many as the rows of Algorithms Seen, which stands beside them.
+const MAX_EVENTS: usize = 13;
+/// Rows for the events on a screen too narrow for Algorithms Seen.
+const NARROW_EVENTS: usize = 6;
 /// Distinct (destination, offer, choice) rows of the upgrade targets; the least recent gives way.
 const MAX_TARGETS: usize = 1000;
 

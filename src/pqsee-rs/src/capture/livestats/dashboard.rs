@@ -1487,7 +1487,7 @@ impl Dashboard {
         } else if split {
             GROUPS.len() + 1 + 1 + self.sample.catalog.len() + 1
         } else {
-            MAX_EVENTS
+            NARROW_EVENTS
         };
         let mut panel = 0;
         if framed && left >= 3 {
@@ -1869,24 +1869,41 @@ mod tests {
     }
 
     #[test]
+    fn events_fill_the_rows_beside_the_algorithms_seen() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        assert_eq!(GROUPS.len() + 1 + 1 + view.sample.catalog.len() + 1, MAX_EVENTS);
+        for _ in 0..MAX_EVENTS + 5 {
+            stats.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        }
+        view.refresh_sample(&stats);
+        let rows = |columns: usize| screen(&view, columns, 60).iter().filter(|l| l.contains("X25519 + ML-KEM-768") && l.contains("Hybrid KEM  ")).count();
+        assert_eq!((rows(121), rows(SPLIT_MIN + 1), rows(SPLIT_MIN)), (MAX_EVENTS, MAX_EVENTS, NARROW_EVENTS));
+        let lines = screen(&view, 121, 60);
+        assert!(lines.iter().any(|l| l.contains("ML-KEM-768") && l.contains("Total PQC")), "{}", lines.join("\n"));
+    }
+
+    #[test]
     fn events_stay_newest_first_by_record_time() {
         let mut stats = stats(true);
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
         let at = |seconds: i64| stats.show(Kind::Ssl, &format!(r#"{{"ts":{},"curve":"X25519MLKEM768"}}"#, 1_700_000_000 + seconds));
         // Records arrive when connections end, not in the order they started.
-        for seconds in [30, 10, 50, 20, 40, 60] {
+        for seconds in [30, 10, 50, 20, 40, 60, 80, 70, 130, 90, 120, 100, 110] {
             at(seconds);
         }
         let times = |stats: &LiveStats| -> Vec<i64> {
             lock(&stats.counts).pqc_events.iter().map(|e| e.time.unwrap().as_second() - 1_700_000_000).collect()
         };
-        assert_eq!(times(&stats), [60, 50, 40, 30, 20, 10]);
+        assert_eq!(times(&stats), [130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10]);
         // An older record that arrives late does not displace newer events.
         at(5);
-        assert_eq!(times(&stats), [60, 50, 40, 30, 20, 10]);
+        assert_eq!(times(&stats), [130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10]);
         // One in between takes its place, and the oldest gives way.
         at(35);
-        assert_eq!(times(&stats), [60, 50, 40, 35, 30, 20]);
+        assert_eq!(times(&stats), [130, 120, 110, 100, 90, 80, 70, 60, 50, 40, 35, 30, 20]);
         let view = Dashboard::new(&stats);
         let lines = screen(&view, 80, 24);
         let first = lines.iter().position(|l| l.contains("RECENT PQC EVENTS")).unwrap() + 1;
