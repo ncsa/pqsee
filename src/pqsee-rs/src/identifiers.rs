@@ -34,10 +34,11 @@ pub enum Protocol {
     X509Oid,
     HpkeKem,
     DnssecAlg,
+    IkeKe,
 }
 
 impl Protocol {
-    const ALL: [(Protocol, &'static str); 9] = [
+    const ALL: [(Protocol, &'static str); 10] = [
         (Protocol::TlsGroup, "tls-group"),
         (Protocol::TlsSigscheme, "tls-sigscheme"),
         (Protocol::TlsCipher, "tls-cipher"),
@@ -47,6 +48,7 @@ impl Protocol {
         (Protocol::X509Oid, "x509-oid"),
         (Protocol::HpkeKem, "hpke-kem"),
         (Protocol::DnssecAlg, "dnssec-alg"),
+        (Protocol::IkeKe, "ikev2-ke"),
     ];
 
     pub fn name(self) -> &'static str {

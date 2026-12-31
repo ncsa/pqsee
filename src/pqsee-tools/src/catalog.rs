@@ -848,7 +848,7 @@ fn page(catalog: &Catalog, preface: &str, figure: bool) -> String {
     let _ = write!(
         out,
         "The PQSee catalog names {} identifiers of {} algorithm families: TLS groups, signature schemes and \
-         cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. \
+         cipher suites, X.509 object identifiers, SSH key exchange and host key names, DNSSEC algorithm numbers, and IKEv2 key exchange numbers. \
          Of these, {} identifiers of {} families ({}) are classical \
          algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` \
          matches what it reads from packets and logs against this catalog. The catalog is the file \
@@ -894,7 +894,7 @@ pub fn write_page(root: &Path, check: bool) -> Result<bool, String> {
 
 // -------------------------------------------------------------- the figure
 
-const PROTOCOLS: [(&str, &str); 9] = [
+const PROTOCOLS: [(&str, &str); 10] = [
     ("tls-group", "TLS key exchange group"),
     ("tls-sigscheme", "TLS signature scheme"),
     ("tls-cipher", "TLS cipher suite"),
@@ -904,6 +904,7 @@ const PROTOCOLS: [(&str, &str); 9] = [
     ("ssh-kex", "SSH key exchange"),
     ("ssh-hostkey", "SSH host key"),
     ("dnssec-alg", "DNSSEC algorithm"),
+    ("ikev2-ke", "IKEv2 key exchange"),
 ];
 const FORMS: [(&str, &str); 3] = [("single", "one algorithm"), ("hybrid", "hybrid"), ("composite", "composite")];
 const ORIGINS: [&str; 15] = [

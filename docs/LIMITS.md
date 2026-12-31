@@ -254,11 +254,30 @@ but its `packets` and `bytes` still count everything the interface carried.
 
 ## Protocols that PQSee does not read
 
-PQSee reads TLS, QUIC, SSH and DNSSEC. It does not read the key exchanges of
-VPNs that use IKE/IPsec or WireGuard, so it cannot find IKE groups 22, 23 and
-24, which the U.S. guidance of December 30, 2026 says to mitigate immediately.
-It does not detect pairing-based cryptography either. Check VPN gateways by
-their configuration.
+PQSee reads TLS, QUIC, SSH and, with `--extended`, DNSSEC and IKEv2. It does not
+read WireGuard, OpenVPN or IKEv1, and it does not detect pairing-based
+cryptography.
+
+## IKEv2 (IPsec VPNs)
+
+With `--extended`, PQSee reads the first exchange of an IKEv2 tunnel,
+IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
+
+- A tunnel that was set up before the capture started does not appear. Tunnels
+  can stay up for days, and the exchanges that renew their keys are encrypted.
+- The log shows the key exchanges that both sides agreed on. An additional key
+  exchange, usually ML-KEM, then runs encrypted (IKE_INTERMEDIATE), so PQSee
+  does not see whether it succeeded or whether the tunnel came up.
+- For a post-quantum preshared key (RFC 8784 and RFC 9867), the log shows
+  whether both sides support it. Whether they used one is encrypted, so these
+  tunnels do not count as PQC.
+- Certificates, signatures and the settings of the IPsec tunnel itself (the
+  child SAs) are encrypted.
+- Key exchange numbers 1024 and above are private: each vendor gives them its
+  own meaning. Products with ML-KEM under such a number, from before IANA
+  assigned 35 to 37, appear as `private-N` among the unlisted identifiers.
+- IKE over TCP (RFC 9329) and IKE on other ports are not read.
+- Community reports do not include IKEv2.
 
 ## Not done
 
@@ -266,5 +285,5 @@ their configuration.
 - A setting for the ring size.
 - A kernel filter that skips connections already classified.
 - Putting stripped VLAN tags back into the capture.
-- A parser for IKE, the key exchange of IPsec.
+- Parsers for WireGuard, IKEv1 and IKE over TCP.
 - An open question: which records count in the percentage of a client offer. The rows `client_*` of the extended report count a record as soon as its list is in the log, also when the list is empty or holds only random GREASE values. Such a record is in `records_with_value`, although it names no algorithm, so the PQC share can be slightly too low. Leaving these records out would change the share against earlier versions.

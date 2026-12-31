@@ -296,7 +296,7 @@ impl Sample {
         let (pqc_records, records) = counts.record_totals();
         let mut measures = Vec::new();
         for (layer, _, rows) in LAYERS {
-            for row in rows.iter().copied().filter(|&r| stats.has(r)) {
+            for row in rows.iter().copied().filter(|&r| stats.has(r, &counts)) {
                 // Do not repeat key exchanges in a separate session total.
                 if !matches!(row, Row::Sessions)
                     && let Some(obs) = stats.observation(row, &counts)
@@ -1774,7 +1774,7 @@ mod tests {
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"), "{}", lines[23]);
-        assert!(lines[23].ends_with("4/1296 Unique PQC Seen"), "{}", lines[23]);
+        assert!(lines[23].ends_with("4/1299 Unique PQC Seen"), "{}", lines[23]);
         let divider = lines[16].chars().position(|c| c == '┳');
         for line in &lines[17..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
@@ -1787,7 +1787,7 @@ mod tests {
         view.key(Key::ToggleChart);
         let expanded = screen(&view, 80, 24);
         assert!(expanded[1].starts_with("┣━ LAYER") && expanded[2].contains("APPLICATION"));
-        assert!(expanded[16..].iter().any(|line| line.contains("All KEMs       2 of 405")));
+        assert!(expanded[16..].iter().any(|line| line.contains("All KEMs       2 of 408")));
         assert!(row(&expanded, "Sovereign PQC").contains("0 of 167"));
         view.key(Key::ToggleChart);
         assert_eq!(screen(&view, 80, 24), lines);
@@ -2284,11 +2284,11 @@ mod tests {
     fn catalog_counts_identifiers_seen_of_each_type() {
         let mut view = Dashboard::new(&stats(true));
         assert_eq!(view.sample.catalog.len(), 6);
-        assert_eq!(view.sample.catalog_size, 1296);
+        assert_eq!(view.sample.catalog_size, 1299);
         view.key(Key::ToggleChart);
         let lines = screen(&view, 80, 30);
         for (name, total) in [
-            ("KEM", 166),
+            ("KEM", 169),
             ("Hybrid KEM", 239),
             ("Signature", 479),
             ("Hybrid sig.", 308),
@@ -2435,12 +2435,12 @@ mod tests {
         let lines = screen(&view, 80, 30);
         assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of 239 ┃"));
         assert!(row(&lines, "┃ Signature ").ends_with("1 of 479 ┃"));
-        assert!(row(&lines, "q quit").ends_with("2/1296 Unique PQC Seen"));
+        assert!(row(&lines, "q quit").ends_with("2/1299 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && frozen[23].contains("p resume"));
-        assert!(frozen[23].ends_with("2/1296 Unique PQC Seen"));
+        assert!(frozen[23].ends_with("2/1299 Unique PQC Seen"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
 

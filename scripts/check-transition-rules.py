@@ -90,6 +90,11 @@ NAMES = [
     ("dnssec", "ECDSAP384SHA384", "ecdsa", P384),
     ("dnssec", "ED25519", "eddsa", ED25519),
     ("dnssec", "ED448", "eddsa", ED448),
+    *(("ike", f"modp{bits}", *(large_dh(bits) if bits >= 2048 else SMALL_DH)) for bits in (768, 1024, 1536, 2048, 3072, 4096, 6144, 8192)),
+    ("ike", "modp1024s160", "ffdh", {"p_bits": 1024, "domain_parameters": "FIPS 186-type"}),
+    ("ike", "modp2048s224", "ffdh", {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}),
+    ("ike", "modp2048s256", "ffdh", {"p_bits": 2048, "domain_parameters": "FIPS 186-type"}),
+    *(("ike", f"ecp{size}", "ecdh", {"curve": f"P-{size}"}) for size in (192, 224, 256, 384, 521)),
 ]
 # Curves that the data does not list, with an order under the 224 bits that NIST requires.
 UNLISTED_SMALL = {("curve", "secp160*"), ("curve", "sect193*")}

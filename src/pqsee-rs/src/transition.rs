@@ -14,7 +14,7 @@ use crate::json::Val;
 pub const RULES_DATE: &str = "2026-12-30";
 
 /// What PQSee does not read, for the printed summary.
-pub const NOT_CHECKED: &str = "PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-based cryptography.";
+pub const NOT_CHECKED: &str = "PQSee reads VPN key exchanges only for IKEv2, with --extended. It does not read IKEv1 or WireGuard or detect pairing-based cryptography.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Priority {
@@ -144,6 +144,7 @@ pub fn identifier_in<'a>(catalog: &'a Catalog, field: &str, value: &str) -> Opti
         },
         "kex_alg" => catalog.name(Protocol::SshKex, value),
         "host_key_alg" => catalog.name(Protocol::SshHostkey, value),
+        "ike" => catalog.name(Protocol::IkeKe, value),
         "certificate.key_alg" | "certificate.sig_alg" => {
             catalog.oid(value).or_else(|| catalog.name(Protocol::X509Oid, value))
         }
@@ -216,7 +217,8 @@ pub fn certificate_key_fields(fields: &[Option<Val>; 4]) -> Option<Verdict> {
 /// and `x25519` in TLS are both X25519. A record that hides the size or the curve says so.
 fn primitive(priority: Priority, name: &str) -> &'static str {
     let name = name.to_ascii_lowercase();
-    let has = |parts: &[&str]| parts.iter().any(|part| name.contains(part));
+    // IKEv2 writes "ecp256", which is also a part of "secp256k1".
+    let has = |parts: &[&str]| parts.iter().any(|part| if part.starts_with("ecp") { name.starts_with(part) } else { name.contains(part) });
     let sized = |small, large, unknown| match priority {
         Priority::Immediate => small,
         Priority::After2028 => large,
@@ -230,21 +232,21 @@ fn primitive(priority: Priority, name: &str) -> &'static str {
         "Ed448"
     } else if has(&["x448", "curve448"]) {
         "X448"
-    } else if has(&["brainpool"]) {
+    } else if has(&["brainpool"]) || name.starts_with("ecp") && name.ends_with("bp") {
         "Brainpool curves"
     } else if has(&["sm2"]) {
         "SM2"
     } else if name.starts_with("gc256") || name.starts_with("gc512") || has(&["gost"]) {
         "GOST curves"
-    } else if has(&["nistp256", "secp256r1", "prime256v1", "p-256", "ecdsap256"]) {
+    } else if has(&["nistp256", "secp256r1", "prime256v1", "p-256", "ecdsap256", "ecp256"]) {
         "P-256"
-    } else if has(&["nistp384", "secp384r1", "p-384", "ecdsap384"]) {
+    } else if has(&["nistp384", "secp384r1", "p-384", "ecdsap384", "ecp384"]) {
         "P-384"
-    } else if has(&["nistp521", "secp521r1", "p-521"]) {
+    } else if has(&["nistp521", "secp521r1", "p-521", "ecp521"]) {
         "P-521"
     } else if has(&["rsa"]) {
         sized("RSA under 2048", "RSA 2048+", "RSA")
-    } else if has(&["diffie-hellman", "ffdhe", "gss-group", "gss-gex"]) {
+    } else if has(&["diffie-hellman", "ffdhe", "gss-group", "gss-gex", "modp"]) {
         sized("DH under 2048", "DH 2048+", "DH")
     } else if name.starts_with("dsa") {
         // Before the curves: DNSSEC has "DSA-NSEC3-SHA1".
@@ -287,7 +289,7 @@ pub fn traditional_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<
 
 /// The priority of a name that the live view shows, whichever protocol it is from.
 pub fn of_name(name: &str) -> Option<Priority> {
-    const FIELDS: [&str; 5] = ["curve", "kex_alg", "host_key_alg", "certificate.sig_alg", "dnssec"];
+    const FIELDS: [&str; 6] = ["curve", "kex_alg", "host_key_alg", "certificate.sig_alg", "dnssec", "ike"];
     if let Some(id) = FIELDS.iter().find_map(|field| catalogued(field, name)) {
         return Some(endorsed(id));
     }

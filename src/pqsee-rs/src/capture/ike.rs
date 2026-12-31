@@ -1,0 +1,460 @@
+//! IKEv2, the key exchange of IPsec VPNs, for extended mode.
+//!
+//! Zeek has no IKE analyzer. This parser reads the first exchange of a tunnel, IKE_SA_INIT
+//! (RFC 7296), on UDP ports 500 and 4500, and writes an `ike` log: one record for each
+//! negotiation that a responder accepts. This exchange is not encrypted, and it settles the
+//! algorithms of the whole IKE SA:
+//!
+//! * the key exchange method (transform type 4) and the additional ones of RFC 9370
+//!   (types 6 to 12). A hybrid tunnel usually has ML-KEM there. The additional key exchanges
+//!   themselves follow in IKE_INTERMEDIATE, which is encrypted;
+//! * whether both sides support post-quantum preshared keys: USE_PPK (RFC 8784) and
+//!   USE_PPK_INT (RFC 9867). Whether a key was used shows only in the encrypted part.
+//!
+//! Signatures, certificates and the keys of the tunnels that follow (child SAs) are encrypted.
+//! IKEv1, IKE over TCP (RFC 9329) and tunnels set up before the capture are not read.
+//!
+//! A refusal (an error notification or a cookie) has no Security Association payload, so it
+//! gives no record. The initiator then asks again under the same SPI.
+
+use std::io;
+
+use super::bounded::Bounded;
+use super::decode::{micros, Segment};
+use super::json::JsonLine;
+use super::tcp::{key, uid, Key};
+use super::{ConnInfo, Kind, Sink};
+
+/// How long a request waits for its response. RFC 7296 leaves it to the sender when it gives up.
+const TIMEOUT: f64 = 60.0;
+const HEADER: usize = 28;
+const VERSION_2: u8 = 0x20;
+const IKE_SA_INIT: u8 = 34;
+const FLAG_INITIATOR: u8 = 0x08;
+const FLAG_RESPONSE: u8 = 0x20;
+const PAYLOAD_SA: u8 = 33;
+const PAYLOAD_KE: u8 = 34;
+const PAYLOAD_NOTIFY: u8 = 41;
+const PROTOCOL_IKE: u8 = 1;
+const ENCRYPTION: u8 = 1;
+const PRF: u8 = 2;
+const INTEGRITY: u8 = 3;
+const KEY_EXCHANGE: u8 = 4;
+const ADDITIONAL: std::ops::RangeInclusive<u8> = 6..=12;
+/// The attribute with the key length of a cipher, in its short form.
+const KEY_LENGTH: u16 = 0x800E;
+const USE_PPK: u16 = 16435;
+const INTERMEDIATE_EXCHANGE_SUPPORTED: u16 = 16438;
+const USE_PPK_INT: u16 = 16445;
+/// More payloads and methods than a sensible message has.
+const MAX_PAYLOADS: usize = 64;
+const MAX_METHODS: usize = 64;
+
+/// The ports of IKE; on 4500, four zero bytes tell IKE from the packets of the tunnel (RFC 3948).
+fn is_ike_port(port: u16) -> bool {
+    matches!(port, 500 | 4500)
+}
+
+fn be16(b: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes([*b.get(at)?, *b.get(at + 1)?]))
+}
+
+/// One IKE_SA_INIT message, as far as the capture has it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Message {
+    response: bool,
+    /// The SPI that the initiator chose.
+    spi: u64,
+    /// The key exchange methods and the additional ones of all proposals, in order.
+    methods: Vec<u16>,
+    additional: Vec<u16>,
+    /// The first cipher with its key length, and the first PRF and integrity algorithm.
+    encryption: Option<(u16, Option<u16>)>,
+    prf: Option<u16>,
+    integrity: Option<u16>,
+    proposals: usize,
+    /// The method and the size of the key in the Key Exchange payload.
+    share: Option<(u16, usize)>,
+    ppk: bool,
+    intermediate: bool,
+}
+
+/// The IKE message in a UDP payload, without the marker of port 4500.
+fn unmarked<'a>(seg: &Segment<'a>) -> Option<&'a [u8]> {
+    if !is_ike_port(seg.sport) && !is_ike_port(seg.dport) {
+        return None;
+    }
+    // An initiator SPI is never zero, so a message without the marker does not start with it.
+    Some(seg.payload.strip_prefix(&[0, 0, 0, 0]).unwrap_or(seg.payload))
+}
+
+/// `None` for anything else than IKE_SA_INIT.
+fn parse(data: &[u8]) -> Option<Message> {
+    let header = data.get(..HEADER)?;
+    let spi = u64::from_be_bytes(header[..8].try_into().ok()?);
+    let length = u32::from_be_bytes(header[24..28].try_into().ok()?) as usize;
+    let response = header[19] & FLAG_RESPONSE != 0;
+    // The major version decides; the sender may set a higher minor one. The first message has the number 0,
+    // and the side that asks for the first exchange is the initiator of the SA.
+    let first = header[17] & 0xF0 == VERSION_2 && header[18] == IKE_SA_INIT && header[20..24] == [0; 4];
+    if !first || spi == 0 || length < HEADER || response == (header[19] & FLAG_INITIATOR != 0) {
+        return None;
+    }
+    let mut message = Message { response, spi, ..Message::default() };
+    // A capture can cut packets off; what came before counts.
+    let data = &data[..data.len().min(length)];
+    let (mut kind, mut at) = (header[16], HEADER);
+    for _ in 0..MAX_PAYLOADS {
+        if kind == 0 {
+            break;
+        }
+        let Some(size) = be16(data, at + 2).map(usize::from).filter(|size| *size >= 4) else { break };
+        let Some(body) = data.get(at + 4..at + size) else { break };
+        match kind {
+            PAYLOAD_SA => association(&mut message, body),
+            PAYLOAD_KE if body.len() > 4 => message.share = be16(body, 0).map(|method| (method, body.len() - 4)),
+            PAYLOAD_NOTIFY => match be16(body, 2) {
+                Some(USE_PPK | USE_PPK_INT) => message.ppk = true,
+                Some(INTERMEDIATE_EXCHANGE_SUPPORTED) => message.intermediate = true,
+                _ => {}
+            },
+            _ => {}
+        }
+        kind = data[at];
+        at += size;
+    }
+    Some(message)
+}
+
+/// Adds a method once.
+fn add(list: &mut Vec<u16>, method: u16) {
+    if list.len() < MAX_METHODS && !list.contains(&method) {
+        list.push(method);
+    }
+}
+
+/// The proposals of a Security Association payload (RFC 7296, 3.3).
+fn association(message: &mut Message, mut body: &[u8]) {
+    while let Some(size) = be16(body, 2).map(usize::from).filter(|size| *size >= 8) {
+        let Some(proposal) = body.get(..size) else { break };
+        body = &body[size..];
+        if proposal[5] != PROTOCOL_IKE {
+            continue;
+        }
+        message.proposals += 1;
+        let mut transforms = proposal.get(8 + usize::from(proposal[6])..).unwrap_or(&[]);
+        while let Some(size) = be16(transforms, 2).map(usize::from).filter(|size| *size >= 8) {
+            let Some(transform) = transforms.get(..size) else { break };
+            transforms = &transforms[size..];
+            let id = u16::from_be_bytes([transform[6], transform[7]]);
+            match transform[4] {
+                ENCRYPTION => {
+                    let bits = (be16(transform, 8) == Some(KEY_LENGTH)).then(|| be16(transform, 10)).flatten();
+                    message.encryption.get_or_insert((id, bits));
+                }
+                PRF => {
+                    message.prf.get_or_insert(id);
+                }
+                INTEGRITY => {
+                    message.integrity.get_or_insert(id);
+                }
+                KEY_EXCHANGE => add(&mut message.methods, id),
+                // 0 is NONE: the additional exchange can be left out.
+                kind if ADDITIONAL.contains(&kind) && id != 0 => add(&mut message.additional, id),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// A request, until its response has come and some time after, as either can be sent again.
+struct Request {
+    info: ConnInfo,
+    message: Option<Message>,
+    /// The negotiation is in the log.
+    logged: bool,
+}
+
+pub(crate) struct IkeTable {
+    requests: Bounded<(Key, u64), Box<Request>>,
+    created: u64,
+    /// As in [`super::tcp::Table`].
+    salt: u64,
+    now: f64,
+}
+
+impl IkeTable {
+    /// Past `max_requests`, the oldest one is forgotten, and its response is logged without it.
+    pub fn new(max_requests: usize, salt: u64) -> Self {
+        IkeTable { requests: Bounded::new(max_requests, 0), created: 0, salt, now: f64::NEG_INFINITY }
+    }
+
+    pub fn advance(&mut self, ts: f64) {
+        self.now = self.now.max(ts);
+        while self.requests.expire(micros(self.now)).is_some() {}
+    }
+
+    /// Reads a datagram. False if it is not the start of an IKEv2 negotiation.
+    pub fn datagram(&mut self, ts: f64, seg: &Segment, sink: &mut Sink) -> io::Result<bool> {
+        self.advance(ts);
+        let Some(message) = unmarked(seg).and_then(parse) else { return Ok(false) };
+        let k = key(seg.src, seg.sport, seg.dst, seg.dport);
+        let id = (k, message.spi);
+        let due = micros(self.now + TIMEOUT);
+        if !self.requests.contains(&id) {
+            let (orig_h, orig_p, resp_h, resp_p) = if message.response {
+                (seg.dst, seg.dport, seg.src, seg.sport)
+            } else {
+                (seg.src, seg.sport, seg.dst, seg.dport)
+            };
+            let info = ConnInfo { uid: uid(self.salt + self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
+            self.created += 1;
+            self.requests.insert(id, Box::new(Request { info, message: None, logged: false }), due);
+        }
+        self.requests.settle(&id, 0, due);
+        let request = self.requests.get_mut(&id).expect("request");
+        if !message.response {
+            // After a refusal, the initiator asks again with another key or with a cookie.
+            request.message = Some(message);
+            return Ok(true);
+        }
+        // The answer to a request accepts one proposal; without one it is a refusal.
+        if message.proposals != 1 || message.methods.len() != 1 || request.logged {
+            return Ok(true);
+        }
+        request.logged = true;
+        let mut line = JsonLine::new();
+        request.info.header(&mut line, ts);
+        line.int("version", 2);
+        let named = |line: &mut JsonLine, field: &str, codes: &[u16]| {
+            line.counts(field, &codes.iter().map(|code| u64::from(*code)).collect::<Vec<_>>());
+            line.list(&format!("{field}_names"), &codes.iter().map(|code| method_name(u32::from(*code))).collect::<Vec<_>>());
+        };
+        line.int("key_exchange", i128::from(message.methods[0]));
+        line.str("key_exchange_name", &method_name(u32::from(message.methods[0])));
+        named(&mut line, "additional_key_exchanges", &message.additional);
+        if let Some((cipher, bits)) = message.encryption {
+            line.int("encryption", i128::from(cipher));
+            if let Some(bits) = bits {
+                line.int("encryption_key_bits", i128::from(bits));
+            }
+        }
+        if let Some(prf) = message.prf {
+            line.int("prf", i128::from(prf));
+        }
+        if let Some(integrity) = message.integrity {
+            line.int("integrity", i128::from(integrity));
+        }
+        if let Some((_, bytes)) = message.share {
+            line.int("responder_key_bytes", bytes as i128);
+        }
+        line.bool("responder_ppk", message.ppk);
+        line.bool("responder_intermediate", message.intermediate);
+        if let Some(asked) = &request.message {
+            named(&mut line, "initiator_key_exchanges", &asked.methods);
+            named(&mut line, "initiator_additional_key_exchanges", &asked.additional);
+            if let Some((_, bytes)) = asked.share {
+                line.int("initiator_key_bytes", bytes as i128);
+            }
+            line.bool("initiator_ppk", asked.ppk);
+            line.bool("initiator_intermediate", asked.intermediate);
+        }
+        sink.write(Kind::Ike, ts, &line)?;
+        Ok(true)
+    }
+
+    /// Negotiations seen, also those without an answer.
+    pub fn negotiations(&self) -> u64 {
+        self.created
+    }
+}
+
+/// The name of a key exchange method (IANA, IKEv2 transform type 4), in the short form of
+/// strongSwan and others. A number without a name shows what range it is from.
+pub(crate) fn method_name(code: u32) -> String {
+    let name = match code {
+        0 => "none",
+        1 => "modp768",
+        2 => "modp1024",
+        5 => "modp1536",
+        14 => "modp2048",
+        15 => "modp3072",
+        16 => "modp4096",
+        17 => "modp6144",
+        18 => "modp8192",
+        19 => "ecp256",
+        20 => "ecp384",
+        21 => "ecp521",
+        22 => "modp1024s160",
+        23 => "modp2048s224",
+        24 => "modp2048s256",
+        25 => "ecp192",
+        26 => "ecp224",
+        27 => "ecp224bp",
+        28 => "ecp256bp",
+        29 => "ecp384bp",
+        30 => "ecp512bp",
+        31 => "curve25519",
+        32 => "curve448",
+        33 => "gost3410-2012-256",
+        34 => "gost3410-2012-512",
+        35 => "mlkem512",
+        36 => "mlkem768",
+        37 => "mlkem1024",
+        1024.. => return format!("private-{code}"),
+        _ => return format!("unassigned-{code}"),
+    };
+    name.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn payload(next: u8, body: &[u8]) -> Vec<u8> {
+        [&[next, 0][..], &(4 + body.len() as u16).to_be_bytes(), body].concat()
+    }
+
+    /// (type, id) pairs as one proposal.
+    fn proposal(last: bool, number: u8, transforms: &[(u8, u16)]) -> Vec<u8> {
+        let mut body = Vec::new();
+        for (at, (kind, id)) in transforms.iter().enumerate() {
+            let attribute: &[u8] = if *kind == ENCRYPTION { &[0x80, 0x0E, 1, 0] } else { &[] };
+            let more = if at + 1 == transforms.len() { 0 } else { 3 };
+            body.extend([more, 0]);
+            body.extend((8 + attribute.len() as u16).to_be_bytes());
+            body.extend([*kind, 0]);
+            body.extend(id.to_be_bytes());
+            body.extend(attribute);
+        }
+        let mut out = vec![if last { 0 } else { 2 }, 0];
+        out.extend((8 + body.len() as u16).to_be_bytes());
+        out.extend([number, PROTOCOL_IKE, 0, transforms.len() as u8]);
+        out.extend(body);
+        out
+    }
+
+    fn message(response: bool, proposals: &[Vec<u8>], share: (u16, usize), notifies: &[u16]) -> Vec<u8> {
+        let mut parts: Vec<(u8, Vec<u8>)> = Vec::new();
+        if !proposals.is_empty() {
+            parts.push((PAYLOAD_SA, proposals.concat()));
+            parts.push((PAYLOAD_KE, [&share.0.to_be_bytes()[..], &[0, 0], &vec![7; share.1]].concat()));
+        }
+        parts.extend(notifies.iter().map(|kind| (PAYLOAD_NOTIFY, [&[0, 0][..], &kind.to_be_bytes()].concat())));
+        let mut body = Vec::new();
+        for (at, (_, part)) in parts.iter().enumerate() {
+            body.extend(payload(parts.get(at + 1).map_or(0, |next| next.0), part));
+        }
+        let mut out = vec![1, 2, 3, 4, 5, 6, 7, 8];
+        out.extend(if response { [9; 8] } else { [0; 8] });
+        out.extend([parts.first().map_or(0, |first| first.0), VERSION_2, IKE_SA_INIT, if response { FLAG_RESPONSE } else { FLAG_INITIATOR }]);
+        out.extend([0; 4]);
+        out.extend((HEADER as u32 + body.len() as u32).to_be_bytes());
+        out.extend(body);
+        out
+    }
+
+    fn hybrid_offer() -> Vec<u8> {
+        let hybrid = proposal(false, 1, &[(1, 20), (2, 7), (4, 20), (4, 19), (6, 36), (6, 37), (6, 0)]);
+        let plain = proposal(true, 2, &[(1, 12), (2, 5), (3, 12), (4, 20), (4, 14)]);
+        message(false, &[hybrid, plain], (20, 96), &[INTERMEDIATE_EXCHANGE_SUPPORTED, USE_PPK])
+    }
+
+    fn accepted(transforms: &[(u8, u16)], notifies: &[u16]) -> Vec<u8> {
+        message(true, &[proposal(true, 1, transforms)], (20, 96), notifies)
+    }
+
+    #[test]
+    fn a_request_lists_the_methods_of_all_proposals() {
+        let found = parse(&hybrid_offer()).unwrap();
+        assert_eq!((found.methods, found.additional), (vec![20, 19, 14], vec![36, 37]));
+        assert_eq!((found.share, found.encryption), (Some((20, 96)), Some((20, Some(256)))));
+        assert!(found.ppk && found.intermediate && !found.response);
+    }
+
+    #[test]
+    fn other_messages_are_not_read() {
+        let good = hybrid_offer();
+        for (at, byte) in [(17, 0x10), (18, 35), (19, FLAG_INITIATOR | FLAG_RESPONSE), (19, 0), (23, 1)] {
+            let mut bad = good.clone();
+            bad[at] = byte;
+            assert_eq!(parse(&bad), None, "byte {at}");
+        }
+        assert_eq!(parse(&[0; 28]), None);
+        assert_eq!(parse(&good[..27]), None);
+    }
+
+    /// Damage and cut-off packets must not panic, and give at most what was there before.
+    #[test]
+    fn a_cut_off_message_keeps_what_came_before() {
+        let good = hybrid_offer();
+        for end in HEADER..good.len() {
+            let found = parse(&good[..end]).unwrap();
+            assert!(found.methods.len() <= 3);
+        }
+        for at in HEADER..good.len() {
+            for byte in [0, 1, 0x7F, 0xFF] {
+                let mut bad = good.clone();
+                bad[at] = byte;
+                let _ = parse(&bad);
+            }
+        }
+    }
+
+    /// The records of these datagrams: (from the initiator, port, time, bytes).
+    fn records(datagrams: &[(bool, u16, f64, &[u8])]) -> Vec<serde_json::Value> {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = Sink {
+            local: Vec::new(),
+            writer: super::super::writer::HourlyWriter::new(dir.path()),
+            known_certs: Default::default(),
+            summary: Default::default(),
+            live: None,
+        };
+        let mut table = IkeTable::new(10, 0);
+        for (initiator, port, ts, payload) in datagrams {
+            let (a, b) = ([10, 0, 0, 1].into(), [10, 0, 0, 2].into());
+            let (src, dst) = if *initiator { (a, b) } else { (b, a) };
+            let seg = Segment { src, dst, sport: *port, dport: *port, seq: 0, flags: 0, payload, tunnel_depth: 0, udp: true };
+            assert!(table.datagram(*ts, &seg, &mut sink).unwrap());
+        }
+        sink.writer.finish().unwrap();
+        let mut text = String::new();
+        for file in std::fs::read_dir(dir.path()).unwrap().flat_map(|day| std::fs::read_dir(day.unwrap().path()).unwrap()) {
+            let file = std::fs::File::open(file.unwrap().path()).unwrap();
+            io::Read::read_to_string(&mut flate2::read::MultiGzDecoder::new(file), &mut text).unwrap();
+        }
+        text.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    }
+
+    #[test]
+    fn a_negotiation_is_logged_once() {
+        let (ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20), (6, 36)], &[INTERMEDIATE_EXCHANGE_SUPPORTED]));
+        let found = records(&[(true, 500, 1.0, &ask), (true, 500, 2.0, &ask), (false, 500, 2.1, &yes), (false, 500, 2.2, &yes)]);
+        assert_eq!(found.len(), 1);
+        let row = &found[0];
+        assert_eq!((&row["id.orig_h"], &row["key_exchange_name"]), (&"10.0.0.1".into(), &"ecp384".into()));
+        assert_eq!(row["additional_key_exchanges"], serde_json::json!([36]));
+        assert_eq!(row["initiator_additional_key_exchanges_names"], serde_json::json!(["mlkem768", "mlkem1024"]));
+        // Both sides have to support a preshared key.
+        assert_eq!((&row["initiator_ppk"], &row["responder_ppk"]), (&true.into(), &false.into()));
+    }
+
+    #[test]
+    fn a_refusal_is_not_a_negotiation() {
+        // INVALID_KE_PAYLOAD, then the same SPI with another key, on the port for NAT.
+        let marked = |bytes: Vec<u8>| [vec![0; 4], bytes].concat();
+        let (ask, no) = (marked(hybrid_offer()), marked(message(true, &[], (0, 0), &[17])));
+        let yes = marked(accepted(&[(1, 12), (2, 5), (3, 12), (4, 14)], &[]));
+        assert!(records(&[(true, 4500, 1.0, &ask), (false, 4500, 1.1, &no)]).is_empty());
+        let found = records(&[(true, 4500, 1.0, &ask), (false, 4500, 1.1, &no), (true, 4500, 1.2, &ask), (false, 4500, 1.3, &yes)]);
+        assert_eq!((found.len(), &found[0]["key_exchange"], &found[0]["integrity"]), (1, &14.into(), &12.into()));
+    }
+
+    #[test]
+    fn a_response_alone_is_logged() {
+        let found = records(&[(false, 500, 1.0, &accepted(&[(1, 20), (2, 7), (4, 31)], &[USE_PPK]))]);
+        assert_eq!((&found[0]["id.orig_h"], &found[0]["key_exchange_name"]), (&"10.0.0.1".into(), &"curve25519".into()));
+        assert!(found[0].get("initiator_ppk").is_none());
+    }
+}

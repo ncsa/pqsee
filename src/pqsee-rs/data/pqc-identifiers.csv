@@ -1,5 +1,5 @@
 # PQC identifiers for `pqsee --extended`. Verified 2026-12-19 against the sources given per row.
-# protocol: tls-group, tls-sigscheme, tls-cipher, tls-version, ssh-kex, ssh-hostkey, x509-oid, hpke-kem, dnssec-alg.
+# protocol: tls-group, tls-sigscheme, tls-cipher, tls-version, ssh-kex, ssh-hostkey, x509-oid, hpke-kem, dnssec-alg, ikev2-ke.
 # value: a hex code point or code range (0xFE00-0xFE0F), an SSH name (`*` matches any text), or a dotted OID (a trailing `.*` matches the arc).
 # kind `classical` marks national non-PQC algorithms, listed so they are named rather than counted as unknown.
 # endorsed_by names the programs that list the post-quantum component: NIST (FIPS or SP 800-208), NIST-selected,
@@ -1344,3 +1344,7 @@ ssh-kex,ml-kem-1024-sha384,ml-kem-1024-sha384,,ML-KEM,kem,NIST,obsolete,,https:/
 ssh-kex,x25519-kyber512-sha512@amazon.com,x25519-kyber512-sha512@amazon.com,,Kyber,hybrid-kem,Amazon,obsolete,,https://www.ietf.org/archive/id/draft-kampanakis-curdle-ssh-pq-ke-00.txt,old,
 ssh-kex,ecdh-nistp256-kyber-512-sha256,ecdh-nistp256-kyber-512-sha256,,Kyber,hybrid-kem,IETF,obsolete,,https://www.ietf.org/archive/id/draft-kampanakis-curdle-ssh-pq-ke-00.txt,old,
 ssh-hostkey,ssh-xmss,ssh-xmss,,XMSS,stateful-signature,IETF,obsolete,NIST,https://www.ietf.org/archive/id/draft-mu-curdle-ssh-xmss-00.txt,old,
+# IKEv2 key exchange methods (transform type 4, also used for the additional key exchanges of RFC 9370).
+ikev2-ke,0x0023,ML-KEM-512,mlkem512,ML-KEM,kem,NIST,draft,NIST;KCMVP,https://www.iana.org/assignments/ikev2-parameters/ikev2-parameters.xhtml,,
+ikev2-ke,0x0024,ML-KEM-768,mlkem768,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/ikev2-parameters/ikev2-parameters.xhtml,,
+ikev2-ke,0x0025,ML-KEM-1024,mlkem1024,ML-KEM,kem,NIST,draft,NIST;CRYPTREC;KCMVP,https://www.iana.org/assignments/ikev2-parameters/ikev2-parameters.xhtml,,

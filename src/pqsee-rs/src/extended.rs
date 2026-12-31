@@ -11,6 +11,7 @@
 //!   both sides, and the host key and signature the server actually sent.
 //! * X.509: key and signature OIDs, also of alternative and delta keys.
 //! * DNSSEC: DNSKEY, DS and RRSIG algorithm numbers (the `dnssec` log).
+//! * IKEv2: the key exchange methods of a VPN tunnel (the `ike` log).
 //!
 //! An algorithm counts as *in use* only where a peer selected or sent it;
 //! what a client merely offers is reported separately. So group 4590
@@ -27,7 +28,7 @@
 //! have no registered identifier still show up.
 //!
 //! Output: `extended-adoption.csv`, `extended-algorithms.csv`,
-//! `extended-origins.csv`, `extended-dnssec.csv`, `extended-unlisted.csv`,
+//! `extended-origins.csv`, `extended-dnssec.csv`, `extended-ike.csv`, `extended-unlisted.csv`,
 //! and a printed summary.
 //! They hold dates, catalog entries and counts, and in the last two also the
 //! names, code points and OIDs that peers sent, with control characters left out.
@@ -99,6 +100,8 @@ pub enum Measure {
     TlsKeyShare,
     SshKexClientOffer,
     SshKexServerOffer,
+    IkeKex,
+    IkeKexOffer,
     TlsCipher,
     TlsCipherOffer,
 }
@@ -115,7 +118,7 @@ struct Spec {
 }
 
 impl Measure {
-    pub const ALL: [Measure; 29] = [
+    pub const ALL: [Measure; 31] = [
         Measure::TlsServerSignature,
         Measure::TlsClientSignature,
         Measure::TlsOcspSignature,
@@ -143,6 +146,8 @@ impl Measure {
         Measure::TlsKeyShare,
         Measure::SshKexClientOffer,
         Measure::SshKexServerOffer,
+        Measure::IkeKex,
+        Measure::IkeKexOffer,
         Measure::TlsCipher,
         Measure::TlsCipherOffer,
     ];
@@ -152,7 +157,7 @@ impl Measure {
         self.spec().label
     }
 
-    /// The protocol of the measure: TLS, SSH, X.509 or DNSSEC.
+    /// The protocol of the measure: TLS, SSH, X.509, DNSSEC or IKEv2.
     pub fn protocol(self) -> &'static str {
         self.spec().protocol
     }
@@ -200,6 +205,8 @@ impl Measure {
             Measure::TlsKeyShare => spec("TLS", "client_key_shares", "TLS client key shares", "handshakes", Offered, KeyExchange, false),
             Measure::SshKexClientOffer => spec("SSH", "client_kex_algorithms", "SSH client key exchange offers", "sessions", Offered, KeyExchange, true),
             Measure::SshKexServerOffer => spec("SSH", "server_kex_algorithms", "SSH server key exchange offers", "sessions", Offered, KeyExchange, true),
+            Measure::IkeKex => spec("IKEv2", "key_exchange", "IKEv2 key exchange", "negotiations", InUse, KeyExchange, true),
+            Measure::IkeKexOffer => spec("IKEv2", "initiator_key_exchanges", "IKEv2 initiator key exchanges", "negotiations", Offered, KeyExchange, true),
             Measure::TlsCipher => spec("TLS", "cipher_suite", "TLS cipher suite", "handshakes", InUse, Cipher, false),
             Measure::TlsCipherOffer => spec("TLS", "client_cipher_suites", "TLS client cipher suites", "handshakes", Offered, Cipher, false),
         }
@@ -294,6 +301,10 @@ const RSA_SIZED: &str = "RSA sized";
 /// Peers choose SSH names freely; keep the table of unlisted ones bounded.
 const MAX_UNLISTED: usize = 20_000;
 
+/// What an IKEv2 negotiation settled: the key exchange method, the additional ones, and whether
+/// both sides support a post-quantum preshared key.
+type IkeKey = (u32, Vec<u32>, bool);
+
 /// A DNSSEC algorithm key: (measure, algorithm number, private-algorithm name).
 type DnssecKey = (Measure, u32, Option<String>);
 
@@ -311,6 +322,8 @@ pub struct Tally<'a> {
     groups: HashMap<(Measure, Grouping, &'a str, bool), u64>,
     /// (measure, algorithm number, private algorithm) → sightings.
     dnssec: HashMap<DnssecKey, DnsAlgorithm>,
+    /// The key exchanges of IKEv2 → negotiations.
+    ike: HashMap<IkeKey, u64>,
     /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
     track: bool,
     recent: Vec<(Measure, usize)>,
@@ -342,6 +355,9 @@ impl<'a> Tally<'a> {
             entry.records += seen.records;
             entry.largest = entry.largest.max(seen.largest);
             entry.zones.extend(seen.zones);
+        }
+        for (key, n) in other.ike {
+            *self.ike.entry(key).or_default() += n;
         }
     }
 
@@ -602,6 +618,22 @@ struct DnssecRow {
     signature_bytes: Option<u64>,
 }
 
+#[derive(Deserialize)]
+struct IkeRow {
+    #[serde(default, deserialize_with = "lenient")]
+    key_exchange: Option<u32>,
+    #[serde(default, deserialize_with = "lenient")]
+    additional_key_exchanges: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    initiator_key_exchanges: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    initiator_additional_key_exchanges: Option<Vec<u32>>,
+    #[serde(default, deserialize_with = "lenient")]
+    initiator_ppk: Option<bool>,
+    #[serde(default, deserialize_with = "lenient")]
+    responder_ppk: Option<bool>,
+}
+
 /// A value Zeek writes for "not set".
 fn set(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|t| !t.is_empty() && *t != "-")
@@ -829,6 +861,30 @@ fn scan_line<'a>(
                     seen.zones.insert(zone.to_string());
                 }
         }
+        Proto::Ike => {
+            std::str::from_utf8(line).map_err(|_| Bad)?;
+            let row: IkeRow = serde_json::from_slice(line).map_err(|_| Bad)?;
+            tally.pqsee_logs = true;
+            // One additional key exchange is enough for a hybrid tunnel, so the lists count together.
+            let mut methods = |measure: Measure, first: &[u32], more: &Option<Vec<u32>>, present: bool| {
+                let unknown: BTreeSet<u32> = first.iter().chain(more.iter().flatten()).copied().collect();
+                for code in unknown {
+                    match resolve.code(Protocol::IkeKe, code) {
+                        Some(id) => ids.push(id),
+                        None if !unlisted::classical_code(Protocol::IkeKe, code) => tally.note(Ident::Code(Protocol::IkeKe, code), measure, [0, 0]),
+                        None => {}
+                    }
+                }
+                tally.count(catalog, measure, present, ids);
+            };
+            methods(Measure::IkeKex, row.key_exchange.as_slice(), &row.additional_key_exchanges, row.key_exchange.is_some());
+            let offer = row.initiator_key_exchanges.as_deref();
+            methods(Measure::IkeKexOffer, offer.unwrap_or_default(), &row.initiator_additional_key_exchanges, offer.is_some());
+            if let Some(method) = row.key_exchange {
+                let ppk = row.initiator_ppk == Some(true) && row.responder_ppk == Some(true);
+                *tally.ike.entry((method, row.additional_key_exchanges.unwrap_or_default(), ppk)).or_default() += 1;
+            }
+        }
     }
     Ok(())
 }
@@ -849,6 +905,11 @@ pub enum Named<'a> {
     Oid(&'a str),
     /// A DNSSEC algorithm number.
     Dnssec(u32),
+}
+
+/// The short name of an IKEv2 key exchange method.
+pub fn ike_name(code: u32) -> String {
+    crate::capture::ike::method_name(code)
 }
 
 /// The IANA mnemonic of a classical DNSSEC algorithm, or its number.
@@ -1178,7 +1239,7 @@ impl Report<'_> {
         }
     }
 
-    /// Writes the five extended CSVs into `directory`.
+    /// Writes the six extended CSVs into `directory`.
     pub fn publish(&self, directory: &Path) -> io::Result<()> {
         let scopes = self
             .days
@@ -1320,7 +1381,35 @@ impl Report<'_> {
                     self.dnssec_note(*measure, *number, private.as_deref(), seen),
                 ]
             }),
+        )?;
+
+        write_table(
+            &directory.join("extended-ike.csv"),
+            &["key_exchange", "additional_key_exchanges", "negotiations", "both_support_ppk", "transition"],
+            self.ike().into_iter().map(|((method, more, ppk), n)| {
+                let more: Vec<String> = more.iter().map(|code| self.ike_label(*code)).collect();
+                row![self.ike_label(*method), more.join(";"), n, if *ppk { "yes" } else { "no" }, self.ike_transition(*method, &more)]
+            }),
         )
+    }
+
+    /// The key exchanges of IKEv2, most frequent first.
+    fn ike(&self) -> Vec<(&IkeKey, u64)> {
+        let mut rows: Vec<(&IkeKey, u64)> = self.total.ike.iter().map(|(key, n)| (key, *n)).collect();
+        rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        rows
+    }
+
+    /// The catalog name of an IKEv2 key exchange method, else its short name.
+    fn ike_label(&self, code: u32) -> String {
+        self.catalog.code(Protocol::IkeKe, code).map_or_else(|| ike_name(code), |entry| entry.name.clone())
+    }
+
+    /// The transition priority of a tunnel: a post-quantum method makes it post-quantum.
+    fn ike_transition(&self, method: u32, more: &[String]) -> &'static str {
+        let first = self.ike_label(method);
+        let all = || std::iter::once(&first).chain(more).filter_map(|name| crate::transition::classify("ike", name)).map(|v| v.priority);
+        all().filter(|priority| priority.is_post_quantum()).max().or_else(|| all().next()).map_or("", |priority| priority.name())
     }
 
     /// Unlisted identifiers with their verdict and size-matched candidates.
@@ -1502,6 +1591,19 @@ impl Report<'_> {
             }
         }
 
+        let ike = self.ike();
+        if !ike.is_empty() {
+            text += "IKEv2 key exchanges of VPN tunnels (the additional ones run encrypted):\n";
+            for ((method, more, ppk), n) in ike.iter().take(8) {
+                let names: Vec<String> = std::iter::once(method).chain(more).map(|code| self.ike_label(*code)).collect();
+                let note = if *ppk { ", both sides support a post-quantum preshared key" } else { "" };
+                text += &format!("  {:<36} {}{note}\n", names.join(" + "), count(*n, "negotiation", "negotiations"));
+            }
+            if ike.len() > 8 {
+                text += &format!("  +{} more in extended-ike.csv\n", ike.len() - 8);
+            }
+        }
+
         // Identifiers nothing names: where unregistered national and test algorithms show.
         let unlisted = self.unlisted();
         let suspects: Vec<_> = unlisted.iter().filter(|row| (!row.3.is_empty() && row.3 != RSA_SIZED) || !row.4.is_empty()).collect();
@@ -1600,6 +1702,33 @@ mod tests {
         };
         assert!(scan(b"{\"rrtype\":\"RRSIG\",\"algorithm\":18,\"other\":\"x\"}"));
         assert!(!scan(b"{\"rrtype\":\"RRSIG\",\"algorithm\":18,\"other\":\"\xff\"}"));
+    }
+
+    #[test]
+    fn an_additional_key_exchange_makes_a_tunnel_post_quantum() {
+        let catalog = Catalog::builtin();
+        let lines = [
+            r#"{"key_exchange":20,"additional_key_exchanges":[36],"initiator_key_exchanges":[20,14],"initiator_additional_key_exchanges":[36,37],"initiator_ppk":true,"responder_ppk":true}"#,
+            r#"{"key_exchange":14,"additional_key_exchanges":[],"initiator_key_exchanges":[14],"initiator_additional_key_exchanges":[36],"initiator_ppk":true,"responder_ppk":false}"#,
+            // Without its request, and with a number that a vendor chose.
+            r#"{"key_exchange":24,"additional_key_exchanges":[1080]}"#,
+        ];
+        let t = tally(catalog, Proto::Ike, &lines);
+        let counts = |measure: Measure| (t.coverage[&measure].records, t.coverage[&measure].with_value, t.coverage[&measure].pqc);
+        assert_eq!((counts(Measure::IkeKex), counts(Measure::IkeKexOffer)), ((3, 3, 1), (3, 2, 2)));
+        assert_eq!(t.unlisted.keys().collect::<Vec<_>>(), [&(Measure::IkeKex, Ident::Code(Protocol::IkeKe, 1080))]);
+        let report = Report { catalog, total: t, days: BTreeMap::new() };
+        let rows: Vec<(String, &str)> = report.ike().iter().map(|((method, more, _), _)| {
+            let more: Vec<String> = more.iter().map(|code| report.ike_label(*code)).collect();
+            (format!("{} {}", report.ike_label(*method), more.join(";")), report.ike_transition(*method, &more))
+        }).collect();
+        assert_eq!(rows, [
+            ("modp2048 ".to_string(), "deprecated-after-2028"),
+            ("ecp384 ML-KEM-768".to_string(), "post-quantum"),
+            ("modp2048s256 private-1080".to_string(), "mitigate-immediately"),
+        ]);
+        let text = report.summary();
+        assert!(text.contains("ecp384 + ML-KEM-768                  1 negotiation, both sides support a post-quantum preshared key"), "{text}");
     }
 
     #[test]

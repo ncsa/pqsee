@@ -262,7 +262,7 @@ The `Algorithms Seen` panel counts the classical algorithms in use by their prio
 | `Size not known` | RSA, Diffie-Hellman or ECDSA in a record that does not show the size or the curve |
 | `Sovereign PQC` | Post-quantum algorithms of national programs and research in Asia, of the 167 identifiers in the [catalog](../../CATALOG.md) |
 
-Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH are both X25519. A hybrid counts as PQC only. A zero does not cover what PQSee cannot read: VPN key exchanges, such as IKE groups 22 to 24, and pairing-based cryptography. A tall terminal also shows the PQC identifiers seen of each type.
+Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH are both X25519. A hybrid counts as PQC only. A zero does not cover what PQSee cannot read: VPN key exchanges other than IKEv2, IKEv2 without `--extended`, and pairing-based cryptography. A tall terminal also shows the PQC identifiers seen of each type.
 
 The sovereign row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, again to list those of each priority, and a third time to list each sovereign PQC algorithm with its origin, type and record count. The next press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
@@ -338,11 +338,11 @@ What PQSee shows that the default logs of Zeek 9.0.2 do not:
 - **Algorithm names.** Zeek writes many draft, vendor and national TLS groups as `unknown-N`, and leaves a certificate signature blank when its OpenSSL does not know the algorithm. The logs of PQSee keep the number, or the OID with `--extended`, and its reports name the algorithm from the catalog.
 - **SSH.** The host key fingerprint and the login outcome for key exchanges that Zeek does not know, such as FrodoKEM.
 - **Certificates.** The key type and length of ML-KEM keys, and certificates that OpenSSL rejects.
-- **With `--extended`.** The algorithms that TLS and SSH clients offer, the signature that a TLS 1.2 server makes, certificates with a second (alternative) key, DNSSEC algorithms, and the algorithms of a TLS connection whose SYN-ACK is missing from the capture. For TLS client offers, Zeek has the optional policy `ssl-log-ext`.
+- **With `--extended`.** The algorithms that TLS and SSH clients offer, the signature that a TLS 1.2 server makes, certificates with a second (alternative) key, DNSSEC algorithms, the key exchange of IPsec VPNs (IKEv2), and the algorithms of a TLS connection whose SYN-ACK is missing from the capture. For TLS client offers, Zeek has the optional policy `ssl-log-ext`.
 
 TLS after STARTTLS, for example in SMTP, is the other way around: Zeek logs it, and PQSee does so only with `--extended`.
 
-`pqsee` identifies each code point with a catalog of 1,331 entries (1,296 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+`pqsee` identifies each code point with a catalog of 1,334 entries (1,299 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 
@@ -399,9 +399,9 @@ The `By origin` lines count the post-quantum records by the program that defined
 
 The `Unlisted identifiers` lines report code points that no catalog entry covers. For each one, `pqsee` reports the sizes of its keys and signatures and the known algorithms with the same sizes. A size match is evidence only, because two algorithms can share a size.
 
-The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog, with its [limitations and assumptions](../../CATALOG.md#limitations-and-assumptions).
+The folder `sovereign-results` holds the six CSV files of step 1 and five more files, `extended-*.csv`, with the counts of this report. Step 4 covers DNSSEC and IPsec VPNs. [PQC signatures supported](../../CATALOG.md) lists every signature identifier in the catalog, with its [limitations and assumptions](../../CATALOG.md#limitations-and-assumptions).
 
-## 4. PQC in DNSSEC
+## 4. PQC in DNSSEC and IPsec VPNs
 
 DNSSEC signs DNS records. A zone states its signature algorithm with a number in its DNSKEY, DS, and RRSIG records. The [IANA registry](https://www.iana.org/assignments/dns-sec-alg-numbers/) has two post-quantum numbers: 18 for ML-DSA-44 and 19 for ML-DSA-44 in MTL mode. With `--extended`, `pqsee` reads these records from the DNS answers on ports 53 and 5353. Zeek's `dns.log` gives the number of a DNSKEY or DS record only as text, and it omits the algorithm of an RRSIG record.
 
@@ -468,6 +468,37 @@ In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares
 ```
 
 The `Unlisted identifiers` lines report both Falcon-512 zones. A key of 897 bytes exceeds the 64 bytes of an SM2SM3 key, and the key and signature sizes match Falcon-512. The report keeps these two zones outside the PQC share, because a size match is evidence only. The file `extended-dnssec.csv` in the output folder has one row for each algorithm number and record type.
+
+### IPsec VPNs
+
+IPsec VPNs agree on their keys with IKEv2. The first exchange of a tunnel is not encrypted and lists the algorithms, so a monitor can see whether a VPN uses ML-KEM. Zeek has no parser for IKE. With `--extended`, `pqsee` reads this exchange on UDP ports 500 and 4500, writes an `ike` log with one record for each negotiation that the responder accepted, and adds it to the report.
+
+A hybrid tunnel first does a classical key exchange and then an additional one ([RFC 9370](https://www.rfc-editor.org/rfc/rfc9370)) with ML-KEM. IANA assigned [35, 36 and 37](https://www.iana.org/assignments/ikev2-parameters/ikev2-parameters.xhtml) to ML-KEM-512, ML-KEM-768 and ML-KEM-1024. strongSwan 6.1.0 made the capture below, one of nine in [`data/ikev2-pcaps`](../../data/ikev2-pcaps/README.md).
+
+```console
+$ pqsee analyze --extended data/ikev2-pcaps/hybrid-768.pcap vpn-results
+Parsed 1 capture: 7 packets (0 TCP, 7 UDP, 0 tunneled, 0 other), 1 connections; wrote 0 ssl, 0 ssh, 1 ike and 0 x509 records to 1 hourly files
+Published aggregate CSVs in vpn-results. Hourly archives analyzed: 1.
+No TLS, SSH or X.509 records were found, so there is no PQC adoption to report.
+
+Extended PQC report, 2026-12-31 (identifier catalog: 1334 entries):
+Key exchange in use:
+  IKEv2 key exchange                   1 of 1 negotiations          100.0%  ML-KEM-768 1
+Key exchange offered:
+  IKEv2 initiator key exchanges        1 of 1 negotiations          100.0%  ML-KEM-768 1
+By origin (post-quantum records; a record counts once in each measure):
+  NIST             in use 1            offered 1
+By endorsement (post-quantum records; a record counts once in each measure):
+  CRYPTREC         in use 1            offered 1
+  KCMVP            in use 1            offered 1
+  NIST             in use 1            offered 1
+IKEv2 key exchanges of VPN tunnels (the additional ones run encrypted):
+  ecp384 + ML-KEM-768                  1 negotiation
+None in this traffic: DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC delegation (DS).
+In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
+```
+
+The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
 
 ## 5. Zeek-style logs from a capture
 
@@ -592,7 +623,7 @@ Transition priority under the U.S. guidance (NIST, NSA, CISA) of 2026-12-30:
                             certificate key        RSA, size not logged 1
                             certificate signature  sha256WithRSAEncryption 1
   PQC, not a NIST standard  SSH key exchange       sntrup761x25519-sha512@openssh.com 1
-PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-based cryptography.
+PQSee reads the key exchange of IPsec VPNs (IKEv2) only with `--extended`. It does not read WireGuard or detect pairing-based cryptography.
 ```
 
 | `transition` | Meaning |
@@ -606,7 +637,7 @@ PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-b
 
 The priority does not change the PQC counts. A certificate key is listed by its curve or size, so P-256 and P-384 certificates are separate. The signature on a certificate is made with the issuer's key, whose curve and size the record does not show. The rules and their sources are in [`transition-rules.csv`](../pqsee-rs/data/transition-rules.csv), and the column `rules_date` gives their date, because NIST revises its dates. In the live view, press `d` for the priority of each algorithm in a row, or `t` for the priority of what each server chose, on a terminal at least 95 columns wide.
 
-PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard), so it cannot find IKE groups 22, 23 and 24. It does not detect pairing-based cryptography.
+This table does not cover VPN key exchanges. With `--extended`, `extended-ike.csv` has the priority of each IKEv2 key exchange, also of groups 22, 23 and 24. PQSee does not read WireGuard or detect pairing-based cryptography.
 
 ### Tables by network, domain and port
 
@@ -684,7 +715,7 @@ Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confir
 
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 
-PQSee's [catalog](../../CATALOG.md) names 1,296 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,289 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
+PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traffic, more than the other open-source monitor that we checked. Its parser covers the fields that carry 1,289 of them; the other seven are HPKE identifiers, which the catalog lists but PQSee does not read from packets. In that check, on December 22, 2026, the catalog had 975 PQC identifiers. The default logs of the other monitor, a widely used one, named about 126 of them, and 81 of those are SSH names that it copies from the traffic.
 
 ## Error messages
 

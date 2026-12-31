@@ -35,7 +35,7 @@ use super::dated::Admitted;
 use super::Kind;
 use crate::analyze::{Proto, SummaryVerdict};
 use crate::catalog::FAILED;
-use crate::extended::{dnssec_name, LiveTally, Measure, Named};
+use crate::extended::{dnssec_name, ike_name, LiveTally, Measure, Named};
 use crate::identifiers::Catalog;
 use crate::transition::{self, Priority};
 
@@ -131,6 +131,7 @@ const LAYERS: [(u8, &str, &[Row]); 4] = [
             Row::Algorithm("SSH host key", Measure::SshHostKey, Some(Measure::SshHostKeyClientOffer)),
             Row::Algorithm("DNSSEC RRSIG", Measure::DnsSignature, None),
             Row::Algorithm("DNSSEC DNSKEY", Measure::DnsKey, None),
+            Row::Algorithm("IKEv2 key exchange", Measure::IkeKex, Some(Measure::IkeKexOffer)),
         ],
     ),
     (TRANSPORT, "TRANSPORT", &[Row::Quic, Row::Tcp, Row::Udp]),
@@ -142,13 +143,13 @@ const LAYERS: [(u8, &str, &[Row]); 4] = [
 /// `--extended` the line also has what the peers offer and the fields that
 /// only the extended logs carry.
 const SECTIONS: [(bool, &[Measure]); 4] = [
-    (false, &[Measure::TlsGroup, Measure::SshKex]),
-    (true, &[Measure::TlsGroupOffer, Measure::TlsKeyShare, Measure::SshKexClientOffer, Measure::SshKexServerOffer]),
+    (false, &[Measure::TlsGroup, Measure::SshKex, Measure::IkeKex]),
+    (true, &[Measure::TlsGroupOffer, Measure::TlsKeyShare, Measure::SshKexClientOffer, Measure::SshKexServerOffer, Measure::IkeKexOffer]),
     (false, &[Measure::TlsServerSignature, Measure::CertSignature, Measure::CertKey, Measure::SshHostKey, Measure::DnsSignature, Measure::DnsKey]),
     (true, &[Measure::TlsSignatureOffer, Measure::SshHostKeyClientOffer, Measure::SshHostKeyServerOffer]),
 ];
 /// Measures that need the extended logs although their section does not.
-const EXTENDED_ONLY: [Measure; 3] = [Measure::TlsServerSignature, Measure::DnsSignature, Measure::DnsKey];
+const EXTENDED_ONLY: [Measure; 4] = [Measure::TlsServerSignature, Measure::DnsSignature, Measure::DnsKey, Measure::IkeKex];
 
 /// The width of the client column and of the layer box with its borders.
 const LEFT: usize = 23;
@@ -1005,6 +1006,7 @@ fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<
         Measure::SshHostKey => "host_key_alg",
         Measure::CertSignature => "certificate.sig_alg",
         Measure::DnsSignature | Measure::DnsKey => "dnssec",
+        Measure::IkeKex => "ike",
         Measure::CertKey => {
             // The size and the curve decide.
             let text = |key: &str| row.get(key).and_then(|value| value.as_str()).unwrap_or("");
@@ -1199,6 +1201,7 @@ impl LiveStats {
             Kind::Ssh => Proto::Ssh,
             Kind::X509 => Proto::X509,
             Kind::Dnssec => Proto::Dnssec,
+            Kind::Ike => Proto::Ike,
         };
         let row: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
         let text = |name: &str| row.get(name).and_then(|value| value.as_str()).filter(|text| !text.is_empty()).map(printable);
@@ -1290,6 +1293,13 @@ impl LiveStats {
                 if let (Some(measure), Some(algorithm)) = (measure, number("algorithm")) {
                     note(measure, Some(dnssec_name(algorithm as u32)));
                 }
+            }
+            // The methods run together, so a post-quantum one makes the tunnel post-quantum.
+            Kind::Ike => {
+                let more = row.get("additional_key_exchanges").and_then(|list| list.as_array());
+                let codes: Vec<u32> = number("key_exchange").into_iter().chain(more.into_iter().flatten().filter_map(|code| code.as_u64())).map(|code| code as u32).collect();
+                let post_quantum = codes.iter().find(|code| transition::classify("ike", &ike_name(**code)).is_some_and(|v| v.priority.is_post_quantum()));
+                note(Measure::IkeKex, post_quantum.or(codes.first()).map(|code| ike_name(*code)));
             }
         }
         for (slot, name, tag) in seen {
@@ -1392,9 +1402,11 @@ impl LiveStats {
         counts.wire.push_front(Event { seconds, source: wire.source, client: wire.client, tag, name, length, bytes: shown.to_vec(), destination });
     }
 
-    /// Whether the view has the line: some lines need the extended logs.
-    fn has(&self, row: Row) -> bool {
+    /// Whether the view has the line: some lines need the extended logs, and
+    /// IKEv2 has a line once there is a negotiation.
+    fn has(&self, row: Row, counts: &Counts) -> bool {
         match row {
+            Row::Algorithm(_, Measure::IkeKex, _) => counts.tally.coverage(Measure::IkeKex).records > 0,
             Row::Algorithm(_, measure, _) => self.setup.extended || !EXTENDED_ONLY.contains(&measure),
             Row::Quic => self.setup.extended,
             _ => true,
@@ -1573,7 +1585,7 @@ impl LiveStats {
             let mut title = Line::of(Style::Plain, " ".repeat(LEFT));
             title.0.extend(layer_heading(*number, name, self.gauge(*number, counts), glyphs).0);
             lines.push(title);
-            for row in rows.iter().copied().filter(|row| self.has(*row)) {
+            for row in rows.iter().copied().filter(|row| self.has(*row, counts)) {
                 let lane = self.lane(row, counts, &traffic, room, glyphs.dot);
                 let client = Line(lane.client);
                 let gap = LEFT.saturating_sub(client.len());
@@ -1685,7 +1697,7 @@ impl LiveStats {
         );
         let mut rows: Vec<[String; 4]> = Vec::new();
         for row in LAYERS.iter().flat_map(|(_, _, rows)| rows.iter().copied()) {
-            if matches!(row, Row::Sessions) || !self.has(row) {
+            if matches!(row, Row::Sessions) || !self.has(row, &counts) {
                 continue;
             }
             let Some(Observation { title, used, names, .. }) = self.observation(row, &counts) else { continue };
@@ -1994,7 +2006,7 @@ mod tests {
         assert!(find("Ethernet frames").ends_with("4.2k/4.2k ┃   4,200 frames · 4.2 MB · 20 without IP"));
         assert!(find("┃ test0 ").ends_with("0/s ┃   0.0 kbit/s · promiscuous on"));
         let settings = text[text.iter().position(|line| line.starts_with("Settings")).unwrap()..].join(" ");
-        assert!(settings.starts_with("Settings  PQC catalog 1296 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
+        assert!(settings.starts_with("Settings  PQC catalog 1299 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
@@ -2004,13 +2016,13 @@ mod tests {
     fn header_counts_catalog_ids_and_records_independently() {
         let view = stats(true);
         view.show(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
-        assert!(view.text(110)[1].ends_with("0 PQC records · 0/1296 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("0 PQC records · 0/1299 unique PQC identifiers used"));
         let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
         view.show(Kind::X509, cert);
-        assert!(view.text(110)[1].ends_with("1 PQC record · 1/1296 unique PQC identifier used"));
+        assert!(view.text(110)[1].ends_with("1 PQC record · 1/1299 unique PQC identifier used"));
         view.show(Kind::X509, cert);
         view.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
-        assert!(view.text(110)[1].ends_with("3 PQC records · 2/1296 unique PQC identifiers used"));
+        assert!(view.text(110)[1].ends_with("3 PQC records · 2/1299 unique PQC identifiers used"));
     }
 
     #[test]
@@ -2203,7 +2215,7 @@ mod tests {
         let text = replay.text(110);
         assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
         assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 1296 identifiers · replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 1299 identifiers · replay at 4x")), "{text:#?}");
         assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);

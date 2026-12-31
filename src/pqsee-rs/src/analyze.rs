@@ -36,6 +36,8 @@ pub enum Proto {
     /// The `dnssec` log of `pqsee capture --extended`. Only the extended
     /// analysis reads it.
     Dnssec,
+    /// The `ike` log, likewise.
+    Ike,
 }
 
 impl Proto {
@@ -45,6 +47,7 @@ impl Proto {
             Proto::Ssl => "ssl",
             Proto::X509 => "x509",
             Proto::Dnssec => "dnssec",
+            Proto::Ike => "ike",
         }
     }
 }
@@ -160,11 +163,11 @@ pub fn parse_boundary(text: &str) -> Result<Stamp, String> {
 }
 
 static ARCHIVE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
+    LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509|dnssec|ike)\.([0-9]{2})[:_]00[:_]00-([0-9]{2})[:_]00[:_]00\.log\.gz$").unwrap());
 
-/// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `dnssec` as in [`discover_logs`].
-pub fn has_archives(root: &Path, dnssec: bool) -> bool {
-    let counted = |name: &str| ARCHIVE.is_match(name) && (dnssec || !name.starts_with("dnssec."));
+/// Whether a folder `root/YYYY-MM-DD/` holds an hourly archive; `extended` as in [`discover_logs`].
+pub fn has_archives(root: &Path, extended: bool) -> bool {
+    let counted = |name: &str| ARCHIVE.is_match(name) && (extended || !["dnssec.", "ike."].iter().any(|kind| name.starts_with(kind)));
     let days = fs::read_dir(root).into_iter().flatten().flatten();
     days.filter(|day| iso_day(&day.file_name().to_string_lossy()).is_some() && day.path().is_dir()).any(|day| {
         match fs::read_dir(day.path()) {
@@ -180,8 +183,8 @@ pub fn discover(root: &Path, start: Option<Stamp>, end: Option<Stamp>) -> Result
     discover_logs(root, start, end, false)
 }
 
-/// As [`discover`]; `dnssec` adds the dnssec archives of `pqsee capture --extended`.
-pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnssec: bool) -> Result<Vec<Archive>, Failure> {
+/// As [`discover`]; `extended` adds the dnssec and ike archives of `pqsee capture --extended`.
+pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, extended: bool) -> Result<Vec<Archive>, Failure> {
     let mut candidates = Vec::new();
     for day_dir in fs::read_dir(root)? {
         let day_dir = day_dir?;
@@ -221,7 +224,7 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnss
     let mut archives = Vec::new();
     for (day_name, name, path) in candidates {
         let Some(c) = ARCHIVE.captures(&name) else { continue };
-        if &c[1] == "dnssec" && !dnssec {
+        if matches!(&c[1], "dnssec" | "ike") && !extended {
             continue;
         }
         let (year, month, day) = iso_day(&day_name).ok_or(Failure::General)?;
@@ -239,6 +242,7 @@ pub fn discover_logs(root: &Path, start: Option<Stamp>, end: Option<Stamp>, dnss
             "ssl" => Proto::Ssl,
             "ssh" => Proto::Ssh,
             "dnssec" => Proto::Dnssec,
+            "ike" => Proto::Ike,
             _ => Proto::X509,
         };
         let (size, mtime_ns) = file_state(&path)?;
@@ -517,7 +521,7 @@ pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, Su
         }
         Proto::Ssh => &["kex_alg", "host_key_alg"],
         Proto::X509 => &["certificate.key_alg", "certificate.sig_alg"],
-        Proto::Dnssec => return Some(Vec::new()),
+        Proto::Dnssec | Proto::Ike => return Some(Vec::new()),
     };
     let values = parse_row(line, &[fields[0], fields[1]]).ok()?;
     let mut verdicts = Vec::with_capacity(2);
@@ -600,7 +604,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                 }
                 *hist.entry(vec![kex, host_key]).or_default() += 1;
             }
-            Proto::Dnssec => {}
+            Proto::Dnssec | Proto::Ike => {}
             Proto::X509 => {
                 let [key_alg, sig_alg, key_type, curve, key_length, key_oid, sig_oid] = parse_row(
                     line,
@@ -758,10 +762,10 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
         }
         None => std::env::current_dir()?,
     };
-    let (dnssec, archives): (Vec<Archive>, Vec<Archive>) =
+    let (more, archives): (Vec<Archive>, Vec<Archive>) =
         discover_logs(&options.input, options.start, options.end, options.extended.is_some())?
             .into_iter()
-            .partition(|a| a.proto == Proto::Dnssec);
+            .partition(|a| matches!(a.proto, Proto::Dnssec | Proto::Ike));
     fs::create_dir_all(&parent)?;
     let scratch = tempfile::Builder::new().prefix("tmp").tempdir_in(&parent)?;
 
@@ -788,7 +792,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
     }
     let mut extended_summary = None;
     if let Some(catalog) = options.extended {
-        let mut all: Vec<&Archive> = archives.iter().chain(&dnssec).collect();
+        let mut all: Vec<&Archive> = archives.iter().chain(&more).collect();
         all.sort_by(|a, b| a.path.cmp(&b.path));
         let report = extended::run(&all, catalog, options.jobs)?;
         report.publish(&product)?;
@@ -798,7 +802,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
     println!(
         "Published aggregate CSVs in {}. Hourly archives analyzed: {}.",
         py_path_str(&output),
-        archives.len() + dnssec.len()
+        archives.len() + more.len()
     );
     let mut found = Counts::default();
     totals.values().for_each(|counts| found.merge(counts));

@@ -32,6 +32,10 @@ pub fn grease(code: u32) -> bool {
 
 /// A TLS code point that names a classical algorithm, or carries none.
 pub fn classical_code(protocol: Protocol, code: u32) -> bool {
+    // IKE has no GREASE values: those numbers are for private use.
+    if protocol == Protocol::IkeKe {
+        return code <= 34;
+    }
     if grease(code) {
         return true;
     }
@@ -56,6 +60,7 @@ pub fn private_use(protocol: Protocol, code: u32) -> bool {
         Protocol::TlsGroup => matches!(code, 0x01FC..=0x01FF | 0xFE00..=0xFEFF),
         Protocol::TlsSigscheme => matches!(code, 0xFE00..=0xFFFF),
         Protocol::DnssecAlg => matches!(code, 253 | 254),
+        Protocol::IkeKe => code >= 1024,
         _ => false,
     }
 }

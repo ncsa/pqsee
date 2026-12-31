@@ -131,7 +131,9 @@ fn damaged_captures_never_break_the_parser() {
     let seed = number("PQSEE_FUZZ_SEED").unwrap_or(1);
 
     let mut seeds = Vec::new();
-    captures(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/pqc-pcaps"), &mut seeds);
+    for folder in ["pqc-pcaps", "ikev2-pcaps"] {
+        captures(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data").join(folder), &mut seeds);
+    }
     seeds.sort();
     seeds.retain(|path| std::fs::read(path).unwrap().starts_with(&[0xd4, 0xc3, 0xb2, 0xa1]));
     assert!(seeds.len() > 100, "found {} sample captures", seeds.len());

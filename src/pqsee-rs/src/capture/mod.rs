@@ -11,6 +11,7 @@
 
 pub mod decode;
 mod dns;
+pub(crate) mod ike;
 pub mod dtoa;
 pub mod live;
 pub mod livestats;
@@ -259,7 +260,7 @@ pub struct Summary {
 
 impl fmt::Display for Summary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let [ssl, ssh, x509, dnssec] = [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec].map(|kind| self.records.of(kind));
+        let [ssl, ssh, x509, dnssec, ike] = [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike].map(|kind| self.records.of(kind));
         let udp = if self.udp_datagrams > 0 { format!(", {} UDP", self.udp_datagrams) } else { String::new() };
         let fragments = if self.fragments > 0 {
             format!(", {} IP fragments into {} datagrams", self.fragments, self.reassembled)
@@ -267,11 +268,12 @@ impl fmt::Display for Summary {
             String::new()
         };
         let dnssec = if dnssec > 0 { format!(", {dnssec} dnssec") } else { String::new() };
+        let ike = if ike > 0 { format!(", {ike} ike") } else { String::new() };
         let outside = if self.outside > 0 { format!(", {} of them outside --cidr and skipped", self.outside) } else { String::new() };
         write!(
             f,
             "{} packets ({} TCP{udp}, {} tunneled{fragments}, {} other){outside}, {} connections; \
-             wrote {ssl} ssl, {ssh} ssh{dnssec} and {x509} x509 records to {} hourly files",
+             wrote {ssl} ssl, {ssh} ssh{dnssec}{ike} and {x509} x509 records to {} hourly files",
             self.packets,
             self.tcp_segments,
             self.tunneled,
@@ -289,6 +291,7 @@ impl Kind {
             Kind::Ssh => "ssh",
             Kind::X509 => "x509",
             Kind::Dnssec => "dnssec",
+            Kind::Ike => "ike",
         }
     }
 }
@@ -468,11 +471,11 @@ fn without_gz(path: &Path) -> PathBuf {
 pub const NOT_JSON_LOGS: &str = "Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).";
 
 /// Zeek's unrotated logs directly inside `dir`: `ssl.log`, `ssh.log` and `x509.log` (and the
-/// `dnssec.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
-fn plain_logs(dir: &Path, dnssec: bool) -> Vec<(Kind, PathBuf)> {
+/// `dnssec.log` and `ike.log` that `pqsee capture --extended` adds), plain or gzip-compressed.
+fn plain_logs(dir: &Path, extended: bool) -> Vec<(Kind, PathBuf)> {
     let mut found = Vec::new();
-    for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec] {
-        if kind == Kind::Dnssec && !dnssec {
+    for kind in [Kind::Ssl, Kind::Ssh, Kind::X509, Kind::Dnssec, Kind::Ike] {
+        if matches!(kind, Kind::Dnssec | Kind::Ike) && !extended {
             continue;
         }
         for suffix in ["log", "log.gz"] {
@@ -486,18 +489,18 @@ fn plain_logs(dir: &Path, dnssec: bool) -> Vec<(Kind, PathBuf)> {
 }
 
 /// Whether `dir` holds logs as a running Zeek, or `zeek -r`, writes them, before rotation.
-/// `dnssec`: a dnssec.log counts too, as with `--extended`.
-pub fn has_plain_logs(dir: &Path, dnssec: bool) -> bool {
-    !plain_logs(dir, dnssec).is_empty()
+/// `extended`: a dnssec.log and an ike.log count too, as with `--extended`.
+pub fn has_plain_logs(dir: &Path, extended: bool) -> bool {
+    !plain_logs(dir, extended).is_empty()
 }
 
 /// Regroups the unrotated JSON logs in `dir` into hourly archives below `output`, each record
 /// in the UTC hour of its `ts`, and returns how many records it wrote.
-pub fn archive_plain_logs(dir: &Path, output: &Path, dnssec: bool) -> io::Result<u64> {
+pub fn archive_plain_logs(dir: &Path, output: &Path, extended: bool) -> io::Result<u64> {
     use std::io::BufRead;
     let mut writer = writer::HourlyWriter::new(output);
     let mut records = Ledger::new();
-    for (kind, path) in crate::gz::without_copies(plain_logs(dir, dnssec), |(_, path)| path, |(kind, _)| kind.name()) {
+    for (kind, path) in crate::gz::without_copies(plain_logs(dir, extended), |(_, path)| path, |(kind, _)| kind.name()) {
         let mut number = 0;
         let mut visit = |line: &[u8]| -> io::Result<()> {
             number += 1;
@@ -687,6 +690,7 @@ struct Observer {
     table: tcp::Table,
     quic: udp::QuicTable,
     dns: dns::DnsUdp,
+    ike: ike::IkeTable,
 }
 
 impl Observer {
@@ -698,7 +702,7 @@ impl Observer {
         let mut quic = udp::QuicTable::new(options.zeek, options.features, limit);
         (table.salt, quic.salt) = (salt, salt);
         let dns = dns::DnsUdp { salt, ..Default::default() };
-        Observer { decoder: decode::PacketDecoder::with_memory(true, options.lite), table, quic, dns }
+        Observer { decoder: decode::PacketDecoder::with_memory(true, options.lite), table, quic, dns, ike: ike::IkeTable::new(limit, salt) }
     }
 
     fn advance(&mut self, ts: f64, sink: &mut Sink) -> io::Result<()> {
@@ -885,6 +889,8 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut second = f64::NEG_INFINITY;
     // Bytes of DNS datagrams handed to the DNSSEC parser.
     let mut dns_parsed = 0u64;
+    // The same for IKE.
+    let mut ike_parsed = 0u64;
     // Packets outside the --cidr networks.
     let mut outside = 0u64;
     let only = options.only.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
@@ -954,7 +960,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 other.advance(ts, &mut sink)?;
             }
         }
-        let Observer { decoder, table, quic, dns } = &mut observers[chain];
+        let Observer { decoder, table, quic, dns, ike } = &mut observers[chain];
         // The counts cover the packets of all observers.
         decoder.counters = counters;
         if let Some(pace) = &mut pace {
@@ -979,6 +985,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     quic.advance(ts, &mut sink)?;
                     dns_parsed += segment.payload.len() as u64;
                     dns.datagram(ts, &segment, &mut sink)?;
+                } else if extended && ike.datagram(ts, &segment, &mut sink)? {
+                    quic.advance(ts, &mut sink)?;
+                    ike_parsed += segment.payload.len() as u64;
                 } else {
                     quic.packet(ts, &segment, &mut sink)?;
                 }
@@ -1023,9 +1032,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     summary.reassembled = counters.reassembled;
     summary.undecoded = counters.undecoded;
     summary.bytes = counters.bytes;
-    summary.parsed_bytes = dns_parsed;
-    for Observer { table, quic, .. } in &observers {
-        summary.connections += table.connections() + quic.connections();
+    summary.parsed_bytes = dns_parsed + ike_parsed;
+    for Observer { table, quic, ike, .. } in &observers {
+        summary.connections += table.connections() + quic.connections() + ike.negotiations();
         summary.parsed_bytes += table.parsed() + quic.parsed();
         let (evicted, cut) = table.shed();
         summary.closed_early += evicted + quic.evicted();
