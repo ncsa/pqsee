@@ -1207,7 +1207,12 @@ impl LiveStats {
             }
             Kind::X509 => {
                 note(Measure::CertSignature, text("certificate.sig_alg").or_else(|| text("pqsee.sig_alg_oid")));
+                // The curve of an elliptic curve key decides its transition priority.
+                let curve = text("certificate.curve").filter(|_| text("certificate.key_alg").as_deref() == Some("id-ecPublicKey"));
                 note(Measure::CertKey, text("certificate.key_alg"));
+                if let (Some(curve), Some((_, name, _))) = (curve, seen.last_mut().filter(|(slot, ..)| *slot == Slot::Measure(Measure::CertKey))) {
+                    *name = printable(&format!("{name} {curve}"));
+                }
             }
             Kind::Dnssec => {
                 let measure = match text("rrtype").as_deref() {

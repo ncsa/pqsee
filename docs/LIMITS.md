@@ -250,9 +250,18 @@ Contribute from a mirror port only with permission to share a summary of that
 network's traffic. With `--cidr`, the report covers only the listed networks,
 but its `packets` and `bytes` still count everything the interface carried.
 
+## Protocols that PQSee does not read
+
+PQSee reads TLS, QUIC, SSH and DNSSEC. It does not read the key exchanges of
+VPNs that use IKE/IPsec or WireGuard, so it cannot find IKE groups 22, 23 and
+24, which the U.S. guidance of December 30, 2026 says to mitigate immediately.
+It does not detect pairing-based cryptography either. Check VPN gateways by
+their configuration.
+
 ## Not done
 
 - Spreading packet analysis across cores.
 - A setting for the ring size.
 - A kernel filter that skips connections already classified.
 - Putting stripped VLAN tags back into the capture.
+- A parser for IKE, the key exchange of IPsec.

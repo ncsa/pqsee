@@ -1,0 +1,315 @@
+//! The transition priority of an algorithm, from the U.S. guidance of December 30, 2026.
+//!
+//! The priority is separate from the PQC counts, which it never changes. The rules
+//! for traditional algorithms are in `data/transition-rules.csv`; what is
+//! post-quantum comes from the label catalog and `data/pqc-identifiers.csv`.
+
+use std::sync::LazyLock;
+
+use crate::catalog::{CATALOG, FAILED, MISSING, UNLISTED};
+use crate::identifiers::{Catalog, Identifier, Protocol};
+use crate::json::Val;
+
+/// The date of the guidance behind the rules. NIST revises its dates.
+pub const RULES_DATE: &str = "2026-12-30";
+
+/// What PQSee does not read, for the printed summary.
+pub const NOT_CHECKED: &str = "PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-based cryptography.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Priority {
+    /// Disallowed now, or named as most vulnerable.
+    Immediate,
+    /// Deprecated now and disallowed after 2027.
+    Quick,
+    /// Acceptable through 2028.
+    After2028,
+    /// The record lacks the key size or curve that decides, or no rule lists the algorithm.
+    Undetermined,
+    /// Post-quantum or hybrid, without an algorithm that NIST has standardized.
+    PqcNotNist,
+    Pqc,
+}
+
+impl Priority {
+    pub const ALL: [Priority; 6] =
+        [Priority::Immediate, Priority::Quick, Priority::After2028, Priority::Undetermined, Priority::PqcNotNist, Priority::Pqc];
+
+    /// The value in CSVs.
+    pub fn name(self) -> &'static str {
+        match self {
+            Priority::Immediate => "mitigate-immediately",
+            Priority::Quick => "transition-quickly",
+            Priority::After2028 => "deprecated-after-2028",
+            Priority::Undetermined => "not-determined",
+            Priority::PqcNotNist => "post-quantum-not-nist",
+            Priority::Pqc => "post-quantum",
+        }
+    }
+
+    /// The words in the printed summary.
+    pub fn title(self) -> &'static str {
+        match self {
+            Priority::Immediate => "Mitigate immediately",
+            Priority::Quick => "Transition quickly",
+            Priority::After2028 => "Deprecated after 2028",
+            Priority::Undetermined => "Not determined",
+            Priority::PqcNotNist => "PQC, not a NIST standard",
+            Priority::Pqc => "Post-quantum",
+        }
+    }
+
+    /// At most 10 characters, for the columns of the live view.
+    pub fn short(self) -> &'static str {
+        match self {
+            Priority::Immediate => "immediate",
+            Priority::Quick => "quickly",
+            Priority::After2028 => "after 2028",
+            Priority::Undetermined => "?",
+            Priority::PqcNotNist => "not NIST",
+            Priority::Pqc => "-",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Priority> {
+        Priority::ALL.into_iter().find(|p| p.name() == text)
+    }
+}
+
+struct Rule {
+    field: &'static str,
+    /// The name, with `*` for any text.
+    name: &'static str,
+    priority: Priority,
+}
+
+static RULES: LazyLock<Vec<Rule>> = LazyLock::new(|| {
+    let rows = include_str!("../data/transition-rules.csv").lines().filter(|line| !line.starts_with('#') && !line.is_empty());
+    rows.skip(1)
+        .map(|line| {
+            let mut cells = line.split(',');
+            let mut cell = || cells.next().expect("four columns");
+            let (field, name) = (cell(), cell());
+            Rule { field, name, priority: Priority::parse(cell()).expect("a known priority") }
+        })
+        .collect()
+});
+
+fn matches(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = text.strip_prefix(first) else { return false };
+    if !pattern.contains('*') {
+        return rest.is_empty();
+    }
+    let mut parts: Vec<&str> = parts.collect();
+    let last = parts.pop().unwrap_or("");
+    for part in parts {
+        let Some(at) = rest.find(part) else { return false };
+        rest = &rest[at + part.len()..];
+    }
+    rest.ends_with(last)
+}
+
+fn rule(field: &str, value: &str) -> Option<&'static Rule> {
+    RULES.iter().find(|rule| rule.field == field && matches(rule.name, value))
+}
+
+/// An algorithm as reports may print it: a name of the rules or the catalogs, never the text of a log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Verdict {
+    pub priority: Priority,
+    pub label: &'static str,
+}
+
+fn endorsed(id: &Identifier) -> Priority {
+    if id.endorsed_by.iter().any(|program| program == "NIST") { Priority::Pqc } else { Priority::PqcNotNist }
+}
+
+fn catalogued(field: &str, value: &str) -> Option<&'static Identifier> {
+    let catalog = Catalog::builtin();
+    let id = match field {
+        "curve" => match value.strip_prefix("unknown-") {
+            Some(code) => catalog.code(Protocol::TlsGroup, code.parse().ok()?),
+            None => catalog.name(Protocol::TlsGroup, value),
+        },
+        "kex_alg" => catalog.name(Protocol::SshKex, value),
+        "host_key_alg" => catalog.name(Protocol::SshHostkey, value),
+        "certificate.key_alg" | "certificate.sig_alg" => {
+            catalog.oid(value).or_else(|| catalog.name(Protocol::X509Oid, value))
+        }
+        _ => None,
+    };
+    id.filter(|id| id.is_post_quantum())
+}
+
+/// The verdict on a logged algorithm name, or `None` where the record names none.
+pub fn classify(field: &str, value: &str) -> Option<Verdict> {
+    if value.is_empty() || value == "-" || value == MISSING || value == FAILED {
+        return None;
+    }
+    if let Some(id) = catalogued(field, value) {
+        return Some(Verdict { priority: endorsed(id), label: &id.name });
+    }
+    let listed = CATALOG.field(field).and_then(|labels| labels.get_key_value(value));
+    if let Some((label, true)) = listed {
+        // The labels that the identifier catalog lacks: aliases of the NIST signatures, and others.
+        let low = label.to_lowercase();
+        let nist = ["mldsa", "ml-dsa", "slh-dsa", "ml-kem", "mlkem"].iter().any(|name| low.contains(name));
+        return Some(Verdict { priority: if nist { Priority::Pqc } else { Priority::PqcNotNist }, label });
+    }
+    Some(match rule(field, value) {
+        Some(rule) => Verdict { priority: rule.priority, label: listed.map_or(rule.name, |(label, _)| *label) },
+        None => Verdict { priority: Priority::Undetermined, label: UNLISTED },
+    })
+}
+
+/// The verdict on a certificate's public key. The curve or the key size decides,
+/// and `certificate.key_alg` alone shows neither.
+pub fn certificate_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<Verdict> {
+    let verdict = |priority, label| Some(Verdict { priority, label });
+    match key_alg {
+        "id-ecPublicKey" => match (curve, bits) {
+            _ if key_type == "SM2" => verdict(Priority::Quick, "EC SM2"),
+            ("prime256v1" | "secp256r1", _) => verdict(Priority::Quick, "EC P-256"),
+            ("secp384r1", _) => verdict(Priority::After2028, "EC P-384"),
+            ("secp521r1", _) => verdict(Priority::After2028, "EC P-521"),
+            // NIST disallows curves with an order under 224 bits.
+            (_, Some(bits)) if bits > 0 && bits < 224 => verdict(Priority::Immediate, "EC under 224 bits"),
+            ("", _) => verdict(Priority::Undetermined, "EC, curve not logged"),
+            _ => verdict(Priority::Quick, "EC, other curve"),
+        },
+        "rsaEncryption" | "rsassaPss" => match bits {
+            Some(bits) if bits >= 2048 => verdict(Priority::After2028, "RSA 2048 bits or more"),
+            Some(bits) if bits > 0 => verdict(Priority::Immediate, "RSA under 2048 bits"),
+            _ => verdict(Priority::Undetermined, "RSA, size not logged"),
+        },
+        "ED25519" => verdict(Priority::Quick, "Ed25519"),
+        "ED448" => verdict(Priority::Quick, "Ed448"),
+        _ if key_type == "dsa" || key_alg.starts_with("dsaEncryption") => verdict(Priority::Immediate, "DSA"),
+        _ => classify("certificate.key_alg", key_alg),
+    }
+}
+
+/// As [`certificate_key`], from the fields of an x509 log record.
+pub fn certificate_key_fields(fields: &[Option<Val>; 4]) -> Option<Verdict> {
+    let text = |i: usize| fields[i].as_ref().and_then(Val::as_str).unwrap_or("");
+    certificate_key(text(0), text(1), text(2), fields[3].as_ref().and_then(Val::as_int))
+}
+
+/// The priority of a name that the live view shows, whichever protocol it is from.
+pub fn of_name(name: &str) -> Option<Priority> {
+    const FIELDS: [&str; 5] = ["curve", "kex_alg", "host_key_alg", "certificate.sig_alg", "dnssec"];
+    if let Some(id) = FIELDS.iter().find_map(|field| catalogued(field, name)) {
+        return Some(endorsed(id));
+    }
+    if let Some(curve) = name.strip_prefix("id-ecPublicKey ") {
+        return certificate_key("id-ecPublicKey", "", curve, None).map(|v| v.priority);
+    }
+    match name {
+        "ed25519" | "ed448" => Some(Priority::Quick),
+        _ => FIELDS.iter().find_map(|field| rule(field, name)).map(|rule| rule.priority),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn of(field: &str, value: &str) -> &'static str {
+        classify(field, value).map_or("none", |v| v.priority.name())
+    }
+
+    #[test]
+    fn traditional_algorithms_follow_the_guidance() {
+        for (field, value, priority) in [
+            ("curve", "x25519", "transition-quickly"),
+            ("curve", "secp256r1", "transition-quickly"),
+            ("curve", "secp384r1", "deprecated-after-2028"),
+            ("curve", "ffdhe2048", "deprecated-after-2028"),
+            ("curve", "secp192r1", "mitigate-immediately"),
+            ("curve", "sect163k1", "mitigate-immediately"),
+            ("curve", "sect571r1", "transition-quickly"),
+            ("kex_alg", "curve25519-sha256@libssh.org", "transition-quickly"),
+            ("kex_alg", "diffie-hellman-group1-sha1", "mitigate-immediately"),
+            ("kex_alg", "diffie-hellman-group14-sha256", "deprecated-after-2028"),
+            ("kex_alg", "diffie-hellman-group-exchange-sha256", "not-determined"),
+            ("host_key_alg", "ssh-dss", "mitigate-immediately"),
+            ("host_key_alg", "ssh-ed25519-cert-v01@openssh.com", "transition-quickly"),
+            ("host_key_alg", "ecdsa-sha2-nistp521", "deprecated-after-2028"),
+            ("host_key_alg", "rsa-sha2-512", "not-determined"),
+            ("certificate.sig_alg", "dsa_with_SHA256", "mitigate-immediately"),
+            ("certificate.sig_alg", "sha256WithRSAEncryption", "not-determined"),
+        ] {
+            assert_eq!(of(field, value), priority, "{field} {value}");
+        }
+        assert_eq!(of("curve", "-"), "none");
+        assert_eq!(of("kex_alg", FAILED), "none");
+    }
+
+    #[test]
+    fn hybrids_need_a_nist_component() {
+        for (field, value) in [
+            ("curve", "X25519MLKEM768"),
+            ("curve", "unknown-4588"),
+            ("kex_alg", "mlkem768x25519-sha256"),
+            ("host_key_alg", "ssh-mldsa44-ed25519@openssh.com"),
+            ("certificate.sig_alg", "ML-DSA-65"),
+        ] {
+            assert_eq!(of(field, value), "post-quantum", "{value}");
+        }
+        for (field, value) in [
+            ("kex_alg", "sntrup761x25519-sha512@openssh.com"),
+            ("kex_alg", "sntrup761x25519-sha512"),
+            ("curve", "X25519Kyber768Draft00"),
+            ("curve", "CECPQ2"),
+            ("host_key_alg", "ssh-falcon512"),
+        ] {
+            assert_eq!(of(field, value), "post-quantum-not-nist", "{value}");
+        }
+    }
+
+    /// The priority never contradicts the PQC counts.
+    #[test]
+    fn labels_agree_with_the_pqc_catalog() {
+        for field in crate::catalog::FIELDS.into_iter().filter(|f| !["version", "cipher", "cipher_alg", "certificate.key_alg"].contains(f)) {
+            for (label, pqc) in CATALOG.field(field).unwrap() {
+                let verdict = classify(field, label).unwrap();
+                assert_eq!(*pqc, matches!(verdict.priority, Priority::Pqc | Priority::PqcNotNist), "{field} {label}");
+                assert_ne!(verdict.label, UNLISTED, "{field} {label} has no rule");
+            }
+        }
+    }
+
+    #[test]
+    fn certificate_keys_split_by_curve_and_size() {
+        let of = |alg, kind, curve, bits| certificate_key(alg, kind, curve, bits).map(|v| (v.priority, v.label));
+        assert_eq!(of("id-ecPublicKey", "ecdsa", "prime256v1", Some(256)), Some((Priority::Quick, "EC P-256")));
+        assert_eq!(of("id-ecPublicKey", "ecdsa", "secp384r1", Some(384)), Some((Priority::After2028, "EC P-384")));
+        assert_eq!(of("id-ecPublicKey", "ecdsa", "prime192v1", Some(192)), Some((Priority::Immediate, "EC under 224 bits")));
+        assert_eq!(of("id-ecPublicKey", "ecdsa", "brainpoolP384r1", Some(384)), Some((Priority::Quick, "EC, other curve")));
+        assert_eq!(of("id-ecPublicKey", "", "", None), Some((Priority::Undetermined, "EC, curve not logged")));
+        assert_eq!(of("rsaEncryption", "rsa", "", Some(2048)), Some((Priority::After2028, "RSA 2048 bits or more")));
+        assert_eq!(of("rsaEncryption", "rsa", "", Some(1024)), Some((Priority::Immediate, "RSA under 2048 bits")));
+        assert_eq!(of("dsaEncryption", "dsa", "", Some(2048)), Some((Priority::Immediate, "DSA")));
+        assert_eq!(of("ML-DSA-65", "", "", None).map(|v| v.0), Some(Priority::Pqc));
+        assert_eq!(of("", "", "", None), None);
+    }
+
+    /// Text from a log never becomes a label.
+    #[test]
+    fn labels_come_from_the_tables() {
+        assert_eq!(classify("kex_alg", "secret-name@example.org").unwrap().label, UNLISTED);
+        assert_eq!(classify("host_key_alg", "ssh-dss-cert-v01@example.org").unwrap().label, "ssh-dss*");
+        assert_eq!(certificate_key("id-ecPublicKey", "ecdsa", "private-curve", Some(256)).unwrap().label, "EC, other curve");
+    }
+
+    #[test]
+    fn rules_are_well_formed() {
+        assert!(RULES.iter().all(|r| !matches!(r.priority, Priority::Pqc | Priority::PqcNotNist)));
+        assert!(Priority::ALL.iter().all(|p| p.short().len() <= 10));
+        let text = include_str!("../data/transition-rules.csv");
+        assert!(text.lines().filter(|l| !l.starts_with('#')).skip(1).all(|l| l.split(',').count() == 4 && l.split(',').all(|c| !c.is_empty())));
+        assert!(matches("sha*WithRSA*", "sha256WithRSAEncryption") && !matches("dsa", "dsaX") && !matches("ssh-dss*", "ssh-rsa"));
+    }
+}

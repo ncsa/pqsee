@@ -1,0 +1,87 @@
+# Transition priority of traditional public-key algorithms, from U.S. guidance of December 30, 2026.
+# NIST = Cryptographic Algorithm Transitions, https://csrc.nist.gov/projects/crypto-transitions/timelines
+# USG = joint statement of ODNI, ONCD, NSA, CISA and NIST,
+#   https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography
+# NIST revises these dates. Check both pages, then change RULES_DATE in src/transition.rs with this file.
+# priority: mitigate-immediately = disallowed now, or named "most vulnerable" by USG.
+#   transition-quickly = deprecated now and disallowed after 2027 (NIST), or named by USG.
+#   deprecated-after-2028 = acceptable through 2028 (NIST).
+#   not-determined = the record does not show the size or the curve that decides.
+# Where the two sources differ, the earlier date applies. Ed448 is one: NIST accepts it through 2028, and USG
+# lists prime-field curves other than P-384 and P-521. X25519 and X448 are covered by the USG wording; NIST does not list them.
+# A trailing `*` in name matches any ending. The first matching row applies. Post-quantum algorithms come from pqc-identifiers.csv.
+field,name,priority,source
+curve,x25519,transition-quickly,USG
+curve,x448,transition-quickly,USG
+curve,secp256r1,transition-quickly,NIST;USG
+curve,secp256k1,transition-quickly,USG
+curve,secp384r1,deprecated-after-2028,NIST
+curve,secp521r1,deprecated-after-2028,NIST
+curve,secp224*,transition-quickly,NIST;USG
+curve,secp192*,mitigate-immediately,NIST
+curve,secp160*,mitigate-immediately,NIST
+curve,sect163*,mitigate-immediately,NIST
+curve,sect193*,mitigate-immediately,NIST
+curve,sect*,transition-quickly,NIST
+curve,brainpool*,transition-quickly,USG
+curve,curveSM2,transition-quickly,USG
+curve,GC256*,transition-quickly,USG
+curve,GC512*,transition-quickly,USG
+curve,ffdhe*,deprecated-after-2028,NIST
+kex_alg,curve25519-sha256*,transition-quickly,USG
+kex_alg,curve448-sha512,transition-quickly,USG
+kex_alg,ecdh-sha2-nistp256,transition-quickly,NIST;USG
+kex_alg,ecdh-sha2-nistp384,deprecated-after-2028,NIST
+kex_alg,ecdh-sha2-nistp521,deprecated-after-2028,NIST
+kex_alg,sm2-sm3,transition-quickly,USG
+kex_alg,diffie-hellman-group1-sha1,mitigate-immediately,NIST
+kex_alg,diffie-hellman-group14-*,deprecated-after-2028,NIST
+kex_alg,diffie-hellman-group15-*,deprecated-after-2028,NIST
+kex_alg,diffie-hellman-group16-*,deprecated-after-2028,NIST
+kex_alg,diffie-hellman-group17-*,deprecated-after-2028,NIST
+kex_alg,diffie-hellman-group18-*,deprecated-after-2028,NIST
+kex_alg,diffie-hellman-group-exchange-*,not-determined,NIST
+kex_alg,gss-group1-*,mitigate-immediately,NIST
+kex_alg,gss-group14-*,deprecated-after-2028,NIST
+kex_alg,gss-group15-*,deprecated-after-2028,NIST
+kex_alg,gss-group16-*,deprecated-after-2028,NIST
+kex_alg,gss-group17-*,deprecated-after-2028,NIST
+kex_alg,gss-group18-*,deprecated-after-2028,NIST
+kex_alg,gss-nistp256-*,transition-quickly,NIST;USG
+kex_alg,gss-nistp384-*,deprecated-after-2028,NIST
+kex_alg,gss-nistp521-*,deprecated-after-2028,NIST
+kex_alg,gss-curve25519-*,transition-quickly,USG
+kex_alg,gss-curve448-*,transition-quickly,USG
+kex_alg,gss-gex-*,not-determined,NIST
+kex_alg,rsa1024-sha1,mitigate-immediately,NIST
+kex_alg,rsa2048-sha256,deprecated-after-2028,NIST
+host_key_alg,ssh-dss*,mitigate-immediately,NIST;USG
+host_key_alg,x509v3-ssh-dss*,mitigate-immediately,NIST;USG
+host_key_alg,ssh-ed25519*,transition-quickly,NIST;USG
+host_key_alg,sk-ssh-ed25519*,transition-quickly,NIST;USG
+host_key_alg,ssh-ed448*,transition-quickly,USG
+host_key_alg,ecdsa-sha2-nistp256*,transition-quickly,NIST;USG
+host_key_alg,sk-ecdsa-sha2-nistp256*,transition-quickly,NIST;USG
+host_key_alg,webauthn-sk-ecdsa-sha2-nistp256*,transition-quickly,NIST;USG
+host_key_alg,x509v3-ecdsa-sha2-nistp256*,transition-quickly,NIST;USG
+host_key_alg,ecdsa-sha2-nistp384*,deprecated-after-2028,NIST
+host_key_alg,ecdsa-sha2-nistp521*,deprecated-after-2028,NIST
+host_key_alg,x509v3-ecdsa-sha2-nistp384*,deprecated-after-2028,NIST
+host_key_alg,x509v3-ecdsa-sha2-nistp521*,deprecated-after-2028,NIST
+host_key_alg,sm2,transition-quickly,USG
+host_key_alg,ssh-rsa*,not-determined,NIST
+host_key_alg,rsa-sha2-*,not-determined,NIST
+host_key_alg,x509v3-ssh-rsa*,not-determined,NIST
+host_key_alg,x509v3-rsa2048-sha256,deprecated-after-2028,NIST
+certificate.sig_alg,dsa*,mitigate-immediately,NIST;USG
+certificate.sig_alg,ED25519,transition-quickly,NIST;USG
+certificate.sig_alg,ED448,transition-quickly,USG
+certificate.sig_alg,SM2-with-SM3,transition-quickly,USG
+certificate.sig_alg,ecdsa-with-*,not-determined,NIST
+certificate.sig_alg,rsassaPss,not-determined,NIST
+certificate.sig_alg,sha*WithRSA*,not-determined,NIST
+certificate.sig_alg,md5WithRSAEncryption,not-determined,NIST
+dnssec,DSA*,mitigate-immediately,NIST;USG
+dnssec,ECDSAP256SHA256,transition-quickly,NIST;USG
+dnssec,ECDSAP384SHA384,deprecated-after-2028,NIST
+dnssec,RSA*,not-determined,NIST

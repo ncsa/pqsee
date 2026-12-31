@@ -8,7 +8,7 @@ repository = "https://github.com/ncsa/pqsee"
 readme = "README.md"
 keywords = ["post-quantum", "pqc", "tls", "quic", "ml-kem"]
 categories = ["command-line-utilities", "network-programming", "cryptography"]
-include = ["src/**/*.rs", "data/pqc-identifiers.csv", "data/pqc-sizes.csv", "data/community-classical.csv", "Cargo.lock", "README.md", "LICENSE"]
+include = ["src/**/*.rs", "data/pqc-identifiers.csv", "data/pqc-sizes.csv", "data/community-classical.csv", "data/transition-rules.csv", "Cargo.lock", "README.md", "LICENSE"]
 publish = ["crates-io"]
 
 [[bin]]

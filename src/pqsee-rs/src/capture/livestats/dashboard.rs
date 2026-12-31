@@ -8,6 +8,7 @@
 //! counters. Key presses and resizes only redraw them.
 use super::*;
 use crate::extended::{CatalogCounts, SovereignPqc};
+use crate::transition::{self, Priority};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
@@ -61,6 +62,8 @@ const PROTOCOL: usize = 6;
 const CLIENT: usize = 17;
 const CHOICE: usize = 19;
 const ACTION: usize = 8;
+/// The transition priority of the server's choice, on wide terminals.
+const PRIORITY: usize = 11;
 
 type Cells = Vec<(char, Style)>;
 
@@ -221,6 +224,15 @@ impl Columns {
 
     fn algorithm_width(self) -> usize {
         self.name + 1 + COUNT
+    }
+}
+
+/// The transition priority of an algorithm, for the details and the upgrade targets.
+fn priority(name: &str) -> (Style, &'static str) {
+    match transition::of_name(name) {
+        None | Some(Priority::Undetermined | Priority::Pqc) => (Style::Dim, ""),
+        Some(p @ (Priority::Immediate | Priority::Quick)) => (Style::Warn, p.short()),
+        Some(p) => (Style::Dim, p.short()),
     }
 }
 
@@ -859,7 +871,8 @@ impl Dashboard {
                     share(*count, m.used.1),
                     ratio((*count, m.used.1))
                 );
-                let line = fitted(left, name_width).add(Style::Plain, right);
+                let (style, priority) = priority(name);
+                let line = fitted(left, name_width).add(Style::Plain, right).add(style, format!("  {priority}"));
                 fitted(line, inner)
             })
             .collect();
@@ -1294,14 +1307,18 @@ impl Dashboard {
     /// the client offered PQC, the client when it offered none.
     fn target_lines(&self, rows: usize, width: usize) -> Vec<Line> {
         let client = if width >= 64 { CLIENT } else { 0 };
-        let destination = width.saturating_sub(PROTOCOL + client + CHOICE + ACTION + COUNT + 1).max(1);
+        let wide = if width >= 90 { PRIORITY } else { 0 };
+        let destination = width.saturating_sub(PROTOCOL + client + CHOICE + wide + ACTION + COUNT + 1).max(1);
         let mut lines = Vec::with_capacity(rows);
         let mut header = Line::of(Style::Dim, fit("SERVER", destination)).add(Style::Dim, fit(" PROTO", PROTOCOL));
         if client > 0 {
             header = header.add(Style::Dim, fit(" CLIENT OFFERED", client));
         }
+        header = header.add(Style::Dim, fit(" SERVER CHOSE", CHOICE));
+        if wide > 0 {
+            header = header.add(Style::Dim, fit(" PRIORITY", wide));
+        }
         header = header
-            .add(Style::Dim, fit(" SERVER CHOSE", CHOICE))
             .add(Style::Dim, fit(" UPGRADE", ACTION))
             .add(Style::Dim, format!(" {:>COUNT$}", "COUNT"));
         lines.push(header);
@@ -1331,7 +1348,12 @@ impl Dashboard {
                 Action::Ok => (Style::Good, "none"),
             };
             line = line
-                .add(chose, format!(" {}", fit(&clip(&key.chosen, CHOICE - 1), CHOICE - 1)))
+                .add(chose, format!(" {}", fit(&clip(&key.chosen, CHOICE - 1), CHOICE - 1)));
+            if wide > 0 {
+                let (style, text) = priority(&key.chosen);
+                line = line.add(style, format!(" {}", fit(text, wide - 1)));
+            }
+            line = line
                 .add(style, format!(" {}", fit(action, ACTION - 1)))
                 .add(Style::Plain, format!(" {:>COUNT$}", compact(target.records)));
             lines.push(line);
@@ -2544,6 +2566,35 @@ mod tests {
         let line = events.lines().find(|line| line.contains("pq.example.net")).expect(&events);
         let at = |text: &str| line.find(text).expect(line);
         assert!(at("--:--:--") < at("pq.example.net:443") && at("pq.example.net:443") < at("Hybrid KEM"), "{line}");
+    }
+
+    #[test]
+    fn details_and_targets_show_the_transition_priority() {
+        let mut stats = stats(false);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        for (curve, server) in [("x25519", "a.example"), ("secp384r1", "b.example"), ("X25519MLKEM768", "c.example")] {
+            stats.record(Kind::Ssl, &format!(r#"{{"curve":"{curve}","server_name":"{server}","id.resp_p":443}}"#));
+        }
+        for curve in ["prime256v1", "secp384r1"] {
+            stats.record(Kind::X509, &format!(r#"{{"certificate.key_alg":"id-ecPublicKey","certificate.curve":"{curve}","certificate.sig_alg":"ecdsa-with-SHA256"}}"#));
+        }
+        assert_eq!(priority("sntrup761x25519-sha512@openssh.com").1, "not NIST");
+        assert_eq!(priority("id-ecPublicKey prime256v1").1, "quickly");
+        assert_eq!(priority("id-ecPublicKey secp384r1").1, "after 2028");
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        view.key(Key::ToggleDetail);
+        for width in [80, 110] {
+            let lines = screen(&view, width, 34);
+            assert!(row(&lines, "] x25519").contains("quickly"), "{}", lines.join("\n"));
+            assert!(row(&lines, "] secp384r1").contains("after 2028"));
+        }
+        view.key(Key::ToggleDetail);
+        view.key(Key::Targets);
+        let lines = screen(&view, 111, 40);
+        assert!(row(&lines, "SERVER ").contains("PRIORITY"), "{}", lines.join("\n"));
+        assert!(row(&lines, "a.example").contains("quickly") && row(&lines, "b.example").contains("after 2028"));
+        assert!(lines.iter().all(|line| line.chars().count() <= 110));
     }
 
     #[test]

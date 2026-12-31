@@ -35,6 +35,7 @@ use regex::Regex;
 
 use crate::analyze::Proto;
 use crate::asn::{classify_org, is_edu_asn_org, CppTable, PyLookup, PyTable};
+use crate::transition;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
 use crate::json::{field_str, parse_row, Val};
 use crate::pyfmt::{decode_ignore, py_float_repr, py_round, py_strip, write_table, Cell};
@@ -679,6 +680,12 @@ fn count_row(key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
     let mut cells: Vec<Cell> = key.iter().map(Cell::from).collect();
     cells.push(n.into());
     cells.push(if key[posture_index].text() == PQC_POSTURE { n } else { 0 }.into());
+    let field = match key[0].text() {
+        "TLS" => "curve",
+        "SSH" => "kex_alg",
+        _ => "certificate.sig_alg",
+    };
+    cells.push(transition::classify(field, key[posture_index - 1].text()).map_or("", |v| v.priority.name()).into());
     cells
 }
 
@@ -781,7 +788,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         apply_k_anon(&tables.prefixes, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("network-prefixes.csv"),
-        &["protocol", "role", "prefix_16", "scope", "keyword", "posture", "records", "pqc_records"],
+        &["protocol", "role", "prefix_16", "scope", "keyword", "posture", "records", "pqc_records", "transition"],
         prefix_rows.iter().cloned(),
     )?;
 
@@ -797,7 +804,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         .collect();
     write_table(
         &output.join("domains.csv"),
-        &["protocol", "domain", "ecosystem", "keyword", "posture", "records", "pqc_records"],
+        &["protocol", "domain", "ecosystem", "keyword", "posture", "records", "pqc_records", "transition"],
         domain_rows.iter().cloned(),
     )?;
 
@@ -810,7 +817,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text())).map(|(k, n)| count_row(k, *n, 5)).collect();
     write_table(
         &output.join("asn-adoption.csv"),
-        &["protocol", "asn", "as_org", "ecosystem", "keyword", "posture", "records", "pqc_records"],
+        &["protocol", "asn", "as_org", "ecosystem", "keyword", "posture", "records", "pqc_records", "transition"],
         asn_rows.iter().cloned(),
     )?;
 
@@ -818,7 +825,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         sorted_by_count(std::mem::take(&mut tables.ports)).iter().map(|(k, n)| count_row(k, *n, 4)).collect();
     write_table(
         &output.join("ports-services.csv"),
-        &["protocol", "port", "service", "keyword", "posture", "records", "pqc_records"],
+        &["protocol", "port", "service", "keyword", "posture", "records", "pqc_records", "transition"],
         port_rows.iter().cloned(),
     )?;
 

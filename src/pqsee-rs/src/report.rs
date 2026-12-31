@@ -9,7 +9,10 @@ use crate::catalog::{Labels, CATALOG, FAILED, MISSING};
 use crate::identifiers::{Catalog, Protocol};
 use crate::pyfmt::{write_table, Cell};
 use crate::row;
+use crate::transition::{Priority, Verdict, NOT_CHECKED, RULES_DATE};
 
+/// The transition priority of each algorithm. The other tables do not depend on it.
+const TRANSITION_CSV: &str = "transition-status.csv";
 const DAILY_HEADER: [&str; 9] = [
     "archive_date",
     "hours",
@@ -136,6 +139,21 @@ pub fn publish(directory: &Path, daily: &BTreeMap<(String, String), Counts>, tot
         &directory.join("algorithm-totals.csv"),
         &["protocol_log", "field", "value", "records"],
         alg_rows.iter().map(|(proto, field, value, n)| row![*proto, *field, value.as_str(), *n]),
+    )?;
+
+    let mut transition_rows: Vec<(&str, &str, Verdict, u64)> = Vec::new();
+    for (proto, columns) in fields {
+        let Some(total) = totals.get(proto) else { continue };
+        for &(_, field) in columns {
+            let mut rows: Vec<_> = total.transition.iter().filter(|((f, _), _)| *f == field).map(|((_, v), n)| (proto, field, *v, *n)).collect();
+            rows.sort_by(|a, b| a.2.priority.cmp(&b.2.priority).then(b.3.cmp(&a.3)).then(a.2.label.cmp(b.2.label)));
+            transition_rows.extend(rows);
+        }
+    }
+    write_table(
+        &directory.join(TRANSITION_CSV),
+        &["protocol_log", "field", "algorithm", "transition", "records", "rules_date"],
+        transition_rows.iter().map(|(proto, field, v, n)| row![*proto, *field, v.label, v.priority.name(), *n, RULES_DATE]),
     )?;
 
     let mut pq_counts: BTreeMap<&str, HashMap<&str, u64>> = BTreeMap::new();
@@ -306,7 +324,48 @@ pub fn adoption_summary(directory: &Path, clock: &str, catalog: &Catalog) -> io:
         }
         text += &format!("TLS key exchanges with other PQC identifiers, not counted above but counted by --extended: {total} ({}).\n", names.join(", "));
     }
+    text += &transition_summary(directory)?;
     Ok(text)
+}
+
+/// The transition priorities of a published directory, most urgent first.
+/// Empty for a directory of an earlier release, which has no such table.
+fn transition_summary(directory: &Path) -> io::Result<String> {
+    let path = directory.join(TRANSITION_CSV);
+    if !path.exists() {
+        return Ok(String::new());
+    }
+    let rows = read_csv(&path)?;
+    let kind = |field: &str| match field {
+        "curve" => "TLS key exchange",
+        "kex_alg" => "SSH key exchange",
+        "host_key_alg" => "SSH host key",
+        "certificate.key_alg" => "certificate key",
+        _ => "certificate signature",
+    };
+    let mut text = String::new();
+    for priority in Priority::ALL.into_iter().filter(|p| *p != Priority::Pqc) {
+        let mut seen: Vec<(u64, &str, &str)> = rows
+            .iter()
+            .filter(|r| r.len() == 6 && r[3] == priority.name())
+            .map(|r| (r[4].parse().unwrap_or(0), r[2].as_str(), kind(&r[1])))
+            .collect();
+        if seen.is_empty() {
+            continue;
+        }
+        seen.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+        for (i, (n, label, kind)) in seen.iter().take(4).enumerate() {
+            let title = if i == 0 { priority.title() } else { "" };
+            text += &format!("  {title:<25} {kind:<22} {label} {n}\n");
+        }
+        if seen.len() > 4 {
+            text += &format!("  {:<25} +{} more in {TRANSITION_CSV}\n", "", seen.len() - 4);
+        }
+    }
+    if text.is_empty() {
+        return Ok(text);
+    }
+    Ok(format!("\nTransition priority under the U.S. guidance (NIST, NSA, CISA) of {RULES_DATE}:\n{text}{NOT_CHECKED}\n"))
 }
 
 #[cfg(test)]
@@ -346,6 +405,17 @@ mod summary_tests {
         let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
         assert!(text.contains("not counted above but counted by --extended: 3 (unknown-12109 = "), "{text}");
         assert!(!text.contains("unknown-60000") && !text.contains("unknown-65074 = "), "{text}");
+        assert!(!text.contains("Transition priority"), "an earlier release wrote no such table: {text}");
+
+        std::fs::write(
+            dir.path().join(TRANSITION_CSV),
+            "h\nssl,curve,x25519,transition-quickly,6,d\nssl,curve,X25519MLKEM768,post-quantum,2,d\nx509,certificate.key_alg,DSA,mitigate-immediately,1,d\n",
+        )
+        .unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
+        let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
+        assert!(at("Mitigate immediately") < at("DSA 1") && at("DSA 1") < at("Transition quickly") && at("Transition quickly") < at("x25519 6"));
+        assert!(!text.contains("X25519MLKEM768 2") && text.ends_with(&format!("{NOT_CHECKED}\n")), "{text}");
     }
 }
 

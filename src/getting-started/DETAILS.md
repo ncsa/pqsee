@@ -561,6 +561,36 @@ SSH uses a hybrid key exchange in 50% (2/4) of the records, and 25% (1/4) of the
 
 The files hold dates, algorithm names, and counts. They hold no addresses and no host names.
 
+### `transition-status.csv`
+
+On December 30, 2026, NIST published [new transition timelines](https://csrc.nist.gov/projects/crypto-transitions/timelines), and five U.S. agencies [named the algorithms to replace first](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography). This file gives the priority of each algorithm in the records, and the report prints the same priorities after the adoption lines. The other examples on this page leave these lines out.
+
+```console
+Transition priority under the U.S. guidance (NIST, NSA, CISA) of 2026-12-30:
+  Transition quickly        SSH host key           ssh-ed25519 3
+                            SSH key exchange       curve25519-sha256 1
+                            TLS key exchange       x25519 1
+  Deprecated after 2028     SSH key exchange       diffie-hellman-group14-sha256 1
+  Not determined            certificate signature  ecdsa-with-SHA256 2
+                            certificate key        RSA, size not logged 1
+                            certificate signature  sha256WithRSAEncryption 1
+  PQC, not a NIST standard  SSH key exchange       sntrup761x25519-sha512@openssh.com 1
+PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard) or detect pairing-based cryptography.
+```
+
+| `transition` | Meaning |
+|---|---|
+| `mitigate-immediately` | NIST disallows it now, or the agencies name it as most vulnerable: DSA, RSA and Diffie-Hellman under 2,048 bits, curves under 224 bits |
+| `transition-quickly` | Deprecated now and disallowed after 2027, or named by the agencies: P-256, X25519, Ed25519 and the other curves except P-384 and P-521 |
+| `deprecated-after-2028` | Acceptable through 2028: P-384, P-521, and RSA and Diffie-Hellman of 2,048 bits or more |
+| `not-determined` | The record does not show the size or the curve that decides, or no rule lists the algorithm |
+| `post-quantum-not-nist` | Post-quantum, without a NIST-standardized component, such as `sntrup761x25519-sha512` |
+| `post-quantum` | Post-quantum or hybrid with a NIST-standardized algorithm, such as `X25519MLKEM768` |
+
+The priority does not change the PQC counts. A certificate key is listed by its curve or size, so P-256 and P-384 certificates are separate. The signature on a certificate is made with the issuer's key, whose curve and size the record does not show. The rules and their sources are in [`transition-rules.csv`](../pqsee-rs/data/transition-rules.csv), and the column `rules_date` gives their date, because NIST revises its dates. In the live view, press `d` for the priority of each algorithm in a row, or `t` for the priority of what each server chose, on a terminal at least 95 columns wide.
+
+PQSee does not read VPN key exchanges (IKE/IPsec, WireGuard), so it cannot find IKE groups 22, 23 and 24. It does not detect pairing-based cryptography.
+
 ### Tables by network, domain and port
 
 `pqsee analyze` with `--enrich` writes six more tables. `pqsee enrich INPUT OUTPUT` writes only these tables from a Zeek archive.
@@ -577,6 +607,8 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 | `ports-services.csv` | port and service |
 | `ssh-versions.csv` | SSH software version |
 | `tls-readiness.csv` | session resumption, by domain; the certificate size column always says `(unknown)`, because Zeek logs do not give it |
+
+The first four tables end with a `transition` column, the priority of the algorithm in that row.
 
 These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. `pqsee enrich` also takes `--top-asns` and `--top-domains` (rows kept, 50 each), `--edu-only` (research and education networks and `.edu` domains) and `--us-only` (networks that the table places in the United States). PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 

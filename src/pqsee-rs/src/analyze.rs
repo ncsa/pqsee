@@ -20,6 +20,7 @@ use regex::Regex;
 use crate::catalog::{Labels, CATALOG, FAILED, MISSING, SSH_SCREEN, TLS_SCREEN, UNLISTED};
 use crate::json::{parse_row, Val};
 use crate::identifiers::Catalog;
+use crate::transition::{self, Verdict};
 use crate::{enrich, extended, gz, net, pool, report};
 
 /// An archive hour on the archive clock: (year, month, day, hour).
@@ -218,6 +219,8 @@ pub struct Counts {
     pub responders: HashSet<IpAddr>,
     pub pq_host_with_hybrid: u64,
     pub pq_host_with_address: u64,
+    /// Records by field and transition priority.
+    pub transition: HashMap<(&'static str, Verdict), u64>,
 }
 
 impl Counts {
@@ -230,6 +233,33 @@ impl Counts {
         self.responders.extend(other.responders.iter().copied());
         self.pq_host_with_hybrid += other.pq_host_with_hybrid;
         self.pq_host_with_address += other.pq_host_with_address;
+        for (key, n) in &other.transition {
+            *self.transition.entry(*key).or_default() += n;
+        }
+    }
+}
+
+/// Counts the names of one field, to classify each name once.
+#[derive(Default)]
+struct Names(HashMap<String, u64>);
+
+impl Names {
+    fn add(&mut self, value: &Option<Val>) {
+        let Some(name) = value.as_ref().and_then(Val::as_str) else { return };
+        match self.0.get_mut(name) {
+            Some(n) => *n += 1,
+            None => {
+                self.0.insert(name.to_string(), 1);
+            }
+        }
+    }
+
+    fn classify(self, field: &'static str, into: &mut HashMap<(&'static str, Verdict), u64>) {
+        for (name, n) in self.0 {
+            if let Some(verdict) = transition::classify(field, &name) {
+                *into.entry((field, verdict)).or_default() += n;
+            }
+        }
     }
 }
 
@@ -367,6 +397,7 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
     let catalog = &*CATALOG;
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
+    let (mut curves, mut exchanges, mut host_keys, mut signatures) = (Names::default(), Names::default(), Names::default(), Names::default());
 
     gz::for_each_line(&archive.path, |line| {
         if screen.is_match(line) {
@@ -378,6 +409,7 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
                 let [version, cipher, curve, established] =
                     parse_row(line, &["version", "cipher", "curve", "established"]).map_err(|_| ScanError)?;
                 let Some(Val::Bool(established)) = established else { return Err(ScanError) };
+                curves.add(&curve);
                 let key = vec![
                     tls_label(&version, &catalog.version)?,
                     tls_label(&cipher, &catalog.cipher)?,
@@ -389,6 +421,8 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
             Proto::Ssh => {
                 let [kex, host_key, responder] =
                     parse_row(line, &["kex_alg", "host_key_alg", "id.resp_h"]).map_err(|_| ScanError)?;
+                exchanges.add(&kex);
+                host_keys.add(&host_key);
                 let kex = public_label(&kex, &catalog.kex_alg)?;
                 let host_key = public_label(&host_key, &catalog.host_key_alg)?;
                 if catalog.host_key_alg.get(host_key.as_ref()) == Some(&true) {
@@ -407,12 +441,19 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
             }
             Proto::Dnssec => {}
             Proto::X509 => {
-                let [key_alg, sig_alg] =
-                    parse_row(line, &["certificate.key_alg", "certificate.sig_alg"]).map_err(|_| ScanError)?;
+                let [key_alg, sig_alg, key_type, curve, key_length] = parse_row(
+                    line,
+                    &["certificate.key_alg", "certificate.sig_alg", "certificate.key_type", "certificate.curve", "certificate.key_length"],
+                )
+                .map_err(|_| ScanError)?;
+                signatures.add(&sig_alg);
                 let key = vec![
                     certificate_label(&key_alg, &catalog.cert_key_alg, name_oids)?,
                     certificate_label(&sig_alg, &catalog.cert_sig_alg, name_oids)?,
                 ];
+                if let Some(verdict) = transition::certificate_key_fields(&[key_alg, key_type, curve, key_length]) {
+                    *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
+                }
                 *hist.entry(key).or_default() += 1;
             }
         }
@@ -420,6 +461,10 @@ fn scan_archive(archive: &Archive, name_oids: bool) -> Result<Counts, ScanError>
     })?;
 
     archive.check()?;
+    curves.classify("curve", &mut n.transition);
+    exchanges.classify("kex_alg", &mut n.transition);
+    host_keys.classify("host_key_alg", &mut n.transition);
+    signatures.classify("certificate.sig_alg", &mut n.transition);
     n.algorithms = hist
         .into_iter()
         .map(|(key, count)| (key.into_iter().map(Cow::into_owned).collect(), count))
