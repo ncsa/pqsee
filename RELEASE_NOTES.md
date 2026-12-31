@@ -1,3 +1,45 @@
+# PQSee 1.1.0
+
+## IPsec VPNs (IKEv2)
+
+- With `--extended`, PQSee reads the start of an IPsec tunnel, from captures and live traffic. The new `ike` log has the key exchange that both sides agreed on, any additional key exchange with ML-KEM, and whether both sides support a post-quantum preshared key. Zeek has no parser for IKE.
+- The results are in the extended report, in the live view, and in the new file [`extended-ike.csv`](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/DETAILS.md#ipsec-vpns), which gives the transition priority of each key exchange.
+- The [catalog](https://github.com/ncsa/pqsee/blob/v1.1.0/CATALOG.md) has three new PQC entries, for ML-KEM-512, ML-KEM-768 and ML-KEM-1024 in IKEv2. It now has 1,299.
+- We tested the parser on nine setups of strongSwan 6.1.0, among them hybrids with ML-KEM-768 and ML-KEM-1024, ML-KEM alone, a fallback to a classical key exchange, and a refused tunnel. The log of PQSee matched what strongSwan selected in all nine. The [captures](https://github.com/ncsa/pqsee/blob/v1.1.0/data/ikev2-pcaps/README.md) are in the repository. Equipment of other vendors is not tested yet.
+- The other 395 sample captures give the same logs as with PQSee 1.0.0.
+- PQSee does not see tunnels that were set up before the capture, or whether the ML-KEM step or a preshared key was used, because that part is encrypted. It does not read IKEv1 or WireGuard. [Limits](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/LIMITS.md#ikev2-ipsec-vpns) has the details.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v1.1.0/src/getting-started/README.md) · [PQSee 1.1.0 on crates.io](https://crates.io/crates/pqsee/1.1.0)
+
+## Download PQSee 1.1.0
+
+Choose one file for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Windows-x86_64.exe) |
+| Windows | ARM64 | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Windows-aarch64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Linux-aarch64) |
+| Linux | RISC-V 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Linux-riscv64) |
+| Linux | IBM Power (little-endian) | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Linux-ppc64le) |
+| Linux | IBM Z | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Linux-s390x) |
+| Ubuntu and Debian | Intel or AMD 64-bit | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee_1.1.0_amd64.deb) |
+| Ubuntu and Debian | ARM64 | [.deb](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee_1.1.0_arm64.deb) |
+| RHEL and Fedora | Intel or AMD 64-bit | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-1.x86_64.rpm) |
+| RHEL and Fedora | ARM64 | [.rpm](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-1.aarch64.rpm) |
+| Alpine Linux | Intel or AMD 64-bit | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Alpine-x86_64.apk) |
+| Alpine Linux | ARM64 | [.apk](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Alpine-aarch64.apk) |
+| FreeBSD 14 and later | Intel or AMD 64-bit | [.pkg](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-FreeBSD-x86_64.pkg) |
+| OpenBSD 8.0 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-OpenBSD-8.0-x86_64) |
+| NetBSD 11 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-NetBSD-x86_64) |
+| Containers and Kubernetes | see the [platform guide](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/PLATFORMS.md) | `ghcr.io/ncsa/pqsee` |
+| Routers | see the [router guide](https://github.com/ncsa/pqsee/blob/v1.1.0/docs/ROUTERS.md) | [install-router.sh](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install-router.sh) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v1.1.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 1.0.0
 
 ## Stable from this release on
