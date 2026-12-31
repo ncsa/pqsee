@@ -271,11 +271,12 @@ pub fn classify_posture(field: &str, value: &str) -> &'static str {
     if verdict.is_some_and(|v| v.priority.is_post_quantum()) {
         return PQC_POSTURE;
     }
-    if value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
+    if value.is_empty() || value == "-" || value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
         return "Other";
     }
     let algorithm = value.split('@').next().unwrap_or(value);
-    if LEGACY_KEYWORDS.contains(&value)
+    if verdict.is_some_and(|v| v.priority == transition::Priority::Immediate)
+        || LEGACY_KEYWORDS.contains(&value)
         || ["SHA1", "MD5", "RC4", "3DES", "NULL", "ANON"].iter().any(|token| algorithm.contains(token))
     {
         return "Legacy / Weak";
@@ -319,6 +320,16 @@ mod tests {
         assert_eq!(CATALOG.cert_sig_alg.get("ML-KEM-768"), None);
         assert_eq!(CATALOG.curve.get("MLKEM768"), Some(&true));
         assert_eq!(CATALOG.curve.get("SecP384r1MLKEM768"), Some(&true));
+    }
+
+    /// What the default counts have as PQC, the identifier catalog has too, so `--extended` never shows less.
+    #[test]
+    fn the_identifier_catalog_has_each_pqc_label() {
+        for field in FIELDS {
+            for (label, _) in CATALOG.field(field).unwrap().iter().filter(|(_, pqc)| **pqc) {
+                assert!(transition::identifier(field, label).is_some_and(|id| id.is_post_quantum()), "{field} {label}");
+            }
+        }
     }
 
     /// The posture and the transition column of the enriched tables never disagree on what is post-quantum.
@@ -365,6 +376,12 @@ mod tests {
         ] {
             assert_eq!(classify_posture(field, name), "Modern Classical", "{name}");
         }
-        assert_eq!(classify_posture("curve", "-"), "Modern Classical");
+        // Unlike the first analyzer, which had no other class for them.
+        for (field, name) in [("curve", "-"), ("kex_alg", "-"), ("host_key_alg", "")] {
+            assert_eq!(classify_posture(field, name), "Other", "{name}");
+        }
+        for (field, name) in [("kex_alg", "rsa1024-sha1"), ("curve", "secp160r1"), ("curve", "secp192r1"), ("curve", "sect163k1"), ("host_key_alg", "ssh-dss")] {
+            assert_eq!(classify_posture(field, name), "Legacy / Weak", "{name}");
+        }
     }
 }

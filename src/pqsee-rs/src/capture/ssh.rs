@@ -32,6 +32,8 @@ const MAX_PACKET_LENGTH: u32 = 8 * 1024 * 1024;
 /// The longest version or banner line kept while its end is missing. RFC 4253
 /// allows 255 bytes; a stream past this is not SSH.
 const MAX_VERSION_LINE: usize = 64 * 1024;
+/// What a side can send before the other side's version line comes.
+const MAX_EARLY_BYTES: usize = 64 * 1024;
 const MAX_KEXINIT_ALGORITHMS: usize = 100;
 const IGNORE_VIOLATIONS_AFTER: u64 = 10 * 1024;
 const MSG_NEWKEYS: u8 = 21;
@@ -535,6 +537,15 @@ impl Ssh {
         }
     }
 
+    /// Reads what the side sent before the version line of the other side came.
+    fn deliver_held(&mut self, ctx: &mut Ctx, is_orig: bool) -> io::Result<()> {
+        if self.version == Version::Unknown || self.stopped || self.buffers[usize::from(is_orig)].is_empty() {
+            return Ok(());
+        }
+        let encrypted = self.deliver_inner(ctx, is_orig)?;
+        if encrypted > 0 { self.encrypted_segment(ctx, encrypted, is_orig) } else { Ok(()) }
+    }
+
     fn deliver_inner(&mut self, ctx: &mut Ctx, is_orig: bool) -> io::Result<i64> {
         let side = usize::from(is_orig);
         let mut encrypted = 0i64;
@@ -588,10 +599,15 @@ impl Ssh {
                     self.state[side] = State::KexInit;
                     self.update_version(&line, true);
                     self.version_event(ctx, true, &line);
+                    self.deliver_held(ctx, false)?;
                 } else if line.starts_with(b"SSH-") {
                     self.state[side] = State::KexInit;
                     self.update_version(&line, false);
                     self.version_event(ctx, false, &line);
+                    self.deliver_held(ctx, true)?;
+                }
+                if self.stopped {
+                    break;
                 }
                 continue;
             }
@@ -616,6 +632,12 @@ impl Ssh {
                         length = length.min(MAX_PACKET_LENGTH as u64);
                     }
                     length + 4 + 8 - (length % 8)
+                }
+                // RFC 4253 lets a side send its KEXINIT before the other side's version line comes.
+                // Zeek ends its analyzer there, so only the native mode waits.
+                _ if !self.zeek.is_compat() && self.state[1 - side] == State::VersionExchange && buffer.len() <= MAX_EARLY_BYTES => {
+                    at += skip;
+                    break;
                 }
                 _ => {
                     self.violation(ctx);
@@ -940,6 +962,47 @@ mod tests {
             ssh.deliver(&mut ctx, false, b"Welcome\rSSH-2.0-x\n").unwrap();
             assert!(ssh.state[0] == State::KexInit);
             assert_eq!(ssh.after_cr[0], after, "{zeek}");
+        }
+    }
+
+    #[test]
+    fn a_kexinit_can_come_before_the_other_version_line() {
+        let packet = |body: &[u8]| {
+            let padding = 8 - (body.len() + 5) % 8 + 4;
+            [&((body.len() + 1 + padding) as u32).to_be_bytes()[..], &[padding as u8], body, &vec![0; padding]].concat()
+        };
+        let mut kexinit = [&[20][..], &[9; 16]].concat();
+        for list in ["mlkem768x25519-sha256", "ssh-ed25519", "aes128-ctr", "aes128-ctr", "hmac-sha2-256", "hmac-sha2-256", "none", "none", "", ""] {
+            kexinit.extend_from_slice(&(list.len() as u32).to_be_bytes());
+            kexinit.extend_from_slice(list.as_bytes());
+        }
+        kexinit.extend_from_slice(&[0; 5]);
+        let early = [&b"SSH-2.0-early\r\n"[..], &packet(&kexinit)].concat();
+        for (zeek, first) in [(ZeekVersion::Native, true), (ZeekVersion::Native, false), (ZeekVersion::V9, true)] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = super::super::Sink {
+                local: Vec::new(),
+                writer: super::super::writer::HourlyWriter::new(dir.path()),
+                known_certs: Default::default(),
+                summary: Default::default(),
+                live: None,
+            };
+            let conn = super::super::ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 22 };
+            let mut ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+            let mut ssh = Ssh::new(zeek, Features::default());
+            ssh.deliver(&mut ctx, first, &early).unwrap();
+            // Zeek ends its analyzer here.
+            assert_eq!(ssh.active(), zeek == ZeekVersion::Native);
+            ssh.deliver(&mut ctx, !first, &early).unwrap();
+            let kex = ssh.info.as_ref().and_then(|info| info.kex_alg.clone());
+            assert_eq!(kex.is_some(), zeek == ZeekVersion::Native, "{zeek} {first}");
+            // What waits for a version line that never comes stays small.
+            let mut ssh = Ssh::new(ZeekVersion::Native, Features::default());
+            ssh.deliver(&mut ctx, first, &early).unwrap();
+            for _ in 0..100 {
+                ssh.deliver(&mut ctx, first, &[0; 1400]).unwrap();
+            }
+            assert!(!ssh.active() && ssh.buffers.iter().all(Vec::is_empty));
         }
     }
 

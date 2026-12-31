@@ -583,7 +583,7 @@ fn each_catalogued_name_keeps_its_kind() {
             Protocol::X509Oid => (&["certificate.key_alg", "certificate.sig_alg"], &id.value),
             _ => continue,
         };
-        for field in fields {
+        for (field, value) in fields.iter().flat_map(|field| [value].into_iter().chain(&id.aliases).map(move |value| (field, value))) {
             let label = crate::analyze::community_label(field, value);
             assert_eq!(algorithm(field, &label).kind, algorithm(field, value).kind, "{field} {value} as {label}");
             assert_ne!(algorithm(field, &label).kind, "unclassified", "{field} {value} as {label}");
@@ -612,7 +612,7 @@ fn the_report_counts_what_its_metadata_counts() {
     let file = std::fs::File::create(day.join("x509.10_00_00-11_00_00.log.gz")).unwrap();
     let mut log = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
     // As PQSee logs them: OpenSSL names the first, and the others only by an OID, of HAETAE and of no catalog.
-    for (text, oid) in [("ML-DSA-65", "2.16.840.1.101.3.4.3.18"), ("", "1.3.6.1.4.1.22554.2.18.1"), ("", "1.2.643.99.1"), ("", "")] {
+    for (text, oid) in [("ML-DSA-65", "2.16.840.1.101.3.4.3.18"), ("", "1.3.6.1.4.1.22554.2.18.1"), ("", "1.2.643.99.1"), ("", ""), ("", "2.16.840.1.101.3.4.3.18")] {
         writeln!(log, r#"{{"ts":1798624800.0,"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"{text}","pqsee.key_alg_oid":"1.2.840.113549.1.1.1","pqsee.sig_alg_oid":"{oid}"}}"#).unwrap();
     }
     log.finish().unwrap();
@@ -632,22 +632,24 @@ fn the_report_counts_what_its_metadata_counts() {
     let other = |field: &'static str, name: &str| published.other_pqc.get(&(field, name.to_string())).copied();
     assert_eq!(other("kex_alg", "bike-l1-sha512 (OQS)"), Some(1));
     assert_eq!(other("certificate.sig_alg", "haetae2 (Bouncy Castle)"), Some(1));
-    assert!(!published.other_pqc.keys().any(|(field, name)| *field == "certificate.key_alg" || name == "ML-DSA-65"));
+    // ML-DSA-65 counts above where the log has its name, and here where it has only the OID.
+    assert_eq!(other("certificate.sig_alg", "ML-DSA-65"), Some(1));
+    assert!(!published.other_pqc.keys().any(|(field, _)| *field == "certificate.key_alg"));
     let capture = Capture { signatures: Some(published.signatures), ..Capture::default() };
     let report = write_report(&output, &capture, || Some(Location::default())).unwrap().unwrap();
     assert!(report.csv.contains("SSH,hybrid_key_exchange,3,3,1,33.333333,1,0,"), "{}", report.csv);
     assert!(report.csv.contains("SSH,host_key,3,3,1,33.333333,"), "{}", report.csv);
     assert!(report.csv.contains(",bike-l1-sha512 (OQS),BIKE,kem,OQS,experimental,1,"), "{}", report.csv);
-    assert!(report.csv.contains("X.509,certificate_signature,4,3,2,66.666667,"), "{}", report.csv);
+    assert!(report.csv.contains("X.509,certificate_signature,5,4,3,75.000000,"), "{}", report.csv);
     assert!(report.csv.contains(",haetae2 (Bouncy Castle),HAETAE,signature,Korea,"), "{}", report.csv);
     assert!(!report.csv.contains("private"));
-    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,2/3"] {
+    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,3/4"] {
         assert!(report.metadata_csv.contains(line), "{line}\n{}", report.metadata_csv);
     }
     // The default counts stay those of the fixed labels.
     let daily = std::fs::read_to_string(output.join("daily-adoption.csv")).unwrap();
     assert!(daily.contains("TOTAL,1,SSH,hybrid_key_exchange,3,3,0,"), "{daily}");
-    assert!(daily.contains("TOTAL,1,X.509,certificate_signature,4,1,1,"), "{daily}");
+    assert!(daily.contains("TOTAL,1,X.509,certificate_signature,5,1,1,"), "{daily}");
 }
 
 #[test]

@@ -294,10 +294,9 @@ pub fn of_name(name: &str) -> Option<Priority> {
     if let Some(curve) = name.strip_prefix("id-ecPublicKey ") {
         return certificate_key("id-ecPublicKey", "", curve, None).map(|v| v.priority);
     }
-    match name {
-        "ed25519" | "ed448" => Some(Priority::Quick),
-        _ => FIELDS.iter().find_map(|field| rule(field, name)).map(|rule| rule.priority),
-    }
+    // The rules have no TLS 1.2 signature schemes.
+    let scheme = || traditional("signature_scheme", name).map(|(priority, _)| priority);
+    FIELDS.iter().find_map(|field| rule(field, name)).map(|rule| rule.priority).or_else(scheme)
 }
 
 #[cfg(test)]

@@ -306,6 +306,8 @@ pub(crate) struct Tls {
     chosen_version: u16,
     chosen_cipher: u32,
     flipped: bool,
+    /// The first group of the ClientHello's key shares and the header of its entry, for the live view.
+    offered_share: Option<(u16, Vec<u8>)>,
     record_version: u16,
     certificates_seen: u64,
     confirmed: bool,
@@ -330,6 +332,7 @@ impl Tls {
             chosen_version: 0,
             chosen_cipher: NO_CHOSEN_CIPHER,
             flipped: false,
+            offered_share: None,
             record_version: 0,
             certificates_seen: 0,
             confirmed: false,
@@ -370,7 +373,7 @@ impl Tls {
 
     fn add_to_history(&mut self, ctx: &Ctx, is_client: bool, letter: char) {
         let info = self.set_session(ctx);
-        if info.history.len() == MAX_HISTORY {
+        if info.history.len() >= MAX_HISTORY {
             return;
         }
         info.history.push(if is_client { letter.to_ascii_uppercase() } else { letter });
@@ -647,7 +650,10 @@ impl Tls {
     }
 
     fn flipped_event(&mut self, ctx: &Ctx) {
-        self.set_session(ctx).history.push('^');
+        let info = self.set_session(ctx);
+        if info.history.len() < MAX_HISTORY {
+            info.history.push('^');
+        }
     }
 
     fn ccs_event(&mut self, ctx: &Ctx, is_client: bool) {
@@ -1064,6 +1070,13 @@ impl Tls {
         }
         let record_version = self.record_version;
         self.client_hello_event(ctx, record_version, session_id);
+        // The server name can come after the key shares, so the live view gets them here.
+        if let Some((group, header)) = self.offered_share.take() {
+            let name = zeek_name(self.zeek, "GROUPS", u32::from(group));
+            let source = Source::TlsKeyShare { quic: self.transport == "quic" };
+            let wire = Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: &header };
+            ctx.sink.wire_to(wire, self.server(ctx));
+        }
         if let Some(ext) = self.ext(ctx) {
             ext.client_version = Some(version);
             ext.client_ciphers = Some(u16_list(ciphers).into_iter().map(u32::from).collect());
@@ -1219,14 +1232,10 @@ impl Tls {
                     if let Some((index, first)) =
                         groups.iter().enumerate().find(|(_, group)| !grease(group)).filter(|_| is_client && ctx.sink.live_view())
                     {
-                        let name = zeek_name(self.zeek, "GROUPS", u32::from(*first));
-                        let source = Source::TlsKeyShare { quic: self.transport == "quic" };
                         // Only the entry header (group and key length) goes to
                         // the live view; the share itself is key material.
                         let offset: usize = sizes[..index].iter().map(|n| 4 + usize::from(*n)).sum();
-                        let header = &entries[offset..(offset + 4).min(entries.len())];
-                        let wire = Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: header };
-                        ctx.sink.wire_to(wire, self.server(ctx));
+                        self.offered_share = Some((*first, entries[offset..(offset + 4).min(entries.len())].to_vec()));
                     }
                     if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
                         extra.client_key_share_bytes = Some(sizes);
@@ -1253,6 +1262,8 @@ impl Tls {
                     }
                     if !is_client {
                         let zeek = self.zeek;
+                        // The live view takes the server from the session.
+                        self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
                         // A HelloRetryRequest names a group and carries no key.
                         if data.len() != 2 && ctx.sink.live_view() {
                             let name = zeek_name(zeek, "GROUPS", u32::from(group));
@@ -1263,7 +1274,6 @@ impl Tls {
                             let wire = Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: header };
                             ctx.sink.wire_to(wire, self.server(ctx));
                         }
-                        self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
                         if let Some(extra) = self.extra(ctx) {
                             extra.group = Some(group);
                         }
@@ -1499,6 +1509,26 @@ mod tests {
         };
         assert!(alert(ZeekVersion::Native).is_some());
         assert_eq!(alert(ZeekVersion::V9), None);
+    }
+
+    #[test]
+    fn the_history_stays_within_its_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = super::super::Sink {
+            local: Vec::new(),
+            writer: super::super::writer::HourlyWriter::new(dir.path()),
+            known_certs: Default::default(),
+            summary: Default::default(),
+            live: None,
+        };
+        let conn = super::super::ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 443 };
+        let ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+        let mut tls = Tls::new(ZeekVersion::Native, Features::default());
+        for _ in 0..MAX_HISTORY {
+            tls.add_to_history(&ctx, true, 'c');
+            tls.flipped_event(&ctx);
+        }
+        assert_eq!(tls.info.unwrap().history.len(), MAX_HISTORY);
     }
 
     #[test]

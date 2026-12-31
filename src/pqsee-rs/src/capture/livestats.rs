@@ -252,7 +252,9 @@ enum Tag {
 impl Tag {
     fn of(name: &str) -> Tag {
         let dotted = name.as_bytes().first().is_some_and(u8::is_ascii_digit) && name.contains('.');
-        if dotted || ["unknown-", "0x", "algorithm "].iter().any(|start| name.starts_with(start)) {
+        // DNSSEC 253 and 254: the private algorithm behind them can be anything.
+        let private = matches!(name, "PRIVATEDNS" | "PRIVATEOID");
+        if dotted || private || ["unknown-", "0x", "algorithm "].iter().any(|start| name.starts_with(start)) {
             Tag::Unlisted
         } else {
             Tag::Classical
@@ -627,7 +629,7 @@ struct Counts {
     /// The QUIC connections whose server key share passed and whose record
     /// has not come yet, by uid: whether the share is post-quantum.
     quic_pending: HashMap<String, bool>,
-    /// QUIC server key shares without a connection to match a record to, (post-quantum, all).
+    /// QUIC server key shares that came without their connection, so that no record can match them, (post-quantum, all).
     quic_unmatched: (u64, u64),
     /// Key exchanges by server: (records, sequence number of the latest).
     targets: HashMap<TargetKey, (u64, u64)>,
@@ -1338,11 +1340,13 @@ impl LiveStats {
             counts.quic[side].0 += u64::from(tag == Tag::Pqc);
             counts.quic[side].1 += 1;
             if !wire.client {
+                // With the table full, the totals count the connection when its record comes.
                 match &server {
                     Some(server) if counts.quic_pending.len() < MAX_QUIC_EVENTS => {
                         counts.quic_pending.insert(server.uid.to_string(), tag == Tag::Pqc);
                     }
-                    _ => {
+                    Some(_) => {}
+                    None => {
                         counts.quic_unmatched.0 += u64::from(tag == Tag::Pqc);
                         counts.quic_unmatched.1 += 1;
                     }
@@ -1843,6 +1847,29 @@ mod tests {
     }
 
     #[test]
+    fn a_full_table_of_quic_connections_counts_each_connection_once() {
+        let stats = stats(true);
+        let most = MAX_QUIC_EVENTS as u64;
+        for i in 0..most + 10 {
+            let uid = format!("C{i}");
+            let server = Server { uid: &uid, name: None, address: "192.0.2.1".parse().unwrap(), port: 443, time: 0.0 };
+            stats.wire_to(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &[] }, Some(server));
+        }
+        assert_eq!(lock(&stats.counts).record_totals(), (most, most));
+        for i in 0..most + 10 {
+            stats.record(Kind::Ssl, &format!(r#"{{"uid":"C{i}","curve":"X25519MLKEM768"}}"#));
+        }
+        assert_eq!(lock(&stats.counts).record_totals(), (most + 10, most + 10));
+    }
+
+    #[test]
+    fn a_private_dnssec_algorithm_is_not_known_as_classical() {
+        for (number, tag) in [(253, Tag::Unlisted), (254, Tag::Unlisted), (99, Tag::Unlisted), (13, Tag::Classical)] {
+            assert!(Tag::of(&dnssec_name(number)) == tag, "{number}");
+        }
+    }
+
+    #[test]
     fn signature_schemes_reach_their_priority_group() {
         for (code, group) in [
             (0x0402, (Priority::Immediate, "DSA")),
@@ -1852,6 +1879,8 @@ mod tests {
             (0x0403, (Priority::Undetermined, "ECDSA")),
         ] {
             assert_eq!(transition::traditional("signature_scheme", &signature_scheme(code)), Some(group), "{code:#x}");
+            // The details of a row show the priority of the same name.
+            assert_eq!(transition::of_name(&signature_scheme(code)), Some(group.0), "{code:#x}");
         }
         assert_eq!(signature_scheme(0x1234), "0x1234");
     }

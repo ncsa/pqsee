@@ -1982,6 +1982,28 @@ mod tests {
     }
 
     #[test]
+    fn a_key_share_shows_the_server_name_that_follows_it() {
+        use crate::capture::{ConnInfo, Ctx, Features, Sink, ZeekVersion, tcp::Analyzer, tls::Tls, writer::HourlyWriter};
+        let stats = stats(true);
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = Sink { local: Vec::new(), writer: HourlyWriter::new(dir.path()), known_certs: Default::default(), summary: Default::default(), live: Some(Arc::clone(&stats)) };
+        let conn = ConnInfo { uid: "C1".into(), orig_h: [10, 0, 0, 1].into(), orig_p: 5000, resp_h: [10, 0, 0, 2].into(), resp_p: 443 };
+        let mut ctx = Ctx { now: 1.0, conn: &conn, sink: &mut sink, size: 0 };
+        let mut tls = Tls::new(ZeekVersion::Native, Features::default());
+        tls.deliver(&mut ctx, true, &crate::capture::tcp::tests::long_client_hello()).unwrap();
+        let shown = lock(&stats.counts).wire.front().and_then(|event| event.destination.clone());
+        assert_eq!(shown.as_deref(), Some("a.example:443"));
+        // A ServerHello whose ClientHello was not captured has the address.
+        let mut tls = Tls::new(ZeekVersion::Native, Features::default());
+        let share = [&b"\x00\x2c\x00\x33\x00\x24\x00\x1d\x00\x20"[..], &[7; 32], b"\x00\x17\x00\x00"].concat();
+        let body = [&b"\x03\x03"[..], &[1; 32], b"\0\x13\x01\0", &share].concat();
+        let hello = [&b"\x16\x03\x03\0"[..], &[body.len() as u8 + 4, 2, 0, 0, body.len() as u8], &body].concat();
+        tls.deliver(&mut ctx, false, &hello).unwrap();
+        let shown = lock(&stats.counts).wire.front().map(|event| (event.client, event.destination.clone()));
+        assert_eq!(shown, Some((false, Some("10.0.0.2:443".into()))));
+    }
+
+    #[test]
     fn chart_and_log_count_usage_and_ignore_offers() {
         let mut stats = stats(true);
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;

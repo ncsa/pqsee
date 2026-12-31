@@ -280,6 +280,12 @@ struct Conn {
 }
 
 impl Conn {
+    /// Whether only the server's SYN-ACK has come, ahead of the client's SYN,
+    /// as in a mirrored capture that swaps packets.
+    fn awaits_syn(&self) -> bool {
+        !self.orig.seen && self.resp.established && self.resp.size == 0
+    }
+
     fn deadline(&self) -> f64 {
         let idle = self.last + INACTIVITY_TIMEOUT;
         self.closing.map_or(idle, |c| c.min(idle))
@@ -377,7 +383,7 @@ impl Table {
         if pure_syn
             && self.conns.get(&k).is_some_and(|c| {
                 (c.info.orig_h, c.info.orig_p) == (seg.src, seg.sport)
-                    && (c.closing.is_some() || !c.orig.starts_at(seg.seq))
+                    && (c.closing.is_some() || !(c.orig.starts_at(seg.seq) || c.awaits_syn()))
             })
         {
             let conn = self.conns.remove(&k).expect("connection");
@@ -530,9 +536,29 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
         if !conn.midstream {
             conn.midstream = true;
             conn.ssl_port = false;
-            conn.ssl = None;
-            conn.ssh = None;
-            conn.dns = None;
+            // An analyzer that has read the other side from its SYN, where only the SYN-ACK is
+            // missing, goes on if this side starts as its protocol does. Else it logs what it has.
+            let started = conn.dpd.as_ref().is_none_or(|dpd| dpd.size > 0);
+            let keep_ssl = started && (tls_client_signature(&chunk) || tls_server_signature(&chunk));
+            let keep_ssh = started && ssh_signature(&chunk);
+            let mut ctx = Ctx { now, conn: &conn.info, sink, size: conn.orig.size + conn.resp.size };
+            let mut ended = false;
+            if !keep_ssl && let Some(mut ssl) = conn.ssl.take() {
+                ssl.finish(&mut ctx)?;
+                ended = started;
+            }
+            if !keep_ssh && let Some(mut ssh) = conn.ssh.take() {
+                ssh.finish(&mut ctx)?;
+                ended |= started;
+            }
+            if let Some(mut dns) = conn.dns.take() {
+                dns.finish(&mut ctx)?;
+            }
+            // The connection has its record, so the bytes kept for detection do not start a second one.
+            if ended {
+                conn.dpd = None;
+                conn.upgrade = None;
+            }
         }
     }
     if std::mem::take(&mut conn.ssl_port) {
@@ -633,7 +659,7 @@ fn remove(mut conn: Box<Conn>, now: f64, sink: &mut Sink) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn test_sink(dir: &std::path::Path) -> Sink {
@@ -767,6 +793,57 @@ mod tests {
         assert!(table.conns.values().all(|c| c.ssl.is_none() && c.ssl_port && c.wants_data()));
         table.packet(1.1, &segment(1000, 1, ACK, b"\x16\x03\x01"), &mut sink).unwrap();
         assert!(table.conns.values().all(|c| c.ssl.is_some() && !c.ssl_port));
+    }
+
+    fn reply(port: u16, seq: u32, flags: u8, payload: &[u8]) -> Segment<'_> {
+        Segment { src: [10, 0, 0, 2].into(), dst: [10, 0, 0, 1].into(), sport: 443, dport: port, seq, flags, payload, tunnel_depth: 0, udp: false }
+    }
+
+    #[test]
+    fn a_syn_ack_can_come_before_its_syn() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = test_sink(dir.path());
+        for zeek in [ZeekVersion::Native, ZeekVersion::V9, ZeekVersion::V8] {
+            let mut table = Table::new(zeek, Features::default(), 100, false);
+            table.packet(1.0, &reply(1000, 70, SYN | ACK, b""), &mut sink).unwrap();
+            table.packet(1.1, &segment(1000, 5, SYN, b""), &mut sink).unwrap();
+            table.packet(1.2, &segment(1000, 6, ACK, b"\x16\x03\x01"), &mut sink).unwrap();
+            table.packet(1.3, &reply(1000, 71, ACK, b"\x16\x03\x03"), &mut sink).unwrap();
+            assert_eq!((table.connections(), table.parsed()), (1, 6), "{zeek}");
+            assert!(table.conns.values().all(|c| !c.partial && c.resp.established));
+            // After the server's data, a SYN is of a new connection.
+            table.packet(2.0, &reply(1001, 70, SYN | ACK, b""), &mut sink).unwrap();
+            table.packet(2.1, &reply(1001, 71, ACK, b"data"), &mut sink).unwrap();
+            table.packet(2.2, &segment(1001, 5, SYN, b""), &mut sink).unwrap();
+            assert_eq!(table.connections(), 3, "{zeek}");
+        }
+    }
+
+    /// A TLS 1.2 ClientHello of over 1,024 bytes, for `a.example`, with the key share before the server name.
+    pub(crate) fn long_client_hello() -> Vec<u8> {
+        let sized = |head: &[u8], body: &[u8]| [head, &(body.len() as u16).to_be_bytes(), body].concat();
+        let share = sized(b"\x00\x1d", &[7; 32]);
+        let name = sized(b"\x00", b"a.example");
+        let extensions = [sized(b"\x00\x33", &sized(b"", &share)), sized(b"\x00\x00", &sized(b"", &name)), sized(b"\x00\x15", &[0; 1200])].concat();
+        let body = [&b"\x03\x03"[..], &[1; 32], b"\0", b"\x00\x02\x13\x01", b"\x01\0", &sized(b"", &extensions)].concat();
+        sized(b"\x16\x03\x01", &[&b"\x01\0"[..], &(body.len() as u16).to_be_bytes(), &body].concat())
+    }
+
+    #[test]
+    fn a_missing_syn_ack_keeps_what_the_client_sent() {
+        let hello = long_client_hello();
+        for server in [&b"\x16\x03\x03\x00\x7a\x02\x00\x00\x76\x03\x03"[..], b"in the middle"] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::Native, Features::extended(), 100, false);
+            table.packet(1.0, &segment(1000, 5, SYN, b""), &mut sink).unwrap();
+            table.packet(1.1, &segment(1000, 6, ACK, &hello), &mut sink).unwrap();
+            table.packet(1.2, &reply(1000, 71, ACK, server), &mut sink).unwrap();
+            // The analyzer goes on where the server's hello starts its stream.
+            assert!(table.conns.values().all(|c| c.partial && c.ssl.is_some() == (server[0] == 0x16)));
+            table.finish(&mut sink).unwrap();
+            assert_eq!(sink.summary.ssl, 1);
+        }
     }
 
     #[test]

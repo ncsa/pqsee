@@ -10,6 +10,7 @@
 use std::io::{self, Read};
 use super::AtomicU64;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 mod auto;
@@ -65,6 +66,15 @@ static STOP: AtomicBool = AtomicBool::new(false);
 
 /// Packets the kernel dropped so far in the live capture, refreshed every second.
 static DROPPED: AtomicU64 = AtomicU64::new(0);
+
+/// The message of a live capture that ended.
+static ENDING: Mutex<Option<String>> = Mutex::new(None);
+
+/// The message of the live capture that ended, once. It ends the live view, so it waits
+/// until the connections that were still open have their records.
+pub fn ending() -> Option<String> {
+    ENDING.lock().unwrap_or_else(|error| error.into_inner()).take()
+}
 
 /// How often the drop count is asked of the kernel.
 const DROP_CHECK: Duration = Duration::from_secs(1);
@@ -173,7 +183,8 @@ impl<S: Source> Stream<S> {
                     if warn { ", so the counts may miss handshakes" } else { "" }
                 ),
             };
-            super::livestats::message(&format!("Captured {} packets on {}{dropped}.", self.packets, self.interface));
+            *ENDING.lock().unwrap_or_else(|error| error.into_inner()) =
+                Some(format!("Captured {} packets on {}{dropped}.", self.packets, self.interface));
         }
     }
 }

@@ -277,7 +277,7 @@ Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-han
 - Four of seven SSH key exchanges were hybrid: ML-KEM-768 with X25519 (two) or P-256 (one), and sntrup761 with X25519 (one). The other three used Curve25519, ECDH P-256 and Diffie-Hellman group 14.
 - Eight of 17 DNSSEC signatures used ML-DSA-44, and the rest were classical. The DNSKEY row counts individual keys, so its total differs from the signature count.
 - The final live view shows 17 TLS key exchanges using X25519MLKEM768, one using SMAUG-T5 and 48 using x25519 or secp384r1. In many classical ones, the client offered X25519MLKEM768 and the server chose x25519, so **UPGRADE TARGETS** names those servers.
-- SMAUG-T5 is one of the algorithms that South Korea's KpqC competition selected. It turns on the orange `SOVEREIGN PQC` marker, and the second press of `d` lists it with its origin.
+- SMAUG-T5 is one of the algorithms that South Korea's KpqC competition selected. It turns on the orange `SOVEREIGN PQC` marker, and the third press of `d` lists it with its origin.
 - Seven of 15 QUIC connections used X25519MLKEM768 and eight used X25519. The QUIC row shows 46.7% PQC use.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.

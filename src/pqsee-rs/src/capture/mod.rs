@@ -680,6 +680,8 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     });
     let mut pace = replay.map(|replay| Pace::new(replay.speed));
     let mut stopped = false;
+    // The live view starts after the interface is open and ends after the last records.
+    let mut _live_display = None;
     for input in &inputs {
         if stopped {
             break;
@@ -692,9 +694,8 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             // The live source's own message already names the interface.
             Input::Live(_) => input.open()?,
         };
-        // The live view starts after the interface is open and ends with this capture.
-        let _display = match input {
-            Input::Live(config) => config.stats.map(|seconds| {
+        if let Input::Live(config) = input {
+            _live_display = config.stats.map(|seconds| {
                 let stats = livestats::LiveStats::with_info(livestats::Setup {
                     interface: config.interface.clone(),
                     promiscuous: !cfg!(windows) && config.promiscuous,
@@ -710,9 +711,8 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 }, info);
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))
-            }),
-            Input::File(_) => None,
-        };
+            });
+        }
         loop {
             let packet = match reader.next_packet() {
                 Ok(Some(packet)) => packet,
@@ -772,6 +772,9 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     }
     table.finish(&mut sink)?;
     quic.finish(&mut sink)?;
+    if let Some(text) = live::ending() {
+        livestats::message(&text);
+    }
     if replay.is_some() {
         // The last update of the view has the records of the connections that were still open.
         let packets = decoder.counters.packets;

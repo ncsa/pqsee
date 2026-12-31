@@ -275,15 +275,16 @@ impl Names {
             if let Some(verdict) = transition::classify(field, &name) {
                 *into.transition.entry((field, verdict)).or_default() += n;
             }
-            into.other(field, catalog, &name, n);
+            into.other(field, catalog, &name, &name, n);
         }
     }
 }
 
 impl Counts {
-    /// Notes `n` records with `value` in `field`, if `catalog` has it as post-quantum and the fixed labels do not.
-    fn other(&mut self, field: &'static str, catalog: &Catalog, value: &str, n: u64) {
-        if summary_verdict(field, Some(value)) == SummaryVerdict::Pqc {
+    /// Notes `n` records with `text` in `field`, if `catalog` has `value` as post-quantum and the
+    /// summary does not count the text. The two differ where only an OID names the algorithm.
+    fn other(&mut self, field: &'static str, catalog: &Catalog, text: &str, value: &str, n: u64) {
+        if summary_verdict(field, Some(text)) == SummaryVerdict::Pqc {
             return;
         }
         let Some(id) = transition::identifier_in(catalog, field, value).filter(|id| id.is_post_quantum()) else { return };
@@ -295,7 +296,7 @@ impl Counts {
 
 /// What names a certificate's algorithm: the logged text, or the OID that `--extended` logs next to
 /// it where the text is missing or only the OID is known to be post-quantum.
-fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> &'a str {
+pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> &'a str {
     let set = |value: &str| !value.is_empty() && value != "-";
     let known = CATALOG.field(field).is_some_and(|labels| labels.contains_key(text));
     if !set(oid) || known {
@@ -369,9 +370,11 @@ impl CatalogNames {
         let (UNLISTED, Some(text)) = (label.as_ref(), value.as_ref().and_then(Val::as_str)) else { return label };
         let name = self.0.entry((field, text.to_string())).or_insert_with(|| {
             let id = transition::identifier(field, text)?;
-            // A name that the fixed labels hold would change their counts.
+            // A name that the fixed labels hold would change their counts, and the report has to
+            // find the entry again by the name: it does not by the code point of a TLS group.
             let fixed = CATALOG.field(field)?;
-            [&id.name, &id.value].into_iter().chain(&id.aliases).map(String::as_str).find(|name| !fixed.contains_key(name))
+            let found = |name: &str| transition::identifier(field, name).is_some_and(|found| std::ptr::eq(found, id));
+            [&id.name, &id.value].into_iter().chain(&id.aliases).map(String::as_str).find(|name| !fixed.contains_key(name) && found(name))
         });
         name.map_or(label, Cow::Borrowed)
     }
@@ -541,20 +544,21 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     // The curve and the size decide the priority of a key, so the loop above has noted it.
     for ((text, oid), count) in keys {
         let field = "certificate.key_alg";
-        n.other(field, identifiers, certificate_value(field, identifiers, &text, &oid), count);
+        n.other(field, identifiers, &text, certificate_value(field, identifiers, &text, &oid), count);
     }
-    let mut certificates = Names::default();
     for ((text, oid), count) in signatures {
         let field = "certificate.sig_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
-        *certificates.0.entry(value.to_string()).or_default() += count;
+        n.other(field, identifiers, &text, value, count);
+        if let Some(verdict) = transition::classify(field, value) {
+            *n.transition.entry((field, verdict)).or_default() += count;
+        }
         if let Some(names) = &mut names {
             let value = Some(Val::Str(Cow::Borrowed(value)));
             let label = names.name(field, public_label(&value, &catalog.cert_sig_alg)?, &value);
             *n.signatures.entry(label.into_owned()).or_default() += count;
         }
     }
-    certificates.classify("certificate.sig_alg", identifiers, &mut n);
     n.algorithms = hist
         .into_iter()
         .map(|(key, count)| (key.into_iter().map(Cow::into_owned).collect(), count))

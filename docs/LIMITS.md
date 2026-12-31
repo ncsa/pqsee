@@ -108,6 +108,7 @@ PQSee bounds what it keeps per connection and in total.
 | Unfinished TLS handshake message per direction | 16 MiB | the message must end within its declared length, which has 24 bits |
 | Unfinished SSH packet per direction | 8 MiB; no limit with `--zeek 8` | the length is cut to the limit, as in Zeek 9 |
 | Unfinished SSH version line per direction | 64 KiB | the connection is not SSH; PQSee stops reading it |
+| SSH data before the other side's version line | 64 KiB | PQSee stops reading the connection |
 | Unfinished QUIC CRYPTO data per direction | 16.6 KiB; 1 MiB with `--zeek 8` | PQSee stops reading the connection |
 | IP fragments per datagram | 512 fragments, 128 KiB | later fragments of that datagram are ignored |
 | IP datagrams waiting for fragments | 4,096 datagrams, 64 MiB, 60 seconds | the oldest datagram is given up |

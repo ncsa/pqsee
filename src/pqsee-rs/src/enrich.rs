@@ -33,8 +33,9 @@ use std::sync::LazyLock;
 use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
-use crate::analyze::Proto;
+use crate::analyze::{certificate_value, Proto};
 use crate::asn::{classify_org, is_edu_asn_org, CppTable, PyLookup, PyTable};
+use crate::identifiers::Catalog;
 use crate::transition;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
 use crate::json::{field_str, parse_row, Val};
@@ -434,6 +435,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut versions: HashMap<(usize, &'static str, bool), u64> = HashMap::new();
     let mut domains: HashMap<(String, &'static str, u32), u64> = HashMap::new();
     let mut banners: HashMap<String, &'static str> = HashMap::new();
+    let mut signatures: HashMap<(String, String), u32> = HashMap::new();
 
     let mut keyword_id = |text: &str, keywords: &mut Interner| {
         let id = keywords.id(text);
@@ -495,10 +497,21 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     *versions.entry((role, bucket, is_pqc)).or_default() += 1;
                 }
             } else {
-                let Ok([sig_alg, sans]) = parse_row(text.as_bytes(), &["certificate.sig_alg", "san.dns"]) else {
+                let Ok([sig_alg, sans, oid]) = parse_row(text.as_bytes(), &["certificate.sig_alg", "san.dns", "pqsee.sig_alg_oid"]) else {
                     continue;
                 };
-                let (kw, _) = keyword_id(&py_str_or_missing(&sig_alg), &mut keywords);
+                // As in the analysis, the OID names an algorithm that OpenSSL does not.
+                let (name, oid) = (py_str_or_missing(&sig_alg), field_str(&oid).unwrap_or(""));
+                let kw = match signatures.get(&(name.to_string(), oid.to_string())) {
+                    Some(kw) => *kw,
+                    None => {
+                        let text = if name == MISSING { "" } else { &*name };
+                        let value = certificate_value(field, Catalog::builtin(), text, oid);
+                        let kw = keyword_id(if value.is_empty() { MISSING } else { value }, &mut keywords).0;
+                        signatures.insert((name.to_string(), oid.to_string()), kw);
+                        kw
+                    }
+                };
                 if let Some(Val::Seq { first: Some(first), .. }) = &sans
                     && let Val::Str(host) = first.as_ref() {
                         let (domain, eco) = py_extract_etld1(host);
@@ -935,6 +948,20 @@ mod tests {
         assert!(!dir.path().join("a").exists());
         fs::write(&table, "8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n").unwrap();
         assert!(run(&table, "b").is_ok());
+        // A certificate signature that only an OID names: HAETAE. Then one that the text names too.
+        let log = dir.path().join("x509.a.log.gz");
+        let mut gz = flate2::write::GzEncoder::new(fs::File::create(&log).unwrap(), flate2::Compression::fast());
+        for (text, oid) in [("", "1.3.6.1.4.1.22554.2.18.1"), ("sha256WithRSAEncryption", "1.2.840.113549.1.1.11"), ("", "")] {
+            let line = format!("{{\"certificate.sig_alg\":\"{text}\",\"san.dns\":[\"www.example.com\"],\"pqsee.sig_alg_oid\":\"{oid}\"}}\n");
+            std::io::Write::write_all(&mut gz, line.as_bytes()).unwrap();
+        }
+        gz.finish().unwrap();
+        let out = dir.path().join("signatures");
+        enrich_files(&[(log, Proto::X509)], &out, &Options { min_count: 1, asn_tsv: Some(table.clone()), ..Options::default() }).unwrap();
+        let text = fs::read_to_string(out.join("domains.csv")).unwrap();
+        for (name, class) in [("1.3.6.1.4.1.22554.2.18.1", PQC_POSTURE), ("sha256WithRSAEncryption", "Modern Classical"), (MISSING, "Other")] {
+            assert!(text.lines().any(|line| line.contains(name) && line.contains(class)), "{name}: {text}");
+        }
         // An IPv6 address has no country in the table.
         let log = dir.path().join("ssh.a.log.gz");
         let mut gz = flate2::write::GzEncoder::new(fs::File::create(&log).unwrap(), flate2::Compression::fast());

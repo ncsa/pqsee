@@ -145,6 +145,10 @@ fn notes_of<'a>(text: &'a str, version: &str) -> Option<&'a str> {
 /// `text` of the release notes with a section for `version`. A new section has
 /// the download table of the previous release and TODO where the changes go.
 fn add_notes(text: &str, version: &str) -> Result<String, String> {
+    // A checkout on Windows can have CRLF line ends. They stay.
+    if text.contains("\r\n") {
+        return add_notes(&text.replace("\r\n", "\n"), version).map(|notes| notes.replace('\n', "\r\n"));
+    }
     if notes_of(text, version).is_some() {
         return Ok(text.to_string());
     }
@@ -161,7 +165,7 @@ fn add_notes(text: &str, version: &str) -> Result<String, String> {
 
 /// Whether the release notes of `version` are written: no TODO is left.
 pub fn notes_written(root: &Path, version: &str) -> bool {
-    let text = std::fs::read_to_string(root.join(NOTES)).unwrap_or_default();
+    let text = std::fs::read_to_string(root.join(NOTES)).unwrap_or_default().replace("\r\n", "\n");
     notes_of(&text, version).is_some_and(|notes| !notes.contains("TODO"))
 }
 
@@ -373,6 +377,18 @@ mod tests {
         assert!(copy.bump(Some("9.87.65"), false));
         assert_eq!(copy.read(NOTES), new.replacen("TODO", "Done", 2));
         assert!(!notes_written(&copy.0, "9.87.66"));
+    }
+
+    #[test]
+    fn release_notes_keep_crlf_line_ends() {
+        let copy = Copy::new();
+        let old = copy.read(NOTES).replace("\r\n", "\n");
+        let crlf = old.replace('\n', "\r\n");
+        let new = add_notes(&crlf, "9.87.65").unwrap();
+        assert_eq!(new, add_notes(&old, "9.87.65").unwrap().replace('\n', "\r\n"));
+        assert_eq!(add_notes(&new, "9.87.65").unwrap(), new);
+        copy.write(NOTES, &crlf);
+        assert!(notes_written(&copy.0, old["# PQSee ".len()..].lines().next().unwrap()));
     }
 
     #[test]
