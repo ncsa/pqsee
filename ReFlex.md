@@ -62,7 +62,7 @@ takes the bytes of both sides, split in any way. It needs one fact from the flow
 whether a side is read from its start never changes after its first packet.
 Both use the files that PQSee ships, `connection.rs` and `dnsside.rs`.
 
-A third component takes the messages of one IKEv2 negotiation, repeated, cut off, missing or in
+[A third component][ike] takes the messages of one IKEv2 negotiation, repeated, cut off, missing or in
 another order, and proves what its record holds. It uses `negotiation.rs` as PQSee ships it.
 
 The correction addressed a [two-fragment failure][finding]. After rejecting
@@ -147,7 +147,8 @@ the [reproduction instructions][reproduce] for the separate stream proofs,
 comparison tests and negative controls.
 
 [port13]: https://github.com/pmcao/reflex/tree/228f35ead5d128d1d5aeaa3db3191c82e9c905c3/src/ports/pqsee
-[flow]: https://github.com/pmcao/reflex/blob/2fe74b454f5b01841c2afcbe1235299e7bbeaaa3/docs/ghost-log/pqsee/flow.md
+[flow]: https://github.com/pmcao/reflex/blob/56bb795fae579b3921c30d4331778084d563df42/docs/ghost-log/pqsee/flow.md
+[ike]: https://github.com/pmcao/reflex/blob/56bb795fae579b3921c30d4331778084d563df42/docs/ghost-log/pqsee/ike.md
 [theorem]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/src/ports/pqsee/exec_bridge.rs#L244
 [report]: https://github.com/pmcao/reflex/blob/b267c67369aeff839265c0c16518e7829fbd745c/docs/ghost-log/pqsee/verification-summary.md
 [fix]: https://github.com/ncsa/pqsee/commit/ec14612609627f61c620c52703b5f79db0a1e700
