@@ -575,12 +575,14 @@ fn distinguish_classical_unlisted_and_catalog_kinds() {
 fn each_catalogued_name_keeps_its_kind() {
     use crate::identifiers::{Catalog, Protocol};
     let mut checked = 0;
-    for id in Catalog::builtin().entries().filter(|id| !id.value.contains('*')) {
+    for id in Catalog::builtin().entries() {
+        // A wildcard row stands for the names and OIDs below it.
+        let sample = id.value.replace('*', if id.protocol == Protocol::X509Oid { "1" } else { "x" });
         let (fields, value): (&[&'static str], _) = match id.protocol {
             Protocol::TlsGroup => (&["curve"], &id.name),
-            Protocol::SshKex => (&["kex_alg"], &id.value),
-            Protocol::SshHostkey => (&["host_key_alg"], &id.value),
-            Protocol::X509Oid => (&["certificate.key_alg", "certificate.sig_alg"], &id.value),
+            Protocol::SshKex => (&["kex_alg"], &sample),
+            Protocol::SshHostkey => (&["host_key_alg"], &sample),
+            Protocol::X509Oid => (&["certificate.key_alg", "certificate.sig_alg"], &sample),
             _ => continue,
         };
         for (field, value) in fields.iter().flat_map(|field| [value].into_iter().chain(&id.aliases).map(move |value| (field, value))) {

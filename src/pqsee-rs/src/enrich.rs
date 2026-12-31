@@ -951,7 +951,7 @@ mod tests {
         // A certificate signature that only an OID names: HAETAE. Then one that the text names too.
         let log = dir.path().join("x509.a.log.gz");
         let mut gz = flate2::write::GzEncoder::new(fs::File::create(&log).unwrap(), flate2::Compression::fast());
-        for (text, oid) in [("", "1.3.6.1.4.1.22554.2.18.1"), ("sha256WithRSAEncryption", "1.2.840.113549.1.1.11"), ("", "")] {
+        for (text, oid) in [("", "1.3.6.1.4.1.22554.2.18.1"), ("sha256WithRSAEncryption", "1.2.840.113549.1.1.11"), ("", "1.2.643.99.1"), ("", "")] {
             let line = format!("{{\"certificate.sig_alg\":\"{text}\",\"san.dns\":[\"www.example.com\"],\"pqsee.sig_alg_oid\":\"{oid}\"}}\n");
             std::io::Write::write_all(&mut gz, line.as_bytes()).unwrap();
         }
@@ -959,7 +959,7 @@ mod tests {
         let out = dir.path().join("signatures");
         enrich_files(&[(log, Proto::X509)], &out, &Options { min_count: 1, asn_tsv: Some(table.clone()), ..Options::default() }).unwrap();
         let text = fs::read_to_string(out.join("domains.csv")).unwrap();
-        for (name, class) in [("1.3.6.1.4.1.22554.2.18.1", PQC_POSTURE), ("sha256WithRSAEncryption", "Modern Classical"), (MISSING, "Other")] {
+        for (name, class) in [("1.3.6.1.4.1.22554.2.18.1", PQC_POSTURE), ("sha256WithRSAEncryption", "Modern Classical"), ("1.2.643.99.1", "Other"), (MISSING, "Other")] {
             assert!(text.lines().any(|line| line.contains(name) && line.contains(class)), "{name}: {text}");
         }
         // An IPv6 address has no country in the table.

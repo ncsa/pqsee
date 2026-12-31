@@ -371,9 +371,12 @@ impl CatalogNames {
         let name = self.0.entry((field, text.to_string())).or_insert_with(|| {
             let id = transition::identifier(field, text)?;
             // A name that the fixed labels hold would change their counts, and the report has to
-            // find the entry again by the name: it does not by the code point of a TLS group.
+            // find the algorithm again by the name: it does not by the code point of a TLS group.
+            // Two OID arcs can have one name, and then either entry will do.
             let fixed = CATALOG.field(field)?;
-            let found = |name: &str| transition::identifier(field, name).is_some_and(|found| std::ptr::eq(found, id));
+            let found = |name: &str| transition::identifier(field, name).is_some_and(|found| {
+                (&found.name, &found.family, &found.kind, &found.origin, &found.status) == (&id.name, &id.family, &id.kind, &id.origin, &id.status)
+            });
             [&id.name, &id.value].into_iter().chain(&id.aliases).map(String::as_str).find(|name| !fixed.contains_key(name) && found(name))
         });
         name.map_or(label, Cow::Borrowed)

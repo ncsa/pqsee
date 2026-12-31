@@ -274,6 +274,11 @@ pub fn classify_posture(field: &str, value: &str) -> &'static str {
     if value.is_empty() || value == "-" || value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
         return "Other";
     }
+    // An OID that no catalog has: the algorithm behind it can be anything.
+    let dotted = value.contains('.') && value.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+    if dotted && transition::identifier(field, value).is_none() {
+        return "Other";
+    }
     let algorithm = value.split('@').next().unwrap_or(value);
     if verdict.is_some_and(|v| v.priority == transition::Priority::Immediate)
         || LEGACY_KEYWORDS.contains(&value)
@@ -377,7 +382,8 @@ mod tests {
             assert_eq!(classify_posture(field, name), "Modern Classical", "{name}");
         }
         // Unlike the first analyzer, which had no other class for them.
-        for (field, name) in [("curve", "-"), ("kex_alg", "-"), ("host_key_alg", "")] {
+        let unknown = [("certificate.sig_alg", "1.2.643.99.1"), ("certificate.key_alg", "1.2.643.99.1")];
+        for (field, name) in [("curve", "-"), ("kex_alg", "-"), ("host_key_alg", "")].into_iter().chain(unknown) {
             assert_eq!(classify_posture(field, name), "Other", "{name}");
         }
         for (field, name) in [("kex_alg", "rsa1024-sha1"), ("curve", "secp160r1"), ("curve", "secp192r1"), ("curve", "sect163k1"), ("host_key_alg", "ssh-dss")] {
