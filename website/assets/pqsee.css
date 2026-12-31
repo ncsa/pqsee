@@ -290,10 +290,9 @@ main > .part { margin-top: 56px; }
 /* The right column: the table of contents, a divider, then the quick facts. */
 aside { display: flex; flex-direction: column; padding: 16px 20px; }
 aside h2 { margin-bottom: 8px; }
-.side-facts { flex: none; }
 @media (min-width: 1081px) {
-  /* The facts stay in view; a long table of contents scrolls above them. */
-  .side-toc { flex: 0 1 auto; min-height: 180px; overflow-y: auto; }
+  /* The column has its full length; pqsee.js slides it when it is taller than the window. */
+  aside { top: var(--side-top, 84px); max-height: none; overflow: visible; }
 }
 .side-toc ul { list-style: none; margin: 0; padding: 0; }
 .side-toc li { margin: 0; }

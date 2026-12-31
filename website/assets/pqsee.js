@@ -413,9 +413,17 @@
   const links = [...document.querySelectorAll('.side-toc a[href^="#"]')];
   const items = links.map(a => [a, document.getElementById(a.hash.slice(1))]).filter(([, target]) => target);
   if (!items.length) return;
-  let current = null, waiting = false;
+  let current = null, waiting = false, top = 84, last = scrollY;
+  const box = items[0][0].closest('aside');
+  // A column taller than the window moves with the page until its end shows, then stays.
+  const slide = by => {
+    top = Math.min(84, Math.max(Math.min(84, innerHeight - box.offsetHeight - 16), top + by));
+    box.style.setProperty('--side-top', `${top}px`);
+  };
   const update = () => {
     waiting = false;
+    slide(last - scrollY);
+    last = scrollY;
     let next = items[0][0];
     for (const [a, target] of items) if (target.getBoundingClientRect().top <= 140) next = a;
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) next = items[items.length - 1][0];
@@ -424,10 +432,11 @@
     current = next;
     current.setAttribute('aria-current', 'true');
     for (const li of document.querySelectorAll('.side-toc li')) li.classList.toggle('open', li.contains(current));
-    // Keep the mark visible when the column itself scrolls.
-    const box = current.closest('.side-toc'), r = current.getBoundingClientRect(), b = box.getBoundingClientRect();
-    if (r.top < b.top) box.scrollTop += r.top - b.top - 12;
-    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 12;
+    slide(0);
+    // Keep the mark inside the window when the column is taller than it.
+    const r = current.getBoundingClientRect();
+    if (r.top < 96) slide(96 - r.top);
+    else if (r.bottom > innerHeight - 12) slide(innerHeight - 12 - r.bottom);
   };
   const queue = () => { if (!waiting) { waiting = true; requestAnimationFrame(update); } };
   addEventListener('scroll', queue, { passive: true });
