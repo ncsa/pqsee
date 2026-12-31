@@ -23,9 +23,9 @@
   <a href="https://postquantum.web.illinois.edu/demo/"><img src="assets/try-in-browser.svg" width="460" alt="Try PQSee in your browser: a Linux virtual machine in WebAssembly, nothing to install"></a>
 </p>
 
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates. 
+**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, IPsec VPNs (IKEv2), DNSSEC and X.509 certificates. 
 
-With the most extensive PQC algorithms catalog, PQSee recognizes [1,296 PQC identifiers](CATALOG.md), including 167 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
+With the most extensive PQC algorithms catalog, PQSee recognizes [1,299 PQC identifiers](CATALOG.md), including 167 for [sovereign PQC](CATALOG.md#sovereign-pqc-signatures), and runs on Linux, Windows, macOS, FreeBSD, and [OpenWrt and Ubiquiti routers](docs/ROUTERS.md).
 
 It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
@@ -225,7 +225,7 @@ After installation, watch your own traffic with `sudo pqsee live`.
 
 ## What PQSee Measures
 
-PQSee recognizes [1,296 PQC identifiers](CATALOG.md): standardized, experimental and hybrid algorithms, 369 of them [labeled old](CATALOG.md#old-pending-unsure-and-unknown-identifiers), including [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) from national cryptography programs in China, South Korea and Japan.
+PQSee recognizes [1,299 PQC identifiers](CATALOG.md): standardized, experimental and hybrid algorithms, 369 of them [labeled old](CATALOG.md#old-pending-unsure-and-unknown-identifiers), including [sovereign PQC](CATALOG.md#sovereign-pqc-signatures) from national cryptography programs in China, South Korea and Japan.
 
 <details>
 <summary><strong>Sovereign PQC</strong></summary>
@@ -234,7 +234,7 @@ In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-tha
 
 </details>
 
-PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` option.
+PQSee looks for PQC in these log fields. DNSSEC and IKEv2 results need the `--extended` option.
 
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
@@ -242,6 +242,7 @@ PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` op
 | TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
 | SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincssha256128frobust` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
+| IPsec VPN key exchange (IKEv2) | `ike.log` | `key_exchange`, `additional_key_exchanges` | `35` (ML-KEM-512), `36` (ML-KEM-768), `37` (ML-KEM-1024) |
 
  
 - **[Live dashboard](src/getting-started/README.md#2-live-capture)** — Distinguish algorithms offered by clients from those actually negotiated.

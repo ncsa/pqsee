@@ -546,7 +546,7 @@ fn require_records(parsed: &capture::Summary, place: &str, footer: Option<&str>)
     if parsed.records.total() > 0 {
         return Ok(());
     }
-    eprintln!("Found no SSH, TLS, X.509 or DNSSEC records {place} ({parsed}).");
+    eprintln!("Found no SSH, TLS, X.509, DNSSEC or IKEv2 records {place} ({parsed}).");
     if let Some(text) = footer {
         eprintln!("{text}");
     }

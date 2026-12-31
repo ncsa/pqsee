@@ -723,7 +723,7 @@ PQSee's [catalog](../../CATALOG.md) names 1,299 PQC identifiers for network traf
 |---|---|
 | `Output already exists. Choose a new directory.` | The output folder exists. Choose a new name or remove the folder. |
 | `Could not read the capture: … not a pcap or pcapng file` | The file is not a packet capture, or a tool other than gzip compressed it. |
-| `Found no SSH, TLS, X.509 or DNSSEC records in 1 capture` | The capture has no traffic that `pqsee` analyzes. `pqsee` counts DNSSEC records with `--extended` only. |
+| `Found no SSH, TLS, X.509, DNSSEC or IKEv2 records in 1 capture` | The capture has no traffic that `pqsee` analyzes. `pqsee` counts DNSSEC records with `--extended` only. |
 | `Warning: stopped reading at a damaged or cut-off packet` | The capture ends inside a packet, for example because someone copied the file during the capture. `pqsee` keeps the packets before that point. |
 | `Live capture failed: no permission to capture on eth0` | The account cannot read packets. Run `pqsee` as root or grant the capability, as in step 2. |
 | `Could not read the Zeek logs: Zeek logs must be JSON, one record per line, with epoch timestamps (LogAscii::use_json=T).` | The folder holds Zeek's tab-separated logs, or JSON logs with ISO 8601 timestamps. Add `LogAscii::use_json=T` to the Zeek command, or `redef LogAscii::use_json = T;` to the site configuration. |

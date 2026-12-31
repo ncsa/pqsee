@@ -1,6 +1,6 @@
 # Getting started with PQSee
 
-PQSee measures how much of your network traffic uses post-quantum cryptography (PQC). It reads a live interface, a packet capture or Zeek logs, and reports the algorithms it finds in TLS, SSH, QUIC, X.509 and DNSSEC. It looks at how connections are set up, not at the data they carry.
+PQSee measures how much of your network traffic uses post-quantum cryptography (PQC). It reads a live interface, a packet capture or Zeek logs, and reports the algorithms it finds in TLS, SSH, QUIC, X.509, DNSSEC and IPsec VPNs (IKEv2). It looks at how connections are set up, not at the data they carry.
 
 1. [Install PQSee and run the sample](#1-install-pqsee-and-run-the-sample)
 2. [Capture live traffic](#2-live-capture)
@@ -141,7 +141,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 - Client offers never count as PQC in use.
 - Each percentage divides PQC records by the records that name an algorithm. A dash means there are none yet.
 - The APPLICATION row combines TLS and SSH key exchanges. QUIC key shares have their own row as they pass; when a QUIC connection ends, its handshake also counts as TLS.
-- **Unique PQC Seen** counts different algorithms, out of the 1,296 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 1,331 identifiers; the other 35 are classical.
+- **Unique PQC Seen** counts different algorithms, out of the 1,299 PQC identifiers in the [catalog](../../CATALOG.md). The catalog has 1,334 identifiers; the other 35 are classical.
 - **Algorithms Seen** counts the classical algorithms in use by how soon the U.S. guidance replaces them, and the sovereign PQC. Each algorithm counts once, so X25519 in TLS and in SSH is one.
 - With Encrypted Client Hello, PQSee shows the server’s address instead of its name.
 
@@ -157,7 +157,7 @@ This step does not need administrator rights.
 ./pqsee analyze capture.pcap --extended
 ```
 
-`--extended` adds DNSSEC, client offers, TLS after STARTTLS, and the names in the [PQC catalog](../../CATALOG.md). `pqsee live` turns it on for you.
+`--extended` adds DNSSEC, IPsec VPNs (IKEv2), client offers, TLS after STARTTLS, and the names in the [PQC catalog](../../CATALOG.md). `pqsee live` turns it on for you.
 
 **Zeek logs** (a folder with `ssl.log`, `ssh.log` or `x509.log`)
 
@@ -208,7 +208,7 @@ cargo install --locked --version 1.1.0 pqsee
 
 ## Troubleshooting and details
 
-- **`Found no SSH, TLS, X.509 or DNSSEC records`:** no new connection started during the capture. Run it again and open a website while it runs.
+- **`Found no SSH, TLS, X.509, DNSSEC or IKEv2 records`:** no new connection started during the capture. Run it again and open a website while it runs.
 - **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS, FreeBSD and NetBSD), `ifconfig` (OpenBSD) or `netsh interface show interface` (Windows).
 - **`No PQSee binary for ...`:** the installer has no program for your system. Look for it in the [platform guide](../../docs/PLATFORMS.md), or [build from source](#build-from-source).
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
