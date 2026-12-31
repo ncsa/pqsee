@@ -60,7 +60,7 @@ pub fn is_edu_asn_org(org: &str) -> bool {
 }
 
 /// Built-in fallback ranges of a few large networks, used by the Python loader
-/// (SSH) when the table is empty. TLS records have no fallback.
+/// (SSH) in a run without a table. TLS records have no fallback.
 const BUILTIN_ASN_PREFIXES: [(&str, &str, &str, &str); 15] = [
     ("198.124.0.0/15", "AS293", "ESnet (Energy Sciences Network)", "R&E"),
     ("198.128.0.0/15", "AS293", "ESnet (Energy Sciences Network)", "R&E"),
@@ -124,15 +124,22 @@ impl PyTable {
             let eco = classify_org(&org);
             ranges.push(PyRange { start: start.into(), end: end.into(), asn, org, eco, edu: false });
         }
-        if ranges.is_empty() {
-            for (cidr, asn, org, eco) in BUILTIN_ASN_PREFIXES {
-                let (address, prefix) = cidr.split_once('/').expect("CIDR");
-                let start = u32::from(address.parse::<Ipv4Addr>().expect("IPv4 network"));
-                let size: u32 = prefix.parse().expect("prefix length");
-                let end = start | (u32::MAX >> size);
-                ranges.push(PyRange { start, end, asn: asn.into(), org: org.into(), eco, edu: false });
-            }
-        }
+        Self::sorted(ranges, edu_only)
+    }
+
+    /// The built-in ranges, for a run without a table. A table that the filters leave empty stays empty.
+    pub fn builtin(edu_only: bool) -> Self {
+        let ranges = BUILTIN_ASN_PREFIXES.map(|(cidr, asn, org, eco)| {
+            let (address, prefix) = cidr.split_once('/').expect("CIDR");
+            let start = u32::from(address.parse::<Ipv4Addr>().expect("IPv4 network"));
+            let size: u32 = prefix.parse().expect("prefix length");
+            let end = start | (u32::MAX >> size);
+            PyRange { start, end, asn: asn.into(), org: org.into(), eco, edu: false }
+        });
+        Self::sorted(ranges.into(), edu_only)
+    }
+
+    fn sorted(mut ranges: Vec<PyRange>, edu_only: bool) -> Self {
         ranges.sort_by_key(|r| r.start);
         if edu_only {
             for range in &mut ranges {
@@ -257,7 +264,7 @@ mod tests {
 
     #[test]
     fn python_loader_falls_back_to_builtin_ranges() {
-        let table = PyTable::from_lines([], false);
+        let table = PyTable::builtin(false);
         let PyLookup::Range(i) = table.lookup("163.253.1.1".parse().unwrap()) else { panic!() };
         assert_eq!(table.range(i).asn, "AS11537");
         assert_eq!(table.range(i).eco, "R&E");

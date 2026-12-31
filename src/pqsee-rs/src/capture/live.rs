@@ -820,6 +820,48 @@ fn install_handlers() {
 mod tests {
     use super::*;
 
+    /// An interface that goes away after some packets.
+    struct Lost(std::io::Cursor<Vec<u8>>);
+
+    impl Read for Lost {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.0.read(buf)? {
+                0 => Err(io::Error::other("the interface went away")),
+                n => Ok(n),
+            }
+        }
+    }
+
+    #[test]
+    fn a_lost_interface_is_a_failure_that_keeps_the_packets_before_it() {
+        let mut stream = pcap_header(LINKTYPE_ETHERNET);
+        pcap_record(&mut stream, 1_700_000_000, 0, 60, &[0; 60]);
+        let config = Config {
+            interface: "test0".into(),
+            seconds: None,
+            packets: None,
+            promiscuous: false,
+            lite: false,
+            stats: None,
+            output: String::new(),
+            tui: false,
+            catalog: crate::identifiers::Catalog::builtin(),
+            opened: Opened(std::cell::RefCell::new(Some(Box::new(Lost(std::io::Cursor::new(stream)))))),
+        };
+        let folder = tempfile::tempdir().unwrap();
+        let options = crate::capture::Options {
+            zeek: crate::capture::ZeekVersion::Native,
+            local_networks: Vec::new(),
+            only: Vec::new(),
+            features: Default::default(),
+            max_connections: 10,
+            lite: false,
+        };
+        let summary = crate::capture::run_live(&config, folder.path(), &options).unwrap();
+        assert_eq!(summary.packets, 1);
+        assert!(summary.live_failure.unwrap().contains("went away") && summary.damaged.is_empty());
+    }
+
     struct Fixed(Vec<Vec<u8>>);
 
     impl Source for Fixed {

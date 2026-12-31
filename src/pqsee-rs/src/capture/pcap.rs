@@ -121,8 +121,8 @@ impl Reader {
                 if !read_exact_or_eof(input.as_mut(), &mut header)? {
                     return Err(invalid("truncated pcap header"));
                 }
-                // The upper bits of the link type field carry FCS information.
-                let linktype = u32_at(&header, 16, big_endian) & 0x0FFF_FFFF;
+                // The link type is the lower 16 bits. The upper ones say whether frames end with an FCS, and how long it is.
+                let linktype = u32_at(&header, 16, big_endian) & 0xFFFF;
                 Format::Pcap { big_endian, nanos, linktype }
             }
             None if u32::from_le_bytes(magic) == PCAPNG_SHB => {
@@ -293,6 +293,20 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_check_sequence_bits_leave_the_link_type_alone() {
+        for flags in [0u32, 0x0400_0000, 0x2400_0000, 0xF400_0000] {
+            let mut file = vec![0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0];
+            file.extend([0u8; 8]);
+            file.extend(65535u32.to_le_bytes());
+            file.extend((flags | 1).to_le_bytes());
+            file.extend([1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 7, 9]);
+            let mut reader = Reader::from_read(Box::new(io::Cursor::new(file))).unwrap();
+            let packet = reader.next_packet().unwrap().unwrap();
+            assert_eq!((packet.linktype, packet.data), (1, &[7, 9][..]), "{flags:#x}");
+        }
+    }
 
     #[test]
     fn hostile_pcapng_values_neither_panic_nor_allocate() {

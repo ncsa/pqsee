@@ -756,14 +756,15 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         _ => CppTable::empty(),
     };
     // The first enricher's SSH/X.509 workers fell back to the unfiltered checkout table,
-    // then to the built-in ranges, when no usable --asn-tsv was given.
+    // then to the built-in ranges, when no usable --asn-tsv was given. A table that --us-only or
+    // --edu-only empties has no fallback: the built-in ranges would name networks outside it.
     let py_asn = match (&filtered, &default_tsv, has_other) {
         (_, _, false) => PyTable::empty(),
         (Some(lines), _, true) => PyTable::from_lines(lines.iter().map(String::as_str), options.edu_only),
         (None, Some(default), true) => {
             PyTable::from_lines(read_text_lines(default)?.iter().map(String::as_str), options.edu_only)
         }
-        (None, None, true) => PyTable::from_lines([], options.edu_only),
+        (None, None, true) => PyTable::builtin(options.edu_only),
     };
     let ctx = Context { edu_only: options.edu_only, cpp_asn, py_asn };
 

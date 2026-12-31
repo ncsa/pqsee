@@ -412,6 +412,9 @@ fn plural(n: usize, noun: &str) -> String {
 }
 
 fn warn_damaged(summary: &capture::Summary) {
+    if let Some(error) = &summary.live_failure {
+        eprintln!("Error: the live capture ended early ({error}). The results cover only the traffic before that.");
+    }
     for damage in &summary.damaged {
         eprintln!("Warning: stopped reading at a damaged or cut-off packet ({damage}); kept the packets before it.");
     }
@@ -439,6 +442,8 @@ struct Archives {
     seconds: u64,
     /// The host details and network counters to print last.
     footer: Option<String>,
+    /// The live capture ended with an error, so the records are not complete.
+    failed: bool,
 }
 
 fn scratch_directory(prefix: &str, what: &str) -> Result<tempfile::TempDir, ExitCode> {
@@ -449,7 +454,13 @@ fn scratch_directory(prefix: &str, what: &str) -> Result<tempfile::TempDir, Exit
 }
 
 /// Captures on an interface into temporary hourly archives.
-fn parse_interface(config: &capture::live::Config, options: &capture::Options, info: Option<&capture::SystemInfo>) -> Result<Archives, ExitCode> {
+/// `contribute`: whether a report should follow, which a capture without records leaves unsent.
+fn parse_interface(
+    config: &capture::live::Config,
+    options: &capture::Options,
+    info: Option<&capture::SystemInfo>,
+    contribute: bool,
+) -> Result<Archives, ExitCode> {
     let scratch = scratch_directory("pqsee-capture", "capture")?;
     let started = std::time::Instant::now();
     let parsed = capture::run_live_with_info(config, scratch.path(), options, info).map_err(|error| {
@@ -459,9 +470,11 @@ fn parse_interface(config: &capture::live::Config, options: &capture::Options, i
     let seconds = started.elapsed().as_secs_f64().round() as u64;
     let footer = info.map(|host| host.report(&parsed));
     warn_damaged(&parsed);
-    require_records(&parsed, &format!("on {}", config.interface), footer.as_deref())?;
+    let failed = parsed.live_failure.is_some();
+    require_records(&parsed, &format!("on {}", config.interface), footer.as_deref())
+        .map_err(|_| no_records_status(contribute, failed))?;
     eprintln!("Parsed the live capture: {parsed}");
-    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: Some(parsed), seconds, footer })
+    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: Some(parsed), seconds, footer, failed })
 }
 
 /// Parses capture files into temporary hourly archives, with a live view if `replay` asks for one.
@@ -485,7 +498,13 @@ fn parse_captures(
     let count = plural(captures.len(), "capture");
     require_records(&parsed, &format!("in {count}"), footer.as_deref())?;
     eprintln!("Parsed {count}: {parsed}");
-    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer })
+    Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer, failed: false })
+}
+
+/// The exit status of a live capture without records. A capture that worked but saw nothing leaves
+/// `contribute` without a report to send; a capture that broke is a failure for both commands.
+fn no_records_status(contribute: bool, failed: bool) -> ExitCode {
+    if contribute && !failed { ExitCode::from(NOT_SENT) } else { ExitCode::FAILURE }
 }
 
 /// Without a record there is nothing to report: says so and fails.
@@ -509,7 +528,7 @@ fn regroup_plain_logs(input: &Path) -> Result<Archives, ExitCode> {
             eprintln!("The Zeek logs hold no SSH, TLS or X.509 records.");
             Err(ExitCode::FAILURE)
         }
-        Ok(_) => Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer: None }),
+        Ok(_) => Ok(Archives { directory: scratch.path().to_path_buf(), _scratch: Some(scratch), traffic: None, seconds: 0, footer: None, failed: false }),
         Err(error) => {
             eprintln!("Could not read the Zeek logs: {error}");
             Err(ExitCode::FAILURE)
@@ -560,6 +579,7 @@ fn main() -> ExitCode {
     let mut community_csv = None;
     // The contributor asked to send a report, and the service did not get one.
     let mut nothing_sent = false;
+    let mut capture_failed = false;
     let mut footer = None;
     match command {
         Command::Analyze {
@@ -676,7 +696,7 @@ fn main() -> ExitCode {
             let features = if extended { capture::Features::extended() } else { capture::Features::default() };
             let options = capture::Options { zeek, local_networks: Vec::new(), only: cidr, features, max_connections, lite };
             let source = if let Some(config) = &live {
-                parse_interface(config, &options, info.as_ref())
+                parse_interface(config, &options, info.as_ref(), contribute)
             } else if let Some(captures) = &captures {
                 let replay = live_stats.then(|| capture::Replay {
                     refresh,
@@ -689,7 +709,7 @@ fn main() -> ExitCode {
             } else if input.is_dir() && capture::has_plain_logs(&input) {
                 regroup_plain_logs(&input)
             } else if input.is_dir() {
-                Ok(Archives { directory: input, _scratch: None, traffic: None, seconds: 0, footer: None })
+                Ok(Archives { directory: input, _scratch: None, traffic: None, seconds: 0, footer: None, failed: false })
             } else {
                 usage_error(
                     "Supply a .pcap/.pcapng capture, a directory of captures, `-`, a Zeek archive directory, or a directory of Zeek JSON logs.",
@@ -701,6 +721,10 @@ fn main() -> ExitCode {
                 Err(code) => return code,
             };
             footer = archives.footer;
+            capture_failed = archives.failed;
+            if capture_failed && community_host.take().is_some() {
+                eprintln!("No community report was made, because the capture is not complete.");
+            }
             let options = analyze::Options {
                 input: archives.directory,
                 output,
@@ -823,6 +847,7 @@ fn main() -> ExitCode {
                 Ok(summary) => {
                     footer = info.as_ref().map(|host| host.report(&summary));
                     warn_damaged(&summary);
+                    capture_failed = summary.live_failure.is_some();
                     if live {
                         println!("Capture logs: {summary}");
                     } else if zeek == ZeekVersion::Native {
@@ -849,6 +874,9 @@ fn main() -> ExitCode {
     {
         nothing_sent = true;
     }
+    if capture_failed {
+        return ExitCode::FAILURE;
+    }
     if nothing_sent {
         return ExitCode::from(NOT_SENT);
     }
@@ -865,6 +893,14 @@ fn print_live_summary() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_capture_without_records_has_its_own_status_for_contribute() {
+        let same = |a: ExitCode, b: ExitCode| format!("{a:?}") == format!("{b:?}");
+        assert!(same(no_records_status(true, false), ExitCode::from(NOT_SENT)));
+        assert!(same(no_records_status(true, true), ExitCode::FAILURE));
+        assert!(same(no_records_status(false, false), ExitCode::FAILURE));
+    }
 
     #[test]
     fn manual_sharing_options_are_gone() {

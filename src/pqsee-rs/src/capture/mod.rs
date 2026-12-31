@@ -263,6 +263,8 @@ pub struct Summary {
     /// Captures that ended in a damaged or cut-off packet, with the reason.
     /// Their packets up to that point are kept, as Zeek does.
     pub damaged: Vec<String>,
+    /// Why a live capture ended before its limit or a stop. The records before that are kept.
+    pub live_failure: Option<String>,
 }
 
 impl fmt::Display for Summary {
@@ -717,6 +719,10 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                 Ok(None) => break,
                 // A capture cut off mid-write (for example, tcpdump stopped
                 // by a signal) still yields its earlier packets.
+                Err(e) if matches!(input, Input::Live(_)) => {
+                    sink.summary.live_failure = Some(e.to_string());
+                    break;
+                }
                 Err(e) => {
                     sink.summary.damaged.push(format!("{}: {e}", input.name()));
                     break;

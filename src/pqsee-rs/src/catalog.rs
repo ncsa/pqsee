@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use crate::transition;
+
 /// Maps each accepted label to `true` when it counts toward PQC adoption.
 pub type Labels = HashMap<&'static str, bool>;
 
@@ -262,22 +264,18 @@ pub const PQC_POSTURE: &str = "PQC / Hybrid";
 
 /// Port of `enrich.classify_posture`.
 pub fn classify_posture(field: &str, value: &str) -> &'static str {
-    // Zeek names code points by version: Zeek 8 logs curveSM2MLKEM768 as
-    // unknown-4590. Catalogued unknown-N groups are PQC under either version.
-    if value == MISSING
-        || value == FAILED
-        || value == UNLISTED
-        || (value.starts_with("unknown-") && !CATALOG.is_pq(field, value))
-    {
+    // The same catalog as the transition column of these tables, so the two agree. Zeek names code points
+    // by version: Zeek 8 logs curveSM2MLKEM768 as unknown-4590, which the catalog finds too.
+    if CATALOG.is_pq(field, value) || transition::classify(field, value).is_some_and(|v| v.priority.is_post_quantum()) {
+        return PQC_POSTURE;
+    }
+    if value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
         return "Other";
     }
     if LEGACY_KEYWORDS.contains(&value)
         || ["SHA1", "MD5", "RC4", "3DES", "NULL", "ANON"].iter().any(|token| value.contains(token))
     {
         return "Legacy / Weak";
-    }
-    if CATALOG.is_pq(field, value) {
-        return PQC_POSTURE;
     }
     let low = value.to_lowercase();
     if ["mlkem", "kyber", "sntrup", "mldsa", "slh", "falcon", "sphincs", "ml-kem", "ml-dsa", "mceliece", "frodo"]
@@ -319,6 +317,32 @@ mod tests {
         assert_eq!(CATALOG.cert_sig_alg.get("ML-KEM-768"), None);
         assert_eq!(CATALOG.curve.get("MLKEM768"), Some(&true));
         assert_eq!(CATALOG.curve.get("SecP384r1MLKEM768"), Some(&true));
+    }
+
+    /// The posture and the transition column of the enriched tables never disagree on what is post-quantum.
+    #[test]
+    fn posture_agrees_with_the_identifier_catalog() {
+        use crate::identifiers::{Catalog, Protocol};
+        let mut checked = 0;
+        for id in Catalog::builtin().entries() {
+            let fields: &[&str] = match id.protocol {
+                Protocol::SshKex => &["kex_alg"],
+                Protocol::SshHostkey => &["host_key_alg"],
+                Protocol::X509Oid => &["certificate.key_alg", "certificate.sig_alg"],
+                _ => continue,
+            };
+            for field in fields.iter().filter(|_| !id.value.contains('*')) {
+                assert_eq!(classify_posture(field, &id.value) == PQC_POSTURE, id.is_post_quantum(), "{field} {}", id.value);
+                checked += 1;
+            }
+        }
+        assert!(checked > 1000, "{checked}");
+        for name in ["bike-l1-sha512", "scloudp192aesnistp384-sha384", "ecdh-nistp256-bike-l1r3-sha512-d00@openquantumsafe.org"] {
+            assert_eq!(classify_posture("kex_alg", name), PQC_POSTURE, "{name}");
+        }
+        assert_eq!(classify_posture("kex_alg", "curve25519-sha256"), "Modern Classical");
+        assert_eq!(classify_posture("kex_alg", "sm2-sm3"), "Modern Classical");
+        assert_eq!(classify_posture("curve", UNLISTED), "Other");
     }
 
     #[test]

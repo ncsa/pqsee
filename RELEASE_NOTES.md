@@ -14,6 +14,7 @@
 
 - The default report counts SecP384r1MLKEM768 (TLS group 4592) as PQC. Before, only `--extended`, live and community reports did. Percentages can rise slightly on networks that use it, so analyze older logs again before you compare them with new results.
 - A new connection on a reused port counts as a new connection, as in Zeek. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted.
+- With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before.
 
 ## A larger catalog
 
@@ -26,7 +27,10 @@
 - Names masked in the live view stay masked after you quit.
 - PQSee sets limits on unfinished SSH version lines and QUIC data, so that malformed traffic cannot fill the memory. [Limits](https://github.com/ncsa/pqsee/blob/v1.0.0/docs/LIMITS.md) lists each one.
 - PQSee reads nested IP fragments, and live capture on Linux continues when the packet ring cannot be mapped.
-- `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing.
+- `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing, also when the capture held no records.
+- When a live capture breaks off, for example because the interface went away, PQSee keeps the results so far, sends no community report and exits with code 1. Before, it could report success.
+- PCAP files whose header says that frames end with a checksum (FCS) are read. Before, PQSee skipped all their packets.
+- With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.
 - The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 

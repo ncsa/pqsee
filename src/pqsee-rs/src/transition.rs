@@ -71,6 +71,10 @@ impl Priority {
         }
     }
 
+    pub fn is_post_quantum(self) -> bool {
+        matches!(self, Priority::Pqc | Priority::PqcNotNist)
+    }
+
     fn parse(text: &str) -> Option<Priority> {
         Priority::ALL.into_iter().find(|p| p.name() == text)
     }
