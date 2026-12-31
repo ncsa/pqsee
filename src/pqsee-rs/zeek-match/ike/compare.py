@@ -9,7 +9,7 @@ and HLTO its analyzer, compiled with
 
 Both references give messages. This script pairs them into negotiations by itself, in the order of the
 capture. It reads no code of PQSee. The exit status is 1 if a record differs from tshark, or from Zeek
-where Zeek read the messages that tshark read.
+where Zeek read the messages that tshark read. It is not 0 either if a program fails or a file is missing.
 """
 import glob, gzip, json, os, subprocess, sys, tempfile
 
@@ -18,7 +18,11 @@ SA_INIT, PPK, INTERMEDIATE = 34, {16435, 16445}, 16438
 
 
 def run(*command, **options):
-    return subprocess.run(command, capture_output=True, text=True, errors='replace', **options)
+    """A program that fails has read nothing, which must not pass for a capture without IKE."""
+    result = subprocess.run(command, capture_output=True, text=True, errors='replace', **options)
+    if result.returncode:
+        sys.exit(f'{command[0]} failed with exit status {result.returncode}: {result.stderr.strip()[-500:]}')
+    return result
 
 
 def message(ts, src, sport, dst, dport, spi, response, proposals, share, notifies):
@@ -154,7 +158,12 @@ def same(ours, theirs):
 
 
 def main():
-    program, package, hlto, captures = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), sys.argv[4:]
+    if len(sys.argv) < 5:
+        sys.exit(__doc__)
+    program, package, hlto, captures = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), sys.argv[4:]
+    for path in [program, package, hlto, *captures]:
+        if not os.path.exists(path):
+            sys.exit(f'{path}: no such file')
     failed = total = 0
     for capture in map(os.path.abspath, captures):
         by_tshark, by_zeek = tshark(capture), zeek(capture, package, hlto)

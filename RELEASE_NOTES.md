@@ -68,13 +68,14 @@
 - `--min-count` takes a positive number. Before, 0 or a negative number kept each network and domain in the tables of `--enrich` without a message.
 - PQSee uses an ASN table only if you give one with `--asn-tsv`. Before, a program built from source also used a table in the folder it was built from.
 - The decisions behind three groups of fixes are now verified with Verus in the code that ships: which records have a date, when a SYN opens a new connection, and where DNS over TCP starts without a SYN. With the two modules for IKEv2, Verus now checks 149 obligations in 19 modules.
-- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.1.0/ReFlex.md) now also covers packet sequences for reused ports, DNS over TCP and IKEv2 negotiations, with 165 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
+- [ReFlex](https://github.com/ncsa/pqsee/blob/v1.1.0/ReFlex.md) now also covers packet sequences for reused ports, DNS over TCP and IKEv2 negotiations, with 172 obligations. The notes for 0.3.15 said that its proofs hold on 32-bit processors, but that check had left a 64-bit assumption in place. They have now been proved for both, without a change to PQSee.
 - The extended report no longer takes the domain name of a private DNSSEC algorithm (253) for an OID.
 - `extended-unlisted.csv` counts a record once when its list repeats an identifier.
 - PQSee reads compressed captures from a pipe that delivers the first byte alone, and default logs next to hourly DNSSEC logs.
 - `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
 - PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS, SSH or DNSSEC connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
 - A folder that holds hourly archives next to packet captures or to logs before rotation gives a warning, and PQSee reads the archives. Before, one `ssh.log` could hide a whole archive.
+- With a custom `--catalog`, the live view shows a post-quantum algorithm that the catalog lacks as `unlisted`. Before, it called it classical.
 - The live view no longer lists a failed SSH negotiation as a classical algorithm, and the extended report names Zeek's `ssl-log-ext` policy only for the fields that need it.
 - PQSee no longer crashes when the program that reads its output ends first, as in `pqsee analyze ... | head`.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.

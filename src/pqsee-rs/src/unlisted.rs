@@ -34,7 +34,7 @@ pub fn grease(code: u32) -> bool {
 pub fn classical_code(protocol: Protocol, code: u32) -> bool {
     // IKE has no GREASE values: those numbers are for private use.
     if protocol == Protocol::IkeKe {
-        return code <= 34;
+        return code <= 34 && !crate::capture::ike::is_unlisted(code);
     }
     if grease(code) {
         return true;

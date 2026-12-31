@@ -21,7 +21,7 @@ piece before dispatching the message.
 | Connections on the same ports | Opens and ends each connection once. A parser gets bytes of its own connection only, at their own place, and none after the end. | ReFlex port of `Table::packet`, with `connection` as it ships |
 | DNS over TCP without a SYN | The parser gets a side from its first captured byte without a gap, or nothing. How packets split the bytes makes no difference. | ReFlex port of `deliver_dns`, with `dnsside` as it ships |
 | IPsec VPNs (IKEv2) | Finds the payloads, proposals and transforms of a message, and tells a complete message from a cut-off one. | Verus on `ikewire` |
-| IKEv2 negotiations | Writes at most one record, with the first response that accepted and a request that was observed. Loses no accepted negotiation. | ReFlex port of `Request` in `ike.rs`, with `negotiation` as it ships, and Verus on `negotiation` |
+| IKEv2 negotiations | Writes at most one record, with the first response that accepted, or a more complete copy of it, and a request that was observed. Loses no accepted negotiation. | ReFlex port of `Request` in `ike.rs`, with `negotiation` as it ships, and Verus on `negotiation` |
 | Records without a date | Each written record has a time in the years 1 to 9999, and the counts equal the admitted records. | Verus on `dated` |
 | TLS records and handshakes | Decodes types and lengths, finds complete messages, and locates fields in Hello messages, extensions and certificate entries. | Verus on `record`, `handshake`, `tlsbody` |
 | QUIC encodings | Decodes variable-length integers and checks packet-number unmasking, nonce construction, version-specific salts and HKDF label encoding. | Verus on `varint`, `quicpn`, `quicsalt`, `expandlabel` |
@@ -62,7 +62,7 @@ takes the bytes of both sides, split in any way. It needs one fact from the flow
 whether a side is read from its start never changes after its first packet.
 Both use the files that PQSee ships, `connection.rs` and `dnsside.rs`.
 
-A third component takes the messages of one IKEv2 negotiation, repeated, missing or in
+A third component takes the messages of one IKEv2 negotiation, repeated, cut off, missing or in
 another order, and proves what its record holds. It uses `negotiation.rs` as PQSee ships it.
 
 The correction addressed a [two-fragment failure][finding]. After rejecting
@@ -81,14 +81,14 @@ The corrected sink checks the stored length on every delivery.
 | ReFlex on the PQSee case, 0.3.5 | 81 proof obligations verified, 0 errors |
 | ReFlex on the updated case, 0.3.13 | 84 proof obligations verified, 0 errors |
 | The same on the 0.3.15 source | 84 proof obligations verified, 0 errors |
-| ReFlex with the flow, DNS and IKE components, 1.1.0, for 64-bit and for 32-bit processors | 165 proof obligations verified, 0 errors, both times |
+| ReFlex with the flow, DNS and IKE components, 1.1.0, for 64-bit and for 32-bit processors | 172 proof obligations verified, 0 errors, both times |
 | Port compared with the Rust code | All 3,059 (0.3.5) and 3,063 (0.3.13, 0.3.15, 1.1.0) input sequences matched |
 | Flow and DNS components compared with PQSee's own `tcp.rs` | All 4,541 flows with 123,763 packets matched |
-| IKE component compared with PQSee's own `ike.rs` | All 200,000 negotiations with 1,000,665 messages matched |
-| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 38 (1.1.0) |
+| IKE component compared with PQSee's own `ike.rs` | All 200,000 negotiations with 998,989 messages matched |
+| Deliberately broken variants of the port | Verus rejected all 13 (0.3.5), all 19 (0.3.13, 0.3.15) and all 41 (1.1.0) |
 | Deliberately broken variants of `bounded` and `fragments` | Verus rejected all 19 |
 | Deliberately broken variants of `dated`, `dnsside` and `connection` | Verus rejected all 19 |
-| Deliberately broken variants of `ikewire` and `negotiation` | Verus rejected all 21 |
+| Deliberately broken variants of `ikewire` and `negotiation` | Verus rejected all 23 |
 
 The stream proofs assume [bounded, serialized calls][host] for one TCP
 direction, both sides of one TLS interpreter, one QUIC direction between

@@ -328,6 +328,8 @@ pub struct Tally<'a> {
     /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
     track: bool,
     recent: Vec<(Measure, usize)>,
+    /// The measures for which the last record has an identifier that nothing names (with `track`).
+    recent_unlisted: Vec<Measure>,
     // None if the current record has no client offer, otherwise whether any offered algorithm is PQC.
     client_offer: Option<bool>,
     // None if the current record has no client key exchange list, otherwise
@@ -364,6 +366,9 @@ impl<'a> Tally<'a> {
 
     /// Records an identifier that nothing names, with the sizes seen.
     fn note(&mut self, ident: Ident, measure: Measure, sizes: [u64; 2]) {
+        if self.track {
+            self.recent_unlisted.push(measure);
+        }
         self.note_many(ident, measure, Unlisted { records: 1, sizes });
     }
 
@@ -1009,6 +1014,7 @@ impl LiveTally {
     /// A record that does not parse is skipped.
     pub fn record(&mut self, proto: Proto, line: &[u8]) -> Vec<(Measure, &'static str)> {
         self.ids.clear();
+        self.tally.recent_unlisted.clear();
         let _ = scan_line(&mut self.tally, &mut self.resolve, &mut self.ids, self.catalog, proto, line);
         if let Some(summary) = &mut self.summary {
             self.verdicts.clear();
@@ -1040,6 +1046,11 @@ impl LiveTally {
             self.pqc_ids.extend(self.tally.recent.iter().map(|&(_, id)| id));
         }
         self.tally.recent.drain(..).map(|(measure, id)| (measure, catalog.get(id).name.as_str())).collect()
+    }
+
+    /// Whether the last record has an identifier of `measure` that nothing names.
+    pub(crate) fn last_unlisted(&self, measure: Measure) -> bool {
+        self.tally.recent_unlisted.contains(&measure)
     }
 
     /// The client key exchange offer of the last record: None without a
@@ -1728,6 +1739,10 @@ mod tests {
         let counts = |measure: Measure| (t.coverage[&measure].records, t.coverage[&measure].with_value, t.coverage[&measure].pqc);
         assert_eq!((counts(Measure::IkeKex), counts(Measure::IkeKexOffer)), ((3, 3, 1), (3, 2, 2)));
         assert_eq!(t.unlisted.keys().collect::<Vec<_>>(), [&(Measure::IkeKex, Ident::Code(Protocol::IkeKe, 1080))]);
+        // Numbers that IANA has not assigned, also those between the classical ones.
+        let gaps = tally(catalog, Proto::Ike, &[r#"{"key_exchange":3,"initiator_key_exchanges":[3,13,14,38,0]}"#]);
+        let numbers = |wanted: Measure| gaps.unlisted.keys().filter(|(m, _)| *m == wanted).count();
+        assert_eq!((numbers(Measure::IkeKex), numbers(Measure::IkeKexOffer)), (1, 3));
         let report = Report { catalog, total: t, days: BTreeMap::new() };
         let rows: Vec<(String, &str)> = report.ike().iter().map(|((method, more, _), _)| {
             let names: Vec<String> = more.iter().map(|code| report.ike_label(*code)).collect();

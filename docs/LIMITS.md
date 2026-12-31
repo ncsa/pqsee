@@ -273,8 +273,11 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
   tunnels do not count as PQC.
 - When the capture has only the answer of an exchange, or cut-off packets, the
   log leaves out what it did not see. `extended-ike.csv` then says `unknown` for
-  the preshared key. An answer waits up to one second for a request that comes
-  after it in the capture.
+  the preshared key. A request without all of its proposals does not count
+  toward the share of tunnels that offer PQC.
+- An answer waits up to one second for a request that comes after it in the
+  capture, and for a better copy when a message was cut off. What comes later
+  adds nothing to the record.
 - Certificates, signatures and the settings of the IPsec tunnel itself (the
   child SAs) are encrypted.
 - Key exchange numbers 1024 and above are private: each vendor gives them its

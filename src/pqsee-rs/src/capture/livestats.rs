@@ -36,8 +36,9 @@ use super::Kind;
 use crate::analyze::{Proto, SummaryVerdict};
 use crate::catalog::FAILED;
 use crate::extended::{dnssec_name, ike_name, LiveTally, Measure, Named};
-use crate::identifiers::Catalog;
+use crate::identifiers::{Catalog, Protocol};
 use crate::transition::{self, Priority};
+use crate::unlisted;
 
 mod components;
 mod dashboard;
@@ -997,9 +998,9 @@ fn link_name(linktype: u32) -> &'static str {
     }
 }
 
-/// The transition priority and the name of a traditional algorithm in a log record.
-fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<(Priority, &'static str)> {
-    let field = match measure {
+/// The log field that the names of a measure come from, for [`transition`].
+fn name_field(measure: Measure) -> Option<&'static str> {
+    Some(match measure {
         Measure::TlsGroup => "curve",
         Measure::TlsServerSignature => "signature_scheme",
         Measure::SshKex => "kex_alg",
@@ -1007,13 +1008,26 @@ fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<
         Measure::CertSignature => "certificate.sig_alg",
         Measure::DnsSignature | Measure::DnsKey => "dnssec",
         Measure::IkeKex => "ike",
+        _ => return None,
+    })
+}
+
+/// Whether PQSee knows the name as post-quantum, whatever the catalog in use says.
+fn named_post_quantum(measure: Measure, name: &str) -> bool {
+    let field = if measure == Measure::CertKey { Some("certificate.sig_alg") } else { name_field(measure) };
+    field.and_then(|field| transition::classify(field, name)).is_some_and(|verdict| verdict.priority.is_post_quantum())
+}
+
+/// The transition priority and the name of a traditional algorithm in a log record.
+fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<(Priority, &'static str)> {
+    let field = match measure {
         Measure::CertKey => {
             // The size and the curve decide.
             let text = |key: &str| row.get(key).and_then(|value| value.as_str()).unwrap_or("");
             let bits = row.get("certificate.key_length").and_then(|value| value.as_i64()).map(i128::from);
             return transition::traditional_key(text("certificate.key_alg"), text("certificate.key_type"), text("certificate.curve"), bits);
         }
-        _ => return None,
+        _ => name_field(measure)?,
     };
     transition::traditional(field, name)
 }
@@ -1260,6 +1274,8 @@ impl LiveStats {
                 (Some((_, name)), _, _) => Some((name.to_string(), Tag::Pqc)),
                 (None, Some(_), Some(SummaryVerdict::Unnamed)) | (None, None, _) => None,
                 (None, Some(name), Some(verdict)) => Some((name.clone(), Tag::summary(verdict, &name))),
+                // What a custom catalog lacks is unlisted in the report, too.
+                (None, Some(name), None) if tally.last_unlisted(measure) || named_post_quantum(measure, &name) => Some((name, Tag::Unlisted)),
                 (None, Some(name), None) => Some((name.clone(), Tag::of(&name))),
             };
             if let Some((name, tag)) = entry {
@@ -1299,7 +1315,7 @@ impl LiveStats {
             Kind::Ike => {
                 let more = row.get("additional_key_exchanges").and_then(|list| list.as_array());
                 let codes: Vec<u32> = number("key_exchange").into_iter().chain(more.into_iter().flatten().filter_map(|code| code.as_u64())).map(|code| code as u32).collect();
-                let unlisted = codes.iter().find(|code| super::ike::is_unlisted(**code));
+                let unlisted = codes.iter().find(|code| !unlisted::classical_code(Protocol::IkeKe, **code));
                 note(Measure::IkeKex, unlisted.or(codes.first()).map(|code| ike_name(*code)));
             }
         }
@@ -1339,6 +1355,8 @@ impl LiveStats {
                 let name = dnssec_name(*number);
                 (Tag::of(&name), name)
             }
+            (None, None, Named::TlsGroup(code)) if !unlisted::classical_code(Protocol::TlsGroup, *code) => (Tag::Unlisted, printable(wire.name)),
+            (None, None, Named::SshKex(name)) if named_post_quantum(Measure::SshKex, name) => (Tag::Unlisted, printable(wire.name)),
             (None, None, _) => (Tag::of(wire.name), printable(wire.name)),
         };
         let destination = server.as_ref().map(|server| {
@@ -2011,6 +2029,27 @@ mod tests {
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
+    }
+
+    /// A catalog that lacks an algorithm does not make it classical, on any protocol.
+    #[test]
+    fn a_custom_catalog_does_not_make_an_algorithm_classical() {
+        let catalog = Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            ikev2-ke,0x438,ML-KEM of a vendor,,ML-KEM,kem,NIST,experimental,,https://example.org\n").unwrap();
+        let view = stats(true);
+        lock(&view.counts).tally = LiveTally::new(Box::leak(Box::new(catalog)), false);
+        view.show(Kind::Ike, r#"{"key_exchange":20,"additional_key_exchanges":[36]}"#);
+        view.show(Kind::Ssl, r#"{"curve":"X25519MLKEM768","version":"TLSv13"}"#);
+        view.show(Kind::Ssl, r#"{"curve":"x25519","version":"TLSv13"}"#);
+        view.show(Kind::Ssh, r#"{"kex_alg":"mlkem768x25519-sha256","host_key_alg":"ssh-ed25519"}"#);
+        view.show(Kind::X509, r#"{"certificate.sig_alg":"ML-DSA-87","certificate.key_alg":"ML-DSA-87"}"#);
+        view.wire(Wire { source: Source::TlsKeyShare { quic: false }, client: false, algorithm: Named::TlsGroup(4588), name: "X25519MLKEM768", bytes: &[0x11, 0xEC] });
+        let counts = lock(&view.counts);
+        let mut names: Vec<(&str, &str)> = counts.names.iter().map(|((_, name), (_, tag))| (name.as_str(), tag.text().1)).collect();
+        names.sort();
+        assert_eq!(names, [("ML-DSA-87", "[unlisted]"), ("ML-DSA-87", "[unlisted]"), ("X25519MLKEM768", "[unlisted]"), ("mlkem768", "[unlisted]"),
+            ("mlkem768x25519-sha256", "[unlisted]"), ("ssh-ed25519", "[classical]"), ("x25519", "[classical]")]);
+        assert!(counts.wire.iter().all(|event| event.tag == Tag::Unlisted));
     }
 
     /// A vendor's own number can stand for ML-KEM, so it is not called classical, nor is its tunnel.

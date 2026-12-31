@@ -75,6 +75,11 @@ struct Message {
     intermediate: bool,
     /// The capture has all of the message, so what it lacks was not sent.
     complete: bool,
+    /// The capture has all proposals, so the lists of methods are whole.
+    offers: bool,
+    /// The size of the message, and how much of it the capture has.
+    length: u32,
+    size: usize,
 }
 
 /// The IKE message in a UDP payload.
@@ -87,7 +92,8 @@ fn parse(data: &[u8]) -> Option<Message> {
     let header = ikewire::header(data)?;
     let spi = u64::from_be_bytes(data[..8].try_into().ok()?);
     let (payloads, complete) = ikewire::payloads(data, header.kind, header.end);
-    let mut message = Message { response: header.response, spi, complete, ..Message::default() };
+    let length = u32::from_be_bytes(data[24..28].try_into().ok()?);
+    let mut message = Message { response: header.response, spi, complete, length, size: header.end, ..Message::default() };
     for payload in payloads {
         let body = &data[payload.start..payload.end];
         match payload.kind {
@@ -113,13 +119,19 @@ fn add(list: &mut Vec<u16>, method: u16) {
 
 /// The proposals of a Security Association payload (RFC 7296, 3.3).
 fn association(message: &mut Message, body: &[u8]) {
-    for (start, end) in ikewire::blocks(body, 0, body.len()) {
+    let whole = |blocks: &[(usize, usize)], start: usize, end: usize| blocks.last().map_or(start, |last| last.1) == end;
+    let proposals = ikewire::blocks(body, 0, body.len());
+    message.offers = !proposals.is_empty() && whole(&proposals, 0, body.len());
+    for (start, end) in proposals {
         let proposal = &body[start..end];
         if proposal[5] != PROTOCOL_IKE {
             continue;
         }
         message.proposals += 1;
-        for (start, end) in ikewire::blocks(proposal, 8 + usize::from(proposal[6]), proposal.len()) {
+        let first = 8 + usize::from(proposal[6]);
+        let transforms = ikewire::blocks(proposal, first, proposal.len());
+        message.offers &= whole(&transforms, first, proposal.len());
+        for (start, end) in transforms {
             let transform = &proposal[start..end];
             let id = u16::from_be_bytes([transform[6], transform[7]]);
             match transform[4] {
@@ -139,6 +151,17 @@ fn association(message: &mut Message, body: &[u8]) {
                 _ => {}
             }
         }
+    }
+}
+
+impl Message {
+    /// Whether this can be the same message, of which the capture has more or less. It starts with the same
+    /// bytes then, so that the longer one has all that the other has.
+    fn copy_of(&self, other: &Message) -> bool {
+        let algorithms = |m: &Message| (m.methods.clone(), m.additional.clone(), m.encryption, m.prf, m.integrity);
+        self.length == other.length
+            && (self.share.is_none() || other.share.is_none() || self.share == other.share)
+            && (!self.offers || !other.offers || algorithms(self) == algorithms(other))
     }
 }
 
@@ -218,12 +241,18 @@ impl IkeTable {
         if message.response {
             // The answer to a request accepts one proposal; without one it is a refusal.
             let accepts = message.proposals == 1 && message.methods.len() == 1;
-            let fits = request.matches(&message);
-            request.on(Event::Response { accepts, fits }, Some((ts, message)), sink)?;
+            // A copy that was cut off less takes the place of the one that waits, and keeps its time.
+            let better = accepts && request.answer.as_ref().is_some_and(|(_, held)| message.size > held.size && message.copy_of(held));
+            let ts = request.answer.as_ref().filter(|_| better).map_or(ts, |(first, _)| *first);
+            let fits = request.ready(&message);
+            request.on(Event::Response { accepts, better, fits }, Some((ts, message)), sink)?;
         } else {
-            // After a refusal, the initiator asks again with another key or with a cookie.
-            request.message = Some(message);
-            let fits = request.answer.as_ref().is_some_and(|(_, answer)| request.matches(answer));
+            // After a refusal, the initiator asks again with another key or with a cookie. A copy that was
+            // cut off adds nothing.
+            if !request.message.as_ref().is_some_and(|held| message.size < held.size && message.copy_of(held)) {
+                request.message = Some(message);
+            }
+            let fits = request.answer.as_ref().is_some_and(|(_, answer)| request.ready(answer));
             request.on(Event::Request { fits }, None, sink)?;
         }
         let waits = request.progress.waits();
@@ -245,6 +274,11 @@ impl Request {
     /// Whether the request asked with the key that the response takes. An earlier one, which was refused, did not.
     fn matches(&self, answer: &Message) -> bool {
         self.message.as_ref().is_some_and(|asked| asked.share.is_none_or(|(method, _)| Some(&method) == answer.methods.first()))
+    }
+
+    /// Whether the record can be written now. For a message that was cut off, a better copy can still come.
+    fn ready(&self, answer: &Message) -> bool {
+        self.matches(answer) && answer.complete && self.message.as_ref().is_some_and(|asked| asked.complete)
     }
 
     /// Moves on, and does what follows from it.
@@ -271,7 +305,9 @@ impl Request {
         };
         line.int("key_exchange", i128::from(message.methods[0]));
         line.str("key_exchange_name", &method_name(u32::from(message.methods[0])));
-        named(&mut line, "additional_key_exchanges", &message.additional);
+        if message.offers || !message.additional.is_empty() {
+            named(&mut line, "additional_key_exchanges", &message.additional);
+        }
         if let Some((cipher, bits)) = message.encryption {
             line.int("encryption", i128::from(cipher));
             if let Some(bits) = bits {
@@ -297,8 +333,11 @@ impl Request {
         };
         supports(&mut line, "responder", &message);
         if let Some(asked) = &self.message {
-            named(&mut line, "initiator_key_exchanges", &asked.methods);
-            named(&mut line, "initiator_additional_key_exchanges", &asked.additional);
+            // Part of the offers would count as an offer without the rest.
+            if asked.offers {
+                named(&mut line, "initiator_key_exchanges", &asked.methods);
+                named(&mut line, "initiator_additional_key_exchanges", &asked.additional);
+            }
             if let Some((_, bytes)) = asked.share.filter(|_| self.matches(&message)) {
                 line.int("initiator_key_bytes", bytes as i128);
             }
@@ -515,6 +554,44 @@ mod tests {
         let (ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20)], &[INTERMEDIATE_EXCHANGE_SUPPORTED, USE_PPK]));
         let found = records(&[(true, 500, 1.0, &ask), (false, 500, 1.1, &yes[..yes.len() - 8])]);
         assert_eq!((found[0].get("responder_ppk"), &found[0]["responder_intermediate"]), (None, &true.into()));
+    }
+
+    /// Two sensors or a retransmission can give one message twice, and one copy can be cut off.
+    #[test]
+    fn a_better_copy_counts() {
+        let (ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20), (6, 36)], &[USE_PPK]));
+        let (cut_ask, cut_yes) = (&ask[..HEADER + 40], &yes[..yes.len() - 8]);
+        let whole = records(&[(true, 500, 1.0, &ask), (false, 500, 1.1, &yes)]);
+        for datagrams in [
+            vec![(true, 500, 1.0, &ask[..]), (true, 500, 1.05, cut_ask), (false, 500, 1.1, &yes)],
+            vec![(true, 500, 1.0, cut_ask), (false, 500, 1.1, &yes), (true, 500, 1.2, &ask)],
+            vec![(true, 500, 1.0, &ask), (false, 500, 1.1, cut_yes), (false, 500, 1.2, &yes)],
+            vec![(false, 500, 1.1, cut_yes), (false, 500, 1.2, &yes), (true, 500, 1.3, cut_ask), (true, 500, 1.4, &ask)],
+            vec![(true, 500, 1.0, &ask), (false, 500, 1.1, &yes), (false, 500, 1.2, cut_yes), (true, 500, 1.3, cut_ask)],
+        ] {
+            let mut found = records(&datagrams);
+            for row in &mut found {
+                row["uid"] = whole[0]["uid"].clone();
+            }
+            assert_eq!(found, whole);
+        }
+        // Without a better copy, the record says what is known. The offers are not.
+        let found = records(&[(true, 500, 1.0, cut_ask), (false, 500, 1.1, cut_yes)]);
+        assert_eq!((found.len(), found[0].get("initiator_key_exchanges"), found[0].get("responder_ppk")), (1, None, None));
+        // Another request, cut off: what the first one offered is not what it offers.
+        let other = message(false, &[proposal(true, 1, &[(1, 20), (2, 7), (4, 14)])], (14, 256), &[]);
+        let found = records(&[(true, 500, 1.0, &ask), (true, 500, 1.1, &other[..HEADER + 10]), (false, 500, 1.2, &yes)]);
+        assert_eq!((found.len(), found[0].get("initiator_key_exchanges")), (1, None));
+    }
+
+    /// A length inside the proposals can be damaged while the message is whole.
+    #[test]
+    fn damaged_proposals_are_not_a_list_of_offers() {
+        let (mut ask, yes) = (hybrid_offer(), accepted(&[(1, 20), (2, 7), (4, 20), (6, 36)], &[]));
+        // The length of the first transform, after three headers.
+        ask[HEADER + 4 + 8 + 3] = 0;
+        assert!(!parse(&ask).unwrap().offers);
+        assert_eq!(records(&[(true, 500, 1.0, &ask), (false, 500, 1.1, &yes)])[0].get("initiator_key_exchanges"), None);
     }
 
     #[test]
