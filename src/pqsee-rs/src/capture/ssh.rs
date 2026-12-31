@@ -685,14 +685,13 @@ impl Ssh {
                     let first = String::from_utf8_lossy(kex.split(|b| *b == b',').next().unwrap_or_default());
                     ctx.sink.wire(Wire { source: Source::SshKexInit, client: is_orig, algorithm: Named::SshKex(&first), name: &first, bytes: kex });
                 }
-                let zeek = self.zeek;
                 let caps = Capabilities {
                     is_server: !is_orig,
                     kex: name_list(kex),
                     host_key: name_list(host_key),
-                    encryption: enc.map(|l| name_list(l)),
-                    mac: mac.map(|l| name_list(l)),
-                    compression: comp.map(|l| name_list(l)),
+                    encryption: enc.map(name_list),
+                    mac: mac.map(name_list),
+                    compression: comp.map(name_list),
                 };
                 self.capabilities_event(ctx, caps);
             }

@@ -552,7 +552,6 @@ impl Tls {
     }
 
     fn server_hello_event(&mut self, ctx: &Ctx, version: u16, random: &[u8], session_id: &[u8], cipher: u32) {
-        let zeek = self.zeek;
         let log_ext = self.log_ext();
         let info = self.set_session(ctx);
         if log_ext {
@@ -668,7 +667,6 @@ impl Tls {
 
     fn alert_event(&mut self, ctx: &Ctx, is_client: bool, description: u32) {
         self.add_to_history(ctx, is_client, 'l');
-        let zeek = self.zeek;
         self.set_session(ctx).last_alert = Some(zeek_name("ALERTS", description));
     }
 
@@ -1251,7 +1249,6 @@ impl Tls {
                         ext.server_key_share_group = Some(group);
                     }
                     if !is_client {
-                        let zeek = self.zeek;
                         // The live view takes the server from the session.
                         self.set_session(ctx).curve = Some(zeek_name("GROUPS", u32::from(group)));
                         // A HelloRetryRequest names a group and carries no key.
@@ -1285,7 +1282,6 @@ impl Tls {
                 } else {
                     let version = c.u16()?;
                     self.set_version(version);
-                    let zeek = self.zeek;
                     let info = self.set_session(ctx);
                     info.version_num = Some(version);
                     info.version = Some(zeek_name("VERSIONS", u32::from(version)));
@@ -1381,7 +1377,6 @@ impl Tls {
             let n = c.u8()?;
             c.take(usize::from(n))?;
             let (signature, signature_bytes) = if ecdhe { self.key_exchange_signature(c)? } else { (None, None) };
-            let zeek = self.zeek;
             self.set_session(ctx).curve = Some(zeek_name("GROUPS", u32::from(curve)));
             if let Some(extra) = self.extra(ctx) {
                 extra.group = Some(curve);
