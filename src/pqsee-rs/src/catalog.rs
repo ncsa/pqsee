@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use crate::identifiers::Catalog as Identifiers;
 use crate::transition;
 
 /// Maps each accepted label to `true` when it counts toward PQC adoption.
@@ -264,19 +265,23 @@ pub const PQC_POSTURE: &str = "PQC / Hybrid";
 
 /// The posture of an algorithm name. Only the catalogs decide what is PQC: a part of the name, such as
 /// the vendor's domain after `@`, does not.
-pub fn classify_posture(field: &str, value: &str) -> &'static str {
-    // The same catalog as the transition column of these tables, so the two agree. Zeek logs a
+pub fn classify_posture(catalog: &'static Identifiers, field: &str, value: &str) -> &'static str {
+    // The same catalogs as the transition column of these tables, so the two agree. Zeek logs a
     // code point that it cannot name as unknown-N, which the catalog finds too.
-    let verdict = transition::classify(field, value);
+    let verdict = transition::classify_in(catalog, field, value);
     if verdict.is_some_and(|v| v.priority.is_post_quantum()) {
         return PQC_POSTURE;
     }
     if value.is_empty() || value == "-" || value == MISSING || value == FAILED || value == UNLISTED || value.starts_with("unknown-") {
         return "Other";
     }
+    // Post-quantum, but in neither the fixed labels nor the catalog of the run.
+    if transition::known_post_quantum(field, value) {
+        return "Other";
+    }
     // An OID that no catalog has: the algorithm behind it can be anything.
     let dotted = value.contains('.') && value.bytes().all(|b| b.is_ascii_digit() || b == b'.');
-    if dotted && transition::identifier(field, value).is_none() {
+    if dotted && transition::identifier(field, value).or_else(|| transition::identifier_in(catalog, field, value)).is_none() {
         return "Other";
     }
     let algorithm = value.split('@').next().unwrap_or(value);
@@ -313,6 +318,10 @@ pub fn to_json() -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn classify_posture(field: &str, value: &str) -> &'static str {
+        super::classify_posture(Identifiers::builtin(), field, value)
+    }
 
     #[test]
     fn pq_labels_override_public_ones() {

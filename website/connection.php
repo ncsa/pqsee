@@ -5,6 +5,7 @@
  * this request, and never returns or logs addresses or session identifiers.
  *
  * kex: "pqc", "classical", or "unknown" when the server cannot tell.
+ * cert_kind: the same for the signature of the certificate.
  * server_pqc: false when the server's TLS library has no post-quantum key exchange.
  */
 header("Content-Type: application/json; charset=utf-8");
@@ -26,11 +27,28 @@ if ($get("SSL_PROTOCOL") !== "") {
     if (isset($known["pqc"][$name]) || preg_match("/mlkem|kyber|sntrup/", $name) === 1) $kex = "pqc";
     elseif (isset($known["classical"][$name]) || $old) $kex = "classical";
 }
+// The name of the certificate's signature, or its OID where OpenSSL has no name for it.
+$signature = $get("SSL_SERVER_A_SIG");
+$known = require __DIR__ . "/certificate-signatures.php";
+$keys = [preg_replace("/[^a-z0-9]/", "", strtolower($signature))];
+if (preg_match("/^\d+(\.\d+)+$/", $signature) === 1) {
+    // The OID itself, then the arcs above it.
+    for ($keys = [$signature], $arc = $signature; ($dot = strrpos($arc, ".")) !== false;) $keys[] = ($arc = substr($arc, 0, $dot)) . ".*";
+}
+$cert = "unknown";
+foreach ($keys as $key) {
+    foreach (["pqc", "classical"] as $kind) {
+        if (isset($known[$kind][$key])) { $cert = $kind; break 2; }
+    }
+}
+if (preg_match("/^(id)?(hash)?(mldsa|slhdsa|falcon)/", $keys[0]) === 1) $cert = "pqc";
+
 echo json_encode([
     "kex" => $kex,
     "group" => $group,
     "protocol" => $get("SSL_PROTOCOL"),
     "cipher" => $get("SSL_CIPHER"),
-    "cert_sig" => $get("SSL_SERVER_A_SIG"),
+    "cert_sig" => $signature,
+    "cert_kind" => $cert,
     "server_pqc" => $old && $kex !== "pqc" ? false : null,
 ], JSON_UNESCAPED_SLASHES);

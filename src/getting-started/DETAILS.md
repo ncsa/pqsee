@@ -342,7 +342,7 @@ What PQSee shows that the default logs of Zeek 9.0.2 do not:
 
 TLS after STARTTLS, for example in SMTP, is the other way around: Zeek logs it, and PQSee does so only with `--extended`.
 
-`pqsee` identifies each code point with a catalog of 1,334 entries (1,299 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv).
+`pqsee` identifies each code point with a catalog of 1,334 entries (1,299 PQC and 35 classical), which covers experimental code points and the algorithms of national programs outside NIST. `--catalog FILE` replaces the built-in catalog with your own copy of [`pqc-identifiers.csv`](../pqsee-rs/data/pqc-identifiers.csv). The extended tables then use only your catalog. The enriched tables and `transition-status.csv` use it together with the fixed list of the default counts.
 
 The synthetic capture below carries algorithms from South Korea, China, Japan, and Russia.
 

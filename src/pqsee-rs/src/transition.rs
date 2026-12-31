@@ -153,19 +153,49 @@ pub fn identifier_in<'a>(catalog: &'a Catalog, field: &str, value: &str) -> Opti
     }
 }
 
+/// The entry of `catalog` for a logged value, also where the catalog lists the number or the OID
+/// under another name than the built-in one.
+fn entry_in<'a>(catalog: &'a Catalog, field: &str, value: &str) -> Option<&'a Identifier> {
+    identifier_in(catalog, field, value).or_else(|| {
+        let known = identifier(field, value)?;
+        match field {
+            "curve" => catalog.code(Protocol::TlsGroup, u32::from_str_radix(known.value.strip_prefix("0x")?, 16).ok()?),
+            "certificate.key_alg" | "certificate.sig_alg" => catalog.oid(&known.value),
+            _ => None,
+        }
+    })
+}
+
+/// Whether the built-in catalog knows a value as post-quantum.
+pub fn known_post_quantum(field: &str, value: &str) -> bool {
+    catalogued(field, value).is_some()
+}
+
 fn catalogued(field: &str, value: &str) -> Option<&'static Identifier> {
     identifier(field, value).filter(|id| id.is_post_quantum())
 }
 
 /// The verdict on a logged algorithm name, or `None` where the record names none.
 pub fn classify(field: &str, value: &str) -> Option<Verdict> {
+    classify_in(Catalog::builtin(), field, value)
+}
+
+/// As [`classify`], in a run with the given catalog. Post-quantum is what that catalog or the fixed
+/// labels of the default counts say, as in the summary.
+pub fn classify_in(catalog: &'static Catalog, field: &str, value: &str) -> Option<Verdict> {
     if value.is_empty() || value == "-" || value == MISSING || value == FAILED {
         return None;
     }
-    if let Some(id) = catalogued(field, value) {
-        return Some(Verdict { priority: endorsed(id), label: &id.name });
+    let verdict = |id: &'static Identifier| Some(Verdict { priority: endorsed(id), label: &id.name });
+    if let Some(id) = entry_in(catalog, field, value).filter(|id| id.is_post_quantum()) {
+        return verdict(id);
     }
     let listed = CATALOG.field(field).and_then(|labels| labels.get_key_value(value));
+    // The given catalog lacks what the built-in one has.
+    if let Some(id) = catalogued(field, value) {
+        let counted = listed.is_some_and(|(_, pqc)| *pqc);
+        return if counted { verdict(id) } else { Some(Verdict { priority: Priority::Undetermined, label: UNLISTED }) };
+    }
     if let Some((label, true)) = listed {
         // The labels that the identifier catalog lacks: aliases of the NIST signatures, and others.
         let low = label.to_lowercase();
@@ -180,7 +210,7 @@ pub fn classify(field: &str, value: &str) -> Option<Verdict> {
 
 /// The verdict on a certificate's public key. The curve or the key size decides,
 /// and `certificate.key_alg` alone shows neither.
-pub fn certificate_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<Verdict> {
+pub fn certificate_key(catalog: &'static Catalog, key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<Verdict> {
     let verdict = |priority, label| Some(Verdict { priority, label });
     // Zeek writes "-" for a field that is not set. A named curve has a known size.
     let curve = if curve == "-" { "" } else { curve };
@@ -204,14 +234,14 @@ pub fn certificate_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<
         "ED25519" => verdict(Priority::Quick, "Ed25519"),
         "ED448" => verdict(Priority::Quick, "Ed448"),
         _ if key_type == "dsa" || key_alg.starts_with("dsaEncryption") => verdict(Priority::Immediate, "DSA"),
-        _ => classify("certificate.key_alg", key_alg),
+        _ => classify_in(catalog, "certificate.key_alg", key_alg),
     }
 }
 
 /// As [`certificate_key`], from the fields of an x509 log record.
-pub fn certificate_key_fields(fields: &[Option<Val>; 4]) -> Option<Verdict> {
+pub fn certificate_key_fields(catalog: &'static Catalog, fields: &[Option<Val>; 4]) -> Option<Verdict> {
     let text = |i: usize| fields[i].as_ref().and_then(Val::as_str).unwrap_or("");
-    certificate_key(text(0), text(1), text(2), fields[3].as_ref().and_then(Val::as_int))
+    certificate_key(catalog, text(0), text(1), text(2), fields[3].as_ref().and_then(Val::as_int))
 }
 
 /// The traditional algorithm behind a logged name, one for all protocols: `curve25519-sha256` in SSH
@@ -283,7 +313,7 @@ pub fn traditional(field: &str, value: &str) -> Option<(Priority, &'static str)>
 
 /// As [`traditional`], for a certificate's public key, which its curve or size decides.
 pub fn traditional_key(key_alg: &str, key_type: &str, curve: &str, bits: Option<i128>) -> Option<(Priority, &'static str)> {
-    let verdict = certificate_key(key_alg, key_type, curve, bits)?;
+    let verdict = certificate_key(Catalog::builtin(), key_alg, key_type, curve, bits)?;
     let listed = !matches!(verdict.priority, Priority::Pqc | Priority::PqcNotNist) && verdict.label != UNLISTED;
     listed.then(|| (verdict.priority, primitive(verdict.priority, verdict.label)))
 }
@@ -295,7 +325,7 @@ pub fn of_name(name: &str) -> Option<Priority> {
         return Some(endorsed(id));
     }
     if let Some(curve) = name.strip_prefix("id-ecPublicKey ") {
-        return certificate_key("id-ecPublicKey", "", curve, None).map(|v| v.priority);
+        return certificate_key(Catalog::builtin(), "id-ecPublicKey", "", curve, None).map(|v| v.priority);
     }
     // The rules have no TLS 1.2 signature schemes.
     let scheme = || traditional("signature_scheme", name).map(|(priority, _)| priority);
@@ -350,7 +380,7 @@ mod tests {
             ("-", Priority::Undetermined),
             ("", Priority::Undetermined),
         ] {
-            assert_eq!(certificate_key("id-ecPublicKey", "ecdsa", curve, None).unwrap().priority, priority, "{curve}");
+            assert_eq!(certificate_key(Catalog::builtin(), "id-ecPublicKey", "ecdsa", curve, None).unwrap().priority, priority, "{curve}");
         }
         assert_eq!(of_name("id-ecPublicKey prime192v1"), Some(Priority::Immediate));
     }
@@ -391,7 +421,7 @@ mod tests {
 
     #[test]
     fn certificate_keys_split_by_curve_and_size() {
-        let of = |alg, kind, curve, bits| certificate_key(alg, kind, curve, bits).map(|v| (v.priority, v.label));
+        let of = |alg, kind, curve, bits| certificate_key(Catalog::builtin(), alg, kind, curve, bits).map(|v| (v.priority, v.label));
         assert_eq!(of("id-ecPublicKey", "ecdsa", "prime256v1", Some(256)), Some((Priority::Quick, "EC P-256")));
         assert_eq!(of("id-ecPublicKey", "ecdsa", "secp384r1", Some(384)), Some((Priority::After2028, "EC P-384")));
         assert_eq!(of("id-ecPublicKey", "ecdsa", "prime192v1", Some(192)), Some((Priority::Immediate, "EC under 224 bits")));
@@ -461,7 +491,7 @@ mod tests {
     fn labels_come_from_the_tables() {
         assert_eq!(classify("kex_alg", "secret-name@example.org").unwrap().label, UNLISTED);
         assert_eq!(classify("host_key_alg", "ssh-dss-cert-v01@example.org").unwrap().label, "ssh-dss*");
-        assert_eq!(certificate_key("id-ecPublicKey", "ecdsa", "private-curve", Some(256)).unwrap().label, "EC, other curve");
+        assert_eq!(certificate_key(Catalog::builtin(), "id-ecPublicKey", "ecdsa", "private-curve", Some(256)).unwrap().label, "EC, other curve");
     }
 
     #[test]

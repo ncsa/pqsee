@@ -382,11 +382,11 @@
     .then(d => {
       const tls = String(d.protocol || '').replace(/^TLSv/, 'TLS ');
       // The TLS 1.3 suite covers only encryption and hashing; TLS 1.2 names start with the key exchange.
-      const curve = tls === 'TLS 1.3' || /^ECDHE/.test(d.cipher), sigPq = /ml-?dsa|slh-?dsa|falcon/i.test(d.cert_sig);
+      const curve = tls === 'TLS 1.3' || /^ECDHE/.test(d.cipher), sig = { pqc: 'has a post-quantum signature, ', classical: 'has a classical signature, ' }[d.cert_kind];
       const rest = [
         ...(tls ? [` over ${tls}`] : []),
         ...(d.cipher ? [', with the cipher suite ', [d.cipher]] : []), '.',
-        ...(d.cert_sig ? [` The certificate has a ${sigPq ? 'post-quantum' : 'classical'} signature, `, [d.cert_sig], '.'] : [])
+        ...(d.cert_sig ? [` The certificate ${sig || 'has a signature that this check does not know, '}`, [d.cert_sig], '.'] : [])
       ];
       if (d.kex === 'pqc') show('pqc', `${HERE} uses post-quantum key exchange`, ['Your browser and this server agreed on ', [d.group], ...rest]);
       else if (d.kex === 'classical') show('classical', `${HERE} uses classical cryptography`, [

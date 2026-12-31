@@ -338,9 +338,9 @@ impl Names {
     }
 
     /// The transition priorities, and what only `catalog` counts as post-quantum.
-    fn classify(self, field: &'static str, catalog: &Catalog, into: &mut Counts) {
+    fn classify(self, field: &'static str, catalog: &'static Catalog, into: &mut Counts) {
         for (name, n) in self.0 {
-            if let Some(verdict) = transition::classify(field, &name) {
+            if let Some(verdict) = transition::classify_in(catalog, field, &name) {
                 *into.transition.entry((field, verdict)).or_default() += n;
             }
             into.other(field, &name, &name, transition::identifier_in(catalog, field, &name), n);
@@ -377,7 +377,7 @@ pub(crate) fn group_number(group: &Option<Val>, key_share: &Option<Val>) -> Opti
 
 /// What names a certificate's algorithm: the logged text, or the OID that `--extended` logs next to
 /// it where the text is missing or only the OID is known to be post-quantum.
-pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> Cow<'a, str> {
+pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &'static Catalog, text: &'a str, oid: &'a str) -> Cow<'a, str> {
     let known = CATALOG.field(field).is_some_and(|labels| labels.contains_key(text));
     if !set(oid) || known {
         return Cow::Borrowed(text);
@@ -390,7 +390,7 @@ pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text
         return Cow::Borrowed(oid);
     }
     // A name that the rules do not know, as from another program, gives way to that of the OID.
-    match transition::classify(field, text) {
+    match transition::classify_in(catalog, field, text) {
         Some(verdict) if verdict.label == UNLISTED => Cow::Owned(crate::capture::x509::object_text(oid)),
         _ => Cow::Borrowed(text),
     }
@@ -546,11 +546,11 @@ static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TL
 static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
 
 /// `identifiers`: the catalog of `--extended`, and `catalog_names` whether the run counts with it.
-fn scan(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result<Counts, Failure> {
+fn scan(archive: &Archive, identifiers: &'static Catalog, catalog_names: bool) -> Result<Counts, Failure> {
     scan_archive(archive, identifiers, catalog_names).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
 }
 
-fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result<Counts, ScanError> {
+fn scan_archive(archive: &Archive, identifiers: &'static Catalog, catalog_names: bool) -> Result<Counts, ScanError> {
     archive.check()?;
     let mut n = Counts { hours: u64::from(!archive.same_hour), ..Counts::default() };
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
@@ -641,7 +641,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                     named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
                 ];
                 let key_alg = Some(Val::Str(Cow::Borrowed(name.as_str())));
-                if let Some(verdict) = transition::certificate_key_fields(&[key_alg, key_type, curve, key_length]) {
+                if let Some(verdict) = transition::certificate_key_fields(identifiers, &[key_alg, key_type, curve, key_length]) {
                     *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
                 }
                 *hist.entry(key).or_default() += 1;
@@ -670,7 +670,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                 None => transition::identifier_in(identifiers, "curve", &name),
             };
             n.other("curve", &text, if text.starts_with("unknown-") { &text } else { &name }, id, count);
-            if let Some(verdict) = transition::classify("curve", &name) {
+            if let Some(verdict) = transition::classify_in(identifiers, "curve", &name) {
                 *n.transition.entry(("curve", verdict)).or_default() += count;
             }
             label(&mut n.labels, "hybrid_key_exchange", "curve", &name, count)?;
@@ -691,7 +691,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
         let field = "certificate.sig_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
         n.other(field, &text, &value, certificate_entry(field, identifiers, &value, &oid), count);
-        if let Some(verdict) = transition::classify(field, &value) {
+        if let Some(verdict) = transition::classify_in(identifiers, field, &value) {
             *n.transition.entry((field, verdict)).or_default() += count;
         }
         label(&mut n.labels, "certificate_signature", field, &value, count)?;
@@ -703,7 +703,7 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     Ok(n)
 }
 
-pub struct Options<'a> {
+pub struct Options {
     pub input: PathBuf,
     pub output: Option<PathBuf>,
     pub start: Option<Stamp>,
@@ -713,7 +713,7 @@ pub struct Options<'a> {
     pub min_count: i64,
     pub asn_tsv: Option<PathBuf>,
     /// The identifier catalog of the extended analysis; `None` skips it.
-    pub extended: Option<&'a Catalog>,
+    pub extended: Option<&'static Catalog>,
 }
 
 /// What a run published.
@@ -795,6 +795,8 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
             min_count: options.min_count,
             asn_tsv: options.asn_tsv.clone(),
             jobs: options.jobs,
+            // The tables agree on what is post-quantum.
+            catalog: options.extended.unwrap_or(Catalog::builtin()),
             ..enrich::Options::default()
         };
         // The same archives as the other tables: the ones in --start/--end.
@@ -840,7 +842,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("catalog.csv");
         fs::write(&file, format!("{columns}\ntls-group,0x11EC,MyLabel,,ML-KEM,hybrid-kem,NIST,standard,NIST,local\nx509-oid,2.16.840.1.101.3.4.3.18,OtherLabel,,ML-DSA,signature,NIST,standard,NIST,local\n")).unwrap();
-        let custom = Catalog::load(&file).unwrap();
+        let custom: &'static Catalog = Box::leak(Box::new(Catalog::load(&file).unwrap()));
         let day = dir.path().join("2026-12-31");
         fs::create_dir(&day).unwrap();
         for (name, line) in [
@@ -852,7 +854,7 @@ mod tests {
             io::Write::write_all(&mut gz, line.as_bytes()).unwrap();
             gz.finish().unwrap();
         }
-        let names = |catalog: &Catalog| {
+        let names = |catalog: &'static Catalog| {
             let mut all = Counts::default();
             for archive in discover(dir.path(), None, None).unwrap_or_else(|_| panic!()) {
                 all.merge(&scan_archive(&archive, catalog, false).unwrap());
@@ -865,7 +867,20 @@ mod tests {
             [("certificate.key_alg", signature), ("certificate.sig_alg", signature), ("curve", group)]
                 .map(|(field, name)| ((field, name.to_string()), 1)).to_vec()
         };
-        assert_eq!(names(&custom), expected("MyLabel", "OtherLabel"));
+        let priorities = |catalog: &'static Catalog| {
+            let mut all = Counts::default();
+            for archive in discover(dir.path(), None, None).unwrap_or_else(|_| panic!()) {
+                all.merge(&scan_archive(&archive, catalog, false).unwrap());
+            }
+            let mut found: Vec<_> = all.transition.into_keys().map(|(field, verdict)| (field, verdict.label, verdict.priority.name())).collect();
+            found.sort();
+            found
+        };
+        let signature = |name| [("certificate.key_alg", name, "post-quantum"), ("certificate.sig_alg", name, "post-quantum")];
+        assert_eq!(priorities(custom)[..2], signature("OtherLabel"));
+        assert_eq!(priorities(custom)[2], ("curve", "MyLabel", "post-quantum"));
+        assert_eq!(priorities(Catalog::builtin())[..2], signature("ML-DSA-65"));
+        assert_eq!(names(custom), expected("MyLabel", "OtherLabel"));
         assert_eq!(names(Catalog::builtin()), expected("X25519MLKEM768", "ML-DSA-65"));
     }
 

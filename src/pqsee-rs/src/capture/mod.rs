@@ -464,9 +464,20 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
 }
 
-/// Leaves out a capture that is the compressed copy of another one, or the reverse, with a warning.
+/// Leaves out a capture that is given twice, in whatever spelling, and one that is the compressed
+/// copy of another one, or the reverse, with a warning.
 pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
-    crate::gz::without_copies(captures, |path| path, |path| without_gz(path))
+    // Standard input is no file, also when a file has its name.
+    let real = |path: &Path| if path == Path::new("-") { None } else { path.canonicalize().ok() };
+    let files = crate::gz::without_copies(captures, |path| path, |path| without_gz(&real(path).unwrap_or_else(|| path.clone())));
+    // The name of a link can say what it is a copy of, and that of its file not.
+    crate::gz::without_copies(files, |path| path, |path| {
+        let folder = path.parent().map(|folder| if folder.as_os_str().is_empty() { Path::new(".") } else { folder });
+        match (folder.and_then(real), path.file_name()) {
+            (Some(folder), Some(name)) if path != Path::new("-") => without_gz(&folder.join(name)),
+            _ => path.clone(),
+        }
+    })
 }
 
 /// The name of a file before compression.
@@ -1131,6 +1142,49 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
 #[cfg(test)]
 mod plain_log_tests {
     use super::*;
+
+    /// One file is read once, however its path is written, and so is its compressed copy.
+    #[test]
+    fn a_capture_given_twice_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        fs_write(&dir.path().join("a.pcap"), b"one");
+        std::fs::create_dir(dir.path().join("sub")).unwrap();
+        let gz = std::fs::File::create(dir.path().join("a.pcap.gz")).unwrap();
+        let mut gz = flate2::write::GzEncoder::new(gz, flate2::Compression::fast());
+        io::Write::write_all(&mut gz, b"one").unwrap();
+        gz.finish().unwrap();
+        // The same content under the same name in another folder can come from another sensor.
+        fs_write(&dir.path().join("sub/a.pcap"), b"one");
+        let first = dir.path().join("a.pcap");
+        for second in ["a.pcap", "./a.pcap", "sub/../a.pcap", "a.pcap.gz", "sub/../a.pcap.gz"] {
+            let mut both = vec![first.clone(), dir.path().join(second)];
+            assert_eq!(without_copies(both.clone()), both[..1], "{second}");
+            both.reverse();
+            assert_eq!(without_copies(both.clone()), both[..1], "{second}, reversed");
+        }
+        let other = vec![first.clone(), dir.path().join("sub/a.pcap")];
+        assert_eq!(without_copies(other.clone()), other);
+        let input = vec![PathBuf::from("-"), first.clone()];
+        assert_eq!(without_copies(input.clone()), input);
+        #[cfg(unix)]
+        {
+            // A link with another name, and one whose file has another name than the copy.
+            fs_write(&dir.path().join("blob"), &std::fs::read(dir.path().join("a.pcap.gz")).unwrap());
+            std::fs::create_dir(dir.path().join("links")).unwrap();
+            fs_write(&dir.path().join("links/b.pcap"), b"one");
+            for (file, link) in [("a.pcap", "latest.pcap"), ("blob", "links/b.pcap.gz")] {
+                std::os::unix::fs::symlink(dir.path().join(file), dir.path().join(link)).unwrap();
+            }
+            for pair in [["a.pcap", "latest.pcap"], ["latest.pcap", "a.pcap.gz"], ["links/b.pcap", "links/b.pcap.gz"]] {
+                let both = pair.map(|name| dir.path().join(name)).to_vec();
+                assert_eq!(without_copies(both.clone()), both[..1], "{pair:?}");
+            }
+        }
+    }
+
+    fn fs_write(path: &Path, content: &[u8]) {
+        std::fs::write(path, content).unwrap();
+    }
 
     #[test]
     fn cidr_networks_keep_packets_with_either_address_inside() {

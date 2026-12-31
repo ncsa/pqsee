@@ -14,7 +14,7 @@ fields are not compared. PQSee waits one second for the rest of an exchange and 
 it after a minute, so the script does too. The exit status is 1 if a record differs from tshark, or from Zeek
 where Zeek read the messages that tshark read. It is not 0 either if a program fails or a file is missing.
 """
-import bisect, calendar, glob, gzip, itertools, json, os, subprocess, sys, tempfile, time
+import bisect, calendar, glob, gzip, json, math, os, subprocess, sys, tempfile, time
 from decimal import Decimal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,6 +83,9 @@ def tshark(capture):
         head = dict(fields)
         flags = dict(plain(head.get('flags_tree', [])))
         frame = dict(layers['frame'])
+        if not frame.get('frame.time_epoch'):
+            # PQSee leaves out a packet without a time, with a warning.
+            continue
         # tshark can also show the first part of such a message without a word about the rest.
         cut = 'length' not in head or int(frame['frame.cap_len']) < int(frame['frame.len'])
         if head.get('version') != '0x20' or int(head.get('exchangetype', 0)) != SA_INIT or int(head.get('messageid', '0'), 16) or flags['flag_i'] == flags['flag_r']:
@@ -118,18 +121,27 @@ def tshark(capture):
 
 
 def when(text):
-    """Microseconds. `frame.time_epoch` is a date in UTC in the JSON of some versions."""
+    """Whole microseconds without the rest, as in PQSee, or `None` for a packet without a time.
+    `frame.time_epoch` is a date in UTC in the JSON of some versions."""
+    if not text:
+        return None
     if '-' in text[1:]:
         whole, _, rest = text.rstrip('Z').partition('.')
-        text = f"{calendar.timegm(time.strptime(whole.replace(' ', 'T'), '%Y-%m-%dT%H:%M:%S'))}.{rest or 0}"
-    return round(Decimal(text) * 1_000_000)
+        seconds = calendar.timegm(time.strptime(whole.replace(' ', 'T'), '%Y-%m-%dT%H:%M:%S')) + Decimal(f'0.{rest or 0}')
+    else:
+        seconds = Decimal(text)
+    return math.floor(seconds * 1_000_000)
 
 
 def clock(capture):
-    """The latest time up to each packet of the capture. Any packet moves the clock, but not back."""
+    """The latest time up to each packet of the capture. Any packet with a time moves the clock, but not back."""
     out = run('tshark', '-r', capture, '-T', 'fields', '-e', 'frame.time_epoch').stdout
     times = [when(line.strip()) for line in out.splitlines()]
-    return list(itertools.accumulate(times, max))
+    latest, now = [], min((t for t in times if t is not None), default=0)
+    for t in times:
+        now = now if t is None else max(now, t)
+        latest.append(now)
+    return latest
 
 
 def answered(requests, method):

@@ -34,7 +34,7 @@
 - The summary says how certificates count: once in 24 hours when PQSee reads packets, and once for each record of a Zeek log.
 - With `--edu-only`, a network has the same name and ecosystem in its TLS and SSH rows, and `ports-services.csv` leaves out SSH as it did TLS.
 - Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
-- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID.
+- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog, also its names for TLS groups and certificates that a log has only as a number or an OID. So do the tables of `--enrich` and `transition-status.csv`: there, PQC is what the fixed list or your catalog has.
 
 ## A larger catalog
 
@@ -55,7 +55,7 @@
 - After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` stops with an error at a log line that is not JSON or not valid UTF-8, and gives the file and the line. Before, it skipped such lines, so a Zeek log in the tab-separated format gave empty tables, and it dropped broken bytes, which could turn one algorithm name into another.
-- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`. Two different files for one hour are both read, and the hour counts once.
+- PQSee reads two identical files once and gives a warning: an hourly log under both forms of its file name, or a log or capture next to its `.gz` copy, in a folder or on the command line of `pqsee capture`, where the two paths can be written in different ways. Two different files for one hour are both read, and the hour counts once.
 - PQSee stops with an error at a day folder or capture file that it may not read, and at a record of a log before rotation whose time is not a date, for example because `ts` is in milliseconds. Before, it left them out without a message. Hourly archives take the hour from the file name. Damaged lines of an ASN table, and lines whose address range is reversed, are left out with a warning. This includes lines with too few columns or without tabs, so a CSV file given to `--asn-tsv` no longer passes as an empty table.
 - The logs of one capture have the same order in each run. Before, connections of the same time that were open at its end could change places.
 - Captured packets with a time outside the years 1 to 9999, or without a time (pcapng Simple Packet Blocks), are left out with a warning. Before, one such packet could hide the connections after it, and packets without a time counted under January 1, 1970.

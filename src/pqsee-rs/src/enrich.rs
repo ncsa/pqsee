@@ -391,6 +391,7 @@ struct Context {
     asn: PyTable,
     /// False without a table: the built-in ranges are for SSH only.
     tls_asn: bool,
+    catalog: &'static Catalog,
 }
 
 impl Context {
@@ -521,7 +522,7 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         Ok(())
     })?;
 
-    let posture: Vec<&str> = curves.names.iter().map(|c| classify_posture("curve", c)).collect();
+    let posture: Vec<&str> = curves.names.iter().map(|c| classify_posture(ctx.catalog, "curve", c)).collect();
     let curve = |id: u32| s(&curves.names[id as usize]);
     let mut tables = Tables::default();
     for ((role, high, internal, c), n) in prefixes {
@@ -600,7 +601,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
     let mut keyword_id = |text: &str, keywords: &mut Interner| {
         let id = keywords.id(text);
         if id as usize == posture.len() {
-            posture.push(classify_posture(field, text));
+            posture.push(classify_posture(ctx.catalog, field, text));
         }
         (id, posture[id as usize] == PQC_POSTURE)
     };
@@ -664,7 +665,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     Some(kw) => *kw,
                     None => {
                         let text = if name == MISSING { "" } else { &*name };
-                        let value = certificate_value(field, Catalog::builtin(), text, oid);
+                        let value = certificate_value(field, ctx.catalog, text, oid);
                         let kw = keyword_id(if value.is_empty() { MISSING } else { &value }, &mut keywords).0;
                         signatures.insert((name.to_string(), oid.to_string()), kw);
                         kw
@@ -864,7 +865,7 @@ fn most_common<'a>(entities: impl Iterator<Item = (&'a str, u64)>, n: i64) -> Ha
     totals.into_iter().take(n.max(0) as usize).map(|(name, _)| name).collect()
 }
 
-fn count_row(key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
+fn count_row(catalog: &'static Catalog, key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
     let mut cells: Vec<Cell> = key.iter().map(Cell::from).collect();
     cells.push(n.into());
     cells.push(if key[posture_index].text() == PQC_POSTURE { n } else { 0 }.into());
@@ -873,7 +874,7 @@ fn count_row(key: &Key, n: u64, posture_index: usize) -> Vec<Cell> {
         "SSH" => "kex_alg",
         _ => "certificate.sig_alg",
     };
-    cells.push(transition::classify(field, key[posture_index - 1].text()).map_or("", |v| v.priority.name()).into());
+    cells.push(transition::classify_in(catalog, field, key[posture_index - 1].text()).map_or("", |v| v.priority.name()).into());
     cells
 }
 
@@ -885,11 +886,13 @@ pub struct Options {
     pub jobs: usize,
     pub edu_only: bool,
     pub us_only: bool,
+    /// What is post-quantum, next to the fixed labels.
+    pub catalog: &'static Catalog,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { min_count: 50, asn_tsv: None, top_asns: 50, top_domains: 50, jobs: 1, edu_only: false, us_only: false }
+        Options { min_count: 50, asn_tsv: None, top_asns: 50, top_domains: 50, jobs: 1, edu_only: false, us_only: false, catalog: Catalog::builtin() }
     }
 }
 
@@ -942,7 +945,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         }
         None => PyTable::builtin(options.edu_only),
     };
-    let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, asn, tls_asn: filtered.is_some() };
+    let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, asn, tls_asn: filtered.is_some(), catalog: options.catalog };
 
     let mut tables = Tables::default();
     pool::run(
@@ -967,7 +970,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let rest = |key: &Key| key[1].text() == other;
 
     let prefix_rows: Vec<Vec<Cell>> =
-        apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(k, *n, 5)).collect();
+        apply_k_anon(&tables.prefixes, &tables.prefixes_twice, 2..4, min_count).iter().map(|(k, n)| count_row(options.catalog, k, *n, 5)).collect();
     write_table(
         &output.join("network-prefixes.csv"),
         &["protocol", "role", "prefix_16", "scope", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -982,7 +985,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     let domain_rows: Vec<Vec<Cell>> = domain_filtered
         .iter()
         .filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k)))
-        .map(|(k, n)| count_row(k, *n, 4))
+        .map(|(k, n)| count_row(options.catalog, k, *n, 4))
         .collect();
     write_table(
         &output.join("domains.csv"),
@@ -996,7 +999,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         options.top_asns,
     );
     let asn_rows: Vec<Vec<Cell>> =
-        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k))).map(|(k, n)| count_row(k, *n, 5)).collect();
+        asn_filtered.iter().filter(|(k, _)| allowed.contains(k[1].text()) || (!edu && rest(k))).map(|(k, n)| count_row(options.catalog, k, *n, 5)).collect();
     write_table(
         &output.join("asn-adoption.csv"),
         &["protocol", "asn", "as_org", "ecosystem", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -1004,7 +1007,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
     )?;
 
     let port_rows: Vec<Vec<Cell>> =
-        sorted_by_count(std::mem::take(&mut tables.ports)).iter().map(|(k, n)| count_row(k, *n, 4)).collect();
+        sorted_by_count(std::mem::take(&mut tables.ports)).iter().map(|(k, n)| count_row(options.catalog, k, *n, 4)).collect();
     write_table(
         &output.join("ports-services.csv"),
         &["protocol", "port", "service", "keyword", "posture", "records", "pqc_records", "transition"],
@@ -1316,6 +1319,33 @@ mod tests {
         let text = fs::read_to_string(out.join("domains.csv")).unwrap();
         let domains: Vec<_> = text.lines().skip(1).map(|row| row.split(',').nth(1).unwrap()).collect();
         assert_eq!(domains, ["Other (<2)", "big.com"]);
+    }
+
+    /// A custom catalog adds to the fixed labels, by name and by number, and replaces the built-in one.
+    #[test]
+    fn a_custom_catalog_decides_what_is_post_quantum() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog: &'static Catalog = Box::leak(Box::new(Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            tls-group,0xfeff,ExampleKEM,,Example,kem,Example,experimental,,local\ntls-group,0x11EE,MySM2,,Example,hybrid-kem,Example,experimental,,local\n\
+            ssh-kex,example-kem@example.org,ExampleSSH,,Example,kem,Example,experimental,,local\n\
+            x509-oid,1.2.3.4,ExampleSign,,Example,signature,Example,experimental,,local\n").unwrap()));
+        let tls = |group: u16| format!("{{\"pqsee.group\":{group},\"id.resp_p\":443,\"server_name\":\"a.example.org\"}}\n");
+        let logs = [
+            // Custom, custom under another name, a fixed label that it lacks, and one that only the built-in catalog has.
+            (Proto::Ssl, [0xfeff, 0x11EE, 0x11EC, 0xFE47].map(tls).concat()),
+            (Proto::Ssh, "{\"kex_alg\":\"example-kem@example.org\",\"id.resp_p\":22}\n{\"kex_alg\":\"kyber-512-sha256\",\"id.resp_p\":22}\n".into()),
+            (Proto::X509, "{\"certificate.sig_alg\":\"\",\"pqsee.sig_alg_oid\":\"1.2.3.4\",\"san.dns\":[\"b.example.net\"]}\n".into()),
+        ];
+        let out = enriched(dir.path(), &logs, Options { min_count: 1, catalog, ..Options::default() }).unwrap();
+        let ports = fs::read_to_string(out.join("ports-services.csv")).unwrap();
+        let domains = fs::read_to_string(out.join("domains.csv")).unwrap();
+        let ends = |table: &str, protocol: &str, end: &str| table.lines().filter(|line| line.starts_with(protocol) && line.ends_with(end)).count();
+        assert_eq!(ends(&ports, "TLS", &format!("{PQC_POSTURE},1,1,post-quantum-not-nist")), 2, "{ports}");
+        assert_eq!(ends(&ports, "TLS", &format!("X25519MLKEM768,{PQC_POSTURE},1,1,post-quantum")), 1, "{ports}");
+        assert_eq!(ends(&ports, "TLS", ",Other,1,0,not-determined"), 1, "{ports}");
+        assert_eq!(ends(&ports, "SSH", &format!("example.org,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{ports}");
+        assert_eq!(ends(&ports, "SSH", ",Other,1,0,not-determined"), 1, "{ports}");
+        assert_eq!(ends(&domains, "X.509", &format!("1.2.3.4,{PQC_POSTURE},1,1,post-quantum-not-nist")), 1, "{domains}");
     }
 
     #[test]

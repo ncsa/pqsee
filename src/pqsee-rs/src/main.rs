@@ -842,6 +842,7 @@ fn main() -> ExitCode {
                 jobs: jobs as usize,
                 edu_only,
                 us_only,
+                catalog: Catalog::builtin(),
             };
             match enrich::enrich_archives(&input, &output, &options) {
                 Ok(stats) => println!("Enriched PQSee CSVs written: {stats}"),
