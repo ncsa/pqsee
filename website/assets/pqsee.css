@@ -315,3 +315,7 @@ aside h2 { margin-bottom: 8px; }
 }
 @media (min-width: 961px) and (max-width: 1240px) { .topnav-link { padding: 8px 6px; font-size: 13.5px; } .topnav-link::after { left: 6px; right: 6px; } }
 @media (min-width: 961px) and (max-width: 1080px) { .topnav-link[href="#about"], .topnav-link[href="#results"] { display: none; } }
+.sov-pairs small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--soft); }
+.sov-pairs td.num { font-weight: 700; }
+.sov-pairs + p { font-size: 15px; }
+@media (max-width: 680px) { .sov-pairs td.num::after { content: ' identifiers'; font-weight: 400; } }

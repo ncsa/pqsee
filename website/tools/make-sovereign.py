@@ -52,6 +52,30 @@ def value(r):
     return f'<a href="{e(r["source"])}">{v}</a>' if r['source'].startswith('https://') and not re.search(r'[;\s]', r['source']) else v
 lookup = [f'      <tr><td>{COUNTRY[r["origin"]]}</td><td>{e(r["family"])}</td><td>{WHERE[r["protocol"]]}</td><td>{value(r)}</td><td>{e(r["name"])}</td><td>{KIND[r["kind"]]}</td></tr>'
           for r in sorted(rows, key=lambda r: (order.index((r['origin'], r['family'])), r['protocol']))]
+# The classical half of each national hybrid, with its priority in the U.S. guidance (src/pqsee-rs/data/transition-rules.csv).
+PARTNER = [('SM2', r'sm2', 'Transition quickly', 'China’s national curve. The U.S. wording covers it without naming it'),
+           ('P-256', r'\bp256_', 'Transition quickly', ''), ('P-384', r'\bp384_|nistp384', 'Deprecated after 2028', ''),
+           ('P-521', r'\bp521_|nistp521', 'Deprecated after 2028', '')]
+hybrids = [r for r in rows if r['kind'].startswith(('hybrid', 'composite'))]
+pairs, placed, quick = [], 0, 0
+for name, pattern, priority, note in PARTNER:
+    g = [r for r in hybrids if re.search(pattern, r['name'], re.I)]; placed += len(g)
+    by = '; '.join(f'{COUNTRY[c]}: {", ".join(f"<span class='nb'>{x}</span>" for x in sorted({r["family"] for r in g if r["origin"] == c}))}' for c in COUNTRY if any(r['origin'] == c for r in g))
+    pairs.append(f'      <tr><td><span class="nb">{name}</span>{f"<small>{note}</small>" if note else ""}</td><td>{priority}</td><td>{by}</td><td class="num">{len(g)}</td></tr>')
+    if priority == 'Transition quickly': quick += len(g)
+rest = len(hybrids) - placed
+pair_table = f'''<!-- sovereign pairs: made by tools/make-sovereign.py from {tag} -->
+<p>Of the {len(rows)} identifiers, {len(hybrids)} join a post-quantum algorithm with a classical one. In at least {quick} of them, the classical half is a method to transition quickly.</p>
+<div class="compare-wrap">
+  <table class="compare-tbl stack sov-pairs">
+    <thead><tr><th>Classical half</th><th>U.S. priority</th><th>Joined with</th><th>Identifiers</th></tr></thead>
+    <tbody>
+{chr(10).join(pairs)}
+    </tbody>
+  </table>
+</div>
+<p>Counts come from PQSee {tag[1:]}. The other {rest} hybrid identifiers do not name a single curve.</p>
+<!-- end sovereign pairs -->'''
 status = collections.Counter(r['status'] for r in rows)
 assert set(status) == {'experimental', 'draft'}, status
 out = f'''<!-- sovereign tables: made by tools/make-sovereign.py from {tag} -->
@@ -78,6 +102,8 @@ out = f'''<!-- sovereign tables: made by tools/make-sovereign.py from {tag} -->
 <!-- end sovereign tables -->'''
 page = Path(__file__).resolve().parent.parent / 'index.html'
 s = page.read_text()
+s, k = re.subn(r'<!-- sovereign pairs:.*?<!-- end sovereign pairs -->', lambda m: pair_table, s, flags=re.S)
+assert k == 1
 s, n = re.subn(r'<!-- sovereign tables:.*?<!-- end sovereign tables -->', lambda m: out, s, flags=re.S)
 assert n == 1, 'markers not found'
 page.write_text(s); print(len(rows), 'identifiers,', len(order), 'algorithm rows')
