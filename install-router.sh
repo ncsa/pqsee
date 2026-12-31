@@ -9,7 +9,7 @@
 # It takes about 4 MB; with little flash, use /tmp, which a restart empties.
 set -eu
 
-base=https://github.com/ncsa/pqsee/releases/download/v0.3.18
+base=https://github.com/ncsa/pqsee/releases/download/v0.4.0
 version=${base##*/v}
 
 if [ -n "${1:-}" ]; then
