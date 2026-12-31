@@ -2683,6 +2683,10 @@ mod tests {
         assert_eq!(priority("id-ecPublicKey secp384r1").1, "after 2028");
         let mut view = Dashboard::new(&stats);
         view.refresh_sample(&stats);
+        // The recorded name of a key keeps the space before its curve, which its priority depends on.
+        let keys: Vec<_> = lock(&stats.counts).names.iter().filter(|((slot, _), _)| *slot == Slot::Measure(Measure::CertKey)).map(|((_, name), _)| priority(name).1).collect();
+        assert_eq!(keys.len(), 2);
+        assert!(keys.contains(&"quickly") && keys.contains(&"after 2028"), "{keys:?}");
         view.key(Key::ToggleDetail);
         for width in [80, 110] {
             let lines = screen(&view, width, 34);

@@ -18,11 +18,12 @@ A replay needs no `sudo`. `--speed 0.05` slows the replay so you have time to pr
 "$bin" analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended --speed 0.05 /tmp/sov-test
 ```
 
-- The `Sovereign PQC` row, below a rule, turns bold orange and reads `2 of 60`.
-- The top line shows a bold orange `SOVEREIGN PQC 2`, or `SOV 2` in a narrow terminal.
+- The `Sovereign PQC` row, below a rule, turns bold orange and reaches `8 of 167`.
+- The top line shows a bold orange `SOVEREIGN PQC 8`, or `SOV 8` in a narrow terminal.
 - The first `d` lists the algorithms of the selected row.
-- The second `d` lists the sovereign PQC algorithms: `curveSM2MLKEM768` and `Aigis-sig1`, both from China.
-- The third `d` closes the list. `q` quits, and the summary table follows the report.
+- The second `d` lists the traditional algorithms in use, by transition priority.
+- The third `d` lists the sovereign PQC algorithms, with the national program of each. `curveSM2MLKEM768` and `Aigis-sig1` are two of them.
+- The fourth `d` closes the list. `q` quits, and the summary table follows the report.
 
 ## Automatic theme
 

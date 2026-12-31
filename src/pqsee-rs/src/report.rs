@@ -4,12 +4,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::path::Path;
 
-use crate::analyze::Counts;
+use crate::analyze::{Counts, OtherPqc};
 use crate::catalog::{Labels, CATALOG, FAILED, MISSING};
-use crate::identifiers::{Catalog, Protocol};
 use crate::pyfmt::{write_table, Cell};
 use crate::row;
-use crate::transition::{self, Priority, Verdict, NOT_CHECKED, RULES_DATE};
+use crate::transition::{Priority, Verdict, NOT_CHECKED, RULES_DATE};
 
 /// The transition priority of each algorithm. The other tables do not depend on it.
 const TRANSITION_CSV: &str = "transition-status.csv";
@@ -263,9 +262,9 @@ fn read_csv(path: &Path) -> io::Result<Vec<Vec<String>>> {
 
 /// A plain-text PQC adoption summary of a published CSV directory, from the
 /// TOTAL rows of daily-adoption.csv and the PQC labels in algorithm-totals.csv.
-/// `clock` names the clock of the dates, such as " (UTC)"; `catalog` is the one
-/// that `--extended` counts with.
-pub fn adoption_summary(directory: &Path, clock: &str, catalog: &Catalog) -> io::Result<String> {
+/// `clock` names the clock of the dates, such as " (UTC)"; `other` holds the records
+/// that only `--extended` counts, from [`crate::analyze::Published`].
+pub fn adoption_summary(directory: &Path, clock: &str, other: &OtherPqc) -> io::Result<String> {
     // (protocol, measure) -> (label, protocol log, field, unit)
     const MEASURES: [(&str, &str, &str, &str, &str, &str); 6] = [
         ("TLS", "hybrid_key_exchange", "TLS key exchange", "ssl", "curve", "connections"),
@@ -306,72 +305,35 @@ pub fn adoption_summary(directory: &Path, clock: &str, catalog: &Catalog) -> io:
         text.push('\n');
     }
     text += "Counts include only records that name an algorithm; certificates count once per day.\n";
-    // The labels counted above are fixed, so that reports stay comparable. Say when
-    // the identifier catalog of --extended names more groups in the same logs.
-    let mut more: Vec<(u64, &str, &str)> = algorithms
-        .iter()
-        .filter(|r| r.len() == 4 && r[0] == "ssl" && r[1] == "curve" && !CATALOG.is_pq("curve", &r[2]))
-        .filter_map(|r| {
-            let code = r[2].strip_prefix("unknown-")?.parse().ok()?;
-            let id = catalog.code(Protocol::TlsGroup, code).filter(|id| id.kind != "classical")?;
-            Some((r[3].parse().unwrap_or(0), r[2].as_str(), id.name.as_str()))
-        })
-        .collect();
-    more.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
-    if !more.is_empty() {
-        let total: u64 = more.iter().map(|m| m.0).sum();
-        let mut names: Vec<String> = more.iter().take(3).map(|(n, label, name)| format!("{label} = {name} {n}")).collect();
-        if more.len() > 3 {
-            names.push(format!("+{} more", more.len() - 3));
-        }
-        text += &format!("TLS key exchanges with other PQC identifiers, not counted above but counted by --extended: {total} ({}).\n", names.join(", "));
-    }
-    text += &other_pqc(directory, &algorithms)?;
+    text += &other_pqc(other);
     text += &transition_summary(directory)?;
     Ok(text)
 }
 
-/// As the line above for TLS code points, the SSH and certificate algorithms that only the identifier
-/// catalog has. The table of transition priorities names them; the fixed labels do not.
-fn other_pqc(directory: &Path, algorithms: &[Vec<String>]) -> io::Result<String> {
-    let path = directory.join(TRANSITION_CSV);
-    if !path.exists() {
-        return Ok(String::new());
-    }
-    let rows = read_csv(&path)?;
+/// The labels of the summary are fixed, so that reports stay comparable. These lines say when the
+/// identifier catalog of `--extended` has more post-quantum algorithms in the same logs.
+fn other_pqc(other: &OtherPqc) -> String {
     let mut text = String::new();
     for (field, what) in [
+        ("curve", "TLS key exchanges"),
         ("kex_alg", "SSH key exchanges"),
         ("host_key_alg", "SSH server host keys"),
         ("certificate.key_alg", "Certificate keys"),
         ("certificate.sig_alg", "Certificate signatures"),
     ] {
-        let number = |cell: &str| cell.parse::<u64>().unwrap_or(0);
-        let pqc: Vec<(u64, &str)> = rows
-            .iter()
-            .filter(|r| r.len() == 6 && r[1] == field && [Priority::Pqc, Priority::PqcNotNist].iter().any(|p| p.name() == r[3]))
-            .map(|r| (number(&r[4]), r[2].as_str()))
-            .collect();
-        let counted: u64 =
-            algorithms.iter().filter(|r| r.len() == 4 && r[1] == field && CATALOG.is_pq(field, &r[2])).map(|r| number(&r[3])).sum();
-        let total = pqc.iter().map(|(n, _)| n).sum::<u64>().saturating_sub(counted);
-        if total == 0 {
+        let mut more: Vec<(u64, &str)> = other.iter().filter(|((f, _), _)| *f == field).map(|((_, name), n)| (*n, name.as_str())).collect();
+        if more.is_empty() {
             continue;
         }
-        // The table has the catalog's name for a label, which can differ from the label.
-        let labels = CATALOG.field(field).expect("known field");
-        let fixed: Vec<&str> =
-            labels.iter().filter(|(_, pq)| **pq).filter_map(|(label, _)| transition::classify(field, label)).map(|v| v.label).collect();
-        let mut more: Vec<(u64, &str)> = pqc.into_iter().filter(|(_, name)| !fixed.contains(name)).collect();
         more.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
+        let total: u64 = more.iter().map(|(n, _)| n).sum();
         let mut names: Vec<String> = more.iter().take(3).map(|(n, name)| format!("{name} {n}")).collect();
         if more.len() > 3 {
             names.push(format!("+{} more", more.len() - 3));
         }
-        let names = if names.is_empty() { String::new() } else { format!(" ({})", names.join(", ")) };
-        text += &format!("{what} with other PQC identifiers, not counted above but counted by --extended: {total}{names}.\n");
+        text += &format!("{what} with other PQC identifiers, not counted above but counted by --extended: {total} ({}).\n", names.join(", "));
     }
-    Ok(text)
+    text
 }
 
 /// The transition priorities of a published directory, most urgent first.
@@ -436,7 +398,7 @@ mod summary_tests {
             "h\nssl,curve,x25519,6\nssl,curve,X25519MLKEM768,2\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap();
         assert!(text.starts_with("PQC adoption, 2025-01-02 (UTC):\n"), "{text}");
         assert!(text.contains("TLS key exchange              2 of 8 connections"), "{text}");
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
@@ -447,17 +409,13 @@ mod summary_tests {
             "h\n2025-01-02,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1,TLS,hybrid_key_exchange,9,8,2,25.0,2\nTOTAL,1\nTOTAL,1,SSH,host_key,3\n",
         )
         .unwrap();
-        assert_eq!(adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap(), text, "rows cut short");
+        assert_eq!(adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap(), text, "rows cut short");
 
-        // 12109 is in the identifier catalog only, 65074 in both lists, 60000 in neither and 29 is x25519.
-        std::fs::write(
-            dir.path().join("algorithm-totals.csv"),
-            "h\nssl,curve,unknown-12109,3\nssl,curve,unknown-65074,2\nssl,curve,unknown-60000,1\nssl,curve,unknown-29,1\n",
-        )
-        .unwrap();
-        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
-        assert!(text.contains("not counted above but counted by --extended: 3 (unknown-12109 = "), "{text}");
-        assert!(!text.contains("unknown-60000") && !text.contains("unknown-65074 = "), "{text}");
+        let other = [(("curve", "unknown-12109 = Test"), 3), (("kex_alg", "a"), 1), (("kex_alg", "b"), 5), (("kex_alg", "c"), 1), (("kex_alg", "d"), 1)];
+        let other: OtherPqc = other.map(|((field, name), n)| ((field, name.to_string()), n)).into();
+        let text = adoption_summary(dir.path(), " (UTC)", &other).unwrap();
+        assert!(text.contains("TLS key exchanges with other PQC identifiers, not counted above but counted by --extended: 3 (unknown-12109 = Test 3).\n"), "{text}");
+        assert!(text.contains("--extended: 8 (b 5, a 1, c 1, +1 more).\n"), "{text}");
         assert!(!text.contains("Transition priority"), "an earlier release wrote no such table: {text}");
 
         std::fs::write(
@@ -465,33 +423,11 @@ mod summary_tests {
             "h\nssl,curve,x25519,transition-quickly,6,d\nssl,curve,X25519MLKEM768,post-quantum,2,d\nx509,certificate.key_alg,DSA,mitigate-immediately,1,d\n",
         )
         .unwrap();
-        let text = adoption_summary(dir.path(), " (UTC)", Catalog::builtin()).unwrap();
+        let text = adoption_summary(dir.path(), " (UTC)", &OtherPqc::new()).unwrap();
         let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
         assert!(at("Mitigate immediately") < at("DSA 1") && at("DSA 1") < at("Transition quickly") && at("Transition quickly") < at("x25519 6"));
         assert!(!text.contains("not counted above but counted by --extended: 1"), "{text}");
-        assert!(!text.contains("X25519MLKEM768 2") && text.ends_with(&format!("{NOT_CHECKED}\n")), "{text}");
-    }
-}
-
-#[cfg(test)]
-mod other_pqc_tests {
-    use super::*;
-
-    #[test]
-    fn names_what_only_the_identifier_catalog_counts() {
-        let dir = tempfile::tempdir().unwrap();
-        let table = concat!(
-            "h\nssh,kex_alg,bike-l1-sha512 (OQS),post-quantum-not-nist,2,d\nssh,kex_alg,mlkem768x25519-sha256,post-quantum,3,d\n",
-            "ssh,kex_alg,curve25519-sha256,transition-quickly,4,d\nssh,host_key_alg,ssh-mldsa44-ed25519@openssh.com,post-quantum,1,d\n",
-        );
-        let rows = |text: &str| text.lines().map(csv_fields).collect::<Vec<_>>();
-        let algorithms = rows("ssh,kex_alg,mlkem768x25519-sha256,3\nssh,kex_alg,(unlisted),2\nssh,host_key_alg,ssh-mldsa44-ed25519@openssh.com,1");
-        assert_eq!(other_pqc(dir.path(), &algorithms).unwrap(), "", "an earlier release wrote no such table");
-        std::fs::write(dir.path().join(TRANSITION_CSV), table).unwrap();
-        assert_eq!(
-            other_pqc(dir.path(), &algorithms).unwrap(),
-            "SSH key exchanges with other PQC identifiers, not counted above but counted by --extended: 2 (bike-l1-sha512 (OQS) 2).\n"
-        );
+        assert!(text.matches("X25519MLKEM768 2").count() == 1 && text.ends_with(&format!("{NOT_CHECKED}\n")), "{text}");
     }
 }
 

@@ -130,9 +130,13 @@ fn endorsed(id: &Identifier) -> Priority {
     if id.endorsed_by.iter().any(|program| program == "NIST") { Priority::Pqc } else { Priority::PqcNotNist }
 }
 
-/// The entry of the identifier catalog for a logged value, post-quantum or classical.
+/// The entry of the built-in identifier catalog for a logged value, post-quantum or classical.
 pub fn identifier(field: &str, value: &str) -> Option<&'static Identifier> {
-    let catalog = Catalog::builtin();
+    identifier_in(Catalog::builtin(), field, value)
+}
+
+/// As [`identifier`], in the given catalog.
+pub fn identifier_in<'a>(catalog: &'a Catalog, field: &str, value: &str) -> Option<&'a Identifier> {
     match field {
         "curve" => match value.strip_prefix("unknown-") {
             Some(code) => catalog.code(Protocol::TlsGroup, code.parse().ok()?),
@@ -230,7 +234,7 @@ fn primitive(priority: Priority, name: &str) -> &'static str {
         "Brainpool curves"
     } else if has(&["sm2"]) {
         "SM2"
-    } else if name.starts_with("gc256") || name.starts_with("gc512") {
+    } else if name.starts_with("gc256") || name.starts_with("gc512") || has(&["gost"]) {
         "GOST curves"
     } else if has(&["nistp256", "secp256r1", "prime256v1", "p-256", "ecdsap256"]) {
         "P-256"
@@ -242,6 +246,9 @@ fn primitive(priority: Priority, name: &str) -> &'static str {
         sized("RSA under 2048", "RSA 2048+", "RSA")
     } else if has(&["diffie-hellman", "ffdhe", "gss-group", "gss-gex"]) {
         sized("DH under 2048", "DH 2048+", "DH")
+    } else if name.starts_with("dsa") {
+        // Before the curves: DNSSEC has "DSA-NSEC3-SHA1".
+        "DSA"
     } else if has(&["ecdsa", "ec"]) {
         // "sect" and "secp" are the other named curves.
         sized("Curves under 224", "Other curves", if priority == Priority::Quick { "Other curves" } else { "ECDSA" })
@@ -418,6 +425,13 @@ mod tests {
             ("certificate.sig_alg", "ecdsa-with-SHA256", Some((Undetermined, "ECDSA"))),
             ("signature_scheme", "ecdsa_secp256r1_sha256", Some((Undetermined, "ECDSA"))),
             ("signature_scheme", "rsa_pss_rsae_sha256", Some((Undetermined, "RSA"))),
+            ("dnssec", "ED25519", Some((Quick, "Ed25519"))),
+            ("dnssec", "ED448", Some((Quick, "Ed448"))),
+            ("dnssec", "SM2SM3", Some((Quick, "SM2"))),
+            ("dnssec", "ECC-GOST12", Some((Quick, "GOST curves"))),
+            ("dnssec", "ECDSAP256SHA256", Some((Quick, "P-256"))),
+            ("dnssec", "DSA-NSEC3-SHA1", Some((Immediate, "DSA"))),
+            ("dnssec", "PRIVATEOID", None),
             ("curve", "X25519MLKEM768", None),
             ("curve", "curveSM2MLKEM768", None),
             ("kex_alg", "sntrup761x25519-sha512", None),

@@ -992,7 +992,6 @@ fn link_name(linktype: u32) -> &'static str {
     }
 }
 
-/// The IANA name of a classical TLS signature scheme, or its code point.
 /// The transition priority and the name of a traditional algorithm in a log record.
 fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<(Priority, &'static str)> {
     let field = match measure {
@@ -1013,10 +1012,19 @@ fn traditional(measure: Measure, name: &str, row: &serde_json::Value) -> Option<
     transition::traditional(field, name)
 }
 
+/// The IANA name of a classical TLS signature scheme, or its code point. DSA has the names of TLS 1.2.
 fn signature_scheme(code: u64) -> String {
     let name = match code {
         0x0201 => "rsa_pkcs1_sha1",
+        0x0202 => "dsa_sha1",
         0x0203 => "ecdsa_sha1",
+        0x0301 => "rsa_pkcs1_sha224",
+        0x0302 => "dsa_sha224",
+        0x0303 => "ecdsa_sha224",
+        0x0402 => "dsa_sha256",
+        0x0502 => "dsa_sha384",
+        0x0602 => "dsa_sha512",
+        0x0708 => "sm2sig_sm3",
         0x0401 => "rsa_pkcs1_sha256",
         0x0403 => "ecdsa_secp256r1_sha256",
         0x0501 => "rsa_pkcs1_sha384",
@@ -1031,6 +1039,9 @@ fn signature_scheme(code: u64) -> String {
         0x0809 => "rsa_pss_pss_sha256",
         0x080a => "rsa_pss_pss_sha384",
         0x080b => "rsa_pss_pss_sha512",
+        0x081a => "ecdsa_brainpoolP256r1tls13_sha256",
+        0x081b => "ecdsa_brainpoolP384r1tls13_sha384",
+        0x081c => "ecdsa_brainpoolP512r1tls13_sha512",
         _ => return format!("0x{code:04x}"),
     };
     name.to_string()
@@ -1038,7 +1049,7 @@ fn signature_scheme(code: u64) -> String {
 
 /// A name as the view prints it: printable ASCII, at most 40 characters.
 fn printable(name: &str) -> String {
-    name.chars().filter(|c| c.is_ascii_graphic()).take(40).collect()
+    name.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(40).collect()
 }
 
 /// The algorithms of one line as "[pqc] a 3, b 2 +1 [classical] c 4": as many
@@ -1822,6 +1833,27 @@ mod tests {
             tui: false,
             only: String::new(),
         })
+    }
+
+    #[test]
+    fn names_keep_their_spaces_and_lose_control_characters() {
+        assert_eq!(printable("Ethernet 2"), "Ethernet 2");
+        assert_eq!(printable("a\x1b[31m\tb\n"), "a[31mb");
+        assert_eq!(printable(&"x".repeat(50)).len(), 40);
+    }
+
+    #[test]
+    fn signature_schemes_reach_their_priority_group() {
+        for (code, group) in [
+            (0x0402, (Priority::Immediate, "DSA")),
+            (0x081a, (Priority::Quick, "Brainpool curves")),
+            (0x0708, (Priority::Quick, "SM2")),
+            (0x0807, (Priority::Quick, "Ed25519")),
+            (0x0403, (Priority::Undetermined, "ECDSA")),
+        ] {
+            assert_eq!(transition::traditional("signature_scheme", &signature_scheme(code)), Some(group), "{code:#x}");
+        }
+        assert_eq!(signature_scheme(0x1234), "0x1234");
     }
 
     #[test]

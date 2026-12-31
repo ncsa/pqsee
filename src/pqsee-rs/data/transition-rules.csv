@@ -83,5 +83,9 @@ certificate.sig_alg,sha*WithRSA*,not-determined,NIST
 certificate.sig_alg,md5WithRSAEncryption,not-determined,NIST
 dnssec,DSA*,mitigate-immediately,NIST;USG
 dnssec,ECDSAP256SHA256,transition-quickly,NIST;USG
+dnssec,ED25519,transition-quickly,USG
+dnssec,ED448,transition-quickly,USG
+dnssec,SM2SM3,transition-quickly,USG
+dnssec,ECC-GOST*,transition-quickly,USG
 dnssec,ECDSAP384SHA384,deprecated-after-2028,NIST
 dnssec,RSA*,not-determined,NIST

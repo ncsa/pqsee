@@ -282,6 +282,7 @@ impl Interner {
 
 struct Context {
     edu_only: bool,
+    us_only: bool,
     cpp_asn: CppTable,
     py_asn: PyTable,
 }
@@ -470,7 +471,8 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     let hit = ctx.py_asn.lookup(ip);
                     let counted = match hit {
                         PyLookup::Range(i) => !edu || ctx.py_asn.range(i).edu,
-                        PyLookup::V6 => !edu,
+                        // The table has IPv4 ranges only, so the country of an IPv6 address is not known.
+                        PyLookup::V6 => !edu && !ctx.us_only,
                         PyLookup::Private | PyLookup::Unmapped => false,
                     };
                     if counted {
@@ -770,7 +772,7 @@ pub fn enrich_files(files: &[(PathBuf, Proto)], output: &Path, options: &Options
         }
         (None, None, true) => PyTable::builtin(options.edu_only),
     };
-    let ctx = Context { edu_only: options.edu_only, cpp_asn, py_asn };
+    let ctx = Context { edu_only: options.edu_only, us_only: options.us_only, cpp_asn, py_asn };
 
     let mut tables = Tables::default();
     pool::run(
@@ -933,6 +935,18 @@ mod tests {
         assert!(!dir.path().join("a").exists());
         fs::write(&table, "8.8.8.0\t8.8.8.255\t15169\tUS\tGOOGLE\n").unwrap();
         assert!(run(&table, "b").is_ok());
+        // An IPv6 address has no country in the table.
+        let log = dir.path().join("ssh.a.log.gz");
+        let mut gz = flate2::write::GzEncoder::new(fs::File::create(&log).unwrap(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut gz, b"{\"kex_alg\":\"curve25519-sha256\",\"id.orig_h\":\"2001:db8::1\",\"id.resp_h\":\"8.8.8.8\",\"id.resp_p\":22}\n").unwrap();
+        gz.finish().unwrap();
+        for (us_only, networks) in [(false, 2), (true, 1)] {
+            let out = dir.path().join(format!("us-{us_only}"));
+            let options = Options { us_only, min_count: 1, asn_tsv: Some(table.clone()), ..Options::default() };
+            enrich_files(&[(log.clone(), Proto::Ssh)], &out, &options).unwrap();
+            let text = fs::read_to_string(out.join("asn-adoption.csv")).unwrap();
+            assert_eq!((text.lines().count() - 1, text.contains("IPv6 Network")), (networks, !us_only), "{text}");
+        }
     }
 
     #[test]

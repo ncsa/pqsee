@@ -15,8 +15,8 @@
 - The default report counts SecP384r1MLKEM768 (TLS group 4592) as PQC. Before, only `--extended`, live and community reports did. Percentages can rise slightly on networks that use it, so analyze older logs again before you compare them with new results.
 - A new connection on a reused port counts as a new connection, as in Zeek. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted.
 - With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before, and a name such as `curve25519-sha256@falcon.example` counted as PQC because of its domain.
-- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1.
-- The default counts still use a shorter, fixed list. The summary now has a line for SSH and certificate algorithms outside that list, which `--extended` counts.
+- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate signatures that OpenSSL cannot name now count by their OIDs.
+- The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog.
 
 ## A larger catalog
 
@@ -32,8 +32,8 @@
 - `pqsee contribute` leaves out packets that arrived before it started, and exits with code 3 when it sent nothing, also when the capture held no records.
 - When a live capture breaks off, for example because the interface went away, PQSee keeps the results so far, sends no community report and exits with code 1. Before, it could report success.
 - PCAP files whose header says that frames end with a checksum (FCS) are read. Before, PQSee skipped all their packets.
-- With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges. `--us-only` without a table is now an error, because the built-in ranges have no countries.
-- The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`.
+- With `--us-only` or `--edu-only`, SSH addresses outside the filtered `--asn-tsv` table stay unmapped. Before, a filter that left no rows brought back the built-in ranges. `--us-only` without a table is now an error, because the built-in ranges have no countries. `--us-only` also leaves out IPv6 addresses, because the table has no country for them.
+- The live view counts sovereign PQC by use and no longer adds what clients only offer. It shows the right curve for Brainpool, SCloud+ and s2n-tls hybrids, and lists certificates on curves under 224 bits, such as `prime192v1`, under `Mitigate now`. Ed25519, Ed448 and SM2 keys in DNSSEC, and DSA, Brainpool and SM2 signatures in TLS 1.2, are in their priority groups.
 - After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work.
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.

@@ -748,6 +748,7 @@ fn main() -> ExitCode {
                     seconds: archives.seconds,
                     traffic: archives.traffic,
                     note: note.unwrap_or_default(),
+                    signatures: Some(published.signatures.clone()),
                     ..host
                 };
                 match report::write_community_pqc_adoption(&published.directory, &details) {
@@ -772,7 +773,7 @@ fn main() -> ExitCode {
             if summary || captures.is_some() || live.is_some() {
                 // The folders of a Zeek archive follow the clock of the sensor.
                 let clock = if native_dates { " (UTC)" } else { "" };
-                match report::adoption_summary(&published.directory, clock, view_catalog) {
+                match report::adoption_summary(&published.directory, clock, &published.other_pqc) {
                     Ok(text) => print!("{text}"),
                     Err(error) => eprintln!("Could not summarize {}: {error}", published.directory.display()),
                 }

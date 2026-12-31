@@ -221,7 +221,16 @@ pub struct Counts {
     pub pq_host_with_address: u64,
     /// Records by field and transition priority.
     pub transition: HashMap<(&'static str, Verdict), u64>,
+    /// Post-quantum algorithms of the identifier catalog in use that the fixed labels do not count:
+    /// records by field and name.
+    pub other_pqc: OtherPqc,
+    /// X.509 records by the label of the signature algorithm, which comes from the OID where the log
+    /// has one and OpenSSL no name. Only for a run that counts with the catalog.
+    pub signatures: BTreeMap<String, u64>,
 }
+
+/// Records by log field and algorithm name.
+pub type OtherPqc = HashMap<(&'static str, String), u64>;
 
 impl Counts {
     pub fn merge(&mut self, other: &Counts) {
@@ -235,6 +244,12 @@ impl Counts {
         self.pq_host_with_address += other.pq_host_with_address;
         for (key, n) in &other.transition {
             *self.transition.entry(*key).or_default() += n;
+        }
+        for (key, n) in &other.other_pqc {
+            *self.other_pqc.entry(key.clone()).or_default() += n;
+        }
+        for (key, n) in &other.signatures {
+            *self.signatures.entry(key.clone()).or_default() += n;
         }
     }
 }
@@ -254,13 +269,40 @@ impl Names {
         }
     }
 
-    fn classify(self, field: &'static str, into: &mut HashMap<(&'static str, Verdict), u64>) {
+    /// The transition priorities, and what only `catalog` counts as post-quantum.
+    fn classify(self, field: &'static str, catalog: &Catalog, into: &mut Counts) {
         for (name, n) in self.0 {
             if let Some(verdict) = transition::classify(field, &name) {
-                *into.entry((field, verdict)).or_default() += n;
+                *into.transition.entry((field, verdict)).or_default() += n;
             }
+            into.other(field, catalog, &name, n);
         }
     }
+}
+
+impl Counts {
+    /// Notes `n` records with `value` in `field`, if `catalog` has it as post-quantum and the fixed labels do not.
+    fn other(&mut self, field: &'static str, catalog: &Catalog, value: &str, n: u64) {
+        if summary_verdict(field, Some(value)) == SummaryVerdict::Pqc {
+            return;
+        }
+        let Some(id) = transition::identifier_in(catalog, field, value).filter(|id| id.is_post_quantum()) else { return };
+        // A code point keeps its number, which is what the log shows.
+        let name = if value.starts_with("unknown-") { format!("{value} = {}", id.name) } else { id.name.clone() };
+        *self.other_pqc.entry((field, name)).or_default() += n;
+    }
+}
+
+/// What names a certificate's algorithm: the logged text, or the OID that `--extended` logs next to
+/// it where the text is missing or only the OID is known to be post-quantum.
+fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> &'a str {
+    let set = |value: &str| !value.is_empty() && value != "-";
+    let known = CATALOG.field(field).is_some_and(|labels| labels.contains_key(text));
+    if !set(oid) || known {
+        return text;
+    }
+    let pqc = |catalog| transition::identifier_in(catalog, field, oid).is_some_and(|id| id.is_post_quantum());
+    if !set(text) || pqc(catalog) || pqc(Catalog::builtin()) { oid } else { text }
 }
 
 #[derive(Debug)]
@@ -401,11 +443,12 @@ pub fn summary_fields(proto: Proto, line: &[u8]) -> Option<Vec<(&'static str, Su
 static TLS_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(TLS_SCREEN).unwrap());
 static SSH_SCREEN_RE: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(SSH_SCREEN).unwrap());
 
-fn scan(archive: &Archive, catalog_names: bool) -> Result<Counts, Failure> {
-    scan_archive(archive, catalog_names).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
+/// `identifiers`: the catalog of `--extended`, and `catalog_names` whether the run counts with it.
+fn scan(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result<Counts, Failure> {
+    scan_archive(archive, identifiers, catalog_names).map_err(|_| Failure::Archive { day: archive.day.clone(), proto: archive.proto })
 }
 
-fn scan_archive(archive: &Archive, catalog_names: bool) -> Result<Counts, ScanError> {
+fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -> Result<Counts, ScanError> {
     archive.check()?;
     let mut n = Counts { hours: 1, ..Counts::default() };
     let screen = if archive.proto == Proto::Ssh { &*SSH_SCREEN_RE } else { &*TLS_SCREEN_RE };
@@ -416,7 +459,9 @@ fn scan_archive(archive: &Archive, catalog_names: bool) -> Result<Counts, ScanEr
         None => label,
     };
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
-    let (mut curves, mut exchanges, mut host_keys, mut signatures) = (Names::default(), Names::default(), Names::default(), Names::default());
+    let (mut curves, mut exchanges, mut host_keys) = (Names::default(), Names::default(), Names::default());
+    // Certificates by the text and the OID of the key and the signature algorithm.
+    let (mut keys, mut signatures) = (HashMap::<(String, String), u64>::new(), HashMap::<(String, String), u64>::new());
 
     gz::for_each_line(&archive.path, |line| {
         if screen.is_match(line) {
@@ -460,12 +505,22 @@ fn scan_archive(archive: &Archive, catalog_names: bool) -> Result<Counts, ScanEr
             }
             Proto::Dnssec => {}
             Proto::X509 => {
-                let [key_alg, sig_alg, key_type, curve, key_length] = parse_row(
+                let [key_alg, sig_alg, key_type, curve, key_length, key_oid, sig_oid] = parse_row(
                     line,
-                    &["certificate.key_alg", "certificate.sig_alg", "certificate.key_type", "certificate.curve", "certificate.key_length"],
+                    &[
+                        "certificate.key_alg",
+                        "certificate.sig_alg",
+                        "certificate.key_type",
+                        "certificate.curve",
+                        "certificate.key_length",
+                        "pqsee.key_alg_oid",
+                        "pqsee.sig_alg_oid",
+                    ],
                 )
                 .map_err(|_| ScanError)?;
-                signatures.add(&sig_alg);
+                let text = |value: &Option<Val>| value.as_ref().and_then(Val::as_str).unwrap_or("").to_string();
+                *keys.entry((text(&key_alg), text(&key_oid))).or_default() += 1;
+                *signatures.entry((text(&sig_alg), text(&sig_oid))).or_default() += 1;
                 let key = vec![
                     named("certificate.key_alg", public_label(&key_alg, &catalog.cert_key_alg)?, &key_alg),
                     named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
@@ -480,10 +535,26 @@ fn scan_archive(archive: &Archive, catalog_names: bool) -> Result<Counts, ScanEr
     })?;
 
     archive.check()?;
-    curves.classify("curve", &mut n.transition);
-    exchanges.classify("kex_alg", &mut n.transition);
-    host_keys.classify("host_key_alg", &mut n.transition);
-    signatures.classify("certificate.sig_alg", &mut n.transition);
+    curves.classify("curve", identifiers, &mut n);
+    exchanges.classify("kex_alg", identifiers, &mut n);
+    host_keys.classify("host_key_alg", identifiers, &mut n);
+    // The curve and the size decide the priority of a key, so the loop above has noted it.
+    for ((text, oid), count) in keys {
+        let field = "certificate.key_alg";
+        n.other(field, identifiers, certificate_value(field, identifiers, &text, &oid), count);
+    }
+    let mut certificates = Names::default();
+    for ((text, oid), count) in signatures {
+        let field = "certificate.sig_alg";
+        let value = certificate_value(field, identifiers, &text, &oid);
+        *certificates.0.entry(value.to_string()).or_default() += count;
+        if let Some(names) = &mut names {
+            let value = Some(Val::Str(Cow::Borrowed(value)));
+            let label = names.name(field, public_label(&value, &catalog.cert_sig_alg)?, &value);
+            *n.signatures.entry(label.into_owned()).or_default() += count;
+        }
+    }
+    certificates.classify("certificate.sig_alg", identifiers, &mut n);
     n.algorithms = hist
         .into_iter()
         .map(|(key, count)| (key.into_iter().map(Cow::into_owned).collect(), count))
@@ -510,6 +581,10 @@ pub struct Published {
     pub directory: PathBuf,
     /// The extended report, when `Options::extended` asked for it.
     pub extended_summary: Option<String>,
+    /// For the summary: what only `--extended` counts. See [`Counts::other_pqc`].
+    pub other_pqc: OtherPqc,
+    /// For the community report: see [`Counts::signatures`].
+    pub signatures: BTreeMap<String, u64>,
 }
 
 /// `str(pathlib.Path(p))`: drops `.` components and trailing slashes.
@@ -566,7 +641,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
 
     let mut daily: BTreeMap<(String, String), Counts> = BTreeMap::new();
     let mut totals: BTreeMap<String, Counts> = BTreeMap::new();
-    pool::run(&archives, options.jobs, |a| scan(a, options.extended.is_some()).map(|n| (a.day.clone(), a.proto, n)), |(day, proto, n)| {
+    pool::run(&archives, options.jobs, |a| scan(a, options.extended.unwrap_or(Catalog::builtin()), options.extended.is_some()).map(|n| (a.day.clone(), a.proto, n)), |(day, proto, n)| {
         daily.entry((day, proto.name().to_string())).or_default().merge(&n);
         totals.entry(proto.name().to_string()).or_default().merge(&n);
     })?;
@@ -599,7 +674,9 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
         py_path_str(&output),
         archives.len() + dnssec.len()
     );
-    Ok(Published { directory: output, extended_summary })
+    let mut found = Counts::default();
+    totals.values().for_each(|counts| found.merge(counts));
+    Ok(Published { directory: output, extended_summary, other_pqc: found.other_pqc, signatures: found.signatures })
 }
 
 #[cfg(test)]
@@ -620,6 +697,8 @@ mod tests {
     fn paths_print_as_the_system_writes_them() {
         assert_eq!(py_path_str(Path::new("./a/./b/")), Path::new("a").join("b").display().to_string());
         assert_eq!(py_path_str(Path::new("./")), ".");
+        assert_eq!(py_path_str(Path::new("./out/")), "out");
+        assert_eq!(py_path_str(Path::new("pqsee-results-2")), "pqsee-results-2");
         #[cfg(unix)]
         assert_eq!(py_path_str(Path::new("/tmp//out/")), "/tmp/out");
         #[cfg(windows)]
@@ -637,12 +716,5 @@ mod tests {
         assert_eq!(label("-"), MISSING);
         assert_eq!(label("Algorithm negotiation failed"), UNLISTED);
         assert!(tls_label(&Some(Val::Int(5)), allowed).is_err());
-    }
-
-    #[test]
-    fn python_path_strings() {
-        assert_eq!(py_path_str(Path::new("./out/")), "out");
-        assert_eq!(py_path_str(Path::new("/tmp/./x")), "/tmp/x");
-        assert_eq!(py_path_str(Path::new("pqsee-results-2")), "pqsee-results-2");
     }
 }
