@@ -81,6 +81,9 @@ enum Command {
                       needs root or the right to capture packets. With --live, a capture file passes \
                       through the same live view at the pace of its time stamps (--speed). \
                       Captures need no Zeek installation. \
+                      An hourly Zeek archive needs the name \
+                      YYYY-MM-DD/ssl.HH:00:00-HH:00:00.log.gz in small letters, likewise ssh and \
+                      x509; other files in day folders are skipped. \
                       Dates use the archive clock (UTC for captures).")]
     Analyze {
         /// Capture file, directory of captures, `-`, directory of YYYY-MM-DD Zeek archives, or directory of Zeek JSON logs
@@ -225,7 +228,7 @@ enum Command {
     },
     /// Write k-anonymized prefix, domain, ASN, port, SSH version and TLS readiness CSVs.
     Enrich {
-        /// Directory containing rotated Zeek .log.gz archives
+        /// Directory containing rotated Zeek archives, named ssl.*.log.gz, ssh.*.log.gz and x509.*.log.gz in small letters
         input: PathBuf,
         /// New or empty directory for the enriched aggregate CSVs
         output: PathBuf,

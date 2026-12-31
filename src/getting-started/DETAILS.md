@@ -651,14 +651,14 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 |---|---|
 | `network-prefixes.csv` | /16 network prefix of the clients and servers |
 | `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/), with international names in their DNS form, such as `xn--bcher-kva.example`; a name whose registered domain is written with separate accents or wide letters is under `(other)` for certificates and left out for TLS connections; names below a hosting service, such as `github.io`, count as one domain |
-| `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; if ranges overlap, the smallest one counts; without a table, TLS is left out and SSH names only a few large networks |
+| `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; if ranges overlap, the smallest one counts, and of two equal ones the later row; an address whose range has the number 0 belongs to no network; without a table, TLS is left out and SSH names only a few large networks |
 | `ports-services.csv` | port and service |
 | `ssh-versions.csv` | SSH software version; `pqc_pct` is the share of all sessions, also those that agreed on no algorithm |
 | `tls-readiness.csv` | session resumption, by domain; `resumed_pct` is the share of the records that say whether they resumed a session, and `records` also counts the others; the certificate size column always says `(unknown)`, because Zeek logs do not give it |
 
 The first four tables end with a `transition` column, the priority of the algorithm in that row.
 
-These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. A connection between two addresses of one network counts once toward that number and once in `asn-adoption.csv`, while `network-prefixes.csv` lists it for the client and for the server. `pqsee enrich` also takes `--top-asns` and `--top-domains` (networks and domains kept, 50 each, besides the `Other` rows), `--edu-only` (research and education networks and `.edu` domains; the prefix and port tables stay empty, and `ssh-versions.csv` still covers all sessions) and `--us-only` (networks that the table places in the United States, so it needs `--asn-tsv`). A log line that is not JSON or not valid UTF-8 stops the run with an error. If a folder holds a log two times, for example compressed and not, or as a link in the folder of another day, PQSee reads it once and gives a warning. A linked log counts for the day of its file. If one file has two names as hard links, the first day has it. PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
+These tables name networks and domains, so review them before you share them. A prefix, domain or ASN with fewer than 50 records goes into an `Other` row, and `tls-readiness.csv` leaves such a domain out; `--min-count` changes that number. A connection between two addresses of one network counts once toward that number and once in `asn-adoption.csv`, while `network-prefixes.csv` lists it for the client and for the server. `pqsee enrich` also takes `--top-asns` and `--top-domains` (networks and domains kept, 50 each, besides the `Other` rows), `--edu-only` (research and education networks and `.edu` domains; the prefix and port tables stay empty, and `ssh-versions.csv` still covers all sessions) and `--us-only` (networks that the table places in the United States, so it needs `--asn-tsv`). A log line that is not JSON or not valid UTF-8 stops the run with an error. If a folder holds a log two times, for example compressed and not, PQSee reads it once and gives a warning. PQSee keeps these tables on your computer, and `pqsee contribute` does not write them.
 
 ### Community reports
 
@@ -683,11 +683,29 @@ pqsee analyze /path/to/zeek-logs logs-results --summary
 
 A folder can hold more than one kind of input. `pqsee` then reads only one, so that no connection counts twice: the hourly archives first, then packet captures, then logs before rotation. It prints a warning about the others.
 
-For a Zeek archive, pass the folder that holds one subfolder per day, with the name `YYYY-MM-DD`. In an archive, `pqsee` reads the hourly files with names such as `ssh.00:00:00-01:00:00.log.gz`, `ssl.00:00:00-01:00:00.log.gz`, and `x509.00:00:00-01:00:00.log.gz`. It skips every other file without a warning, so check the file names first. Start with one day: `--start` is inclusive and `--end` is exclusive. The option `--jobs` sets the count of hourly files that `pqsee` reads at once.
+For a Zeek archive, pass the folder that holds one subfolder per day, with the name `YYYY-MM-DD`. The files need the [names below](#file-names-of-zeek-logs). Start with one day: `--start` is inclusive and `--end` is exclusive. The option `--jobs` sets the count of hourly files that `pqsee` reads at once.
 
 ```sh
 pqsee analyze /path/to/zeek-archive day-results --start 2025-01-01 --end 2025-01-02 --jobs 4 --summary
 ```
+
+### File names of Zeek logs
+
+PQSee finds Zeek logs by their names. It skips files with other names without a warning, so check the names first.
+
+| Input | Required names |
+|---|---|
+| Hourly archive | `YYYY-MM-DD/ssl.HH:00:00-HH:00:00.log.gz`, and the same with `ssh` and `x509` |
+| Hourly archive, with `--extended` | also `dnssec` and `ike`, which `pqsee capture --extended` writes |
+| Logs before rotation, all in one folder | `ssl.log`, `ssh.log`, `x509.log`, each also as `.log.gz` |
+| `pqsee enrich` | `ssl.*.log.gz`, `ssh.*.log.gz`, `x509.*.log.gz`, also in subfolders |
+
+- All letters of a file name are small: PQSee does not look for `ssl.log.GZ` or `SSL.log`.
+- The two times of an hourly file are the full hour and the next one, such as `ssl.09:00:00-10:00:00.log.gz` and `ssl.23:00:00-00:00:00.log.gz`. `pqsee analyze` skips a file for a part of an hour, such as `ssl.09:12:41-10:00:00.log.gz`.
+- An underscore can stand for each colon, as in `ssl.09_00_00-10_00_00.log.gz`, because Windows allows no colons.
+- The records count for the day and hour in the name. PQSee assumes that an archive has no symbolic or hard links: a log that is linked into a second day or hour counts there again.
+
+One log missing is no error. Without `x509` files, for example, the report has no certificates.
 
 A site report needs the observation scope next to every rate: the network or sensor, the hours of coverage, the numerator, and the denominator. For a rate over several days, add the daily counts and divide the sums.
 
@@ -727,17 +745,17 @@ We compared PQSee 1.1.0 with Zeek 9.0.2 and tshark 5.0.1 on December 31, 2026, o
 
 ### Packets per second
 
-<img src="plots/speed.svg" width="560" alt="Bar chart of packets read per second. PQSee reads 1.36 million with handshakes only and 2.39 million with bulk data. Zeek with the same protocols reads 0.30 and 0.61 million, tshark 0.17 and 0.19 million.">
+<img src="plots/speed.svg" width="560" alt="Bar chart of packets read per second. PQSee reads 1.41 million with handshakes only and 2.42 million with bulk data. Zeek with the same protocols reads 0.31 and 0.62 million, tshark 0.17 and 0.20 million.">
 
 The bars show the median of five runs, and the black lines show the slowest and the fastest run.
 
 | Tool | Handshakes only: time | Peak memory | With bulk data: time | Peak memory |
 |---|---|---|---|---|
-| PQSee | 0.41 s | 63 MB | 0.23 s | 63 MB |
-| Zeek, same protocols | 1.89 s | 146 MB | 0.90 s | 149 MB |
-| Zeek, defaults | 2.32 s | 187 MB | 1.10 s | 190 MB |
-| tshark, same protocols | 3.37 s | 773 MB | 2.82 s | 1,078 MB |
-| tshark, defaults | 3.64 s | 795 MB | 2.97 s | 1,051 MB |
+| PQSee | 0.40 s | 63 MB | 0.23 s | 63 MB |
+| Zeek, same protocols | 1.84 s | 146 MB | 0.87 s | 149 MB |
+| Zeek, defaults | 2.30 s | 188 MB | 1.06 s | 188 MB |
+| tshark, same protocols | 3.28 s | 906 MB | 2.75 s | 1,078 MB |
+| tshark, defaults | 3.57 s | 907 MB | 2.96 s | 1,086 MB |
 
 The first capture has 565,000 packets of 20,600 short connections. The second has 544,964 packets of 6,180 connections, and we assumed the sizes of its bulk data. The times include the start of each tool, about 0.2 seconds for Zeek. With their defaults, Zeek and tshark also read other protocols, and Zeek writes more logs.
 
@@ -753,13 +771,13 @@ PQSee, Zeek and tshark found the same handshakes at each step. PQSee tracks up t
 
 With `--lite`, PQSee tracks 5,000 connections. Up to that number it found all handshakes and used as much memory as without the option. From 6,000 on it found none, because each new packet pushed out a connection whose handshake was not complete. On a real link, a handshake is lost this way only when packets of 5,000 other connections arrive between two of its own. On a busy link, raise the limit with `--max-connections`.
 
-### PQC algorithms named
+### PQC identifiers recognized
 
-<img src="plots/algorithms.svg" width="560" alt="Stacked bars of 354 PQC algorithms in use. PQSee with --extended names 354. Zeek names 156, shows 137 as a number and leaves out 61. tshark names 101 and shows 253 as a number.">
+<img src="plots/algorithms.svg" width="560" alt="Stacked bars of 354 PQC identifiers in use. PQSee with --extended names 354. Zeek names 156, shows 137 as a number and leaves out 61. tshark names 101 and shows 253 as a number.">
 
-The [test captures](../../data/pqc-pcaps/README.md) use 354 PQC algorithms as a key exchange, host key, certificate key or certificate signature. An algorithm counts once for each of these uses.
+The [test captures](../../data/pqc-pcaps/README.md) use 354 PQC identifiers: numbers of TLS groups, names in SSH and object identifiers in certificates. An identifier counts once for each use, so one that names both a key and a signature counts twice. Counted the same way, they are 348 catalog entries with 345 different names, because some algorithms have more than one identifier.
 
-| Use | Algorithms | PQSee `--extended` | Zeek | tshark |
+| Use | Identifiers | PQSee `--extended` | Zeek | tshark |
 |---|---|---|---|---|
 | TLS key exchange | 60 | 60 | 10 | 18 |
 | SSH key exchange | 30 | 30 | 30 | 30 |
@@ -767,7 +785,7 @@ The [test captures](../../data/pqc-pcaps/README.md) use 354 PQC algorithms as a 
 | Certificate key | 121 | 121 | 34 | 1 |
 | Certificate signature | 92 | 92 | 31 | 1 |
 
-This comparison favors PQSee, because we made the captures from its catalog. Most of the algorithms are experimental and rare in real traffic. All three tools name X25519MLKEM768, the hybrid group of current browsers, and SSH sends its algorithms by name.
+This comparison favors PQSee, because we made the captures from its catalog. Most of the identifiers are experimental and rare in real traffic. All three tools name X25519MLKEM768, the hybrid group of current browsers, and SSH sends its algorithms by name.
 
 ### What the comparison does not show
 
@@ -779,11 +797,11 @@ The limited versions of the two tools ran with these commands:
 
 ```sh
 zeek -b -C base/protocols/ssl base/protocols/ssh base/files/x509 LogAscii::use_json=T -r FILE
-tshark -n --only-protocols eth,ethertype,ip,ipv6,tcp,tls,ssh,x509af,x509ce,x509if,x509sat,pkix1explicit,pkix1implicit \
+tshark -n --only-protocols null,eth,ethertype,ip,ipv6,tcp,tls,ssh,x509af,x509ce,x509if,x509sat,pkix1explicit,pkix1implicit \
   -Y 'tls.handshake.type in {2,11,12} || ssh.message_code==20' -T fields -e tls.handshake.extensions_key_share_group -r FILE
 ```
 
-tshark also printed the versions, ciphers, addresses, times and certificate algorithms.
+`null` lets tshark read loopback captures such as `real-handshakes.pcap`; the timed captures are Ethernet. tshark also printed the versions, ciphers, addresses, times and certificate algorithms.
 
 ## Error messages
 

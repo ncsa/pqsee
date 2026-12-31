@@ -272,7 +272,9 @@ fn primitive(priority: Priority, name: &str) -> &'static str {
     } else if has(&["rsa"]) {
         sized("RSA under 2048", "RSA 2048+", "RSA")
     } else if has(&["diffie-hellman", "ffdhe", "gss-group", "gss-gex", "modp"]) {
-        sized("DH under 2048", "DH 2048+", "DH")
+        // RFC 5114 groups of 2,048 bits, weak for their subgroup.
+        let small = if name.starts_with("modp2048s") { "DH small subgroup" } else { "DH under 2048" };
+        sized(small, "DH 2048+", "DH")
     } else if name.starts_with("dsa") {
         // Before the curves: DNSSEC has "DSA-NSEC3-SHA1".
         "DSA"
@@ -464,6 +466,10 @@ mod tests {
             ("curve", "secp384r1", Some((After2028, "P-384"))),
             ("curve", "ffdhe2048", Some((After2028, "DH 2048+"))),
             ("kex_alg", "diffie-hellman-group1-sha1", Some((Immediate, "DH under 2048"))),
+            ("ike", "modp1024s160", Some((Immediate, "DH under 2048"))),
+            ("ike", "modp2048s224", Some((Immediate, "DH small subgroup"))),
+            ("ike", "modp2048s256", Some((Immediate, "DH small subgroup"))),
+            ("ike", "modp2048", Some((After2028, "DH 2048+"))),
             ("kex_alg", "diffie-hellman-group-exchange-sha256", Some((Undetermined, "DH"))),
             ("host_key_alg", "ssh-dss", Some((Immediate, "DSA"))),
             ("host_key_alg", "rsa-sha2-512", Some((Undetermined, "RSA"))),

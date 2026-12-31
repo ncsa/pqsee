@@ -1393,7 +1393,9 @@ impl LiveStats {
             if !wire.client {
                 counts.name(Slot::Quic, name.clone(), tag);
                 // Seen now. The record of the connection counts it later.
-                if let Some(found) = transition::traditional("curve", &name) {
+                if tag != Tag::Pqc
+                    && let Some(found) = transition::traditional("curve", &name)
+                {
                     counts.traditional.entry(found).or_default();
                 }
             }
@@ -2050,6 +2052,21 @@ mod tests {
         assert_eq!(names, [("ML-DSA-87", "[unlisted]"), ("ML-DSA-87", "[unlisted]"), ("X25519MLKEM768", "[unlisted]"), ("mlkem768", "[unlisted]"),
             ("mlkem768x25519-sha256", "[unlisted]"), ("ssh-ed25519", "[classical]"), ("x25519", "[classical]")]);
         assert!(counts.wire.iter().all(|event| event.tag == Tag::Unlisted));
+    }
+
+    /// A post-quantum group of the run's catalog is not traditional, also when a rule for curves fits its name.
+    #[test]
+    fn a_quic_key_share_of_a_custom_catalog_is_not_traditional() {
+        let catalog = Catalog::parse("protocol,value,name,aliases,family,kind,origin,status,endorsed_by,source\n\
+            tls-group,0xFD77,brainpoolVendorKEM,,ML-KEM,hybrid-kem,NIST,experimental,,https://example.org\n").unwrap();
+        let view = stats(true);
+        lock(&view.counts).tally = LiveTally::new(Box::leak(Box::new(catalog)), false);
+        let share = |code, name| view.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(code), name, bytes: &[] });
+        share(0xFD77, "unknown-64887");
+        assert!(lock(&view.counts).names.keys().any(|(_, name)| name == "brainpoolVendorKEM"));
+        assert!(lock(&view.counts).traditional.is_empty());
+        share(29, "x25519");
+        assert_eq!(lock(&view.counts).traditional.keys().map(|(_, name)| *name).collect::<Vec<_>>(), ["X25519"]);
     }
 
     /// A vendor's own number can stand for ML-KEM, so it is not called classical, nor is its tunnel.

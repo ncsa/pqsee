@@ -94,7 +94,7 @@ fn one_name_per_network(ranges: &mut [PyRange]) {
     }
     for range in &*ranges {
         if let Some(names) = spelled.get_mut(&range.asn) {
-            *names.entry(range.org.clone()).or_default() += u64::from(range.end.saturating_sub(range.start)) + 1;
+            *names.entry(range.org.clone()).or_default() += range.addresses;
         }
     }
     for range in ranges {
@@ -107,24 +107,23 @@ fn one_name_per_network(ranges: &mut [PyRange]) {
     }
 }
 
-/// The stretches of addresses that have one smallest range, without those of `abroad`. Of two equal
-/// ranges the later row counts.
-fn places(ranges: &[PyRange], abroad: &[(u32, u32)]) -> Vec<(u32, u32, usize)> {
-    let all: Vec<(u32, u32)> = abroad.iter().copied().chain(ranges.iter().map(|range| (range.start, range.end))).collect();
-    // Where each range starts, and the address after it.
-    let mut edges: Vec<(u64, bool, usize)> = Vec::with_capacity(2 * all.len());
-    for (i, &(start, end)) in all.iter().enumerate() {
+/// The stretches of addresses that have one smallest row, and the range of that row. Of two equal rows the
+/// later one counts. A row without a range names nobody, but it still hides what is around it.
+fn places(rows: &[(u32, u32, Option<usize>)]) -> Vec<(u32, u32, usize)> {
+    // Where each row starts, and the address after it.
+    let mut edges: Vec<(u64, bool, usize)> = Vec::with_capacity(2 * rows.len());
+    for (i, &(start, end, _)) in rows.iter().enumerate() {
         edges.extend([(u64::from(start), true, i), (u64::from(end) + 1, false, i)]);
     }
     edges.sort_unstable();
-    let mut places: Vec<(u32, u32, usize)> = Vec::with_capacity(all.len());
+    let mut places: Vec<(u32, u32, usize)> = Vec::with_capacity(rows.len());
     let mut open = BTreeSet::new();
     for (n, &(at, starts, i)) in edges.iter().enumerate() {
-        let key = (all[i].1 - all[i].0, Reverse(i));
+        let key = (rows[i].1 - rows[i].0, Reverse(i));
         if starts { open.insert(key) } else { open.remove(&key) };
         let Some(&(next, ..)) = edges.get(n + 1).filter(|(next, ..)| *next > at) else { continue };
         let Some((_, Reverse(smallest))) = open.first() else { continue };
-        if let Some(range) = smallest.checked_sub(abroad.len()) {
+        if let Some(range) = rows[*smallest].2 {
             places.push((at as u32, (next - 1) as u32, range));
         }
     }
@@ -132,8 +131,7 @@ fn places(ranges: &[PyRange], abroad: &[(u32, u32)]) -> Vec<(u32, u32, usize)> {
 }
 
 pub struct PyRange {
-    start: u32,
-    end: u32,
+    addresses: u64,
     pub asn: String,
     pub org: String,
     pub eco: &'static str,
@@ -165,10 +163,11 @@ impl PyTable {
         PyTable { ranges: Vec::new(), places: Vec::new(), damaged: 0 }
     }
 
-    /// With `us_only`, only the ranges in the United States have a name. Others still hide what is around them.
+    /// With `us_only`, only the ranges in the United States have a name. Others, and those of no
+    /// network (0), still hide what is around them.
     pub fn from_lines<'a>(lines: impl IntoIterator<Item = &'a str>, edu_only: bool, us_only: bool) -> Self {
         let mut ranges = Vec::new();
-        let mut abroad = Vec::new();
+        let mut rows = Vec::new();
         let mut damaged = 0;
         for line in lines {
             if line.trim().is_empty() || line.starts_with('#') {
@@ -186,10 +185,12 @@ impl PyTable {
                 damaged += 1;
                 continue;
             };
-            // Tables list unused addresses under 0, and can hold IPv6, which has no lookup.
-            let (IpAddr::V4(start), IpAddr::V4(end), 1..) = (start, end, number) else { continue };
-            if us_only && py_strip(parts[3]).to_uppercase() != "US" {
-                abroad.push((start.into(), end.into()));
+            // A table can hold IPv6, which has no lookup.
+            let (IpAddr::V4(start), IpAddr::V4(end)) = (start, end) else { continue };
+            let (start, end) = (u32::from(start), u32::from(end));
+            // Tables list unused addresses under 0.
+            if number == 0 || us_only && py_strip(parts[3]).to_uppercase() != "US" {
+                rows.push((start, end, None));
                 continue;
             }
             let asn = format!("AS{number}");
@@ -198,32 +199,34 @@ impl PyTable {
                 org => org.to_string(),
             };
             let eco = classify_org(&org);
-            ranges.push(PyRange { start: start.into(), end: end.into(), asn, org, eco, edu: false });
+            rows.push((start, end, Some(ranges.len())));
+            ranges.push(PyRange { addresses: u64::from(end - start) + 1, asn, org, eco, edu: false });
         }
-        PyTable { damaged, ..Self::sorted(ranges, &abroad, edu_only) }
+        PyTable { damaged, ..Self::of(ranges, &rows, edu_only) }
     }
 
     /// The built-in ranges, for a run without a table. A table that the filters leave empty stays empty.
     pub fn builtin(edu_only: bool) -> Self {
+        let mut rows = Vec::new();
         let ranges = BUILTIN_ASN_PREFIXES.map(|(cidr, asn, org, eco)| {
             let (address, prefix) = cidr.split_once('/').expect("CIDR");
             let start = u32::from(address.parse::<Ipv4Addr>().expect("IPv4 network"));
             let size: u32 = prefix.parse().expect("prefix length");
             let end = start | (u32::MAX >> size);
-            PyRange { start, end, asn: asn.into(), org: org.into(), eco, edu: false }
+            rows.push((start, end, Some(rows.len())));
+            PyRange { addresses: u64::from(end - start) + 1, asn: asn.into(), org: org.into(), eco, edu: false }
         });
-        Self::sorted(ranges.into(), &[], edu_only)
+        Self::of(ranges.into(), &rows, edu_only)
     }
 
-    fn sorted(mut ranges: Vec<PyRange>, abroad: &[(u32, u32)], edu_only: bool) -> Self {
-        ranges.sort_by_key(|r| r.start);
+    fn of(mut ranges: Vec<PyRange>, rows: &[(u32, u32, Option<usize>)], edu_only: bool) -> Self {
         one_name_per_network(&mut ranges);
         if edu_only {
             for range in &mut ranges {
                 range.edu = is_edu_asn_org(&range.org);
             }
         }
-        let places = places(&ranges, abroad);
+        let places = places(rows);
         PyTable { ranges, places, damaged: 0 }
     }
 
@@ -313,6 +316,32 @@ mod tests {
                 }
                 assert_eq!(table.places.last().unwrap().1, u32::MAX);
             }
+        }
+    }
+
+    #[test]
+    fn the_later_of_two_equal_rows_counts_with_each_filter() {
+        let row = |number: u32, country: &str| format!("8.8.8.0\t8.8.8.255\t{number}\t{country}\tExample");
+        let (us, ca, none) = (row(64512, "US"), row(64513, "CA"), row(0, "None"));
+        let asn = |rows: &[&String], us_only: bool| {
+            let outer = "8.0.0.0\t8.255.255.255\t64514\tUS\tOuter";
+            let table = PyTable::from_lines(rows.iter().map(|row| row.as_str()).chain([outer]), false, us_only);
+            // Beside the smaller range, the larger one counts.
+            assert!(matches!(table.lookup("8.8.9.0".parse().unwrap()), PyLookup::Range(i) if table.range(i).asn == "AS64514"));
+            match table.lookup("8.8.8.8".parse().unwrap()) {
+                PyLookup::Range(i) => table.range(i).asn[2..].parse().unwrap(),
+                _ => 0,
+            }
+        };
+        // Without the filter, and with it.
+        for (rows, all, filtered) in [
+            (&[&us, &ca][..], 64513, 0),
+            (&[&ca, &us], 64512, 64512),
+            (&[&us, &none], 0, 0),
+            (&[&none, &us], 64512, 64512),
+            (&[&none], 0, 0),
+        ] {
+            assert_eq!((asn(rows, false), asn(rows, true)), (all, filtered), "{rows:?}");
         }
     }
 

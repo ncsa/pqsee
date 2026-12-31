@@ -941,7 +941,9 @@ impl Dashboard {
         if lines.len() == 1 {
             lines.push(Line::of(Style::Dim, "     No classical algorithms observed yet"));
         }
-        lines.push(fitted(Line::of(Style::Dim, "     Not checked: VPN key exchanges, pairing-based cryptography"), inner));
+        // --extended reads the key exchanges of IKEv2.
+        let vpn = if self.extended { "VPNs other than IKEv2" } else { "VPN key exchanges" };
+        lines.push(fitted(Line::of(Style::Dim, format!("     Not checked: {vpn}, pairing-based cryptography")), inner));
         lines
     }
 
@@ -2334,7 +2336,10 @@ mod tests {
         assert!(row(&lines, "P-384").contains("After 2028      RSA 2048+ 2 · P-384 1"));
         assert!(row(&lines, "RSA 2 ").contains("Size not known  RSA 2"));
         assert!(lines.iter().any(|line| line.contains("ALGORITHMS SEEN IN ALL ROWS")));
-        assert!(row(&lines, "Not checked").contains("VPN key exchanges, pairing-based"));
+        assert!(row(&lines, "Not checked").contains("Not checked: VPNs other than IKEv2, pairing-based cryptography"));
+        view.extended = false;
+        assert!(row(&screen(&view, 110, 40), "Not checked").contains("Not checked: VPN key exchanges, pairing-based cryptography"));
+        view.extended = true;
         // Red, yellow and dim: a group without algorithms stays quiet.
         let color = |view: &Dashboard, code: &str| view.frame(109, 40, &UTF8).iter().any(|line| line.render(109, true).contains(code));
         assert!(color(&view, "\x1b[1;38;5;196mMitigate now"));

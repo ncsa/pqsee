@@ -36,7 +36,6 @@ use crate::asn::{PyLookup, PyTable};
 use crate::capture::tls::group_name;
 use crate::identifiers::{Catalog, Identifier, Protocol};
 use crate::transition;
-use crate::capture::file_id;
 use crate::catalog::{classify_posture, MISSING, PQC_POSTURE, UNLISTED};
 use crate::json::{field_str, parse_row, Val};
 use crate::pyfmt::{py_float_repr, py_round, py_strip, write_table, Cell};
@@ -810,8 +809,8 @@ fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
     static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(ssl|ssh|x509)\..*\.log\.gz$").unwrap());
     let mut files = Vec::new();
     let mut seen = HashSet::new();
-    if let Some(id) = file_id(root) {
-        seen.insert(id);
+    if let Ok(real) = root.canonicalize() {
+        seen.insert(real);
     }
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
@@ -831,7 +830,7 @@ fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
             let path = entry.path();
             match fs::metadata(&path) {
                 Ok(meta) if meta.is_dir() => {
-                    if file_id(&path).is_some_and(|id| seen.insert(id)) {
+                    if path.canonicalize().is_ok_and(|real| seen.insert(real)) {
                         stack.push(path);
                     }
                 }
@@ -852,7 +851,7 @@ fn walk(root: &Path) -> Result<Vec<(PathBuf, Proto)>, EnrichError> {
     }
     files.sort();
     // The time in a name has two forms, so a folder can hold an hour two times.
-    Ok(gz::without_copies(files, |(path, _)| path, |(path, _)| Some(vec![path.to_string_lossy().replace(':', "_")])))
+    Ok(gz::without_copies(files, |(path, _)| path, |(path, _)| Some(path.to_string_lossy().replace(':', "_"))))
 }
 
 /// Replaces entities with fewer than `min_count` records by an "Other" bucket, then orders rows

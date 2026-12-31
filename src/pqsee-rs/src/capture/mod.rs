@@ -464,42 +464,13 @@ pub fn find_captures(dir: &Path) -> io::Result<Vec<PathBuf>> {
     Ok(without_copies(found.into_iter().map(|(_, path)| path).collect()))
 }
 
-/// Leaves out a capture that is given twice, under whatever path or link, and one that is the
-/// compressed copy of another one, or the reverse, with a warning. The first of them stays.
+/// Leaves out a capture that is given twice, under whatever path, and one that is the compressed copy
+/// of another one, or the reverse, with a warning. The first of them stays.
 pub fn without_copies(captures: Vec<PathBuf>) -> Vec<PathBuf> {
     // Copies have one name before compression. Equal files with other names can come from two sensors.
-    let names = |path: &PathBuf| {
-        // Standard input is no file, also when a file has its name. A pipe can be read only once.
-        if path == Path::new("-") || !path.is_file() {
-            return None;
-        }
-        // A link and its file can both have the name of a compressed copy.
-        let real = path.canonicalize().ok()?;
-        let folder = path.parent().map(|folder| if folder.as_os_str().is_empty() { Path::new(".") } else { folder });
-        let link = folder.and_then(|folder| folder.canonicalize().ok()).zip(path.file_name()).map(|(folder, name)| folder.join(name));
-        let (real, link) = (without_gz(&real), link.map(|link| without_gz(&link)));
-        Some(link.into_iter().filter(|link| *link != real).chain([real.clone()]).collect())
-    };
-    crate::gz::without_copies(captures, |path| path, names)
-}
-
-/// What names a file or a folder itself, so that links to it are the same.
-#[cfg(unix)]
-pub(crate) type FileId = (u64, u64);
-
-#[cfg(unix)]
-pub(crate) fn file_id(path: &Path) -> Option<FileId> {
-    use std::os::unix::fs::MetadataExt;
-    path.metadata().ok().map(|file| (file.dev(), file.ino()))
-}
-
-/// What names a file. Rust does not show the number of a file on Windows, so a hard link counts as a file.
-#[cfg(not(unix))]
-pub(crate) type FileId = PathBuf;
-
-#[cfg(not(unix))]
-pub(crate) fn file_id(path: &Path) -> Option<FileId> {
-    path.canonicalize().ok()
+    // Standard input is no file, also when a file has its name. A pipe can be read only once.
+    let name = |path: &PathBuf| (path != Path::new("-") && path.is_file()).then(|| path.canonicalize().ok()).flatten().map(|path| without_gz(&path));
+    crate::gz::without_copies(captures, |path| path, name)
 }
 
 /// The name of a file before compression.
@@ -546,7 +517,7 @@ pub fn extended_plain_logs(dir: &Path) -> String {
 pub fn archive_plain_logs(dir: &Path, output: &Path, extended: bool) -> io::Result<u64> {
     let mut writer = writer::HourlyWriter::new(output);
     let mut records = Ledger::new();
-    for (kind, path) in crate::gz::without_copies(plain_logs(dir, extended), |(_, path)| path, |(kind, _)| Some(vec![kind.name()])) {
+    for (kind, path) in crate::gz::without_copies(plain_logs(dir, extended), |(_, path)| path, |(kind, _)| Some(kind.name())) {
         let mut number = 0;
         let mut visit = |line: &[u8]| -> io::Result<()> {
             number += 1;
@@ -1185,29 +1156,7 @@ mod plain_log_tests {
         assert_eq!(without_copies(other.clone()), other);
         let input = vec![PathBuf::from("-"), first.clone()];
         assert_eq!(without_copies(input.clone()), input);
-        #[cfg(unix)]
         {
-            // A link with another name, and one whose file has another name than the copy.
-            fs_write(&dir.path().join("blob"), &std::fs::read(dir.path().join("a.pcap.gz")).unwrap());
-            std::fs::create_dir(dir.path().join("links")).unwrap();
-            fs_write(&dir.path().join("links/b.pcap"), b"one");
-            for (file, link) in [("a.pcap", "latest.pcap"), ("blob", "links/b.pcap.gz")] {
-                std::os::unix::fs::symlink(dir.path().join(file), dir.path().join(link)).unwrap();
-            }
-            for pair in [["a.pcap", "latest.pcap"], ["latest.pcap", "a.pcap.gz"], ["links/b.pcap", "links/b.pcap.gz"]] {
-                let both = pair.map(|name| dir.path().join(name)).to_vec();
-                assert_eq!(without_copies(both.clone()), both[..1], "{pair:?}");
-            }
-            // The link tells that the other two are copies, wherever it stands.
-            std::fs::hard_link(dir.path().join("a.pcap"), dir.path().join("other.pcap")).unwrap();
-            fs_write(&dir.path().join("recent.pcap.gz"), &std::fs::read(dir.path().join("a.pcap.gz")).unwrap());
-            std::os::unix::fs::symlink("a.pcap", dir.path().join("recent.pcap")).unwrap();
-            for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
-                let all = order.map(|i| dir.path().join(["a.pcap", "recent.pcap", "recent.pcap.gz"][i])).to_vec();
-                assert_eq!(without_copies(all.clone()), all[..1], "{order:?}");
-            }
-            let hard = vec![dir.path().join("a.pcap"), dir.path().join("other.pcap")];
-            assert_eq!(without_copies(hard.clone()), hard[..1]);
             // Compressed bytes under a plain name.
             std::fs::copy(dir.path().join("a.pcap.gz"), dir.path().join("c.pcap")).unwrap();
             std::fs::copy(dir.path().join("a.pcap.gz"), dir.path().join("c.pcap.gz")).unwrap();
