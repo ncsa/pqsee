@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Write the sovereign PQC world map into index.html.
 
-Usage, from the repository root: python3 website/tools/make-map.py v0.3.18 ne_110m_admin_0_countries.geojson [assets/sovereign-map.svg]
+Usage, from the repository root: python3 website/tools/make-map.py v1.1.0 ne_110m_admin_0_countries.geojson [assets/sovereign-map.svg]
 The optional third argument also writes the standalone map that CATALOG.md shows.
 The country outlines are the public-domain Natural Earth 1:110m file (github.com/nvkelso/natural-earth-vector, geojson/).
 """
 import collections, csv, json, math, re, subprocess, sys
 from pathlib import Path
 
-tag, geo = sys.argv[1:3]
-text = subprocess.run(['git', 'show', f'{tag}:src/pqsee-rs/data/pqc-identifiers.csv'], check=True, capture_output=True, text=True).stdout
+# Before the release has its tag, give the branch too: v1.1.0=next.
+tag, _, ref = sys.argv[1].partition('=')
+ref = ref or tag
+geo = sys.argv[2]
+text = subprocess.run(['git', 'show', f'{ref}:src/pqsee-rs/data/pqc-identifiers.csv'], check=True, capture_output=True, text=True).stdout
 n = collections.Counter(r['origin'] for r in csv.DictReader(l for l in text.splitlines() if l and not l.startswith('#')) if r['kind'] != 'classical')
 W, WEST, NORTH, SOUTH = 780, -28, 83, -56   # the map starts in the Atlantic, so East Asia sits near the middle
 K = W / 360

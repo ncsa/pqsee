@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Write the sovereign PQC tables into index.html from the catalog of one PQSee release.
 
-Usage, from the repository root: python3 website/tools/make-sovereign.py v0.3.18
+Usage, from the repository root: python3 website/tools/make-sovereign.py v1.1.0
 """
 import collections, csv, html, re, subprocess, sys
 from pathlib import Path
 
-tag = sys.argv[1]
-text = subprocess.run(['git', 'show', f'{tag}:src/pqsee-rs/data/pqc-identifiers.csv'], check=True, capture_output=True, text=True).stdout
+# Before the release has its tag, give the branch too: v1.1.0=next.
+tag, _, ref = sys.argv[1].partition('=')
+ref = ref or tag
+text = subprocess.run(['git', 'show', f'{ref}:src/pqsee-rs/data/pqc-identifiers.csv'], check=True, capture_output=True, text=True).stdout
 numbered = [(i, l) for i, l in enumerate(text.splitlines(), 1) if l and not l.startswith('#')]
 rows = [dict(r, line=i) for (i, _), r in zip(numbered[1:], csv.DictReader(l for _, l in numbered))
         if r['origin'] in ('China', 'Japan', 'Korea', 'Russia') and r['kind'] != 'classical']  # same rule as is_sovereign_pqc()
@@ -17,7 +19,7 @@ WHERE = {'tls-group': 'TLS key exchange', 'tls-sigscheme': 'TLS signature', 'ssh
 SRC = f'https://github.com/ncsa/pqsee/blob/{tag}/src/pqsee-rs'
 def lines(path, start, after=''):
     """Link to the parser code that begins with `start`, found in the released source so that line numbers stay right."""
-    code = subprocess.run(['git', 'show', f'{tag}:src/pqsee-rs/{path}'], check=True, capture_output=True, text=True).stdout.splitlines()
+    code = subprocess.run(['git', 'show', f'{ref}:src/pqsee-rs/{path}'], check=True, capture_output=True, text=True).stdout.splitlines()
     first = next(i for i, l in enumerate(code) if l.strip().startswith(after))
     hit = [i for i, l in enumerate(code, 1) if i > first and l.strip().startswith(start)]
     assert len(hit) == 1, (path, start, hit)
@@ -52,19 +54,7 @@ def value(r):
 lookup = [f'      <tr><td>{e(r["family"])}</td><td>{WHERE[r["protocol"]]}</td><td>{value(r)}</td><td>{e(r["name"])}</td><td>{KIND[r["kind"]]}</td></tr>'
           for r in sorted(rows, key=lambda r: (order.index((r['origin'], r['family'])), r['protocol']))]
 # The classical half of each national hybrid, with its priority in the U.S. guidance (src/pqsee-rs/data/transition-rules.csv).
-# These rows come from the current catalog, which has one row for each identifier. Releases up to 0.3.18 cover the same
-# identifiers with some ranges and wildcards.
-NAT = [r for r in csv.DictReader(l for l in Path('src/pqsee-rs/data/pqc-identifiers.csv').read_text().splitlines() if not l.startswith('#'))
-       if r['origin'] in COUNTRY and r['kind'].startswith(('hybrid', 'composite'))]
-def released(r):
-    """Whether the catalog of the release covers this identifier."""
-    for o in rows:
-        if o['protocol'] != r['protocol']: continue
-        v, w = r['value'], o['value']
-        if v == w or w.endswith('.*') and v.startswith(w[:-1]): return True
-        if v.startswith('0x') and '-' in w and w.startswith('0x') and int(w.split('-')[0], 16) <= int(v, 16) <= int(w.split('-')[1], 16): return True
-    return False
-assert all(released(r) for r in NAT), [r['value'] for r in NAT if not released(r)]
+NAT = [r for r in rows if r['kind'].startswith(('hybrid', 'composite'))]
 PARTNER = [('SM2', r'sm2', 'Transition quickly', 'A national curve. The U.S. wording covers it without naming it'),
            ('P-256', r'\bp256_', 'Transition quickly', ''), ('X25519', r'\bx25519_', 'Transition quickly', ''), ('X448', r'\bx448_', 'Transition quickly', ''),
            ('P-384', r'\bp384_|nistp384', 'Deprecated after 2028', ''), ('P-521', r'\bp521_|nistp521', 'Deprecated after 2028', '')]
@@ -76,7 +66,7 @@ for name, pattern, priority, note in PARTNER:
     if priority == 'Transition quickly': quick += len(g)
 assert placed == len(NAT), (placed, len(NAT))
 pair_table = f'''<!-- sovereign pairs: made by tools/make-sovereign.py from {tag} -->
-<p>The sovereign entries include {len(NAT)} identifiers that join a post-quantum algorithm with a classical one. In {quick} of them, the classical half is a method to transition quickly. The table counts single identifiers. An entry of version {tag[1:]} can cover several of them, so <a href="#sovereign-list">the list below</a> has fewer rows.</p>
+<p>The sovereign entries include {len(NAT)} identifiers that join a post-quantum algorithm with a classical one. In {quick} of them, the classical half is a method to transition quickly. <a href="#sovereign-list">The technical part</a> lists them.</p>
 <div class="compare-wrap">
   <table class="compare-tbl stack sov-pairs">
     <thead><tr><th>Classical half</th><th>U.S. priority</th><th>Joined with</th><th>Identifiers</th></tr></thead>
@@ -107,7 +97,7 @@ out = f'''<!-- sovereign tables: made by tools/make-sovereign.py from {tag} -->
 {chr(10).join(lookup)}
     </tbody>
   </table></div>
-  <p class="sub">Version {tag[1:]}. Each identifier links to its source. An entry that ends in <code>*</code>, or shows a range, covers several codes.</p>
+  <p class="sub">Version {tag[1:]}. Each identifier links to its source.</p>
 </details>
 <!-- end sovereign tables -->'''
 page = Path(__file__).resolve().parent.parent / 'index.html'

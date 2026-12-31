@@ -64,7 +64,7 @@ foot = re.sub(r'(<h3>On this page</h3>\s*<ul>).*?(</ul>)', r'''\1
         <li><a href="#limits">Limits</a></li>
       \2''', foot, count=1, flags=re.S)
 
-foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-27">December 27, 2026</time>', foot, count=1)
+foot = re.sub(r'<time datetime=.*?</time>', '<time datetime="2026-12-31">December 31, 2026</time>', foot, count=1)
 
 cover = cut('<figure class="pq-cover"', '</figure>')
 cover = re.sub(r'<figcaption>.*?</figcaption>', '<figcaption><div>The animation shows only your connection to this website. <span>A large enough quantum computer (gold) could break classical methods.</span></div></figcaption>', cover, flags=re.S)
@@ -107,7 +107,7 @@ body = f'''{cover}
     </tbody>
   </table>
 </div>
-<p>PQSee looks up the number in its <a href="{BLOB}/CATALOG.md">catalog of 975 post-quantum identifiers</a> and records the connection as post-quantum. The classical group X25519 has the number <code>0x001D</code>.</p>
+<p>PQSee looks up the number in its <a href="{BLOB}/CATALOG.md">catalog of 1,299 post-quantum identifiers</a> and records the connection as post-quantum. The classical group X25519 has the number <code>0x001D</code>.</p>
 
 {pipeline}
 
@@ -135,7 +135,7 @@ body = f'''{cover}
 <p>This command opens the dashboard for five minutes. It needs administrator rights. Open a website while it runs, because PQSee measures connections that start during the capture.</p>
 <div class="cmd"><pre id="cmd-live" tabindex="0">sudo ./pqsee live --duration 300</pre><button type="button" class="copy-btn" data-copy="#cmd-live">Copy</button></div>
 <h3>Packet captures</h3>
-<p>The <code>--extended</code> option adds DNSSEC, the offers from clients and QUIC on unusual ports.</p>
+<p>The <code>--extended</code> option adds DNSSEC, the first exchange of IKEv2 VPN tunnels, the offers from clients and QUIC on unusual ports.</p>
 <div class="cmd"><pre id="cmd-pcap" tabindex="0">./pqsee analyze capture.pcap --extended</pre><button type="button" class="copy-btn" data-copy="#cmd-pcap">Copy</button></div>
 <h3>Zeek logs</h3>
 <p>PQSee reads a folder of <code>ssl.log</code>, <code>ssh.log</code> and <code>x509.log</code> files in JSON format.</p>

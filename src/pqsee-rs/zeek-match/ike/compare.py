@@ -7,14 +7,18 @@ and HLTO its analyzer, compiled with
 
     spicyz -o ipsec.hlto analyzer/analyzer.spicy analyzer/zeek_analyzer.spicy analyzer/analyzer.evt
 
-Both references give messages. This script pairs them into negotiations by itself, in the order of the
-capture. It reads no code of PQSee. The exit status is 1 if a record differs from tshark, or from Zeek
+Both references give messages. Neither pairs a request with its response, so this script does, by the
+rules of RFC 7296 and without code of PQSee. A response answers the request that has a key for the method
+that it takes. A message that the capture cut off is left out here. If a side has no whole message, its
+fields are not compared. The exit status is 1 if a record differs from tshark, or from Zeek
 where Zeek read the messages that tshark read. It is not 0 either if a program fails or a file is missing.
 """
 import glob, gzip, json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SA_INIT, PPK, INTERMEDIATE = 34, {16435, 16445}, 16438
+# How long PQSee waits for the rest of an exchange after a response, in seconds.
+WAIT = 1.0
 
 
 def run(*command, **options):
@@ -33,7 +37,7 @@ def message(ts, src, sport, dst, dport, spi, response, proposals, share, notifie
     unique = lambda kinds: list(dict.fromkeys(t[1] for t in every if t[0] in kinds))
     return dict(ts=round(ts, 5), src=src, sport=sport, dst=dst, dport=dport, spi=spi, response=response, proposals=len(ike),
                 methods=unique({4}), more=[n for n in unique(range(6, 13)) if n], cipher=first(1), prf=first(2), integrity=first(3),
-                share=share, ppk=bool(PPK & set(notifies)), intermediate=INTERMEDIATE in notifies)
+                share=share, ppk=bool(PPK & set(notifies)), intermediate=INTERMEDIATE in notifies, cut=False)
 
 
 def zeek(capture, package, hlto):
@@ -75,7 +79,10 @@ def tshark(capture):
         fields = plain(layers[name])
         head = dict(fields)
         flags = dict(plain(head.get('flags_tree', [])))
-        if head.get('version') != '0x20' or int(head.get('exchangetype', 0)) != SA_INIT or int(head['messageid'], 16) or flags['flag_i'] == flags['flag_r']:
+        frame = dict(layers['frame'])
+        # tshark can also show the first part of such a message without a word about the rest.
+        cut = 'length' not in head or int(frame['frame.cap_len']) < int(frame['frame.len'])
+        if head.get('version') != '0x20' or int(head.get('exchangetype', 0)) != SA_INIT or int(head.get('messageid', '0'), 16) or flags['flag_i'] == flags['flag_r']:
             continue
         proposals, share, notifies = [], None, []
         for key, tree in fields:
@@ -100,9 +107,10 @@ def tshark(capture):
                 proposals.append((int(dict(plain(proposal))['prop.protoid']), transforms))
         ip, udp = dict(layers.get('ip') or layers['ipv6']), dict(layers['udp'])
         kind = 'ip' if 'ip' in layers else 'ipv6'
-        found.append(message(float(dict(layers['frame'])['frame.time_epoch']) if '-' not in dict(layers['frame'])['frame.time_epoch'] else when(dict(layers['frame'])['frame.time_epoch']),
+        found.append(message(float(frame['frame.time_epoch']) if '-' not in frame['frame.time_epoch'] else when(frame['frame.time_epoch']),
                              ip[kind + '.src'], int(udp['udp.srcport']), ip[kind + '.dst'], int(udp['udp.dstport']),
                              head['ispi'].replace(':', ''), flags['flag_r'] in ('1', True), proposals, share, notifies))
+        found[-1] |= {'cut': cut, 'size': int(udp['udp.length'])}
     return found
 
 
@@ -113,23 +121,55 @@ def when(text):
     return datetime.datetime.fromisoformat(whole + '+00:00').timestamp() + float('0.' + (rest or '0'))
 
 
+def answered(requests, method):
+    """The last different request with a key for this method, else the last one without a key. A request
+    counts from its first copy, also when that one was cut off. Copies have the same size."""
+    first = {}
+    for i, m in enumerate(requests):
+        first.setdefault(m['size'], i)
+    whole = sorted((m for m in requests if not m['cut']), key=lambda m: first[m['size']])
+    for fits in (lambda m: m['share'] and m['share'][0] == method, lambda m: not m['share']):
+        found = [m for m in whole if fits(m)]
+        if found:
+            return found[-1]
+    return None
+
+
 def negotiations(messages):
-    asked, done, rows = {}, set(), []
+    """The records, and what is unknown: for a record, the times that the first copy of its response can have,
+    and whether a request was only seen in part. `None` for a negotiation whose responses were all cut off."""
+    groups, rows = {}, []
     for m in messages:
-        ends = frozenset([(m['src'], m['sport']), (m['dst'], m['dport'])]), m['spi']
-        if not m['response']:
-            asked[ends] = m
+        groups.setdefault((frozenset([(m['src'], m['sport']), (m['dst'], m['dport'])]), m['spi']), []).append(m)
+    for ends, group in groups.items():
+        accepts = lambda m: m['response'] and not m['cut'] and m['proposals'] == 1 and len(m['methods']) == 1
+        at = next((i for i, m in enumerate(group) if accepts(m)), None)
+        if at is None:
+            rows.append((ends, None, [m['ts'] for m in group if m['response'] and m['cut']], False))
             continue
-        if ends in done or m['proposals'] != 1 or len(m['methods']) != 1:
-            continue
-        done.add(ends)
+        m = group[at]
+        asked = lambda part: [q for q in part if not q['response']]
+        # The request can come after its response, when two processors or sensors recorded them.
+        requests, clock = asked(group[:at]), m['ts']
+        for later in group[at + 1:]:
+            clock = max(clock, later['ts'])
+            if answered(requests, m['methods'][0]) or clock > m['ts'] + WAIT:
+                break
+            requests += asked([later])
+        q = answered(requests, m['methods'][0])
         row = {'ts': m['ts'], 'orig': (m['dst'], m['dport']), 'resp': (m['src'], m['sport']), 'key_exchange': m['methods'][0], 'additional': m['more'],
                'encryption': m['cipher'] and m['cipher'][1], 'bits': m['cipher'] and m['cipher'][2], 'prf': m['prf'] and m['prf'][1],
                'integrity': m['integrity'] and m['integrity'][1], 'resp_bytes': m['share'] and m['share'][1], 'resp_ppk': m['ppk'], 'resp_intermediate': m['intermediate']}
-        q = asked.get(ends)
         if q:
             row |= {'offers': q['methods'], 'more_offers': q['more'], 'orig_bytes': q['share'] and q['share'][1], 'orig_ppk': q['ppk'], 'orig_intermediate': q['intermediate']}
-        rows.append(row)
+        elif any(not c['cut'] for c in requests):
+            # Refused. RFC 7296, 1.2: the initiator then has to offer the same again.
+            last = [c for c in requests if not c['cut']][-1]
+            row |= {'offers': last['methods'], 'more_offers': last['more']}
+        times = [c['ts'] for c in group[:at] if c['response'] and c['cut'] and c['ts'] >= m['ts'] - WAIT]
+        # A request that was cut off, and is no copy of a whole one by its size, may be the one that was answered.
+        sizes = {c['size'] for c in requests if not c['cut']}
+        rows.append((ends, row, times, any(c['cut'] and not c['response'] and c['size'] not in sizes for c in group)))
     return rows
 
 
@@ -137,6 +177,20 @@ NAMES = {'key_exchange': 'key_exchange', 'additional': 'additional_key_exchanges
          'integrity': 'integrity', 'resp_bytes': 'responder_key_bytes', 'resp_ppk': 'responder_ppk', 'resp_intermediate': 'responder_intermediate',
          'offers': 'initiator_key_exchanges', 'more_offers': 'initiator_additional_key_exchanges', 'orig_bytes': 'initiator_key_bytes',
          'orig_ppk': 'initiator_ppk', 'orig_intermediate': 'initiator_intermediate'}
+
+
+def placed(by_zeek, by_tshark):
+    """The messages of Zeek between those that were cut off, which only tshark reports. `None` if they are not
+    the same messages. Zeek's clock does not run backwards, so the times are those of tshark."""
+    left, rows = list(by_zeek), []
+    for other in by_tshark:
+        if not other['cut']:
+            if not left or any(left[0][k] != other[k] for k in ('src', 'sport', 'dst', 'dport', 'spi', 'response')):
+                return None
+            rows.append(left.pop(0) | {k: other[k] for k in ('ts', 'size')})
+        else:
+            rows.append(other)
+    return None if left else rows
 
 
 def pqsee(program, capture):
@@ -153,8 +207,22 @@ def pqsee(program, capture):
 
 
 def same(ours, theirs):
-    clean = lambda rows: sorted((sorted((k, repr(v)) for k, v in row.items() if v is not None) for row in rows))
-    return clean(ours) == clean(theirs)
+    """Whether the records agree, apart from what the reference does not know."""
+    clean = lambda row, drop=(): sorted((k, repr(v)) for k, v in row.items() if v is not None and k not in drop)
+    left = list(ours)
+    # First the negotiations of which the most is known.
+    for ends, row, times, half in sorted(theirs, key=lambda t: (t[1] is None, t[3])):
+        if row is None:
+            fits = lambda r: r['ts'] in times and frozenset([r['orig'], r['resp']]) == ends[0]
+        else:
+            drop = ('offers', 'more_offers', 'orig_bytes', 'orig_ppk', 'orig_intermediate') if half else ()
+            fits = lambda r: any(clean(r, drop) == clean(row | {'ts': ts}, drop) for ts in [row['ts'], *times])
+        found = next((r for r in left if fits(r)), None)
+        if found is not None:
+            left.remove(found)
+        elif row is not None:
+            return False
+    return not left
 
 
 def main():
@@ -170,14 +238,15 @@ def main():
         ours, reference = pqsee(program, capture), negotiations(by_tshark)
         verdicts = {'tshark': same(ours, reference)}
         # The analyzer gives no event for a message that it cannot read to the end.
-        verdicts['zeek'] = same(ours, negotiations(by_zeek)) if len(by_zeek) == len(by_tshark) else None
+        rows = placed(by_zeek, by_tshark)
+        verdicts['zeek'] = None if rows is None else same(ours, negotiations(rows))
         total += len(ours)
         bad = False in verdicts.values()
         failed += bad
         words = {True: 'same', False: 'DIFFERS', None: f'read {len(by_zeek)} of {len(by_tshark)} messages'}
         print('FAIL' if bad else 'PASS', os.path.basename(capture), len(ours), 'records;', '; '.join(f'{k}: {words[v]}' for k, v in verdicts.items()))
         if bad:
-            print('  pqsee ', ours, '\n  tshark', reference, '\n  zeek  ', negotiations(by_zeek))
+            print('  pqsee ', ours, '\n  tshark', reference, '\n  zeek  ', rows is not None and negotiations(rows))
     print(f'{len(captures)} captures, {total} records, {failed} failed')
     return failed > 0
 

@@ -635,6 +635,10 @@ struct IkeRow {
     #[serde(default, deserialize_with = "lenient")]
     initiator_additional_key_exchanges: Option<Vec<u32>>,
     #[serde(default, deserialize_with = "lenient")]
+    initiator_key_bytes: Option<u64>,
+    #[serde(default, deserialize_with = "lenient")]
+    responder_key_bytes: Option<u64>,
+    #[serde(default, deserialize_with = "lenient")]
     initiator_ppk: Option<bool>,
     #[serde(default, deserialize_with = "lenient")]
     responder_ppk: Option<bool>,
@@ -871,13 +875,18 @@ fn scan_line<'a>(
             std::str::from_utf8(line).map_err(|_| Bad)?;
             let row: IkeRow = serde_json::from_slice(line).map_err(|_| Bad)?;
             tally.pqsee_logs = true;
+            // The keys that the log measures are of the main key exchange. The additional ones run encrypted.
+            let main = [row.initiator_key_bytes.unwrap_or(0), row.responder_key_bytes.unwrap_or(0)];
             // One additional key exchange is enough for a hybrid tunnel, so the lists count together.
             let mut methods = |measure: Measure, first: &[u32], more: &Option<Vec<u32>>, present: bool| {
                 let unknown: BTreeSet<u32> = first.iter().chain(more.iter().flatten()).copied().collect();
                 for code in unknown {
                     match resolve.code(Protocol::IkeKe, code) {
                         Some(id) => ids.push(id),
-                        None if !unlisted::classical_code(Protocol::IkeKe, code) => tally.note(Ident::Code(Protocol::IkeKe, code), measure, [0, 0]),
+                        None if !unlisted::classical_code(Protocol::IkeKe, code) => {
+                            let sizes = if measure == Measure::IkeKex && row.key_exchange == Some(code) { main } else { [0, 0] };
+                            tally.note(Ident::Code(Protocol::IkeKe, code), measure, sizes);
+                        }
                         None => {}
                     }
                 }
@@ -1616,13 +1625,23 @@ impl Report<'_> {
         let ike = self.ike();
         if !ike.is_empty() {
             text += "IKEv2 key exchanges of VPN tunnels (the additional ones run encrypted):\n";
-            for ((method, more, ppk), n) in ike.iter().take(8) {
+            // The file tells "no" from "unknown" for the preshared key. Here they are one line.
+            let mut lines: Vec<(String, bool, u64)> = Vec::new();
+            for ((method, more, ppk), n) in ike {
                 let names: Vec<String> = std::iter::once(method).chain(more).map(|code| self.ike_label(*code)).collect();
-                let note = if *ppk == Some(true) { ", both sides support a post-quantum preshared key" } else { "" };
-                text += &format!("  {:<36} {}{note}\n", names.join(" + "), count(*n, "negotiation", "negotiations"));
+                let (names, both) = (names.join(" + "), *ppk == Some(true));
+                match lines.iter_mut().find(|line| line.0 == names && line.1 == both) {
+                    Some(line) => line.2 += n,
+                    None => lines.push((names, both, n)),
+                }
             }
-            if ike.len() > 8 {
-                text += &format!("  +{} more in extended-ike.csv\n", ike.len() - 8);
+            lines.sort_by_key(|line| std::cmp::Reverse(line.2));
+            for (names, both, n) in lines.iter().take(8) {
+                let note = if *both { ", both sides support a post-quantum preshared key" } else { "" };
+                text += &format!("  {names:<36} {}{note}\n", count(*n, "negotiation", "negotiations"));
+            }
+            if lines.len() > 8 {
+                text += &format!("  +{} more in extended-ike.csv\n", lines.len() - 8);
             }
         }
 
@@ -1743,6 +1762,21 @@ mod tests {
         let gaps = tally(catalog, Proto::Ike, &[r#"{"key_exchange":3,"initiator_key_exchanges":[3,13,14,38,0]}"#]);
         let numbers = |wanted: Measure| gaps.unlisted.keys().filter(|(m, _)| *m == wanted).count();
         assert_eq!((numbers(Measure::IkeKex), numbers(Measure::IkeKexOffer)), (1, 3));
+        // The measured keys are of the main key exchange, and of no other number.
+        let sized = tally(catalog, Proto::Ike, &[r#"{"key_exchange":1024,"additional_key_exchanges":[1080],"initiator_key_exchanges":[1024,1081],"initiator_key_bytes":1184,"responder_key_bytes":1088}"#]);
+        let sizes = |measure: Measure, code: u32| sized.unlisted[&(measure, Ident::Code(Protocol::IkeKe, code))].sizes;
+        assert_eq!((sizes(Measure::IkeKex, 1024), sizes(Measure::IkeKex, 1080)), ([1184, 1088], [0, 0]));
+        assert_eq!((sizes(Measure::IkeKexOffer, 1024), sizes(Measure::IkeKexOffer, 1081)), ([0, 0], [0, 0]));
+        let sized = Report { catalog, total: sized, days: BTreeMap::new() };
+        assert_eq!(sized.unlisted()[0].4, ["ML-KEM-768"]);
+        // The printed lines do not tell "no" from "unknown", so these are one line.
+        let states = [r#"{"key_exchange":19,"responder_ppk":true}"#, r#"{"key_exchange":20}"#, r#"{"key_exchange":20}"#,
+            r#"{"key_exchange":19,"initiator_ppk":false,"responder_ppk":true}"#, r#"{"key_exchange":19,"initiator_ppk":true,"responder_ppk":true}"#, r#"{"key_exchange":19}"#];
+        let states = Report { catalog, total: tally(catalog, Proto::Ike, &states), days: BTreeMap::new() };
+        assert_eq!(states.ike().len(), 4);
+        let text = states.summary();
+        let lines: Vec<String> = text.lines().filter(|line| line.contains("negotiation") && line.starts_with("  ecp")).map(|line| line.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+        assert_eq!(lines, ["ecp256 3 negotiations", "ecp384 2 negotiations", "ecp256 1 negotiation, both sides support a post-quantum preshared key"]);
         let report = Report { catalog, total: t, days: BTreeMap::new() };
         let rows: Vec<(String, &str)> = report.ike().iter().map(|((method, more, _), _)| {
             let names: Vec<String> = more.iter().map(|code| report.ike_label(*code)).collect();

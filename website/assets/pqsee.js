@@ -74,7 +74,7 @@
   /* Install commands */
   const CMD = {
     unix: $('#cmd').textContent,
-    win: 'cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.18/install.cmd && call .\\install.cmd sample"',
+    win: 'cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\\install.cmd sample"',
     brew: 'brew tap ncsa/pqsee https://github.com/ncsa/pqsee\nbrew install ncsa/pqsee/pqsee\nsudo pqsee live'
   };
   const cmdNote = $('.cmd').previousElementSibling.previousElementSibling, NOTE = cmdNote.textContent;
@@ -105,7 +105,7 @@
   bars(cap, table(cap).map(r => ({ name: r[0], n: +r[1], of: +r[2], alg: r[3], v: r[1] / r[2] * 100 })), 100,
     r => `${r.v.toFixed(1)}%  (${r.n}/${r.of})`, r => [`${r.n} of ${r.of} post-quantum`, `Most common: ${r.alg}`]);
   const cat = $('#catalog-chart');
-  if (cat) bars(cat, table(cat).map(r => ({ name: r[0], v: +r[1] })), 511, r => String(r.v), r => [`${r.v} of 975 identifiers`]);
+  if (cat) bars(cat, table(cat).map(r => ({ name: r[0], v: +r[1] })), 553, r => String(r.v), r => [`${r.v} of 1,299 identifiers`]);
 
   const tt = $('#ttfb-chart');
   if (tt) {

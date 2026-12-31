@@ -50,6 +50,8 @@ const USE_PPK_INT: u16 = 16445;
 const REORDERED: f64 = 1.0;
 /// More methods than a sensible message has.
 const MAX_METHODS: usize = 64;
+/// More different requests than a sensible negotiation has: the first, one with a cookie, one with another key.
+const MAX_REQUESTS: usize = 8;
 
 fn be16(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes([*b.get(at)?, *b.get(at + 1)?]))
@@ -169,7 +171,8 @@ impl Message {
 struct Request {
     id: (Key, u64),
     info: ConnInfo,
-    message: Option<Message>,
+    /// The different requests, in the order in which they came. After a refusal the initiator asks again.
+    asked: Vec<Message>,
     /// A response, with its time, whose request has not come yet.
     answer: Option<(f64, Message)>,
     progress: Progress,
@@ -231,7 +234,7 @@ impl IkeTable {
             };
             let info = ConnInfo { uid: uid(self.salt + self.created, &k, ts), orig_h, orig_p, resp_h, resp_p };
             self.created += 1;
-            let request = Request { id, info, message: None, answer: None, progress: Progress::Open };
+            let request = Request { id, info, asked: Vec::new(), answer: None, progress: Progress::Open };
             if let Some(mut oldest) = self.requests.insert(id, Box::new(request), due) {
                 oldest.on(Event::End, None, sink)?;
             }
@@ -247,11 +250,7 @@ impl IkeTable {
             let fits = request.ready(&message);
             request.on(Event::Response { accepts, better, fits }, Some((ts, message)), sink)?;
         } else {
-            // After a refusal, the initiator asks again with another key or with a cookie. A copy that was
-            // cut off adds nothing.
-            if !request.message.as_ref().is_some_and(|held| message.size < held.size && message.copy_of(held)) {
-                request.message = Some(message);
-            }
+            request.ask(message);
             let fits = request.answer.as_ref().is_some_and(|(_, answer)| request.ready(answer));
             request.on(Event::Request { fits }, None, sink)?;
         }
@@ -271,14 +270,31 @@ impl IkeTable {
 }
 
 impl Request {
-    /// Whether the request asked with the key that the response takes. An earlier one, which was refused, did not.
-    fn matches(&self, answer: &Message) -> bool {
-        self.message.as_ref().is_some_and(|asked| asked.share.is_none_or(|(method, _)| Some(&method) == answer.methods.first()))
+    /// Keeps a request. A copy of one that is there does not count as a later request, but it takes the
+    /// place of one that was cut off more.
+    fn ask(&mut self, message: Message) {
+        match self.asked.iter().position(|held| message.copy_of(held)) {
+            Some(at) if message.size > self.asked[at].size => self.asked[at] = message,
+            Some(_) => {}
+            None => {
+                if self.asked.len() >= MAX_REQUESTS {
+                    self.asked.remove(0);
+                }
+                self.asked.push(message);
+            }
+        }
+    }
+
+    /// The request that the response answers: the last one with a key for the method that it takes, else
+    /// the last one whose key the capture does not have. The others were refused.
+    fn answered(&self, answer: &Message) -> Option<&Message> {
+        let takes = |asked: &&Message| asked.share.is_some_and(|(method, _)| Some(&method) == answer.methods.first());
+        self.asked.iter().rfind(takes).or_else(|| self.asked.iter().rfind(|asked| asked.share.is_none()))
     }
 
     /// Whether the record can be written now. For a message that was cut off, a better copy can still come.
     fn ready(&self, answer: &Message) -> bool {
-        self.matches(answer) && answer.complete && self.message.as_ref().is_some_and(|asked| asked.complete)
+        answer.complete && self.answered(answer).is_some_and(|asked| asked.complete)
     }
 
     /// Moves on, and does what follows from it.
@@ -332,13 +348,15 @@ impl Request {
             }
         };
         supports(&mut line, "responder", &message);
-        if let Some(asked) = &self.message {
-            // Part of the offers would count as an offer without the rest.
-            if asked.offers {
-                named(&mut line, "initiator_key_exchanges", &asked.methods);
-                named(&mut line, "initiator_additional_key_exchanges", &asked.additional);
-            }
-            if let Some((_, bytes)) = asked.share.filter(|_| self.matches(&message)) {
+        let asked = self.answered(&message);
+        // After a refusal, the initiator has to offer the same again (RFC 7296, 1.2), so a refused request
+        // shows the offers, too. Part of them would count as an offer without the rest.
+        if let Some(offer) = asked.or(self.asked.last()).filter(|offer| offer.offers) {
+            named(&mut line, "initiator_key_exchanges", &offer.methods);
+            named(&mut line, "initiator_additional_key_exchanges", &offer.additional);
+        }
+        if let Some(asked) = asked {
+            if let Some((_, bytes)) = asked.share {
                 line.int("initiator_key_bytes", bytes as i128);
             }
             supports(&mut line, "initiator", asked);
@@ -578,10 +596,44 @@ mod tests {
         // Without a better copy, the record says what is known. The offers are not.
         let found = records(&[(true, 500, 1.0, cut_ask), (false, 500, 1.1, cut_yes)]);
         assert_eq!((found.len(), found[0].get("initiator_key_exchanges"), found[0].get("responder_ppk")), (1, None, None));
-        // Another request, cut off: what the first one offered is not what it offers.
-        let other = message(false, &[proposal(true, 1, &[(1, 20), (2, 7), (4, 14)])], (14, 256), &[]);
-        let found = records(&[(true, 500, 1.0, &ask), (true, 500, 1.1, &other[..HEADER + 10]), (false, 500, 1.2, &yes)]);
-        assert_eq!((found.len(), found[0].get("initiator_key_exchanges")), (1, None));
+        // The request that was accepted is cut off: another one, with another key, does not show what it supports.
+        let other = message(false, &[proposal(true, 1, &[(1, 20), (2, 7), (4, 14)])], (14, 256), &[USE_PPK]);
+        let found = records(&[(true, 500, 1.0, &other), (true, 500, 1.1, &ask[..HEADER + 10]), (false, 500, 1.2, &yes)]);
+        assert_eq!((found.len(), found[0].get("initiator_key_exchanges"), found[0].get("initiator_ppk")), (1, None, None));
+    }
+
+    /// A late copy of a refused request, or the two in another order, does not change what was accepted.
+    #[test]
+    fn a_refused_request_does_not_count_as_the_accepted_one() {
+        let offer = || [proposal(true, 1, &[(1, 20), (2, 7), (4, 20), (4, 14), (6, 36)])];
+        let first = message(false, &offer(), (20, 96), &[]);
+        let retry = message(false, &offer(), (14, 256), &[USE_PPK]);
+        let no = message(true, &[], (0, 0), &[17]);
+        let yes = message(true, &[proposal(true, 1, &[(1, 20), (2, 7), (4, 14)])], (14, 256), &[USE_PPK]);
+        for datagrams in [
+            vec![(true, 500, 1.0, &first[..]), (false, 500, 1.1, &no), (true, 500, 1.2, &retry), (false, 500, 1.4, &yes)],
+            vec![(true, 500, 1.0, &first), (false, 500, 1.1, &no), (true, 500, 1.2, &retry), (true, 500, 1.3, &first), (false, 500, 1.4, &yes)],
+            vec![(true, 500, 1.2, &retry), (true, 500, 1.0, &first), (false, 500, 1.4, &yes)],
+            vec![(false, 500, 1.4, &yes), (true, 500, 1.2, &retry), (true, 500, 1.0, &first)],
+            vec![(false, 500, 1.4, &yes), (true, 500, 1.0, &first), (true, 500, 1.2, &retry)],
+            vec![(true, 500, 1.0, &first), (true, 500, 1.2, &retry), (true, 500, 1.3, &first[..first.len() - 90]), (false, 500, 1.4, &yes)],
+        ] {
+            let found = records(&datagrams);
+            assert_eq!((found.len(), &found[0]["initiator_key_bytes"], &found[0]["initiator_ppk"]), (1, &256.into(), &true.into()));
+        }
+        // With a cookie, the initiator asks with the same key. The last one counts, whatever is repeated.
+        let cookie = message(false, &offer(), (14, 256), &[16390, USE_PPK]);
+        let plain = message(false, &offer(), (14, 256), &[]);
+        let found = records(&[(true, 500, 1.0, &plain), (true, 500, 1.2, &cookie), (true, 500, 1.3, &plain), (false, 500, 1.4, &yes)]);
+        assert_eq!(found[0]["initiator_ppk"], true);
+        // Without the retry, the offers are known, and nothing else.
+        let found = records(&[(true, 500, 1.0, &first), (false, 500, 1.4, &yes)]);
+        assert_eq!((&found[0]["initiator_key_exchanges"], found[0].get("initiator_key_bytes"), found[0].get("initiator_ppk")), (&serde_json::json!([20, 14]), None, None));
+        // Many different requests do not fill the memory, and the last ones are there.
+        let many: Vec<Vec<u8>> = (0..50).map(|n| message(false, &offer(), (20, 100 + n), &[])).collect();
+        let mut datagrams: Vec<_> = many.iter().map(|ask| (true, 500, 1.0, &ask[..])).collect();
+        datagrams.extend([(true, 500, 1.2, &retry[..]), (false, 500, 1.4, &yes)]);
+        assert_eq!(records(&datagrams)[0]["initiator_key_bytes"], 256);
     }
 
     /// A length inside the proposals can be damaged while the message is whole.

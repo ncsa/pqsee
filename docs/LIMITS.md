@@ -278,6 +278,8 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
 - An answer waits up to one second for a request that comes after it in the
   capture, and for a better copy when a message was cut off. What comes later
   adds nothing to the record.
+- After a refusal, the initiator asks again. The record has the request that the
+  answer fits, out of the last eight different ones.
 - Certificates, signatures and the settings of the IPsec tunnel itself (the
   child SAs) are encrypted.
 - Key exchange numbers 1024 and above are private: each vendor gives them its

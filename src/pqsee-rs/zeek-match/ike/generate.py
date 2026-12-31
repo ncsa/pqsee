@@ -1,12 +1,14 @@
-"""Writes a capture with random IKEv2 negotiations, for compare.py: generate.py OUT.pcap [COUNT] [SEED]
+"""Writes a capture with random IKEv2 negotiations, for compare.py: generate.py OUT.pcap [COUNT] [SEED] [cut]
 
 They have what the captures in data/ikev2-pcaps lack: several proposals, unknown numbers, payloads in any
-order, repeated requests, refusals, responses alone, NAT, IPv6 and proposals for other protocols.
+order, repeated requests, refusals, responses alone, NAT, IPv6, late copies of refused requests, and packets
+in another order. With `cut`, the capture also has only the first part of many packets.
 """
 import random, struct, sys
 from ipaddress import ip_address
 
 out, count, seed = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 2000, int(sys.argv[3]) if len(sys.argv) > 3 else 1
+CUT = sys.argv[4:] == ['cut']
 R = random.Random(seed)
 METHODS = [1, 2, 5, 14, 15, 16, 19, 20, 21, 31, 32, 35, 36, 37, 38, 1023, 1024, 65535]
 
@@ -77,8 +79,20 @@ for n in range(count):
     ask = offered(chosen if R.random() < 0.95 else None)
     steps += [(a, b, ask)] * R.choice([1, 1, 2]) if kind < 0.9 else []
     steps += [(b, a, accepted)] * R.choice([1, 1, 2]) if kind < 0.95 else [(b, a, message(spi, True, b'', None, [14]))]
-    rows += [(now + i / 100, packet(*step)) for i, step in enumerate(steps)]
+    if kind < 0.2 and R.random() < 0.3:
+        # A copy of the refused request, on another path, just before the response.
+        steps.insert(next(i for i, step in enumerate(steps) if step[2] is accepted), steps[0])
+    if R.random() < 0.1:
+        i = R.randrange(len(steps))
+        steps[i:i + 2] = steps[i:i + 2][::-1]
+    if CUT:
+        steps = [step for step in steps for _ in range(R.choice([1, 1, 2]))]
+    for i, step in enumerate(steps):
+        data = packet(*step)
+        # At least the header of the message stays.
+        least = len(data) - len(step[2]) + 28
+        rows.append((now + i / 100, data, R.randint(least, len(data)) if CUT and R.random() < 0.5 else len(data)))
 with open(out, 'wb') as f:
     f.write(struct.pack('<IHHiIII', 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
-    for ts, data in rows:
-        f.write(struct.pack('<IIII', int(ts), round(ts % 1 * 1e6), len(data), len(data)) + data)
+    for ts, data, size in rows:
+        f.write(struct.pack('<IIII', int(ts), round(ts % 1 * 1e6), size, len(data)) + data[:size])

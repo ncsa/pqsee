@@ -155,7 +155,7 @@ enum Command {
         /// Print the PQC adoption summary for Zeek archives too (always printed for captures)
         #[arg(long)]
         summary: bool,
-        /// Go beyond Zeek: client offers, STARTTLS, signatures in use, and the
+        /// Go beyond Zeek: client offers, STARTTLS, DNSSEC, IKEv2, signatures in use, and the
         /// NIST, IETF, China, Japan, Korea and OQS identifier catalog
         #[arg(long)]
         extended: bool,
@@ -216,7 +216,7 @@ enum Command {
         /// Local network for ssh.log's direction, in addition to private address space (repeatable)
         #[arg(long = "local-net", value_parser = Network::parse)]
         local_nets: Vec<Network>,
-        /// Go beyond Zeek: add pqsee.* fields and parse STARTTLS and partial connections
+        /// Go beyond Zeek: add pqsee.* fields, dnssec.log and ike.log, and parse STARTTLS and partial connections
         #[arg(long)]
         extended: bool,
         /// Add the fields of Zeek's policy/protocols/ssl/ssl-log-ext.zeek to ssl.log

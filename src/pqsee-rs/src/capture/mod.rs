@@ -65,7 +65,7 @@ pub mod x509;
 mod zeek_names;
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::fmt;
 use std::io;
 use std::net::IpAddr;
@@ -733,16 +733,30 @@ impl Observer {
     }
 }
 
+/// The packet of a capture that comes next.
+enum Next {
+    /// Its bytes are still in the reader.
+    Read(pcap::Frame),
+    /// It was read ahead.
+    Held(pcap::Frame, Vec<u8>),
+}
+
 /// A capture that is read together with the others.
 struct Source<'a> {
     input: Input<'a>,
     /// Its place in `Merge::chains`, once its first packet is read.
     chain: Option<usize>,
-    /// Open once the packets before it are done.
+    /// From the first packet of the capture to its end.
     reader: Option<pcap::Reader>,
-    /// The packet that comes next.
-    frame: Option<pcap::Frame>,
+    next: Option<Next>,
+    /// Packets that were read ahead, to see whether the capture ends, with their times.
+    ahead: VecDeque<(i64, pcap::Frame, Vec<u8>)>,
+    /// The capture that continues this one, with the time of its first packet. It waits for the end.
+    then: Option<(i64, usize)>,
 }
+
+/// How many packets and bytes are read ahead in one capture at most. Past this, it does not count as ended.
+const AHEAD: (usize, usize) = (100_000, 1 << 26);
 
 /// Several captures as one, in the order of the packet times. Captures that overlap, for example
 /// from two sensors, would otherwise move the clock back at each file. The packets of one capture
@@ -781,15 +795,20 @@ impl<'a> Merge<'a> {
         if inputs.len() > 100 {
             allow_open_files();
         }
-        // A rotated file waits until the one before it is done.
-        let due = |input: &Input| if several { input.first().saturating_add(ROTATION) } else { i64::MIN };
+        let due = |input: &Input| if several { input.first() } else { i64::MIN };
         let due = inputs.iter().enumerate().map(|(at, input)| Reverse((due(input), at))).collect();
-        let sources = inputs.into_iter().map(|input| Source { input, chain: None, reader: None, frame: None }).collect();
+        let sources = inputs.into_iter().map(|input| Source { input, chain: None, reader: None, next: None, ahead: VecDeque::new(), then: None }).collect();
         Merge { sources, due, chains: Vec::new(), open: 0, current: None }
     }
 
     /// The chain of a capture whose first packet has this time: the one it continues, or a new one.
-    fn chain(&mut self, path: PathBuf, first: i64) -> usize {
+    /// The last packets of a rotated file can come after the first ones of the next.
+    fn chain(&mut self, path: PathBuf, first: i64, summary: &mut Summary) -> usize {
+        for at in 0..self.sources.len() {
+            if self.sources[at].chain.is_some_and(|chain| self.chains[chain].open && self.chains[chain].first < first) {
+                self.look_ahead(at, first.saturating_add(ROTATION), summary);
+            }
+        }
         // Of several that ended, the one with the most similar name, then the latest.
         let alike = |chain: &Chain| {
             let (a, b) = (chain.path.as_os_str().as_encoded_bytes(), path.as_os_str().as_encoded_bytes());
@@ -810,24 +829,55 @@ impl<'a> Merge<'a> {
         }
     }
 
-    /// Reads up to the next packet with a date. Returns its time in microseconds, or `None` at the end.
+    /// Reads a capture until a packet is later than `until`, or to its end.
+    fn look_ahead(&mut self, at: usize, until: i64, summary: &mut Summary) {
+        // The reader has room for one packet.
+        let source = &mut self.sources[at];
+        if let (Some(Next::Read(_)), Some(reader)) = (&source.next, &source.reader)
+            && let Some(Next::Read(frame)) = source.next.take() {
+                let data = reader.data(&frame).to_vec();
+                source.next = Some(Next::Held(frame, data));
+            }
+        let mut bytes: usize = source.ahead.iter().map(|(_, _, data)| data.len()).sum();
+        while self.sources[at].ahead.back().is_none_or(|(time, ..)| *time <= until) && self.sources[at].ahead.len() < AHEAD.0 && bytes < AHEAD.1 {
+            let Some((time, frame)) = self.read(at, summary) else { break };
+            let source = &mut self.sources[at];
+            let data = source.reader.as_ref().map_or_else(Vec::new, |reader| reader.data(&frame).to_vec());
+            bytes += data.len();
+            source.ahead.push_back((time, frame, data));
+        }
+    }
+
+    /// Moves a capture to its next packet with a date. Returns its time in microseconds, or `None` at the end.
     fn load(&mut self, at: usize, summary: &mut Summary) -> Option<i64> {
+        self.sources[at].next = None;
+        if let Some((time, frame, data)) = self.sources[at].ahead.pop_front() {
+            self.sources[at].next = Some(Next::Held(frame, data));
+            return Some(time);
+        }
+        let read = self.read(at, summary).map(|(time, frame)| {
+            self.sources[at].next = Some(Next::Read(frame));
+            time
+        });
+        if read.is_none() && let Some(next) = self.sources[at].then.take() {
+            self.due.push(Reverse(next));
+        }
+        read
+    }
+
+    /// Reads up to the next packet with a date, and closes the capture at its end.
+    fn read(&mut self, at: usize, summary: &mut Summary) -> Option<(i64, pcap::Frame)> {
         let source = &mut self.sources[at];
         let reader = source.reader.as_mut()?;
         loop {
             match reader.next_frame() {
                 Ok(Some(frame)) => match frame.ts.map(DatedTime::of) {
                     Some(Some(time)) => {
-                        source.frame = Some(frame);
                         let time = time.micros();
-                        match source.chain {
-                            Some(chain) => self.chains[chain].last = self.chains[chain].last.max(time),
-                            None => {
-                                let path = PathBuf::from(source.input.name());
-                                self.sources[at].chain = Some(self.chain(path, time));
-                            }
+                        if let Some(chain) = source.chain {
+                            self.chains[chain].last = self.chains[chain].last.max(time);
                         }
-                        return Some(time);
+                        return Some((time, frame));
                     }
                     // Its time would move every clock, and no folder has its day.
                     Some(None) => summary.undated += 1,
@@ -847,7 +897,6 @@ impl<'a> Merge<'a> {
             }
         }
         source.reader = None;
-        source.frame = None;
         if let Some(chain) = source.chain {
             self.chains[chain].open = false;
         }
@@ -869,15 +918,22 @@ impl<'a> Merge<'a> {
             }
         while let Some(Reverse((_, at))) = self.due.pop() {
             let source = &mut self.sources[at];
-            if source.reader.is_some() {
+            if source.next.is_some() {
                 self.current = Some(at);
                 return Ok(true);
             }
             source.reader = Some(source.input.open()?);
             opened(&source.input, self.open == 0);
             self.open += 1;
-            if let Some(time) = self.load(at, summary) {
-                self.due.push(Reverse((time, at)));
+            let Some(time) = self.load(at, summary) else { continue };
+            let path = PathBuf::from(self.sources[at].input.name());
+            let chain = self.chain(path, time, summary);
+            // The one it continues can have packets left that were read ahead.
+            let before = self.sources.iter().position(|source| source.chain == Some(chain) && source.next.is_some() && source.then.is_none());
+            self.sources[at].chain = Some(chain);
+            match before {
+                Some(before) => self.sources[before].then = Some((time, at)),
+                None => self.due.push(Reverse((time, at))),
             }
         }
         Ok(false)
@@ -885,8 +941,12 @@ impl<'a> Merge<'a> {
 
     /// The packet in use, with its chain and its time.
     fn packet(&self) -> Option<(usize, f64, pcap::Packet<'_>)> {
-        let Source { reader: Some(reader), frame: Some(frame), chain: Some(chain), .. } = &self.sources[self.current?] else { return None };
-        Some((*chain, frame.ts?, pcap::Packet { ts: frame.ts, linktype: frame.linktype, data: reader.data(frame) }))
+        let source = &self.sources[self.current?];
+        let (frame, data) = match source.next.as_ref()? {
+            Next::Read(frame) => (frame, source.reader.as_ref()?.data(frame)),
+            Next::Held(frame, data) => (frame, &data[..]),
+        };
+        Some((source.chain?, frame.ts?, pcap::Packet { ts: frame.ts, linktype: frame.linktype, data }))
     }
 }
 
@@ -1228,6 +1288,45 @@ mod plain_log_tests {
         // Two sensors with rotated files: the name tells which one goes on.
         let sensors: &[(&str, &[u64])] = &[("a1", &[10, 20]), ("b1", &[11, 21]), ("b2", &[30, 40]), ("a2", &[31, 41])];
         assert_eq!(chains(sensors), [(10, 0), (11, 1), (20, 0), (21, 1), (30, 1), (31, 0), (40, 1), (41, 0)]);
+    }
+
+    /// The first packets of a capture do not wait for a file that it could continue.
+    #[test]
+    fn overlapping_captures_keep_the_order_of_time() {
+        let dir = tempfile::tempdir().unwrap();
+        // The packet times in milliseconds and their chains.
+        let order = |files: &[(&str, &[u32])]| {
+            let paths: Vec<PathBuf> = files.iter().map(|(name, times)| {
+                let words = |words: &[u32]| words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>();
+                let mut file = words(&[0xA1B2_C3D4, 0x0004_0002, 0, 0, 65535, 1]);
+                // The one byte of a packet is its time, to tell that it goes with its own bytes.
+                file.extend(times.iter().flat_map(|time| [words(&[1000, time * 1000, 1, 1]), vec![*time as u8]].concat()));
+                let path = dir.path().join(name);
+                std::fs::write(&path, file).unwrap();
+                path
+            }).collect();
+            let mut merge = Merge::new(paths.iter().map(|path| Input::File(path)).collect());
+            let mut found = Vec::new();
+            while merge.advance(&mut Summary::default(), |_, _| {}).unwrap() {
+                let (chain, time, packet) = merge.packet().unwrap();
+                let time = ((time - 1000.0) * 1000.0).round() as u32;
+                assert_eq!(packet.data, [time as u8]);
+                found.push((time, chain));
+            }
+            assert_eq!((merge.open, merge.chains.iter().any(|chain| chain.open)), (0, false));
+            found
+        };
+        // Two sensors.
+        assert_eq!(order(&[("a", &[0, 5]), ("b", &[1, 2])]), [(0, 0), (1, 1), (2, 1), (5, 0)]);
+        assert_eq!(order(&[("b", &[1, 2]), ("a", &[0, 5])]), [(0, 0), (1, 1), (2, 1), (5, 0)]);
+        assert_eq!(order(&[("a", &[0, 5, 8, 300]), ("b", &[1, 2, 200])]), [(0, 0), (1, 1), (2, 1), (5, 0), (8, 0), (200, 1), (300, 0)]);
+        // Rotated files of one sensor, whose last packets are late, next to another sensor.
+        let rotated: &[(&str, &[u32])] = &[("a1", &[0, 100, 198, 205]), ("a2", &[200, 206, 400]), ("b", &[50, 201, 203, 500])];
+        assert_eq!(order(rotated), [(0, 0), (50, 1), (100, 0), (198, 0), (201, 1), (203, 1), (205, 0), (200, 0), (206, 0), (400, 0), (500, 1)]);
+        // A short file in the middle, which ends before the one before it is done.
+        assert_eq!(order(&[("a1", &[0, 206]), ("a2", &[200, 205, 207]), ("a3", &[208, 220])]), [(0, 0), (206, 0), (200, 0), (205, 0), (207, 0), (208, 0), (220, 0)]);
+        // The limit is 10 ms.
+        assert_eq!(order(&[("a1", &[0, 211]), ("a2", &[200, 212])]), [(0, 0), (200, 1), (211, 0), (212, 1)]);
     }
 
     #[test]

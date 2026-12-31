@@ -357,11 +357,11 @@ PQC adoption, 2025-12-11 (UTC):
   X.509 certificate signature   2 of 3 certificates         66.7%  ML-DSA-65 2
 Counts include only records that name an algorithm; a certificate counts once in 24 hours.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1334 entries):
 Signatures in use:
   TLS 1.2 server signature             1 of 5 handshakes             20.0%  haetae2 (KpqC oqs-provider fork) 1
-  X.509 certificate signature          8 of 10 certificates          80.0%  ML-DSA-65 2, HAETAE (Bouncy Castle) 2, AIMer (Bouncy Castle) 2, +2 more
-  X.509 certificate key                8 of 10 certificates          80.0%  HAETAE (Bouncy Castle) 2, QR-UOV (Bouncy Castle) 1, AIMer (Bouncy Castle) 1, +4 more
+  X.509 certificate signature          8 of 10 certificates          80.0%  ML-DSA-65 2, haetae2 (Bouncy Castle) 2, aimer128f (Bouncy Castle) 2, +2 more
+  X.509 certificate key                8 of 10 certificates          80.0%  haetae2 (Bouncy Castle) 2, qruov1q127L3v156m54 (Bouncy Castle 1.85-1.87) 1, aimer128f (Bouncy Castle) 1, +4 more
 Signatures offered:
   TLS client signature schemes         3 of 10 handshakes            30.0%  haetae2 (KpqC oqs-provider fork) 2, aimer128f (KpqC oqs-provider fork) 2, qruov1q31l10shake (OQS) 1
 Key exchange in use:
@@ -388,7 +388,7 @@ By endorsement (post-quantum records; a record counts once in each measure):
   CRYPTREC-draft   in use 2            offered 0
 Unlisted identifiers that may be post-quantum (in no catalog, not a known classical algorithm):
   X.509 certificate signature          1.2.643.99.1             1 record  OID under the Russia arc; post-quantum sized; sizes up to 16376 bytes; sizes match Hypericum_b_128_20
-  X.509 certificate key                1.2.643.99.1             1 record  OID under the Russia arc; sizes up to 64 bytes; sizes match SLH-DSA-256s, SLH-DSA-256f, AIMer-256f
+  X.509 certificate key                1.2.643.99.1             1 record  OID under the Russia arc; sizes up to 64 bytes
 None in this traffic: TLS 1.2 client signature, Stapled OCSP response signature, X.509 alternative signature, X.509 alternative key, X.509 delta certificate signature, X.509 delta certificate key, DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC delegation (DS), TLS client certificate schemes, TLS delegated credential schemes, TLS 1.2 certificate request schemes.
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
@@ -413,7 +413,7 @@ Parsed 1 capture: 47 packets (39 TCP, 8 UDP, 0 tunneled, 0 other), 3 connections
 Published aggregate CSVs in rollover-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so this summary has nothing to count.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1334 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 7 answers                42.9%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 4 answers                50.0%  MLDSA44 2
@@ -442,7 +442,7 @@ Parsed 1 capture: 115 packets (83 TCP, 32 UDP, 0 tunneled, 0 other), 7 connectio
 Published aggregate CSVs in testbed-results. Hourly archives analyzed: 1.
 No TLS, SSH or X.509 records were found, so this summary has nothing to count.
 
-Extended PQC report, 2025-12-11 (identifier catalog: 1288 entries):
+Extended PQC report, 2025-12-11 (identifier catalog: 1334 entries):
 Signatures in use:
   DNSSEC signature (RRSIG)             3 of 16 answers               18.8%  MLDSA44 3
   DNSSEC key (DNSKEY)                  2 of 8 answers                25.0%  MLDSA44 2
@@ -498,7 +498,7 @@ None in this traffic: DNSSEC signature (RRSIG), DNSSEC key (DNSKEY), DNSSEC dele
 In use: a peer selected or sent the algorithm. Offered: a peer listed it. Shares are of the records that carry the field.
 ```
 
-The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says `yes`, `no` or `unknown`: whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. It is `unknown` when the capture lacks one side of the exchange. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
+The file `extended-ike.csv` has one row for each combination of key exchanges, with its [transition priority](#transition-statuscsv). The column `both_support_ppk` says `yes`, `no` or `unknown`: whether both sides support a post-quantum preshared key ([RFC 8784](https://www.rfc-editor.org/rfc/rfc8784)), an older way to protect a VPN that needs no ML-KEM. `no` means that at least one side does not support it. It is `unknown` when the capture does not show enough to tell, for example when it lacks one side of the exchange. Whether they used the key is encrypted, so these tunnels do not count as PQC. [Limits](../../docs/LIMITS.md#ikev2-ipsec-vpns) lists what else a monitor cannot see.
 
 ## 5. Zeek-style logs from a capture
 
@@ -650,7 +650,7 @@ pqsee analyze /path/to/zeek-logs enriched-results --summary --enrich
 | File | Records by |
 |---|---|
 | `network-prefixes.csv` | /16 network prefix of the clients and servers |
-| `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/); names below a hosting service, such as `github.io`, count as one domain |
+| `domains.csv` | registered domain, such as `example.org` or `example.co.nz`, by the registry suffixes of the [Public Suffix List](https://publicsuffix.org/), with international names in their DNS form, such as `xn--bcher-kva.example`; names below a hosting service, such as `github.io`, count as one domain |
 | `asn-adoption.csv` | network number (ASN), from an offline [ip2asn](https://iptoasn.com/) table given with `--asn-tsv FILE`; without one, TLS is left out and SSH names only a few large networks |
 | `ports-services.csv` | port and service |
 | `ssh-versions.csv` | SSH software version; `pqc_pct` is the share of all sessions, also those that agreed on no algorithm |
@@ -713,7 +713,7 @@ PQSee follows the current standards: [RFC 9846](https://www.rfc-editor.org/rfc/r
 
 Note 000008 of crypto-notes has sample signatures of MQOM and SDitH. They confirm the level 1 sizes of these two algorithms in the PQSee [size table](../pqsee-rs/data/pqc-sizes.csv). The Hackathon's list of object identifiers is the source of the catalog's ISO identifiers for Classic McEliece.
 
-Zeek 9 has no parser for IKEv2. For that, PQSee matched two others, the IPsec package of Corelight for Zeek and tshark, in 39 captures with 5,724 negotiations. Most of these are random ones made for the test. The [test](../pqsee-rs/zeek-match/ZEEK-MATCH.md#ikev2) lists them.
+Zeek 9 has no parser for IKEv2. For that, PQSee matched two others, the IPsec package of Corelight for Zeek and tshark, in 42 captures with 10,414 negotiations. Most of these are random ones made for the test. The [test](../pqsee-rs/zeek-match/ZEEK-MATCH.md#ikev2) lists them.
 
 These checks compare what PQSee reads with what the message says. They do not verify signatures, which PQSee never does.
 

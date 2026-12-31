@@ -106,8 +106,78 @@ fn ecosystem(domain: &str) -> &'static str {
     }
 }
 
+/// The dots that separate the labels of a name; the others stand for `.` in an international one (RFC 3490, 3.1).
+const DOTS: [char; 4] = ['.', '\u{3002}', '\u{FF0E}', '\u{FF61}'];
+
+/// A label with other letters than ASCII in Punycode (RFC 3492), as the suffix table has it.
+fn punycode(label: &str) -> Option<String> {
+    let input: Vec<u32> = label.chars().map(u32::from).collect();
+    let mut out: String = label.chars().filter(char::is_ascii).collect();
+    let basic = out.len() as u32;
+    if basic > 0 {
+        out.push('-');
+    }
+    let digit = |value: u32| char::from(if value < 26 { b'a' + value as u8 } else { b'0' + (value - 26) as u8 });
+    let (mut code, mut delta, mut bias, mut done) = (128u32, 0u32, 72u32, basic);
+    while (done as usize) < input.len() {
+        let next = *input.iter().filter(|c| **c >= code).min()?;
+        delta = delta.checked_add((next - code).checked_mul(done + 1)?)?;
+        code = next;
+        for &c in &input {
+            if c < code {
+                delta = delta.checked_add(1)?;
+            }
+            if c != code {
+                continue;
+            }
+            let (mut rest, mut k) = (delta, 36);
+            loop {
+                let least = if k <= bias { 1 } else { (k - bias).min(26) };
+                if rest < least {
+                    break;
+                }
+                out.push(digit(least + (rest - least) % (36 - least)));
+                rest = (rest - least) / (36 - least);
+                k += 36;
+            }
+            out.push(digit(rest));
+            // The bias for the next one.
+            let mut share = if done == basic { delta / 700 } else { delta / 2 };
+            share += share / (done + 1);
+            let mut steps = 0;
+            while share > 455 {
+                share /= 35;
+                steps += 36;
+            }
+            bias = steps + 36 * share / (share + 38);
+            delta = 0;
+            done += 1;
+        }
+        delta = delta.checked_add(1)?;
+        code += 1;
+    }
+    Some(format!("xn--{out}"))
+}
+
+/// The labels of a host name in lower case, with international ones in Punycode. `None` for a name
+/// that can be written in several ways, with separate accents, Hangul parts or wide letters: its
+/// suffix would not be found, and unrelated domains below it would count as one. No label has over 63 letters.
+fn labels(host: &str) -> Option<Vec<String>> {
+    let several = |c: char| matches!(u32::from(c), 0x300..=0x36F | 0x1100..=0x11FF | 0x3099 | 0x309A | 0xF900..=0xFAFF | 0xFB00..=0xFB4F | 0xFF01..=0xFFEF);
+    let parts = host.split(DOTS).filter(|part| !part.is_empty());
+    parts.map(|part| {
+        if part.is_ascii() {
+            return Some(part.to_ascii_lowercase());
+        }
+        let part = part.to_lowercase();
+        if part.contains(several) || part.chars().nth(63).is_some() { None } else { punycode(&part) }
+    }).collect()
+}
+
 /// The public suffix and the label before it; a name that is itself a suffix stays as it is.
-fn registered_domain(parts: &[&str]) -> Option<String> {
+fn registered_domain(host: &str) -> Option<String> {
+    let parts = labels(host)?;
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
     let n = parts.len();
     if n < 2 {
         return None;
@@ -140,8 +210,7 @@ pub fn py_extract_etld1(host: &str) -> (String, &'static str) {
     if net::py_ip_address(h).is_some() {
         return ("(ip-literal)".into(), "Other");
     }
-    let parts: Vec<&str> = h.split('.').filter(|p| !p.is_empty()).collect();
-    match registered_domain(&parts) {
+    match registered_domain(h) {
         Some(domain) => {
             let eco = ecosystem(&domain);
             (domain, eco)
@@ -161,8 +230,7 @@ fn cpp_extract_etld1(raw: &str) -> Option<String> {
     if host.is_empty() || net::inet_pton_any(host) {
         return None;
     }
-    let parts: Vec<&str> = host.split('.').filter(|p| !p.is_empty()).collect();
-    registered_domain(&parts)
+    registered_domain(host)
 }
 
 /// `enrich.bucket_ssh_version`.
@@ -1002,6 +1070,38 @@ mod tests {
         ] {
             assert_eq!(cpp_extract_etld1(host).as_deref(), Some(domain), "{host}");
         }
+    }
+
+    /// The table has international suffixes in Punycode, and so do most logs.
+    #[test]
+    fn international_names() {
+        // Samples of RFC 3492, 7.1, and names of the list.
+        for (text, code) in [
+            ("他们为什么不说中文", "xn--ihqwcrb4cv8a8dqg056pqjye"),
+            ("почемужеонинеговорятпорусски", "xn--b1abfaaepdrnnbgefbadotcwatmq2g4l"),
+            ("3年b組金八先生", "xn--3b-ww4c5e180e575a65lsy2b"),
+            ("bücher", "xn--bcher-kva"),
+            ("公司", "xn--55qx5d"),
+            ("møre-og-romsdal", "xn--mre-og-romsdal-qqb"),
+        ] {
+            assert_eq!(punycode(text).as_deref(), Some(code), "{text}");
+        }
+        for (host, domain) in [
+            ("www.a.公司.cn", "a.xn--55qx5d.cn"),
+            ("www.a.xn--55qx5d.cn", "a.xn--55qx5d.cn"),
+            ("WWW.A.XN--55QX5D.CN", "a.xn--55qx5d.cn"),
+            ("x。b．公司｡cn", "b.xn--55qx5d.cn"),
+            ("shop.BÜCHER.example", "xn--bcher-kva.example"),
+        ] {
+            assert_eq!(cpp_extract_etld1(host).as_deref(), Some(domain), "{host}");
+            assert_eq!(py_extract_etld1(host).0, domain, "{host}");
+        }
+        // The same name with a separate accent. Its suffix may be in the table in another form.
+        assert_eq!((cpp_extract_etld1("a.b\u{e5}tsfjord.no").as_deref(), cpp_extract_etld1("a.ba\u{30a}tsfjord.no")), (Some("a.xn--btsfjord-9za.no"), None));
+        assert_eq!(py_extract_etld1("a.ba\u{30a}tsfjord.no").0, "(other)");
+        // No overflow, and no long search in a field that is no name.
+        assert!(punycode(&"\u{10FFFF}a".repeat(31)).is_some());
+        assert_eq!(cpp_extract_etld1(&format!("{}.com", "\u{4e00}".repeat(100_000))), None);
     }
 
     #[test]
