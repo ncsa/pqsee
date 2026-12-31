@@ -403,11 +403,11 @@ fn capture_inputs(input: &Path, extended: bool) -> std::io::Result<Option<Vec<Pa
     }
     let archived = analyze::has_archives(input, extended);
     if !archived && analyze::has_archives(input, true) {
-        eprintln!("Warning: {} holds hourly DNSSEC logs, which PQSee analyzes only with --extended.", input.display());
+        eprintln!("Warning: {} holds hourly DNSSEC or IKEv2 logs, which PQSee analyzes only with --extended.", input.display());
     }
     let plain_logs = capture::has_plain_logs(input, extended);
     if !plain_logs && capture::has_plain_logs(input, true) {
-        eprintln!("Warning: {} holds a DNSSEC log, which PQSee analyzes only with --extended.", input.display());
+        eprintln!("Warning: {} holds a DNSSEC or IKEv2 log, which PQSee analyzes only with --extended.", input.display());
     }
     let captures = match capture::find_captures(input) {
         // The archives are read in any case.

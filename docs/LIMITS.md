@@ -277,7 +277,8 @@ IKE_SA_INIT, on UDP ports 500 and 4500. That sets these limits:
   own meaning. Products with ML-KEM under such a number, from before IANA
   assigned 35 to 37, appear as `private-N` among the unlisted identifiers.
 - IKE over TCP (RFC 9329) and IKE on other ports are not read.
-- Community reports do not include IKEv2.
+- Community reports do not include IKEv2, because the intake service does not
+  accept it yet.
 
 ## Not done
 

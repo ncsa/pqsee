@@ -257,7 +257,7 @@ impl Tag {
         let dotted = name.as_bytes().first().is_some_and(u8::is_ascii_digit) && name.contains('.');
         // DNSSEC 253 and 254: the private algorithm behind them can be anything.
         let private = matches!(name, "PRIVATEDNS" | "PRIVATEOID");
-        if dotted || private || ["unknown-", "0x", "algorithm "].iter().any(|start| name.starts_with(start)) {
+        if dotted || private || ["unknown-", "0x", "algorithm ", "private-", "unassigned-"].iter().any(|start| name.starts_with(start)) {
             Tag::Unlisted
         } else {
             Tag::Classical
@@ -1294,12 +1294,14 @@ impl LiveStats {
                     note(measure, Some(dnssec_name(algorithm as u32)));
                 }
             }
-            // The methods run together, so a post-quantum one makes the tunnel post-quantum.
+            // The methods run together, so a post-quantum one makes the tunnel post-quantum, and one
+            // without a name can be post-quantum.
             Kind::Ike => {
                 let more = row.get("additional_key_exchanges").and_then(|list| list.as_array());
                 let codes: Vec<u32> = number("key_exchange").into_iter().chain(more.into_iter().flatten().filter_map(|code| code.as_u64())).map(|code| code as u32).collect();
                 let post_quantum = codes.iter().find(|code| transition::classify("ike", &ike_name(**code)).is_some_and(|v| v.priority.is_post_quantum()));
-                note(Measure::IkeKex, post_quantum.or(codes.first()).map(|code| ike_name(*code)));
+                let unlisted = codes.iter().find(|code| super::ike::is_unlisted(**code));
+                note(Measure::IkeKex, post_quantum.or(unlisted).or(codes.first()).map(|code| ike_name(*code)));
             }
         }
         for (slot, name, tag) in seen {
@@ -1727,7 +1729,7 @@ impl LiveStats {
             }
         }
         // A session without records says so across the four columns.
-        let empty = "No TLS, QUIC, SSH, X.509 or DNSSEC record named an algorithm";
+        let empty = "No TLS, QUIC, SSH, X.509, DNSSEC or IKEv2 record named an algorithm";
         let inner = |widths: &[usize; 4]| widths.iter().sum::<usize>() + 9;
         if rows.is_empty() {
             widths[3] += empty.len().saturating_sub(inner(&widths));
@@ -2010,6 +2012,22 @@ mod tests {
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
+    }
+
+    /// A vendor's own number can stand for ML-KEM, so it is not called classical, nor is its tunnel.
+    #[test]
+    fn ike_numbers_without_a_name_are_unlisted() {
+        let view = stats(true);
+        for row in [r#"{"key_exchange":1080,"additional_key_exchanges":[]}"#, r#"{"key_exchange":50,"additional_key_exchanges":[]}"#,
+                    r#"{"key_exchange":20,"additional_key_exchanges":[1081]}"#, r#"{"key_exchange":20,"additional_key_exchanges":[1081,36]}"#,
+                    r#"{"key_exchange":19,"additional_key_exchanges":[]}"#] {
+            view.show(Kind::Ike, row);
+        }
+        let counts = lock(&view.counts);
+        let mut names: Vec<(&str, &str)> = counts.names.iter().map(|((_, name), (_, tag))| (name.as_str(), tag.text().1)).collect();
+        names.sort();
+        assert_eq!(names, [("ML-KEM-768", "[pqc]"), ("ecp256", "[classical]"), ("private-1080", "[unlisted]"), ("private-1081", "[unlisted]"), ("unassigned-50", "[unlisted]")]);
+        assert_eq!(counts.traditional.keys().map(|(_, name)| *name).collect::<Vec<_>>(), ["P-256"]);
     }
 
     #[test]

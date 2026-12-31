@@ -442,6 +442,8 @@ fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed
             row("traffic", field, &value.to_string());
         }
     }
+    // IKEv2 is left out, here and in the traffic counts: the intake service rejects a report with
+    // a field that it does not know, so the service has to accept IKEv2 first.
     let protocol = |p: &str| matches!(p, "TLS" | "SSH" | "X.509" | "DNSSEC" | "QUIC");
     let measure = regex::Regex::new(r"^[a-z][a-z0-9_]{0,59}$").unwrap();
     let role = |r: &str| matches!(r, "in_use" | "offered");
@@ -736,7 +738,7 @@ fn metadata_sums_extended_shares_and_keeps_known_fields_only() {
         "2026-12-15,TLS,key_exchange,in_use,52,52,43,82.7,43\n2026-12-16,TLS,key_exchange,in_use,8,8,1,12.5,1\n",
         "TOTAL,TLS,key_exchange,in_use,60,60,44,73.3,44\n",
         "2026-12-15,TLS,client_groups,offered,52,52,49,94.2,49\nTOTAL,TLS,client_groups,offered,52,52,49,94.2,49\n",
-        "TOTAL,DNSSEC,signature,in_use,0,0,0,,0\nTOTAL,Secret,=cmd,in_use,1,1,1,100,1\n",
+        "TOTAL,DNSSEC,signature,in_use,0,0,0,,0\nTOTAL,Secret,=cmd,in_use,1,1,1,100,1\nTOTAL,IKEv2,key_exchange,in_use,1,1,1,100,1\n",
     )).unwrap();
     std::fs::write(dir.path().join("extended-origins.csv"), concat!(
         "grouping,value,protocol,measure,role,pqc_records,classical_records\n",
@@ -749,7 +751,7 @@ fn metadata_sums_extended_shares_and_keeps_known_fields_only() {
                  "note,note,"] {
         assert!(meta.lines().any(|l| l == line), "{line}\n{meta}");
     }
-    assert!(!meta.contains("Secret") && !meta.contains("DNSSEC") && !meta.contains("China") && !meta.contains("kind,"), "{meta}");
+    assert!(!meta.contains("Secret") && !meta.to_lowercase().contains("ike") && !meta.contains("DNSSEC") && !meta.contains("China") && !meta.contains("kind,"), "{meta}");
     assert!(!meta.contains("traffic,"), "{meta}");
 }
 

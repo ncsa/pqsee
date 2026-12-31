@@ -50,11 +50,6 @@ const USE_PPK_INT: u16 = 16445;
 const MAX_PAYLOADS: usize = 64;
 const MAX_METHODS: usize = 64;
 
-/// The ports of IKE; on 4500, four zero bytes tell IKE from the packets of the tunnel (RFC 3948).
-fn is_ike_port(port: u16) -> bool {
-    matches!(port, 500 | 4500)
-}
-
 fn be16(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_be_bytes([*b.get(at)?, *b.get(at + 1)?]))
 }
@@ -79,13 +74,15 @@ struct Message {
     intermediate: bool,
 }
 
-/// The IKE message in a UDP payload, without the marker of port 4500.
+/// The IKE message in a UDP payload. On port 4500, four zero bytes tell IKE from the packets of
+/// the tunnel (RFC 3948). Port 500 has no such marker, and an SPI there can start with zeros.
 fn unmarked<'a>(seg: &Segment<'a>) -> Option<&'a [u8]> {
-    if !is_ike_port(seg.sport) && !is_ike_port(seg.dport) {
-        return None;
+    let on = |port| seg.sport == port || seg.dport == port;
+    if on(4500) {
+        seg.payload.strip_prefix(&[0, 0, 0, 0])
+    } else {
+        on(500).then_some(seg.payload)
     }
-    // An initiator SPI is never zero, so a message without the marker does not start with it.
-    Some(seg.payload.strip_prefix(&[0, 0, 0, 0]).unwrap_or(seg.payload))
 }
 
 /// `None` for anything else than IKE_SA_INIT.
@@ -269,6 +266,12 @@ impl IkeTable {
     }
 }
 
+/// Whether [`method_name`] only gives the range.
+pub(crate) fn is_unlisted(code: u32) -> bool {
+    let name = method_name(code);
+    name.starts_with("private-") || name.starts_with("unassigned-")
+}
+
 /// The name of a key exchange method (IANA, IKEv2 transform type 4), in the short form of
 /// strongSwan and others. A number without a name shows what range it is from.
 pub(crate) fn method_name(code: u32) -> String {
@@ -449,6 +452,25 @@ mod tests {
         assert!(records(&[(true, 4500, 1.0, &ask), (false, 4500, 1.1, &no)]).is_empty());
         let found = records(&[(true, 4500, 1.0, &ask), (false, 4500, 1.1, &no), (true, 4500, 1.2, &ask), (false, 4500, 1.3, &yes)]);
         assert_eq!((found.len(), &found[0]["key_exchange"], &found[0]["integrity"]), (1, &14.into(), &12.into()));
+    }
+
+    /// Port 500 has no marker, so the SPI can start with zeros. Port 4500 needs it: without it, the
+    /// datagram is a packet of the tunnel, whatever it looks like.
+    #[test]
+    fn only_port_4500_has_the_marker() {
+        let mut low = hybrid_offer();
+        low[..8].copy_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1]);
+        let marked = [&[0; 4][..], &low].concat();
+        let spi = |sport: u16, dport: u16, payload: &[u8]| {
+            let (src, dst) = ([10, 0, 0, 1].into(), [10, 0, 0, 2].into());
+            let seg = Segment { src, dst, sport, dport, seq: 0, flags: 0, payload, tunnel_depth: 0, udp: true };
+            unmarked(&seg).and_then(parse).map(|message| message.spi)
+        };
+        assert_eq!((spi(500, 500, &low), spi(500, 500, &marked)), (Some(1), None));
+        // Behind a NAT, one side has another port.
+        assert_eq!((spi(61000, 4500, &marked), spi(4500, 61000, &marked)), (Some(1), Some(1)));
+        assert_eq!((spi(4500, 4500, &low), spi(4500, 4500, &hybrid_offer())), (None, None));
+        assert_eq!(spi(61000, 61001, &low), None);
     }
 
     #[test]
