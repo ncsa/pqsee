@@ -131,7 +131,7 @@ fn damaged_captures_never_break_the_parser() {
     let seed = number("PQSEE_FUZZ_SEED").unwrap_or(1);
 
     let mut seeds = Vec::new();
-    for folder in ["pqc-pcaps", "ikev2-pcaps", "wireguard-pcaps"] {
+    for folder in ["pqc-pcaps", "ikev2-pcaps", "wireguard-pcaps", "demo"] {
         captures(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data").join(folder), &mut seeds);
     }
     seeds.sort();

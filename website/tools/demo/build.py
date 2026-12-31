@@ -43,6 +43,10 @@ with tempfile.TemporaryDirectory() as temporary:
     for name, port in (('ssh', 2222), ('smtp', 2525), ('ftp', 2121)):
         samples.write(DATA / 'tutorial/lab.pcap', recorded / name, port)
     samples.write(DATA / 'pqc-pcaps/tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap', recorded / 'smaug', 443)
+    samples.write(DATA / 'ikev2-pcaps/hybrid-768.pcap', recorded / 'ikev2', 500)
+    # WireGuard of the Linux kernel, then Tailscale: its first packets hold the discovery and a handshake with ML-KEM.
+    samples.write(DATA / 'wireguard-pcaps/wireguard.pcap', recorded / 'wireguard', 51820)
+    samples.write(DATA / 'wireguard-pcaps/tailscale-hybrid.pcap', recorded / 'tailscale', 41641, most=17)
 
     shutil.copy(DATA / 'tutorial/lab.pcap', stage / 'examples')
     shutil.copytree(DATA / 'zeek-logs/zeek-9.0.2', stage / 'examples' / 'zeek-logs')

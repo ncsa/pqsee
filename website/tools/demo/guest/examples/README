@@ -20,4 +20,7 @@ Messages between two programs:
      say alice pq "hello"         post-quantum
      say bob classical "hello"    classical
      recorded smaug               South Korean handshake
+     recorded ikev2               VPN handshake with ML-KEM-768
+     recorded wireguard           VPN handshake, classical
+     recorded tailscale           VPN handshake with ML-KEM-768
      openssl list -tls-groups     key exchange methods

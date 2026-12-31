@@ -13,11 +13,11 @@ for step in 1 2 3 4 5 6 7 8 9 10; do
   tls pq; tls tls12; tls legacy; tls pqca; tls hybrid; tls legacy; tls tls12
   case $step in
     1) recorded ssh; quic pq www.youtube.com;;
-    2) recorded dnssec; quic classical www.example.com;;
+    2) recorded dnssec; recorded ikev2; quic classical www.example.com;;
     3) recorded smaug; recorded smtp; say alice ssh "over SSH" > /dev/null;;
-    4) recorded ftp; quic pq www.google.com; quic classical www.example.org;;
+    4) recorded ftp; recorded wireguard; quic pq www.google.com; quic classical www.example.org;;
     5) say alice ssh-classical "over SSH" > /dev/null; recorded dnssec;;
-    6) quic pq cloudflare.com; quic classical www.facebook.com;;
+    6) recorded tailscale; quic pq cloudflare.com; quic classical www.facebook.com;;
     7) recorded dnssec; say alice ssh "over SSH" > /dev/null;;
     8) quic pq www.youtube.com; quic classical www.example.net;;
     9) say alice ssh-classical "over SSH" > /dev/null; recorded dnssec;;

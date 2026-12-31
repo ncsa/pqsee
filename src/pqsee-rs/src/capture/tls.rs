@@ -1251,10 +1251,13 @@ impl Tls {
                     if !is_client {
                         // The live view takes the server from the session.
                         self.set_session(ctx).curve = Some(zeek_name("GROUPS", u32::from(group)));
-                        // A HelloRetryRequest names a group and carries no key.
-                        if data.len() != 2 && ctx.sink.live_view() {
+                        // A HelloRetryRequest names a group and carries no key. The ServerHello
+                        // after it must use that group. In QUIC only the first message of the
+                        // server is read, so there the request itself shows the choice.
+                        let quic = self.transport == "quic";
+                        if (quic || data.len() != 2) && ctx.sink.live_view() {
                             let name = zeek_name("GROUPS", u32::from(group));
-                            let source = Source::TlsKeyShare { quic: self.transport == "quic" };
+                            let source = Source::TlsKeyShare { quic };
                             // Only the entry header (group and key length); the
                             // share itself is key material and stays unshown.
                             let header = &data[..data.len().min(4)];

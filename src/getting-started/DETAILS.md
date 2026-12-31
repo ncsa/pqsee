@@ -97,9 +97,9 @@ If Packet Monitor is already running, PQSee leaves that session alone. Check `pk
 
 The example captures and logs are in the same repository. Run every command of this page from the extracted `pqsee` folder. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
+![The PQSee live view of test traffic with PQC and classical TLS, QUIC, SSH, DNSSEC, IKEv2 and WireGuard](demo/live-en0.svg)
 
-*In this [30-second demo](demo/live-en0.gif), `pqsee` measures PQC on the loopback interface `lo0` of a Mac. The live view counts client offers and observed algorithms separately. Step 2 explains the command and the numbers.*
+*In this [30-second demo](demo/live-en0.gif), `pqsee` replays a [capture](../../data/demo/README.md) of test traffic. The live view counts client offers and observed algorithms separately. Step 2 explains the command and the numbers.*
 
 ## 1. PQC in a raw packet capture
 
@@ -266,19 +266,18 @@ Each algorithm counts once, so `x25519` in TLS and `curve25519-sha256` in SSH ar
 
 The sovereign row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, again to list those of each priority, and a third time to list each sovereign PQC algorithm with its origin, type and record count. The next press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
-We recorded the 30-second demo above step 1 with PQSee 0.3.13 in the NEON theme on the Mac’s loopback interface. The catalog of that version had 935 PQC identifiers, so the recording shows that number.
+We recorded the 30-second demo above step 1 with PQSee 1.1.0 in the NEON theme. It replays [`demo-30s.pcap`](../../data/demo/README.md), so you can run it yourself, without `sudo`:
 
 ```sh
-sudo env PQSEE_THEME=neon pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
+env PQSEE_THEME=neon pqsee analyze data/demo/demo-30s.pcap --live --tui --extended --refresh 0.3 demo-results
 ```
 
-Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md), ML-DSA-44 DNSSEC answers from the sample captures, one [SMAUG-T5 handshake](../../data/pqc-pcaps/tls13-key-exchange/0xFE4B-smaug-t5-kpqc-oqs-provider-fork.pcap), and QUIC handshakes that we had recorded with public web servers. The final view shows PQC in 60 of 139 records (43.2%). These counts reflect the mix we chose for the test.
+The capture joins handshakes from the sample captures with QUIC handshakes that we made on one computer. The final view shows PQC in 71 of 164 records (43.3%), and the report counts four more records that end with the capture. These counts reflect the mix we chose for the demo.
 
-- Four of seven SSH key exchanges were hybrid: ML-KEM-768 with X25519 (two) or P-256 (one), and sntrup761 with X25519 (one). The other three used Curve25519, ECDH P-256 and Diffie-Hellman group 14.
-- Eight of 17 DNSSEC signatures used ML-DSA-44, and the rest were classical. The DNSKEY row counts individual keys, so its total differs from the signature count.
-- The final live view shows 17 TLS key exchanges using X25519MLKEM768, one using SMAUG-T5 and 48 using x25519 or secp384r1. In many classical ones, the client offered X25519MLKEM768 and the server chose x25519, so **UPGRADE TARGETS** names those servers.
-- SMAUG-T5 is one of the algorithms that South Korea's KpqC competition selected. It turns on the orange `SOVEREIGN PQC` marker, and the third press of `d` lists it with its origin.
-- Seven of 15 QUIC connections used X25519MLKEM768 and eight used X25519. The QUIC row shows 46.7% PQC use.
+- **TLS and QUIC.** In many classical connections, the client offered X25519MLKEM768 and the server chose X25519, so **UPGRADE TARGETS** lists those servers. Eight of 16 QUIC connections used X25519MLKEM768.
+- **VPNs.** Three of five IKEv2 negotiations used ML-KEM. One of four WireGuard handshakes did: Tailscale 1.106.6 with itself.
+- **Sovereign PQC.** Nine algorithms from South Korea, China and Japan turn on the orange `SOVEREIGN PQC` marker, among them SMAUG-T5, which South Korea's KpqC competition selected. The third press of `d` lists them with their origin.
+- **SSH and DNSSEC.** Four of seven SSH key exchanges were hybrid. Three of 12 DNSSEC signatures used ML-DSA-44.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 

@@ -140,6 +140,9 @@ body = f'''<div class="page demo-page" id="top">
           <button type="button" data-run="recorded smaug" data-name="Recorded SMAUG-T5 handshake" disabled>SMAUG-T5</button>
           <button type="button" data-run="recorded ssh" data-name="Recorded SSH session with an ML-DSA host key" disabled>ML-DSA host key</button>
           <button type="button" data-run="recorded dnssec" data-name="Recorded DNSSEC answers" disabled>DNSSEC</button>
+          <button type="button" data-run="recorded ikev2" data-name="Recorded IKEv2 negotiation with ML-KEM-768" disabled>IKEv2</button>
+          <button type="button" data-run="recorded wireguard" data-name="Recorded WireGuard handshake" disabled>WireGuard</button>
+          <button type="button" data-run="recorded tailscale" data-name="Recorded Tailscale handshake with ML-KEM-768" disabled>Tailscale</button>
         </div>
         </div>
       </div>
@@ -184,7 +187,7 @@ body = f'''<div class="page demo-page" id="top">
           <tr><td>TLS messages</td><td>OpenSSL 3.5.10 clients and servers. The keys are made in your browser each time.</td></tr>
           <tr><td>SSH messages</td><td>OpenSSH 10.3 clients and servers</td></tr>
           <tr><td>QUIC handshakes</td><td>OpenSSL clients and an nginx server</td></tr>
-          <tr><td>SMAUG-T5, DNSSEC, ML-DSA host key, SMTP and FTP</td><td>Recorded or constructed messages from the <a href="{BLOB}/data/pqc-pcaps/README.md">PQSee samples</a>, sent again by two programs</td></tr>
+          <tr><td>SMAUG-T5, DNSSEC, ML-DSA host key, IKEv2, WireGuard, Tailscale, SMTP and FTP</td><td>Recorded or constructed messages from the <a href="{BLOB}/data/pqc-pcaps/README.md">PQSee samples</a>, sent again by two programs</td></tr>
         </tbody>
       </table>
     </div>

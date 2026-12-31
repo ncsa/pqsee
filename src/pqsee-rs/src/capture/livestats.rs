@@ -135,7 +135,7 @@ const LAYERS: [(u8, &str, &[Row]); 4] = [
             Row::Algorithm("SSH host key", Measure::SshHostKey, Some(Measure::SshHostKeyClientOffer)),
             Row::Algorithm("DNSSEC RRSIG", Measure::DnsSignature, None),
             Row::Algorithm("DNSSEC DNSKEY", Measure::DnsKey, None),
-            Row::Algorithm("IKEv2 key exchange", Measure::IkeKex, Some(Measure::IkeKexOffer)),
+            Row::Algorithm("IKEv2 KEX", Measure::IkeKex, Some(Measure::IkeKexOffer)),
             Row::Algorithm("WireGuard KEX", Measure::WireGuardKex, None),
         ],
     ),
