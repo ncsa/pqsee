@@ -1679,7 +1679,7 @@ mod tests {
     fn dashboard_fits_one_80_by_24_terminal_in_reading_order() {
         let mut view = filled(true);
         let lines = screen(&view, 80, 24);
-        assert!(lines[0].starts_with("┏━ PQSee 0.") && lines[0].ends_with("━┓"), "{}", lines[0]);
+        assert!(lines[0].starts_with(concat!("┏━ PQSee ", env!("CARGO_PKG_VERSION"))) && lines[0].ends_with("━┓"), "{}", lines[0]);
         assert!(lines[0].contains("LIVE test0") && lines[0].contains("PQC records 6/11 · 54.5%"));
         assert!(lines[1].contains("100% │ PQC share of records over time"));
         assert!(lines[2].ends_with("* ┃") && lines[3].contains("  0% │"));
