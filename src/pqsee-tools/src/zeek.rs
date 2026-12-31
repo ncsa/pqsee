@@ -597,7 +597,7 @@ mod tests {
         .unwrap();
         std::fs::write(zeek.join("x509.log"), "{\"ts\":2.0,\"fingerprint\":\"f1\"}\n").unwrap();
         gzip(
-            &pqsee.join("2026-12-11/ssl.00:00:00-01:00:00.log.gz"),
+            &pqsee.join("2026-12-11").join(if cfg!(windows) { "ssl.00_00_00-01_00_00.log.gz" } else { "ssl.00:00:00-01:00:00.log.gz" }),
             &format!("{{\"ts\":1.0,\"uid\":\"Cz\",{conn},\"id.resp_p\":443,\"version\":\"TLSv13\"}}\n"),
         );
         let register = dir.join("register.json");

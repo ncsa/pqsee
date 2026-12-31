@@ -109,6 +109,11 @@ impl<'a> Cursor<'a> {
     }
 }
 
+/// The name of a TLS group in the log of the native mode.
+pub(crate) fn group_name(code: u32) -> String {
+    zeek_name(ZeekVersion::Native, "GROUPS", code)
+}
+
 /// The name Zeek logs for a code, with each table's `&default`.
 fn zeek_name(zeek: ZeekVersion, table: &'static str, code: u32) -> String {
     let rows: &[(u32, &str)] = match table {

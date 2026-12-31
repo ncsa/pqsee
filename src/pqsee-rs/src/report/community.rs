@@ -100,9 +100,9 @@ pub struct Capture {
     /// A location looked up before the capture, so that the live view shows
     /// what the report says. Without one, the report looks it up itself.
     pub location: Option<Location>,
-    /// X.509 records by the label of the signature algorithm, from [`crate::analyze::Published`]. The
-    /// tables lack the algorithms that OpenSSL cannot name, which the metadata counts by their OIDs.
-    pub signatures: Option<BTreeMap<String, u64>>,
+    /// The TLS and X.509 records by label, from [`crate::analyze::Published`]. The tables lack the
+    /// algorithms without a name in the log, which the metadata counts by their numbers and OIDs.
+    pub labels: Option<crate::analyze::MeasureLabels>,
 }
 
 /// What a community report says about the machine and its network, as the
@@ -319,10 +319,16 @@ fn write_report(
         if total == 0 {
             continue;
         }
-        let signatures = capture.signatures.as_ref().filter(|_| measure == "certificate_signature");
-        let (known, Breakdown { counts, algorithms }) = match signatures {
-            Some(signatures) => {
-                let found = kinds("certificate.sig_alg", signatures.iter().map(|(label, n)| (label.as_str(), *n)))?;
+        // SSH has a measure of the same name as TLS, and its log has names only.
+        let labels = capture.labels.as_ref().filter(|_| protocol != "SSH").and_then(|labels| labels.get(measure));
+        let (known, Breakdown { counts, algorithms }) = match labels {
+            Some(labels) => {
+                let field = match measure {
+                    "certificate_public_key" => "certificate.key_alg",
+                    "certificate_signature" => "certificate.sig_alg",
+                    _ => "curve",
+                };
+                let found = kinds(field, labels.iter().map(|(label, n)| (label.as_str(), *n)))?;
                 (found.counts.iter().sum(), found)
             }
             None => (known, breakdown(directory, protocol, measure)?),
@@ -497,7 +503,7 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
         traffic: Some(crate::capture::Summary { packets: 2119, bytes: 1_840_200, parsed_bytes: 61_440, tcp_segments: 1992, connections: 103, ssl: 52, ..Default::default() }),
         note: "=campus Wi-Fi, building 2\nsecond line".into(),
         location: None,
-        signatures: None,
+        labels: None,
     };
     let exported = write_report(dir.path(), &capture, || Location::parse(
         r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret","org":"AS38 University of Illinois"}"#.as_bytes()
@@ -613,9 +619,17 @@ fn the_report_counts_what_its_metadata_counts() {
     log.finish().unwrap();
     let file = std::fs::File::create(day.join("x509.10_00_00-11_00_00.log.gz")).unwrap();
     let mut log = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    writeln!(log, r#"{{"ts":1798624800.0,"pqsee.key_alg_oid":"2.16.840.1.101.3.4.3.18","pqsee.sig_alg_oid":"1.2.840.113549.1.1.11"}}"#).unwrap();
     // As PQSee logs them: OpenSSL names the first, and the others only by an OID, of HAETAE and of no catalog.
     for (text, oid) in [("ML-DSA-65", "2.16.840.1.101.3.4.3.18"), ("", "1.3.6.1.4.1.22554.2.18.1"), ("", "1.2.643.99.1"), ("", ""), ("", "2.16.840.1.101.3.4.3.18")] {
         writeln!(log, r#"{{"ts":1798624800.0,"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"{text}","pqsee.key_alg_oid":"1.2.840.113549.1.1.1","pqsee.sig_alg_oid":"{oid}"}}"#).unwrap();
+    }
+    log.finish().unwrap();
+    let file = std::fs::File::create(day.join("ssl.10_00_00-11_00_00.log.gz")).unwrap();
+    let mut log = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+    // The number of the group in place of its name, as PQSee and as Zeek's ssl-log-ext write it.
+    for (group, established) in [(r#""pqsee.group":4588"#, true), (r#""server_key_share_group":4588"#, false), (r#""curve":"x25519""#, true), (r#""curve":"-""#, true)] {
+        writeln!(log, r#"{{"ts":1798624800.0,{group},"established":{established}}}"#).unwrap();
     }
     log.finish().unwrap();
     let output = dir.path().join("out");
@@ -636,22 +650,26 @@ fn the_report_counts_what_its_metadata_counts() {
     assert_eq!(other("certificate.sig_alg", "haetae2 (Bouncy Castle)"), Some(1));
     // ML-DSA-65 counts above where the log has its name, and here where it has only the OID.
     assert_eq!(other("certificate.sig_alg", "ML-DSA-65"), Some(1));
-    assert!(!published.other_pqc.keys().any(|(field, _)| *field == "certificate.key_alg"));
-    let capture = Capture { signatures: Some(published.signatures), ..Capture::default() };
+    assert_eq!(other("certificate.key_alg", "ML-DSA-65"), Some(1));
+    assert_eq!(other("curve", "X25519MLKEM768"), Some(2));
+    let capture = Capture { labels: Some(published.labels), ..Capture::default() };
     let report = write_report(&output, &capture, || Some(Location::default())).unwrap().unwrap();
     assert!(report.csv.contains("SSH,hybrid_key_exchange,3,3,1,33.333333,1,0,"), "{}", report.csv);
     assert!(report.csv.contains("SSH,host_key,3,3,1,33.333333,"), "{}", report.csv);
     assert!(report.csv.contains(",bike-l1-sha512 (OQS),BIKE,kem,OQS,experimental,1,"), "{}", report.csv);
-    assert!(report.csv.contains("X.509,certificate_signature,5,4,3,75.000000,"), "{}", report.csv);
+    assert!(report.csv.contains("X.509,certificate_signature,6,5,3,60.000000,"), "{}", report.csv);
+    assert!(report.csv.contains("X.509,certificate_public_key,6,6,1,16.666667,"), "{}", report.csv);
+    assert!(report.csv.contains("TLS,hybrid_key_exchange,4,3,2,66.666667,"), "{}", report.csv);
+    assert!(report.csv.contains("TLS,hybrid_key_exchange_established_only,3,2,1,50.000000,"), "{}", report.csv);
     assert!(report.csv.contains(",haetae2 (Bouncy Castle),HAETAE,signature,Korea,"), "{}", report.csv);
     assert!(!report.csv.contains("private"));
-    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,3/4"] {
+    for line in ["extended,SSH.key_exchange.in_use,1/3", "extended,SSH.host_key.in_use,1/3", "extended,X.509.certificate_signature.in_use,3/5", "extended,X.509.certificate_public_key.in_use,1/6", "extended,TLS.key_exchange.in_use,2/3"] {
         assert!(report.metadata_csv.contains(line), "{line}\n{}", report.metadata_csv);
     }
     // The default counts stay those of the fixed labels.
     let daily = std::fs::read_to_string(output.join("daily-adoption.csv")).unwrap();
     assert!(daily.contains("TOTAL,1,SSH,hybrid_key_exchange,3,3,0,"), "{daily}");
-    assert!(daily.contains("TOTAL,1,X.509,certificate_signature,5,1,1,"), "{daily}");
+    assert!(daily.contains("TOTAL,1,X.509,certificate_signature,6,1,1,"), "{daily}");
 }
 
 #[test]

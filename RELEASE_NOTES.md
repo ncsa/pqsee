@@ -13,9 +13,9 @@
 ## Counts that can change
 
 - The default report counts SecP384r1MLKEM768 (TLS group 4592) as PQC. Before, only `--extended`, live and community reports did. Percentages can rise slightly on networks that use it, so analyze older logs again before you compare them with new results.
-- A new connection on a reused port counts as a new connection, as in Zeek. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted. A connection whose SYN-ACK was captured before its SYN is read in full, also as in Zeek.
+- A new connection on a reused port counts as a new connection, as in Zeek. Failed SSH negotiations and the random GREASE values of TLS clients are no longer counted. A connection whose SYN-ACK was captured before its SYN, or without it, is read in full on any port. Zeek does the same for TLS.
 - With `--enrich`, the `posture` column takes PQC from the full catalog, as the `transition` column does. SSH sessions with BIKE or SCloud+ were `Modern Classical` there before, and a name such as `curve25519-sha256@falcon.example` counted as PQC because of its domain. Algorithms to mitigate now, such as `secp192r1`, are `Legacy / Weak`, and `domains.csv` names a certificate signature by its OID where OpenSSL has no name for it.
-- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate signatures that OpenSSL cannot name now count by their OIDs.
+- Community reports count SSH algorithms with the full catalog, as they do for TLS and certificates. Before, a report could show 0 for BIKE while its metadata showed 1. Certificate algorithms and TLS groups that a log has only as an OID or a number now count too.
 - The default counts still use a shorter, fixed list. The summary now has lines for TLS, SSH and certificate algorithms outside that list, which `--extended` counts. With `--catalog`, they follow your catalog.
 
 ## A larger catalog
@@ -37,7 +37,7 @@
 - After `--tui`, the last frame and the messages print in order. On Windows, the arrow and page keys work. The last frame includes the connections that were still open.
 - `pqsee contribute` no longer takes a proxy's or a login page's answer for a sent report.
 - `pqsee enrich` reads only logs named `ssl.`, `ssh.` and `x509.`, and skips others such as `openssl.`.
-- PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, a TLS or SSH connection without a captured SYN-ACK keeps its record.
+- PQSee reads fragmented IPv6 packets with extension headers after the fragment header, GTP-U packets with a sequence number only, and UDP datagrams of length 0. It reads an SSH key exchange that starts before the other side's version line. With `--extended`, PQSee also reads a TLS or SSH connection without a captured SYN-ACK, and a ClientHello after STARTTLS that comes in small pieces.
 - Corrections to the installers, the Kubernetes and Helm files, and the documentation.
 - The Nix flake no longer offers Intel Macs. The macOS download for Intel remains.
 

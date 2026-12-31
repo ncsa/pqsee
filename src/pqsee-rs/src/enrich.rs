@@ -33,7 +33,7 @@ use std::sync::LazyLock;
 use flate2::read::MultiGzDecoder;
 use regex::Regex;
 
-use crate::analyze::{certificate_value, Proto};
+use crate::analyze::{certificate_value, group_without_name, Proto};
 use crate::asn::{classify_org, is_edu_asn_org, CppTable, PyLookup, PyTable};
 use crate::identifiers::Catalog;
 use crate::transition;
@@ -319,13 +319,16 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
         if line.is_empty() || line[0] == b'#' {
             return Ok::<_, io::Error>(());
         }
-        let Ok([curve, server_name, resumed, port, orig_h, resp_h]) =
-            parse_row(line, &["curve", "server_name", "resumed", "id.resp_p", "id.orig_h", "id.resp_h"])
+        let Ok([curve, server_name, resumed, port, orig_h, resp_h, group, key_share]) =
+            parse_row(line, &["curve", "server_name", "resumed", "id.resp_p", "id.orig_h", "id.resp_h", "pqsee.group", "server_key_share_group"])
         else {
             return Ok(());
         };
-        let curve = curves.id(match field_str(&curve) {
-            Some(text) if !text.is_empty() && text != "-" => text,
+        // As in the analysis, the number names the group of a record without a name.
+        let numbered = group_without_name(&curve, &group, &key_share);
+        let curve = curves.id(match (&numbered, field_str(&curve)) {
+            (Some(name), _) => name,
+            (None, Some(text)) if !text.is_empty() && text != "-" => text,
             _ => MISSING,
         });
         if let Some(domain) = cpp_extract_etld1(field_str(&server_name).unwrap_or(""))
@@ -507,7 +510,7 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     None => {
                         let text = if name == MISSING { "" } else { &*name };
                         let value = certificate_value(field, Catalog::builtin(), text, oid);
-                        let kw = keyword_id(if value.is_empty() { MISSING } else { value }, &mut keywords).0;
+                        let kw = keyword_id(if value.is_empty() { MISSING } else { &value }, &mut keywords).0;
                         signatures.insert((name.to_string(), oid.to_string()), kw);
                         kw
                     }

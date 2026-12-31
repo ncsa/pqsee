@@ -51,7 +51,7 @@ mod sshpacket;
 mod tlsbody;
 mod varint;
 #[allow(dead_code, clippy::collapsible_if, clippy::collapsible_match, clippy::chunks_exact_to_as_chunks)]
-mod tls;
+pub(crate) mod tls;
 mod udp;
 mod writer;
 pub mod x509;

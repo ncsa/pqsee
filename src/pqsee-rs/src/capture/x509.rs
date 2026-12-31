@@ -98,7 +98,7 @@ fn curve(oid: &str) -> Option<(&'static str, u64)> {
 }
 
 /// `i2t_ASN1_OBJECT(buf, 255, obj)`: the long name, or the dotted OID, cut to 254 bytes.
-fn object_text(oid: &str) -> String {
+pub(crate) fn object_text(oid: &str) -> String {
     let mut text = names(oid).map_or_else(|| oid.to_string(), |(_, long)| long.to_string());
     text.truncate(254);
     text

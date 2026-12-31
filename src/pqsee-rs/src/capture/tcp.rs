@@ -90,6 +90,8 @@ pub(crate) fn key(a: IpAddr, ap: u16, b: IpAddr, bp: u16) -> Key {
 #[derive(Default)]
 struct Endpoint {
     seen: bool,
+    /// The first packet of this side was a SYN, so its stream is read from the start.
+    from_syn: bool,
     /// Saw a SYN-ACK from this side as its first packet (Zeek: ESTABLISHED).
     established: bool,
     /// Sequence number of stream offset `next`.
@@ -177,6 +179,7 @@ struct Dpd {
     /// First bytes of the responder and originator streams.
     heads: [Vec<u8>; 2],
     ssh: [bool; 2],
+    detects_ssh: bool,
 }
 
 const HEAD: usize = 32;
@@ -211,6 +214,29 @@ struct Upgrade {
     chunks: usize,
     /// First bytes of the responder and originator streams.
     prelude: [Vec<u8>; 2],
+    /// The originator's last bytes, if they can be the start of a ClientHello.
+    hello: Vec<u8>,
+}
+
+/// Whether `h` is too short for [`tls_client_signature`] or [`tls_server_signature`] but can
+/// still become one: a record header can come in a segment of its own.
+fn tls_start(h: &[u8], hello: u8) -> bool {
+    h.len() < 11
+        && h.iter().enumerate().all(|(i, &b)| match i {
+            0 => b == 0x16,
+            1 => b == 3,
+            2 => b <= 3,
+            5 => b == hello,
+            9 => b == 3 || (hello == 2 && b == 0x7f),
+            _ => true,
+        })
+}
+
+/// The same for the first bytes of a stream of TLS or SSH.
+fn may_start(h: &[u8]) -> bool {
+    let alert = !h.is_empty() && h.iter().zip([0x15, 3]).all(|(a, b)| *a == b) && h.get(2).is_none_or(|b| *b <= 3);
+    let ssh = h.len() < 6 && h.iter().zip(b"ssh-").all(|(a, b)| a.to_ascii_lowercase() == *b) && h.get(4).is_none_or(|b| matches!(b, b'1' | b'2'));
+    tls_start(h, 1) || tls_start(h, 2) || (alert && (h.len() < 7 || tls_start(&h[7..], 2))) || ssh
 }
 
 /// The plaintext protocol that came before a TLS ClientHello, from the first
@@ -276,6 +302,8 @@ struct Conn {
     dns: Option<Box<DnsTcp>>,
     dpd: Option<Dpd>,
     upgrade: Option<Upgrade>,
+    /// The first bytes of a side whose SYN is missing, too few to tell the protocol.
+    undecided: Vec<u8>,
     closing: Option<f64>,
 }
 
@@ -395,9 +423,11 @@ impl Table {
             }
             let ports = if self.zeek == ZeekVersion::V8 { LIKELY_SERVER_PORTS_V8 } else { LIKELY_SERVER_PORTS_V9 };
             let likely = |p: u16| ports.contains(&p);
-            let flip = !pure_syn
-                && likely(seg.sport)
-                && (!likely(seg.dport) || (seg.flags & SYN == 0 && seg.sport < seg.dport));
+            // Only a server sends a SYN-ACK, whatever its port.
+            let syn_ack = seg.flags & SYN != 0 && !pure_syn;
+            let flip = syn_ack || (!pure_syn && likely(seg.sport) && (!likely(seg.dport) || seg.sport < seg.dport));
+            // Zeek then does not detect SSH on a port that it does not know as a server's.
+            let detects_ssh = !(syn_ack && self.zeek.is_compat() && !likely(seg.sport));
             let (orig_h, orig_p, resp_h, resp_p) =
                 if flip { (seg.dst, seg.dport, seg.src, seg.sport) } else { (seg.src, seg.sport, seg.dst, seg.dport) };
             let uid = uid(self.created, &k, ts);
@@ -414,8 +444,9 @@ impl Table {
                 ssl: None,
                 ssh: (resp_p == SSH_PORT).then(|| Box::new(Ssh::new(self.zeek, self.features))),
                 dns: (self.features.extended && is_dns_port(resp_p)).then(Box::default),
-                dpd: Some(Dpd::default()),
+                dpd: Some(Dpd { detects_ssh, ..Dpd::default() }),
                 upgrade: (self.features.extended && !ssl_port && resp_p != SSH_PORT).then(Upgrade::default),
+                undecided: Vec::new(),
                 closing: None,
             });
             let due = micros(conn.deadline());
@@ -447,6 +478,7 @@ impl Table {
                 conn.partial = false;
             }
             endpoint.seen = true;
+            endpoint.from_syn = syn;
         }
         if syn {
             if endpoint.next_seq.is_none() {
@@ -526,19 +558,26 @@ pub(crate) fn uid(created: u64, key: &Key, ts: f64) -> String {
     String::from_utf8(text).expect("ASCII uid")
 }
 
-fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sink: &mut Sink, is_orig: bool, chunk: Vec<u8>) -> io::Result<()> {
+fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sink: &mut Sink, is_orig: bool, mut chunk: Vec<u8>) -> io::Result<()> {
     if conn.partial {
         if !features.extended {
             return Ok(());
         }
         // The handshake was not captured, so the stream may start anywhere:
         // only a signature on its first bytes starts an analyzer.
-        if !conn.midstream {
-            conn.midstream = true;
+        // A side whose SYN was captured is read from its start, so its analyzers go on.
+        let from_syn = if is_orig { conn.orig.from_syn } else { conn.resp.from_syn };
+        if !conn.midstream && !from_syn {
             conn.ssl_port = false;
             // An analyzer that has read the other side from its SYN, where only the SYN-ACK is
             // missing, goes on if this side starts as its protocol does. Else it logs what it has.
             let started = conn.dpd.as_ref().is_none_or(|dpd| dpd.size > 0);
+            conn.undecided.append(&mut chunk);
+            if started && may_start(&conn.undecided) {
+                return Ok(());
+            }
+            chunk = std::mem::take(&mut conn.undecided);
+            conn.midstream = true;
             let keep_ssl = started && (tls_client_signature(&chunk) || tls_server_signature(&chunk));
             let keep_ssh = started && ssh_signature(&chunk);
             let mut ctx = Ctx { now, conn: &conn.info, sink, size: conn.orig.size + conn.resp.size };
@@ -586,12 +625,19 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
         }
         state.size += chunk.len();
         state.chunks += 1;
+        // The ClientHello can come in pieces, the first too short to tell.
+        if is_orig && !first {
+            state.hello.extend_from_slice(&chunk);
+            if !tls_client_signature(&state.hello) && !tls_start(&state.hello, 1) {
+                state.hello.clear();
+            }
+        }
         if ssl.is_some() || ssh.is_some() {
             *upgrade = None;
-        } else if is_orig && !first && tls_client_signature(&chunk) {
+        } else if is_orig && tls_client_signature(&state.hello) {
             let protocol = upgrade_protocol(&state.prelude, ctx.conn.resp_p);
             let mut analyzer = Box::new(Tls::starttls(zeek, features, protocol));
-            analyzer.deliver(&mut ctx, is_orig, &chunk)?;
+            analyzer.deliver(&mut ctx, is_orig, &state.hello)?;
             *ssl = Some(analyzer);
             *upgrade = None;
             *dpd = None;
@@ -628,7 +674,7 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
         *ssl = Some(analyzer);
     }
     state.ssh[side] = state.ssh[side] || ssh_signature(&state.heads[side]);
-    if state.ssh[0] && state.ssh[1] && ssh.is_none() {
+    if state.ssh[0] && state.ssh[1] && ssh.is_none() && state.detects_ssh {
         let mut analyzer = Box::new(Ssh::new(zeek, features));
         for (orig, data) in &state.chunks {
             if analyzer.active() {
@@ -844,6 +890,58 @@ pub(crate) mod tests {
             table.finish(&mut sink).unwrap();
             assert_eq!(sink.summary.ssl, 1);
         }
+    }
+
+    #[test]
+    fn a_syn_ack_shows_the_server_on_any_port() {
+        let swap = |s: Segment<'static>| Segment { sport: if s.sport == 443 { 2222 } else { s.sport }, dport: if s.dport == 443 { 2222 } else { s.dport }, ..s };
+        for (zeek, ssh) in [(ZeekVersion::Native, true), (ZeekVersion::V9, false), (ZeekVersion::V8, false)] {
+            for with_syn in [true, false] {
+                let dir = tempfile::tempdir().unwrap();
+                let mut sink = test_sink(dir.path());
+                let mut table = Table::new(zeek, Features::default(), 100, false);
+                table.packet(1.0, &swap(reply(40001, 70, SYN | ACK, b"")), &mut sink).unwrap();
+                if with_syn {
+                    table.packet(1.1, &swap(segment(40001, 5, SYN, b"")), &mut sink).unwrap();
+                }
+                table.packet(1.2, &swap(segment(40001, 6, ACK, b"SSH-2.0-a\r\n")), &mut sink).unwrap();
+                table.packet(1.3, &swap(reply(40001, 71, ACK, b"SSH-2.0-b\r\n")), &mut sink).unwrap();
+                assert_eq!(table.connections(), 1);
+                let conn = table.conns.values().next().unwrap();
+                assert_eq!((conn.info.resp_p, conn.partial, conn.ssh.is_some()), (2222, false, ssh), "{zeek} {with_syn}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_hello_can_come_in_pieces() {
+        let hello = long_client_hello();
+        for split in 1..30 {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::Native, Features::extended(), 100, false);
+            // After STARTTLS.
+            table.packet(1.0, &segment_to(2500, 0, SYN, b""), &mut sink).unwrap();
+            table.packet(1.1, &segment_to(2500, 1, ACK, b"EHLO a\r\n"), &mut sink).unwrap();
+            table.packet(1.2, &segment_to(2500, 9, ACK, &hello[..split]), &mut sink).unwrap();
+            table.packet(1.3, &segment_to(2500, 9 + split as u32, ACK, &hello[split..]), &mut sink).unwrap();
+            assert!(table.conns.values().all(|c| c.ssl.is_some()), "{split}");
+            // From a server whose SYN-ACK is missing, also after an acknowledgment without data.
+            table.packet(2.0, &segment(1000, 5, SYN, b""), &mut sink).unwrap();
+            table.packet(2.1, &segment(1000, 6, ACK, &hello[..700]), &mut sink).unwrap();
+            table.packet(2.2, &reply(1000, 71, ACK, b""), &mut sink).unwrap();
+            table.packet(2.3, &segment(1000, 706, ACK, &hello[700..]), &mut sink).unwrap();
+            let server = b"\x15\x03\x03\x00\x02\x01\x00\x16\x03\x03\x00\x7a\x02\x00\x00\x76\x03\x03and more of it";
+            table.packet(2.4, &reply(1000, 71, ACK, &server[..split]), &mut sink).unwrap();
+            table.packet(2.5, &reply(1000, 71 + split as u32, ACK, &server[split..]), &mut sink).unwrap();
+            assert!(table.conns.values().all(|c| c.ssl.is_some() && c.undecided.is_empty()), "{split}");
+            table.finish(&mut sink).unwrap();
+            assert_eq!(sink.summary.ssl, 2, "{split}");
+        }
+    }
+
+    fn segment_to(dport: u16, seq: u32, flags: u8, payload: &[u8]) -> Segment<'_> {
+        Segment { dport, ..segment(1000, seq, flags, payload) }
     }
 
     #[test]

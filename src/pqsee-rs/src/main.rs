@@ -748,7 +748,7 @@ fn main() -> ExitCode {
                     seconds: archives.seconds,
                     traffic: archives.traffic,
                     note: note.unwrap_or_default(),
-                    signatures: Some(published.signatures.clone()),
+                    labels: Some(published.labels.clone()),
                     ..host
                 };
                 match report::write_community_pqc_adoption(&published.directory, &details) {

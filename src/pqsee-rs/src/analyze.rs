@@ -224,10 +224,13 @@ pub struct Counts {
     /// Post-quantum algorithms of the identifier catalog in use that the fixed labels do not count:
     /// records by field and name.
     pub other_pqc: OtherPqc,
-    /// X.509 records by the label of the signature algorithm, which comes from the OID where the log
-    /// has one and OpenSSL no name. Only for a run that counts with the catalog.
-    pub signatures: BTreeMap<String, u64>,
+    /// Only for a run that counts with the catalog.
+    pub labels: MeasureLabels,
 }
+
+/// The records of the TLS and X.509 measures of a community report, by measure and label. Unlike
+/// the tables, they take the TLS group number or the OID where the log has no name.
+pub type MeasureLabels = BTreeMap<&'static str, BTreeMap<String, u64>>;
 
 /// Records by log field and algorithm name.
 pub type OtherPqc = HashMap<(&'static str, String), u64>;
@@ -248,8 +251,10 @@ impl Counts {
         for (key, n) in &other.other_pqc {
             *self.other_pqc.entry(key.clone()).or_default() += n;
         }
-        for (key, n) in &other.signatures {
-            *self.signatures.entry(key.clone()).or_default() += n;
+        for (measure, labels) in &other.labels {
+            for (label, n) in labels {
+                *self.labels.entry(measure).or_default().entry(label.clone()).or_default() += n;
+            }
         }
     }
 }
@@ -294,16 +299,33 @@ impl Counts {
     }
 }
 
+/// Whether a log has a value for a text field.
+fn set(value: &str) -> bool {
+    !value.is_empty() && value != "-"
+}
+
+/// The name of the TLS group of a record that has its number and no `curve`. The numbers are those
+/// of PQSee's `pqsee.group` and of Zeek's ssl-log-ext policy.
+pub(crate) fn group_without_name(curve: &Option<Val>, group: &Option<Val>, key_share: &Option<Val>) -> Option<String> {
+    if curve.as_ref().and_then(Val::as_str).is_some_and(set) {
+        return None;
+    }
+    let code = |value: &Option<Val>| value.as_ref().and_then(Val::as_int).and_then(|code| u16::try_from(code).ok());
+    code(group).or_else(|| code(key_share)).map(|code| crate::capture::tls::group_name(code.into()))
+}
+
 /// What names a certificate's algorithm: the logged text, or the OID that `--extended` logs next to
 /// it where the text is missing or only the OID is known to be post-quantum.
-pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> &'a str {
-    let set = |value: &str| !value.is_empty() && value != "-";
+pub(crate) fn certificate_value<'a>(field: &'static str, catalog: &Catalog, text: &'a str, oid: &'a str) -> Cow<'a, str> {
     let known = CATALOG.field(field).is_some_and(|labels| labels.contains_key(text));
     if !set(oid) || known {
-        return text;
+        return Cow::Borrowed(text);
+    }
+    if !set(text) {
+        return Cow::Owned(crate::capture::x509::object_text(oid));
     }
     let pqc = |catalog| transition::identifier_in(catalog, field, oid).is_some_and(|id| id.is_post_quantum());
-    if !set(text) || pqc(catalog) || pqc(Catalog::builtin()) { oid } else { text }
+    Cow::Borrowed(if pqc(catalog) || pqc(Catalog::builtin()) { oid } else { text })
 }
 
 #[derive(Debug)]
@@ -465,7 +487,10 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
         None => label,
     };
     let mut hist: HashMap<Vec<Cow<'static, str>>, u64> = HashMap::new();
-    let (mut curves, mut exchanges, mut host_keys) = (Names::default(), Names::default(), Names::default());
+    let (mut exchanges, mut host_keys) = (Names::default(), Names::default());
+    // The TLS groups of the handshakes that did not complete, and of those that did: by name, and
+    // the names of those that the log has as a number.
+    let (mut curves, mut numbered) = (<[Names; 2]>::default(), <[Names; 2]>::default());
     // Certificates by the text and the OID of the key and the signature algorithm.
     let (mut keys, mut signatures) = (HashMap::<(String, String), u64>::new(), HashMap::<(String, String), u64>::new());
 
@@ -476,10 +501,13 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
         std::str::from_utf8(line).map_err(|_| ScanError)?;
         match archive.proto {
             Proto::Ssl => {
-                let [version, cipher, curve, established] =
-                    parse_row(line, &["version", "cipher", "curve", "established"]).map_err(|_| ScanError)?;
+                let [version, cipher, curve, established, group, key_share] =
+                    parse_row(line, &["version", "cipher", "curve", "established", "pqsee.group", "server_key_share_group"]).map_err(|_| ScanError)?;
                 let Some(Val::Bool(established)) = established else { return Err(ScanError) };
-                curves.add(&curve);
+                match group_without_name(&curve, &group, &key_share) {
+                    Some(name) => numbered[usize::from(established)].add(&Some(Val::Str(Cow::Owned(name)))),
+                    None => curves[usize::from(established)].add(&curve),
+                }
                 let key = vec![
                     tls_label(&version, &catalog.version)?,
                     tls_label(&cipher, &catalog.cipher)?,
@@ -531,6 +559,11 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
                     named("certificate.key_alg", public_label(&key_alg, &catalog.cert_key_alg)?, &key_alg),
                     named("certificate.sig_alg", public_label(&sig_alg, &catalog.cert_sig_alg)?, &sig_alg),
                 ];
+                let key_alg = match (&key_alg, &key_oid) {
+                    (Some(Val::Str(text)), _) if set(text) => key_alg,
+                    (_, Some(Val::Str(oid))) if set(oid) => Some(Val::Str(Cow::Owned(crate::capture::x509::object_text(oid)))),
+                    _ => key_alg,
+                };
                 if let Some(verdict) = transition::certificate_key_fields(&[key_alg, key_type, curve, key_length]) {
                     *n.transition.entry(("certificate.key_alg", verdict)).or_default() += 1;
                 }
@@ -541,26 +574,46 @@ fn scan_archive(archive: &Archive, identifiers: &Catalog, catalog_names: bool) -
     })?;
 
     archive.check()?;
-    curves.classify("curve", identifiers, &mut n);
+    // The labels of the community report.
+    let mut label = |labels: &mut MeasureLabels, measure, field: &'static str, value: &str, count| -> Result<(), ScanError> {
+        let Some(names) = &mut names else { return Ok(()) };
+        let allowed = catalog.field(field).ok_or(ScanError)?;
+        let value = Some(Val::Str(Cow::Borrowed(value)));
+        let label = if field == "curve" { tls_label(&value, allowed) } else { public_label(&value, allowed) }?;
+        *labels.entry(measure).or_default().entry(names.name(field, label, &value).into_owned()).or_default() += count;
+        Ok(())
+    };
+    for (logged, groups) in [(true, curves), (false, numbered)] {
+        for (established, groups) in groups.into_iter().enumerate() {
+            for (name, count) in groups.0 {
+                n.other("curve", identifiers, if logged { &name } else { "" }, &name, count);
+                if let Some(verdict) = transition::classify("curve", &name) {
+                    *n.transition.entry(("curve", verdict)).or_default() += count;
+                }
+                label(&mut n.labels, "hybrid_key_exchange", "curve", &name, count)?;
+                if established == 1 {
+                    label(&mut n.labels, "hybrid_key_exchange_established_only", "curve", &name, count)?;
+                }
+            }
+        }
+    }
     exchanges.classify("kex_alg", identifiers, &mut n);
     host_keys.classify("host_key_alg", identifiers, &mut n);
     // The curve and the size decide the priority of a key, so the loop above has noted it.
     for ((text, oid), count) in keys {
         let field = "certificate.key_alg";
-        n.other(field, identifiers, &text, certificate_value(field, identifiers, &text, &oid), count);
+        let value = certificate_value(field, identifiers, &text, &oid);
+        n.other(field, identifiers, &text, &value, count);
+        label(&mut n.labels, "certificate_public_key", field, &value, count)?;
     }
     for ((text, oid), count) in signatures {
         let field = "certificate.sig_alg";
         let value = certificate_value(field, identifiers, &text, &oid);
-        n.other(field, identifiers, &text, value, count);
-        if let Some(verdict) = transition::classify(field, value) {
+        n.other(field, identifiers, &text, &value, count);
+        if let Some(verdict) = transition::classify(field, &value) {
             *n.transition.entry((field, verdict)).or_default() += count;
         }
-        if let Some(names) = &mut names {
-            let value = Some(Val::Str(Cow::Borrowed(value)));
-            let label = names.name(field, public_label(&value, &catalog.cert_sig_alg)?, &value);
-            *n.signatures.entry(label.into_owned()).or_default() += count;
-        }
+        label(&mut n.labels, "certificate_signature", field, &value, count)?;
     }
     n.algorithms = hist
         .into_iter()
@@ -590,8 +643,8 @@ pub struct Published {
     pub extended_summary: Option<String>,
     /// For the summary: what only `--extended` counts. See [`Counts::other_pqc`].
     pub other_pqc: OtherPqc,
-    /// For the community report: see [`Counts::signatures`].
-    pub signatures: BTreeMap<String, u64>,
+    /// For the community report.
+    pub labels: MeasureLabels,
 }
 
 /// `str(pathlib.Path(p))`: drops `.` components and trailing slashes.
@@ -683,7 +736,7 @@ pub fn run(options: &Options) -> Result<Published, Failure> {
     );
     let mut found = Counts::default();
     totals.values().for_each(|counts| found.merge(counts));
-    Ok(Published { directory: output, extended_summary, other_pqc: found.other_pqc, signatures: found.signatures })
+    Ok(Published { directory: output, extended_summary, other_pqc: found.other_pqc, labels: found.labels })
 }
 
 #[cfg(test)]
