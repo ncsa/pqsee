@@ -230,7 +230,12 @@ fn tls_start(h: &[u8], hello: u8) -> bool {
         })
 }
 
-/// The same for the first bytes of a stream of TLS or SSH.
+/// Whether `h` starts with a whole TLS alert record, as from a server that refuses the ClientHello.
+fn tls_alert(h: &[u8]) -> bool {
+    matches!(h, [0x15, 3, 0..=3, 0, 2, 1 | 2, _, ..])
+}
+
+/// The same as [`tls_start`] for the first bytes of a stream of TLS or SSH.
 fn may_start(h: &[u8]) -> bool {
     let alert = !h.is_empty() && h.iter().zip([0x15, 3]).all(|(a, b)| *a == b) && h.get(2).is_none_or(|b| *b <= 3);
     let ssh = h.len() < 6 && h.iter().zip(b"ssh-").all(|(a, b)| a.to_ascii_lowercase() == *b) && h.get(4).is_none_or(|b| matches!(b, b'1' | b'2'));
@@ -326,8 +331,9 @@ impl Conn {
         } else if from_orig {
             !self.awaits_syn()
         } else {
-            // Nobody answered the client's SYN. A SYN that crosses it on the way opens the same connection.
-            self.orig.from_syn && self.orig.size == 0 && now - self.last > SIMULTANEOUS_OPEN
+            // Only a SYN that crosses the client's on the way opens the same connection.
+            let crossing = self.orig.from_syn && self.orig.size == 0 && now - self.last <= SIMULTANEOUS_OPEN;
+            !crossing
         }
     }
 
@@ -583,12 +589,12 @@ fn deliver(conn: &mut Conn, zeek: ZeekVersion, features: Features, now: f64, sin
             // missing, goes on if this side starts as its protocol does. Else it logs what it has.
             let started = conn.dpd.as_ref().is_none_or(|dpd| dpd.size > 0);
             conn.undecided.append(&mut chunk);
-            if started && may_start(&conn.undecided) {
+            if started && !tls_alert(&conn.undecided) && may_start(&conn.undecided) {
                 return Ok(());
             }
             chunk = std::mem::take(&mut conn.undecided);
             conn.midstream = true;
-            let keep_ssl = started && (tls_client_signature(&chunk) || tls_server_signature(&chunk));
+            let keep_ssl = started && (tls_client_signature(&chunk) || tls_server_signature(&chunk) || tls_alert(&chunk));
             let keep_ssh = started && ssh_signature(&chunk);
             let mut ctx = Ctx { now, conn: &conn.info, sink, size: conn.orig.size + conn.resp.size };
             let mut ended = false;
@@ -804,6 +810,53 @@ pub(crate) mod tests {
         assert_eq!(opened(&[syn], 3.0), 2);
         // Both sides open the same connection.
         assert_eq!(opened(&[syn], 1.1), 1);
+    }
+
+    #[test]
+    fn a_server_syn_follows_a_one_sided_connection() {
+        for from_syn in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::V9, Features::default(), 10, false);
+            if from_syn {
+                table.packet(1.0, &segment(1000, 7, SYN, b""), &mut sink).unwrap();
+            }
+            table.packet(1.1, &segment(1000, 8, ACK, b"abc"), &mut sink).unwrap();
+            table.packet(1.2, &reply(1000, 9000, SYN, b""), &mut sink).unwrap();
+            let conn = table.conns.values().next().unwrap();
+            assert_eq!((table.connections(), conn.info.orig_p, conn.info.resp_p), (2, 443, 1000), "{from_syn}");
+        }
+    }
+
+    #[test]
+    fn an_alert_is_kept_without_the_syn_ack() {
+        let hello = long_client_hello();
+        let alert = b"\x15\x03\x03\x00\x02\x02\x28";
+        // The alert alone, in two pieces, and before other bytes.
+        for (pieces, more) in [(vec![7], &b""[..]), (vec![3, 7], b""), (vec![7], b"\x15\x03\x03\x00\x02\x01\x00")] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sink = test_sink(dir.path());
+            let mut table = Table::new(ZeekVersion::Native, Features::extended(), 10, false);
+            table.packet(1.0, &segment(1000, 5, SYN, b""), &mut sink).unwrap();
+            table.packet(1.1, &segment(1000, 6, ACK, &hello), &mut sink).unwrap();
+            let mut at = 0;
+            for &end in &pieces {
+                table.packet(1.2, &reply(1000, 71 + at as u32, ACK, &alert[at..end]), &mut sink).unwrap();
+                at = end;
+            }
+            table.packet(1.3, &reply(1000, 78, ACK | FIN, more), &mut sink).unwrap();
+            table.finish(&mut sink).unwrap();
+            sink.writer.finish().unwrap();
+            let day = std::fs::read_dir(dir.path()).unwrap().next().unwrap().unwrap().path();
+            let log = std::fs::read_dir(day).unwrap().next().unwrap().unwrap().path();
+            let mut found = false;
+            crate::gz::for_each_line(&log, |line| {
+                found |= String::from_utf8_lossy(line).contains("\"ssl_history\":\"Cl");
+                Ok::<_, io::Error>(())
+            })
+            .unwrap();
+            assert!(found, "{pieces:?}");
+        }
     }
 
     #[test]
