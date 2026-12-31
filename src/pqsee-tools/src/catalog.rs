@@ -367,8 +367,8 @@ fn sovereign(catalog: &Catalog, tables: &[(&str, Vec<&Row>)]) -> Vec<String> {
         String::new(),
         sovereign_map(),
         String::new(),
-        "*Countries with national post-quantum algorithms or guidance. Bright blue marks identifiers that PQSee labels \
-         sovereign. The U.S. count covers the entries credited to NIST; many entries from open-source projects also use \
+        "*Sovereign post-quantum algorithms in the PQSee catalog. Bright blue marks identifiers that PQSee labels \
+         sovereign. The first table below lists the countries. The NIST count covers the entries credited to NIST; many entries from open-source projects also use \
          NIST algorithms. Country outlines: [Natural Earth](https://www.naturalearthdata.com/).*"
             .to_string(),
         String::new(),
@@ -829,9 +829,8 @@ fn labels(catalog: &Catalog) -> String {
 /// The world map, which the page shows at the top and in the section on national algorithms.
 fn sovereign_map() -> String {
     format!(
-        "![World map of national post-quantum algorithms. The catalog marks identifiers as sovereign for Japan, South \
-         Korea and China. The United States has the entries credited to NIST. Russia has candidates without \
-         identifiers. Germany, France, the Netherlands and Czechia include FrodoKEM in national guidance.]({SOVEREIGN_MAP})"
+        "![World map of sovereign post-quantum algorithms. The catalog marks identifiers from Asia as sovereign. NIST has \
+         its own entries. Two other candidates have no identifiers. Guidance in Europe includes FrodoKEM.]({SOVEREIGN_MAP})"
     )
 }
 
@@ -1367,8 +1366,8 @@ mod tests {
     fn the_sovereign_map_has_the_catalog_counts() {
         let map = std::fs::read_to_string(root().join(SOVEREIGN_MAP)).expect("sovereign map");
         let rows = csv_records(include_str!("../../pqsee-rs/data/pqc-identifiers.csv"));
-        for (origin, label) in [("Japan", "Japan"), ("Korea", "South Korea"), ("China", "China"), ("NIST", "United States (NIST)")] {
-            let count = rows.iter().filter(|r| get(r, "origin") == origin && get(r, "kind") != "classical").count();
+        for (origins, label) in [(&["Japan", "Korea", "China"][..], "Asia"), (&["NIST"][..], "NIST")] {
+            let count = rows.iter().filter(|r| origins.contains(&get(r, "origin")) && get(r, "kind") != "classical").count();
             assert!(map.contains(&format!(">{label}, {count} identifiers<")), "{SOVEREIGN_MAP}: {label} is not {count}");
         }
     }

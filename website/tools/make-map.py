@@ -88,6 +88,6 @@ text {{ font: 13px "TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-se
 </g>
 <rect class="own" x="0" y="{H + 14}" width="12" height="12"/><text x="19" y="{H + 25}">Identifiers in PQSee marked sovereign</text>
 <rect class="us" x="268" y="{H + 14}" width="12" height="12"/><text x="287" y="{H + 25}">U.S. standards from NIST</text>
-<rect class="guide" x="466" y="{H + 14}" width="12" height="12"/><text x="485" y="{H + 25}">Other national candidates or guidance</text>
+<rect class="guide" x="466" y="{H + 14}" width="12" height="12"/><text x="485" y="{H + 25}">Other candidates or guidance</text>
 </svg>
 ''', encoding='utf-8')
