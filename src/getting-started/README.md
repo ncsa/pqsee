@@ -12,7 +12,7 @@ PQSee runs on macOS, Windows, Linux, FreeBSD, OpenBSD, NetBSD, routers, containe
 
 Run this in an empty folder. It downloads [PQSee 1.1.0](https://github.com/ncsa/pqsee/releases/tag/v1.1.0), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v1.1.0/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust or Zeek.
 
-**macOS, Linux and WSL 2** (needs `curl` and `unzip`)
+**macOS, Linux and WSL 2** (needs `curl`)
 
 <!-- pqsee:sample -->
 ```sh
@@ -214,6 +214,6 @@ cargo install --locked --version 1.1.0 pqsee
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
 - **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
 - **Windows capture fails:** run `pktmon status` to check whether another Packet Monitor session is running.
-- **Missing `curl` or `unzip`:** on Ubuntu or Debian, run `sudo apt install curl unzip`.
+- **Missing `curl`:** on Ubuntu or Debian, run `sudo apt install curl`.
 
 For more, see [PQSee in detail](DETAILS.md) and its list of [error messages](DETAILS.md#error-messages).

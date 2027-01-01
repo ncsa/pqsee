@@ -16,7 +16,7 @@ Open a terminal and paste **one** block for your system. It creates `pqsee-lab` 
 
 ### macOS, Linux or WSL 2
 
-Use Terminal on macOS or a Linux shell with Bash, `curl` and `unzip`. In WSL 2, use your Linux home directory.
+Use Terminal on macOS or a Linux shell with Bash and `curl`. In WSL 2, use your Linux home directory.
 
 ```sh
 mkdir -p "$HOME/pqsee-lab" &&
