@@ -144,6 +144,28 @@ analyze_options() {
     done
 }
 
+# Write the synthetic sample logs, the same files as data/sample in the source.
+sample_logs() {
+    mkdir "$1"
+    cat >"$1/ssh.log" <<'EOF'
+{"ts":1735690200.0,"id.orig_h":"192.0.2.10","id.resp_h":"198.51.100.20","id.resp_p":22,"kex_alg":"mlkem768x25519-sha256","cipher_alg":"aes256-ctr","host_key_alg":"ssh-mldsa44"}
+{"ts":1735690260.0,"id.orig_h":"192.0.2.11","id.resp_h":"198.51.100.20","id.resp_p":22,"kex_alg":"curve25519-sha256","cipher_alg":"aes256-ctr","host_key_alg":"ssh-ed25519"}
+{"ts":1735690320.0,"id.orig_h":"192.0.2.12","id.resp_h":"203.0.113.30","id.resp_p":22,"kex_alg":"sntrup761x25519-sha512@openssh.com","cipher_alg":"chacha20-poly1305@openssh.com","host_key_alg":"ssh-ed25519"}
+{"ts":1735690380.0,"id.orig_h":"192.0.2.13","id.resp_h":"203.0.113.30","id.resp_p":22,"kex_alg":"diffie-hellman-group14-sha256","cipher_alg":"aes128-ctr","host_key_alg":"ssh-ed25519"}
+EOF
+    cat >"$1/ssl.log" <<'EOF'
+{"ts":1735689600.0,"version":"TLSv13","cipher":"TLS_AES_128_GCM_SHA256","id.orig_h":"192.0.2.10","curve":"X25519MLKEM768","established":true}
+{"ts":1735689660.0,"version":"TLSv13","cipher":"TLS_AES_128_GCM_SHA256","id.orig_h":"198.51.100.10","curve":"X25519MLKEM768","established":false}
+{"ts":1735689720.0,"version":"TLSv13","cipher":"TLS_AES_128_GCM_SHA256","id.orig_h":"192.0.2.11","curve":"x25519","established":true}
+EOF
+    cat >"$1/x509.log" <<'EOF'
+{"ts":1735690800.0,"certificate.key_alg":"rsaEncryption","certificate.sig_alg":"sha256WithRSAEncryption"}
+{"ts":1735690860.0,"certificate.key_alg":"2.16.840.1.101.3.4.3.17","certificate.sig_alg":"ecdsa-with-SHA256"}
+{"ts":1735690920.0,"certificate.key_alg":"2.16.840.1.101.3.4.3.17","certificate.sig_alg":"2.16.840.1.101.3.4.3.17"}
+{"ts":1735690980.0,"certificate.sig_alg":"ecdsa-with-SHA256"}
+EOF
+}
+
 main() {
     local mode=${1-install}
     [[ $# -gt 0 ]] && shift
@@ -165,8 +187,7 @@ main() {
             echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee live"
             ;;
         sample)
-            download pqsee-sample.zip
-            unzip -q "$stage/pqsee-sample.zip" -d "$stage"
+            sample_logs "$stage/sample"
             # Never write into a folder that is already there.
             local logs=sample
             if [[ -e sample || -L sample ]]; then

@@ -321,6 +321,18 @@ mod tests {
         }
     }
 
+    /// install.sh carries the sample logs, so that its sample mode needs no unzip.
+    #[test]
+    fn installer_sample_logs() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = |name: &str| std::fs::read_to_string(root.join(name)).unwrap();
+        let script = read("install.sh");
+        for name in ["ssh", "ssl", "x509"] {
+            let logs = read(&format!("data/sample/{name}.log"));
+            assert!(script.contains(&format!("{name}.log\" <<'EOF'\n{logs}EOF\n")), "{name}.log");
+        }
+    }
+
     #[test]
     fn bump_and_repeat() {
         let copy = Copy::new();
