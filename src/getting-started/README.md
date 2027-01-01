@@ -213,6 +213,7 @@ cargo install --locked --version 1.1.0 pqsee
 - **`No PQSee binary for ...`:** the installer has no program for your system. Look for it in the [platform guide](../../docs/PLATFORMS.md), or [build from source](#build-from-source).
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
 - **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
+- **`no permission to capture on ...` (Linux):** run PQSee with `sudo`, for example `sudo ./pqsee live`. To run it without `sudo`, allow this program to capture once: `sudo setcap cap_net_raw+ep ./pqsee`. Repeat this after each update. Anyone who can run that file can then capture traffic, so use `sudo` on a shared computer.
 - **Windows capture fails:** run `pktmon status` to check whether another Packet Monitor session is running.
 - **Missing `curl`:** on Ubuntu or Debian, run `sudo apt install curl`.
 
