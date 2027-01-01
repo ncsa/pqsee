@@ -16,7 +16,8 @@
   <a href="src/getting-started/README.md">Getting Started</a> ·
   <a href="https://postquantum.web.illinois.edu/">postquantum.web.illinois.edu</a> ·
   <a href="CATALOG.md">PQC Catalog</a> ·
-  <a href="src/getting-started/DETAILS.md">Documentation</a>
+  <a href="src/getting-started/DETAILS.md">Documentation</a> ·
+  <a href="https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md#11-speed-memory-and-coverage-next-to-zeek-and-tshark">Performance</a>
 </p>
 
 <p align="center">
