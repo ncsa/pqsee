@@ -1,16 +1,16 @@
 # Written by `pqsee-tools package-recipes` from the release's SHA256SUMS. Do not edit by hand.
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: NCSA.PQSee
-PackageVersion: 0.3.18
+PackageVersion: 1.1.0
 InstallerType: portable
 Commands:
   - pqsee
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Windows-x86_64.exe
-    InstallerSha256: C9564522FE0654C2B9FD5B469959C1C55F1E01A030090B3D82FD8289FD8F9911
+    InstallerUrl: https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Windows-x86_64.exe
+    InstallerSha256: 8A37E87740A39EAD14A6C3AC4840905178791A472C0BC69594E172F488BEFEDB
   - Architecture: arm64
-    InstallerUrl: https://github.com/ncsa/pqsee/releases/download/v0.3.18/pqsee-0.3.18-Windows-aarch64.exe
-    InstallerSha256: C86380CB4E1E4C9F766CD451EECD43630F3E4A40EE59167DC1E2E11842E06CF8
+    InstallerUrl: https://github.com/ncsa/pqsee/releases/download/v1.1.0/pqsee-1.1.0-Windows-aarch64.exe
+    InstallerSha256: 55EFB4D88FAF8223EF700DD5766849A8D3E3AC9C490099EE661B5898244CFEA4
 ManifestType: installer
 ManifestVersion: 1.28.0
