@@ -12,6 +12,9 @@
 #   community ...      run `pqsee contribute`: measure for 300 seconds, then send
 #                      a community report to the PQSee intake service (needs sudo)
 #
+# When the folder already has a folder named pqsee, the program goes inside it, as
+# ./pqsee/pqsee.
+#
 # Extra ARGS go to pqsee, for example `live --duration 120`.
 # Everything runs inside main, so a partial download runs nothing.
 set -euo pipefail
@@ -42,7 +45,7 @@ checksum() {
     echo "${line%% *}"
 }
 
-# Keep ./pqsee when it matches this release, otherwise replace it.
+# Keep the program when it matches this release, otherwise replace it. Sets program.
 ensure_binary() {
     local os arch asset
     os=$(uname -s)
@@ -53,18 +56,23 @@ ensure_binary() {
         *) echo "No PQSee binary for $os $arch; see the build-from-source steps in the README." >&2; exit 1 ;;
     esac
     asset=pqsee-$os-$arch
-    if [[ -x ./pqsee ]] && grep -Fqx "$(checksum ./pqsee)  $asset" "$stage/SHA256SUMS"; then
-        ./pqsee --version
-        return
+    program=./pqsee
+    if [[ -d $program ]]; then
+        program=./pqsee/pqsee
+        if [[ -d $program ]]; then
+            echo "Folders named pqsee and pqsee/pqsee are in the way. Run the installer in another folder." >&2
+            exit 1
+        fi
+        echo "This folder has a folder named pqsee, so the program is $program"
     fi
-    if [[ -d ./pqsee ]]; then
-        echo "A folder named pqsee is in the way. Run the installer in another folder." >&2
-        exit 1
+    if [[ -x $program ]] && grep -Fqx "$(checksum "$program")  $asset" "$stage/SHA256SUMS"; then
+        "$program" --version
+        return
     fi
     download "$asset"
     chmod +x "$stage/$asset"
-    mv -f "$stage/$asset" ./pqsee
-    ./pqsee --version
+    mv -f "$stage/$asset" "$program"
+    "$program" --version
 }
 
 # Live capture needs root. The dashboard reads the terminal, not the pipe
@@ -83,9 +91,9 @@ capture() {
         if [[ $view == tui && " $* " != *" --tui "* ]]; then
             set -- "$@" --tui
         fi
-        ${runner[@]+"${runner[@]}"} ./pqsee "$@" </dev/tty
+        ${runner[@]+"${runner[@]}"} "$program" "$@" </dev/tty
     else
-        ${runner[@]+"${runner[@]}"} ./pqsee "$@" </dev/null
+        ${runner[@]+"${runner[@]}"} "$program" "$@" </dev/null
     fi
 }
 
@@ -184,7 +192,7 @@ main() {
 
     case "$mode" in
         install)
-            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee live"
+            echo "Installed $program. Next: $program analyze PATH --summary, or sudo $program live"
             ;;
         sample)
             sample_logs "$stage/sample"
@@ -197,11 +205,11 @@ main() {
                 mv "$stage/sample" sample
             fi
             default_options "--summary" ${1+"$@"}
-            ./pqsee analyze "$logs" ${options[@]+"${options[@]}"} ${1+"$@"}
+            "$program" analyze "$logs" ${options[@]+"${options[@]}"} ${1+"$@"}
             ;;
         analyze)
             default_options "--summary" "$@"
-            ./pqsee analyze "$@" ${options[@]+"${options[@]}"}
+            "$program" analyze "$@" ${options[@]+"${options[@]}"}
             ;;
         live)
             analyze_options ${1+"$@"}

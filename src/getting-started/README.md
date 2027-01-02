@@ -68,6 +68,24 @@ The [platform guide](../../docs/PLATFORMS.md) lists every system and processor, 
 
 This opens the dashboard on your default interface for five minutes. It needs administrator rights.
 
+**One command: download PQSee and start the capture**
+
+You can skip step 1. This command downloads PQSee if it is not in the folder yet, then asks for your password to capture.
+
+<!-- pqsee:live -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.sh && bash install.sh live --duration 300
+```
+
+On Windows, first open PowerShell with **Run as administrator**:
+
+<!-- pqsee:live -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v1.1.0/install.cmd && call .\install.cmd live --duration 300"
+```
+
+If you have PQSee from step 1, use the shorter commands below.
+
 **macOS, Linux and WSL 2**
 
 ```sh
@@ -211,6 +229,7 @@ cargo install --locked --version 1.1.0 pqsee
 - **`Found no ... records`:** no connection of the listed protocols started during the capture. Run it again and open a website while it runs. The capture can still have DNSSEC, IKEv2 or WireGuard, which `pqsee` reads only with `--extended`.
 - **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS, FreeBSD and NetBSD), `ifconfig` (OpenBSD) or `netsh interface show interface` (Windows).
 - **`No PQSee binary for ...`:** the installer has no program for your system. Look for it in the [platform guide](../../docs/PLATFORMS.md), or [build from source](#build-from-source).
+- **You already have a folder named `pqsee`:** the installer puts the program inside it. Type `./pqsee/pqsee` in place of `./pqsee`.
 - **Little memory, or a router:** add `--lite`. The [router guide](../../docs/ROUTERS.md) covers OpenWrt and Ubiquiti.
 - **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
 - **`no permission to capture on ...` (Linux):** run PQSee with `sudo`, for example `sudo ./pqsee live`. To run it without `sudo`, allow this program to capture once: `sudo setcap cap_net_raw+ep ./pqsee`. Repeat this after each update. Anyone who can run that file can then capture traffic, so use `sudo` on a shared computer.
